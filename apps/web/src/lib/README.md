@@ -45,6 +45,10 @@
 | `trade-periods.ts` | Períodos de Compras e vendas: `flowsIn` e `flowColumns` (aportes por mês ou, acima de dois anos, por ano) e `inTradePeriod`/`tradeYears` (filtro do extrato). |
 | `trade-periods.test.ts` | Cortes de período, soma por ano, filtro do extrato e anos. |
 | `returns.test.ts` | Testes Vitest do começo do período (inclusive 29 de fevereiro), do índice em % e da grade ano × mês. |
+| `quarter.ts` | Revisão do trimestre: último trimestre fechado, os % dos meses juntos e o dinheiro do dia a dia dos três meses. |
+| `quarter.test.ts` | Testes Vitest do trimestre, da conta composta e das somas em reais. |
+| `reference-mix.ts` | Carteira de referência: mistura de índices com os pesos da pessoa (`blend`, base 100, sem rebalancear) e a leitura dos pesos guardados no navegador. |
+| `reference-mix.test.ts` | Testes Vitest da mistura, do dia sem dado, dos pesos recusados e do texto. |
 | `treemap.ts` | `squarify`: mapa de blocos "squarified" (Bruls, Huizing e van Wijk): área proporcional ao valor, retângulos o mais quadrados possível, só para desenhar. |
 | `treemap.test.ts` | Testes Vitest do mapa de blocos: área proporcional dentro da caixa, retângulos perto de quadrados, item sem valor, item único e cobertura da caixa sem sobreposição. |
 | `pace.ts` | Ritmo real: `goalArrival(série, meta, mês atual)` (pelo crescimento médio do patrimônio nos 12 meses **fechados**, sem o mês em curso, o mês em que a meta chega; o que falta sai da mesma série, com a bolsa pelo custo, e volta em `missing`; já batida pela série = mês atual; `null` sem crescimento ou além de 50 anos). `arrivalText`: a frase da meta a partir desse resultado. Centavos em `BigInt`. Um mês só: "no último mês fechado". |
@@ -66,7 +70,9 @@
 | `simulator-form.test.ts` | Taxas, campos opcionais, erros e a meta de "viver de renda". |
 | `saved-scenarios.ts` | Cenário guardado: dos campos do simulador para a API (`toInputs`), de volta (`toFields`) e o resumo para comparar (`summarize`). |
 | `saved-scenarios.test.ts` | Ida e volta sem perder nada, campos vazios e o resumo, inclusive sem o CDI. |
-| `chance.ts` | Chance de bater a meta (Monte Carlo com semente fixa); estimativa em `number`, nunca um saldo. |
+| `chance.ts` | Chance de bater a meta e a faixa provável de cada ano (Monte Carlo com semente fixa); estimativa em `number`, nunca um saldo. |
+| `portfolio-cost.ts` | Quanto custa a carteira por ano: negociações do ano mais a taxa de administração informada, por moeda e em % do valor de hoje. |
+| `portfolio-cost.test.ts` | Testes Vitest da soma, das moedas separadas e de quem entra na lista. |
 | `chance.test.ts` | Sem oscilação dá o mesmo que o motor; com oscilação, a faixa abre; resultado repetível. |
 | `ceiling.ts` | Preço teto pelo método Bazin com a taxa escolhida: `ceilingFor` (conta exata, meio para o par) e `shortBasis` (aviso com menos de 12 meses de ativo). |
 | `ceiling.test.ts` | Mesma conta da API, arredondamento, taxas inválidas e o aviso de poucos meses. |
@@ -117,6 +123,11 @@
 | `target-compare.ts` | Atual × meta na distribuição: `compareWithTargets` (valor de hoje, % sobre o total, meta em centésimos de %, valor da meta em centavos arredondado meio para o par, como a API (`percentOfMoney` de `decimal.ts`), e diferença; meta de quem não tem posição vira linha "sem posição"), `compareSlices` (as duas roscas com a mesma ordem e cores, 6 partes e "Outros", e "Sem meta" na da meta), `gapWords` (falta, sobra ou na meta), `classTargets`/`tickerItems`/`tickerTargetsOf` (metas das classes e dos ativos de uma classe, na moeda escolhida), `targetView` (o que a vista de agora pode comparar: o tipo ou os ativos de uma classe; sem meta diz onde definir, e "sem meta" não é "meta zero") e os textos `unsetNote`, `targetSumNote` e `formatTarget`. Contas em `BigInt`, nunca `number`. |
 | `target-compare.test.ts` | Testes de `target-compare.ts`: falta e sobra, parte sem meta, meta sem posição, arredondamento em centavos (empate vai para o par) e valores acima de 2^53, "Outros" e "Sem meta" nas roscas, metas por classe e por ativo, `targetView` (tipo, classe escolhida, classe única, investimento por valor, moeda) e os textos. |
 | `profile-csv.ts` | Planilha do cadastro: `profilesCsv` (exporta `codigo;setor;segmento;gestora;administrador;regiao` com aspas quando precisa) e `parseProfilesCsv` (ponto e vírgula ou vírgula, aspas, BOM do Excel, colunas em qualquer ordem, coluna ausente mantém o campo, erros por linha, até 300). Lida só no navegador. Na exportação, célula que começaria com = + - @ ganha um apóstrofo (sem fórmula no Excel); tirado ao importar. |
+| `csv.ts` | `csvCell`: célula de CSV segura para o Excel (fórmula neutralizada, aspas). |
+| `transaction-filters.ts` | Filtros dos lançamentos: busca sem acento, filtros guardados, somas por moeda e o CSV. |
+| `transaction-filters.test.ts` | Testes Vitest da busca, dos guardados, das somas e do CSV sem fórmula. |
+| `rewards.ts` | Cashback, pontos e milhas: saldo na unidade, validade em palavras e o resultado do ano. |
+| `rewards.test.ts` | Testes Vitest das unidades, da validade e do ano. |
 | `profile-csv.test.ts` | Testes Vitest da planilha: exportar, ler de volta, colunas ausentes, erros por linha, sem a coluna do código. |
 | `profile-table.ts` | Tabela do cadastro: `profileRows` (posições da moeda e da classe filtrada com valor, % sobre o filtro, setor, segmento, gestora, administrador, região e o que falta: setor e segmento em todo ativo, gestora e administrador só em fundos; busca, "só o que falta" e ordem por valor, código ou o que mais falta). `missingFields` exportada (o editor e a busca automática usam a mesma regra); `administered` na linha. |
 | `profile-table.test.ts` | Testes Vitest da tabela: ordem e %, gestora só em fundo, filtros, ordens, ativo sem cadastro, % sobre a classe filtrada. O que falta por classe (ETF do exterior sem administrador; ação, BDR, stock e cripto só setor e segmento). |
@@ -226,6 +237,9 @@
 | `concentration.test.ts` | Testes Vitest da concentração e da leitura do limite. |
 | `risk-profile.ts` | Perfil de risco: limites sugeridos por perfil (`RISK_PROFILES`), o perfil em uso (`matchingProfile`) e as metas de classe acima do limite (`targetsAboveLimit`). O perfil não é guardado, só os limites. |
 | `risk-profile.test.ts` | Testes Vitest do perfil de risco. |
+| `irpf-checklist.ts` | Lista para o IRPF: o que a declaração do ano já tem, o que falta e os papéis para juntar. |
+| `irpf-checklist.test.ts` | Testes Vitest da lista: ano vazio, tudo pronto e cada pendência. |
+| `person-store.ts` | `readOwn`/`writeOwn`: escolha de interface guardada neste navegador, por pessoa. |
 | `accountant.ts` | Pacote para o contador: HTML único do ano (Bens e Direitos, pendentes de conferência com o código provável e o valor de 31/12 dos dois anos, rendimentos, DARFs) a partir do que a API apurou; texto escapado, CSP que não carrega nada de fora. As vendas com o custo incompleto abrem o arquivo, e só o que muda sai "a conferir": o DARF, o ganho isento, o prejuízo do grupo e o bem do exterior. |
 | `accountant.test.ts` | Testes Vitest do pacote: seções, valores dos pendentes, DARFs só do ano, escape e ausência de recurso externo. |
 | `objectives.ts` | `addSaved` (soma o que foi guardado agora) e `objectiveView`: progresso de um objetivo (valor guardado ou saldo da conta ligada) e quanto guardar por mês. |
@@ -256,6 +270,8 @@
 | `api-rewrites.test.ts` | Toda rota que o cliente da API chama precisa estar na lista de repasse do `next.config.ts`. |
 | `lending.ts` | Frases sobre o que um envio de notas de aluguel gravou e o que não leu. |
 | `lending.test.ts` | Contagens, arquivo recusado e avisos por folha. |
+| `leftover.ts` | Para onde vai o que sobrou (B10): `leftoverPlan` reparte a sobra em centavos (reserva até a meta, dívidas a partir de 15% ao ano, objetivos com prazo, investir). |
+| `leftover.test.ts` | Ordem, dinheiro que acaba, reserva sem meta, dívida barata e sem sobra. |
 | `loans.ts` | Dívidas: a soma das que estão em aberto, a taxa e o prazo em palavras e "adiantar ou investir" pela taxa. |
 | `loans.test.ts` | Soma sem as terminadas, textos e a comparação. |
 | `maturity-ladder.ts` | Renda fixa por prazo de vencimento (já venceu, 30, 90, 365 dias, depois, sem data) e por ano e indexador (`maturityYears`, até dez colunas). |

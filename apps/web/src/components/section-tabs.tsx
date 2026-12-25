@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useRef } from "react";
 
 import { sectionTabs } from "@/lib/navigation";
 
@@ -12,9 +13,17 @@ import { SECTIONS } from "./nav-items";
  */
 export function SectionTabs({ pathname }: { pathname: string }) {
   const tabs = sectionTabs(pathname, SECTIONS);
+  const strip = useRef<HTMLElement>(null);
+  // No celular a faixa rola: a aba aberta começa à vista, sem mover a página.
+  useEffect(() => {
+    const open = strip.current?.querySelector<HTMLElement>("[aria-current=page]");
+    if (strip.current && open)
+      strip.current.scrollLeft = open.offsetLeft - strip.current.offsetLeft;
+  }, [pathname]);
   if (!tabs) return null;
   return (
     <nav
+      ref={strip}
       aria-label="Telas desta seção"
       className="border-line tabs-strip mb-6 flex gap-1 overflow-x-auto border-b print:hidden"
     >

@@ -13,6 +13,7 @@
 
 import type { AssetProfile, AssetProfileInput } from "./api";
 import { formatCnpj } from "./cnpj";
+import { csvCell, FORMULA } from "./csv";
 
 export type ProfileRow = Partial<Omit<AssetProfileInput, "ticker">> & { ticker: string };
 
@@ -38,15 +39,6 @@ const FIELD: Record<(typeof COLUMNS)[number], keyof ProfileRow> = {
 };
 const MAX_ROWS = 300;
 
-/** Começo que o Excel lê como fórmula (inclui as versões de largura total). */
-const FORMULA = /^[=+\-@＝＋－＠]/;
-
-/** Neutraliza fórmula com um apóstrofo (o Excel mostra o texto) e põe aspas se precisa. */
-function quote(raw: string): string {
-  const value = FORMULA.test(raw) ? `'${raw}` : raw;
-  return /[;"\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
-}
-
 export function profilesCsv(items: Omit<AssetProfile, "asset_class" | "currency">[]): string {
   const lines = [COLUMNS.join(";")];
   for (const item of items) {
@@ -62,7 +54,7 @@ export function profilesCsv(items: Omit<AssetProfile, "asset_class" | "currency"
         item.cnpj ? formatCnpj(item.cnpj) : null,
         item.legal_name,
       ]
-        .map((value) => quote(value ?? ""))
+        .map((value) => csvCell(value ?? ""))
         .join(";"),
     );
   }

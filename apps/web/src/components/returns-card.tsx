@@ -4,6 +4,7 @@ import { useCallback, useState } from "react";
 
 import { IndexChart, type IndexSeries } from "@/components/charts/index-chart";
 import { StatRow } from "@/components/charts/stat-row";
+import { HowItWorks } from "@/components/how-it-works";
 import { LoadError } from "@/components/load-error";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { useResource } from "@/components/use-resource";
@@ -32,6 +33,10 @@ import {
   type YearComparison,
   type YearRow,
 } from "@/lib/returns";
+import { blend, type Mix, MIX_KEY, type MixKey, mixText, readMix } from "@/lib/reference-mix";
+import { readOwn, writeOwn } from "@/lib/person-store";
+import { whenFree } from "@/lib/when-free";
+import { ReferenceMixForm } from "./reference-mix-form";
 import { CARD } from "./ui";
 import { Segmented } from "./segmented";
 
@@ -45,6 +50,9 @@ const SERIES: { key: api.ReturnsBenchmark; name: string; color: string }[] = [
   { key: "dollar", name: "Dólar", color: "var(--cat-4)" },
   { key: "sp500", name: "S&P 500", color: "var(--cat-5)" },
 ];
+
+// Neutra: o verde da paleta se confunde com o da carteira.
+const MIX_COLOR = "var(--muted)";
 
 // Muitas linhas juntas embaralham o gráfico: o exterior entra quando a pessoa pede.
 const FIRST_SHOWN: Record<CurrencyCode, api.ReturnsBenchmark[]> = {
@@ -91,7 +99,10 @@ export function ReturnsCard({
     });
   const since = periodStart(period, todayIso());
   const load = useCallback(
-    () => api.getReturns(currency, quotes, since, combined, fixedIncome && !ticker, ticker),
+    () =>
+      whenFree(() =>
+        api.getReturns(currency, quotes, since, combined, fixedIncome && !ticker, ticker),
+      ),
     [currency, quotes, since, combined, fixedIncome, ticker],
   );
 
@@ -106,14 +117,8 @@ export function ReturnsCard({
             {ticker
               ? `Só ${ticker}, desde a primeira compra dentro do período.`
               : fixedIncome
-                ? "A bolsa (ações, FIIs, ETFs e BDRs) com a renda fixa, o Tesouro e os outros investimentos acompanhados pelo valor, fora a reserva de emergência; o rendimento deles entra no dia do saldo informado."
-                : "Só o que está na bolsa (ações, FIIs, ETFs e BDRs): renda fixa, Tesouro e outros investimentos pelo valor ficam de fora."}{" "}
-            Ponderada no tempo: aportes e vendas não contam como ganho; proventos contam.
-            {currency === "BRL"
-              ? " Comparada com índices nos mesmos dias; o S&P 500 aparece convertido em reais."
-              : " Comparada com o S&P 500 nos mesmos dias."}
-            {combined &&
-              " Com reais + dólar, a parte em dólar entra pela PTAX de venda de cada dia, e a alta ou a queda do dólar conta como rentabilidade."}
+                ? "A bolsa com a renda fixa, contra os índices."
+                : "Só o que está na bolsa, contra os índices."}
           </p>
         </div>
         {ticker === null && currency === "BRL" && hasDollars && (
@@ -164,6 +169,18 @@ export function ReturnsCard({
           só os proventos e as vendas acima do custo apareceriam como ganho.
         </p>
       )}
+      <HowItWorks>
+        {ticker === null &&
+          (fixedIncome
+            ? "Entram a bolsa (ações, FIIs, ETFs e BDRs), a renda fixa, o Tesouro e os outros investimentos acompanhados pelo valor, fora a reserva de emergência; o rendimento deles entra no dia do saldo informado. "
+            : "Entram ações, FIIs, ETFs e BDRs: renda fixa, Tesouro e outros investimentos pelo valor ficam de fora. ")}
+        Ponderada no tempo: aportes e vendas não contam como ganho; proventos contam.
+        {currency === "BRL"
+          ? " Comparada com índices nos mesmos dias; o S&P 500 aparece convertido em reais."
+          : " Comparada com o S&P 500 nos mesmos dias."}
+        {combined &&
+          " Com reais + dólar, a parte em dólar entra pela PTAX de venda de cada dia, e a alta ou a queda do dólar conta como rentabilidade."}
+      </HowItWorks>
     </section>
   );
 }
@@ -185,6 +202,16 @@ function ReturnsBody({
   onOnlyReais: () => void;
 }) {
   const returns = useResource(load);
+  // O corpo só monta no navegador, com a pessoa já dentro.
+  const { session } = usePortfolio();
+  const email = session.kind === "signed-in" ? session.account.email : null;
+  const [mix, setMix] = useState<Mix | null>(() =>
+    email === null || mainName ? null : readMix(readOwn(MIX_KEY, email)),
+  );
+  const saveMix = (next: Mix | null) => {
+    if (email !== null) writeOwn(MIX_KEY, email, next && JSON.stringify(next));
+    setMix(next);
+  };
   if (returns.state.kind === "loading") {
     return (
       <div role="status" className="bg-mist h-64 animate-pulse rounded-xl">
@@ -254,6 +281,22 @@ function ReturnsBody({
       p[s.key] === null ? "—" : formatPercent(indexPct(p[s.key] as string), hidden),
     ),
   }));
+  const indexes = available.map((s) => s.key).filter((key): key is MixKey => key !== "portfolio");
+  // Um índice da mistura sem dado neste período: a mistura some, em vez de sair errada.
+  const usable = mix && Object.keys(mix).every((key) => indexes.includes(key as MixKey));
+  const blended = usable ? blend(data.points, mix) : [];
+  const mixIndex = blended.at(-1) ?? null;
+  if (mixIndex !== null) {
+    series.push({
+      key: "mix",
+      name: "Minha mistura",
+      color: MIX_COLOR,
+      values: blended.map((value) => (value === null ? null : toChartNumber(value))),
+      texts: blended.map((value) =>
+        value === null ? "—" : formatPercent(indexPct(value), hidden),
+      ),
+    });
+  }
 
   return (
     <>
@@ -294,6 +337,19 @@ function ReturnsBody({
             </dd>
           </div>
         ))}
+        {mixIndex !== null && (
+          <div className="flex flex-col gap-0.5">
+            <dt className="text-muted flex items-center gap-2 text-sm">
+              <span
+                aria-hidden="true"
+                className="size-2.5 rounded-sm"
+                style={{ background: MIX_COLOR }}
+              />
+              Minha mistura
+            </dt>
+            <dd className="text-lg tabular-nums">{formatPercent(indexPct(mixIndex), hidden)}</dd>
+          </div>
+        )}
         <div className="flex flex-col gap-0.5">
           <dt className="text-muted text-sm">Maior queda</dt>
           <dd className="text-lg tabular-nums">{formatPercent(data.max_drawdown, hidden)}</dd>
@@ -311,6 +367,15 @@ function ReturnsBody({
           </div>
         )}
       </dl>
+      {mix && !mainName && (
+        <p className="text-muted -mt-2 text-xs">
+          Minha mistura: {mixText(mix)}.
+          {mixIndex === null && " Falta o dado de um desses índices neste período."}
+        </p>
+      )}
+      {!mainName && indexes.length > 1 && (
+        <ReferenceMixForm mix={mix} available={indexes} onChange={saveMix} />
+      )}
       {(yearly !== null || ofCdi !== null) && (
         <p className="text-muted -mt-2 text-xs">
           Ao ano: o % do período convertido numa taxa anual equivalente (só com um ano ou mais). Do

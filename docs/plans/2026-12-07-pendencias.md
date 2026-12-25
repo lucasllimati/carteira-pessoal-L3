@@ -104,7 +104,7 @@ A ordem única: os seus pedidos (N1 a N7) e o que falta das [novas ideias](2026-
 | 11 | P2 Importar a partir de uma data | Escolher a data de corte ao enviar o arquivo e ver o que ficou de fora | neste PR |
 | 12 | Ideias pequenas de investimentos | A1, A2, A6, A7, A9 e A11 | pronto |
 | 13 | Ideias pequenas de gastos | B1, B4, B6, B8, B9, C4 e C6 | pronto |
-| 14 | Ideias maiores | A3, A4, A5, A10, B2, B3, B5, B7, B10, C1, C2, C3, C5, C7, D2 e D4 | na fila |
+| 14 | Ideias maiores | A3, A4, A5, A10, B2, B3, B5, B7, B10, C1, C2, C3, C5, C7, D2 e D4 | pronto |
 | 15 | Renda fixa apagada fica apagada | Excluir um aporte ou resgate do extrato, ou o investimento inteiro, deixa as linhas lembradas: um extrato sobreposto não as traz, e "Trazer de volta" em Importar as devolve. O movimento do extrato passou a ter "Excluir" | pronto |
 | 16 | Real × projetado na renda fixa (A12, pedido do dono) | No detalhe de cada investimento com a taxa cadastrada, o gráfico da curva desde a aplicação, com as taxas de cada época, ao lado dos saldos informados e do preço do Tesouro | neste PR |
 | 17 | Histórico de preços do Tesouro no gráfico | Em Real × projetado, a linha do preço de resgate do Tesouro no fim de cada mês, desde a última compra ou resgate, com as cotações ligadas e o título informado | pronto |
@@ -118,36 +118,36 @@ Cada ideia de [`2026-12-24-novas-ideias.md`](2026-12-24-novas-ideias.md) foi con
 | --- | --- | --- | --- | --- |
 | A1 Simular uma venda | pronto | "Simular venda" em Posições e na página do ativo: ganho, IR, isenção, prejuízo usado e peso na carteira inteira | Nada | 12 |
 | A2 Quanto cabe na isenção | pronto | "Ainda cabem R$ X" em Imposto, no simulador de venda e na Visão geral (no mês com venda) | Nada | 12 |
-| A3 Prejuízo que pode ser usado | falta | O prejuízo a compensar por categoria | A lista das posições no negativo e o efeito no IR; `tax-validator` | 14 |
-| A4 Quanto custa a carteira | em parte | Corretagem e taxas somadas em Vendas | Custódia, taxa de administração informada, IOF e o % do patrimônio | 14 |
-| A5 E se eu não tivesse vendido | falta | O resultado de cada venda | O valor de hoje das cotas vendidas e os proventos perdidos | 14 |
+| A3 Prejuízo que pode ser usado | feito | O prejuízo a compensar por categoria | Nada | 14 |
+| A4 Quanto custa a carteira | feito | Corretagem e taxas somadas em Vendas | Nada | 14 |
+| A5 E se eu não tivesse vendido | feito | O resultado de cada venda | Nada | 14 |
 | A6 Escada de vencimentos | pronto | Em Renda fixa: colunas por ano e indexador, e a tabela por faixa de prazo (com o que já venceu) | Nada | 12 |
 | A7 Comparador de renda fixa | pronto | Aba "Comparador" em Renda fixa: líquido por opção no mesmo prazo, taxa líquida ao ano e CDB equivalente (caso rf-002) | Nada | 12 |
 | A8 Previdência | falta | Nada | Fonte legal com vigência para o limite e as tabelas | espera fonte |
 | A9 Bola de neve | pronto | Em Análise, abaixo do "Ano a ano": quanto do dinheiro novo de cada ano veio de proventos, e o acumulado | Nada | 12 |
-| A10 Carteira de referência | falta | Comparação com índices | Definir a carteira teórica e comparar | 14 |
+| A10 Carteira de referência | feito | Comparação com índices | Índice de fundos imobiliários | 14 |
 | A11 Lembrete de rebalancear | pronto | Em Análise → Risco: aviso por distância da meta e a cada N meses, na Visão geral, no Resumo da semana e na Agenda | Nada | 12 |
 | B1 Quanto gastar por dia | pronto | Em Finanças → Resumo: o valor por dia até o fim do mês, a conta aberta e o aviso de dinheiro em conta que não cobre o que vence | Nada | 13 |
-| B2 Dívidas e financiamentos | falta | Nada | Modelo, migração e ADR | 14 |
-| B3 Cofrinho dos gastos do ano | em parte | Objetivos e previsões a cada N meses | Quanto guardar por mês para cada previsão | 14 |
+| B2 Dívidas e financiamentos | feito | Nada | Nada | 14 |
+| B3 Cofrinho dos gastos do ano | feito | Objetivos e previsões a cada N meses | Nada | 14 |
 | B4 Assinatura mais cara ou repetida | pronto | Em Finanças → Resumo: "Cobranças para conferir" e a soma de tarifas e IOF do ano | Nada | 13 |
-| B5 Inflação pessoal | falta | Gasto por categoria e o IPCA de 12 meses | A comparação | 14 |
+| B5 Inflação pessoal | feito | Gasto por categoria e o IPCA de 12 meses | Nada | 14 |
 | B6 Estilo de vida | pronto | Em Finanças → Tendências: renda e gasto contra os mesmos meses do ano anterior, com quanto do aumento virou gasto | Nada | 13 |
-| B7 Cashback e milhas | falta | Nada | Modelo e tela | 14 |
+| B7 Cashback e milhas | feito | Cartão "Cashback, pontos e milhas" em Finanças → Cartões | Nada | 14 |
 | B8 Preço em horas de trabalho | pronto | Em Finanças → Resumo, "Gastos do mês": a opção, desligada por padrão, mostra o tempo de trabalho de cada categoria | Nada | 13 |
 | B9 Desafios do mês | pronto | Em Finanças → Orçamento: gastar menos do que o costume numa categoria; resultado no Fechamento | Nada | 13 |
-| B10 Para onde vai a sobra | em parte | Sobra, reserva, metas e plano de aporte em telas separadas | A ordem sugerida num lugar só | 14 |
-| C1 Chance de bater a meta | falta | Simulador de um número só | A simulação e a faixa de 10% a 90% | 14 |
-| C2 Projeção em faixa | em parte | Simulador com cenários | O gráfico em leque | 14 |
-| C3 Nota da saúde financeira | falta | Reserva em meses, taxa de poupança e cobertura | A nota com os critérios abertos | 14 |
+| B10 Para onde vai a sobra | feito | Sobra, reserva, metas e plano de aporte em telas separadas | Nada | 14 |
+| C1 Chance de bater a meta | feito | Simulador de um número só | Nada | 14 |
+| C2 Projeção em faixa | feito | Simulador com cenários | Nada | 14 |
+| C3 Nota da saúde financeira | feito | Reserva em meses, taxa de poupança e cobertura | Nada | 14 |
 | C4 Mapa de calor | pronto | Em Finanças → Tendências: gasto médio por dia da semana e por dia do mês, em até 12 meses fechados | Nada | 13 |
-| C5 Gasto fora do padrão | falta | O aviso parecido dos ativos | O mesmo em Finanças, com "está certo" | 14 |
+| C5 Gasto fora do padrão | feito | O aviso parecido dos ativos | Nada | 14 |
 | C6 Ano contra ano | pronto | Em Finanças → Tendências: o mês ou o ano até aqui contra o mesmo período do ano passado, por categoria (os proventos, em Proventos) | Nada | 13 |
-| C7 Pergunta livre | em parte | Filtros em cada tela | Filtros salvos e CSV de Finanças | 14 |
+| C7 Pergunta livre | feito | Filtros em cada tela; em Finanças, ano inteiro, filtros guardados e CSV | Nada | 14 |
 | D1 Calendário do ano | em parte | Agenda de 60 dias, com arquivo | Datas oficiais do ano, com fonte | espera fonte |
-| D2 Lista para o IRPF | em parte | Conferência do ano e pacote do contador | No pacote: exterior, aluguel, prejuízo a compensar e IRRF que sobrou; a lista do que falta | 14 |
+| D2 Lista para o IRPF | feito | Conferência do ano e pacote do contador | Nada | 14 |
 | D3 Relatório para a família | em parte | Visão compartilhada | A página do mês; as metas ficaram fora pelo ADR 0018 | espera a sua decisão |
-| D4 Revisão do trimestre | falta | Resumo da semana e Fechamento do mês | A tela guiada | 14 |
+| D4 Revisão do trimestre | feito | Resumo da semana e Fechamento do mês | Nada | 14 |
 
 ## Computador e conta que vão servir o app (pré-voo de segurança)
 

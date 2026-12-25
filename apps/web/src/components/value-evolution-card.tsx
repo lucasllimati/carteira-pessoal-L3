@@ -28,6 +28,7 @@ import {
   isNegative,
   toChartNumber,
 } from "@/lib/format";
+import { whenFree } from "@/lib/when-free";
 import { Pulse } from "@/components/card";
 import { CARD } from "./ui";
 import { Segmented } from "./segmented";
@@ -63,7 +64,7 @@ export function EvolutionCard({
   ticker?: string;
 }) {
   const load = useCallback(
-    () => api.getValueHistory(currency, assetClass, quotes, ticker),
+    () => whenFree(() => api.getValueHistory(currency, assetClass, quotes, ticker)),
     [currency, assetClass, quotes, ticker],
   );
   const { state, reload } = useResource(load);
@@ -90,8 +91,8 @@ export function EvolutionCard({
             {ticker
               ? `Só ${ticker}, recalculado dos seus lançamentos com os preços de fechamento públicos (a cada pregão; antes de 5 anos, uma vez por semana).`
               : view === "value"
-                ? "Só o que está na bolsa (ações, FIIs, ETFs e BDRs), sem renda fixa e investimentos pelo valor. A cada pregão (antes de 5 anos, uma vez por semana) e hoje, recalculado dos seus lançamentos com os preços de fechamento públicos."
-                : "Só o que está na bolsa (ações, FIIs, ETFs e BDRs). No fim de cada mês e hoje, recalculado dos seus lançamentos com os preços de fechamento públicos."}
+                ? "Só o que está na bolsa, sem a renda fixa, pelos preços de fechamento de cada dia."
+                : "Só o que está na bolsa, no fim de cada mês e hoje."}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">

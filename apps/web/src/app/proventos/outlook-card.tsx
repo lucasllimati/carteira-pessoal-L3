@@ -86,7 +86,11 @@ export function OutlookCard({
       {reference && (
         <>
           <p className="font-display text-2xl font-semibold tabular-nums">
-            {confirmed === total ? money(total) : `${money(confirmed)} a ${money(total)}`}
+            {confirmed === total
+              ? money(total)
+              : confirmed === "0.00"
+                ? `até ${money(total)}`
+                : `${money(confirmed)} a ${money(total)}`}
             <span className="text-muted text-sm font-normal"> em 12 meses</span>
           </p>
           {hidden ? (

@@ -11,6 +11,7 @@ from carteira.application.finance.forecasts import list_forecasts
 from carteira.application.finance.imports import list_imports
 from carteira.application.finance.loans import loan_inputs
 from carteira.application.finance.recurring import list_recurring
+from carteira.application.finance.rewards import reward_inputs
 from carteira.application.finance.transactions import all_transactions, list_rules
 
 type Json = str | int | bool | list[Json] | dict[str, Json] | None
@@ -81,6 +82,7 @@ def export_finance(fin: Finance) -> dict[str, Json]:
         and not fin.repo.budget_groups(fin.user_id)
         and not fin.repo.recurring(fin.user_id)
         and not fin.repo.loans(fin.user_id)
+        and not fin.repo.rewards(fin.user_id)
     ):
         return {
             "accounts": [],
@@ -92,6 +94,7 @@ def export_finance(fin: Finance) -> dict[str, Json]:
             "budget_groups": [],
             "forecasts": [],
             "loans": [],
+            "rewards": [],
             "recurring": [],
             "recurring_months": [],
             "attachments": [],
@@ -200,6 +203,19 @@ def export_finance(fin: Finance) -> dict[str, Json]:
                 "balance_on": _plain(loan.balance_on),
             }
             for loan in loan_inputs(fin)
+        ],
+        "rewards": [
+            {
+                "name": reward.name,
+                "kind": reward.kind.value,
+                "balance": _plain(reward.balance),
+                "expiring": _plain(reward.expiring),
+                "expires_on": _plain(reward.expires_on),
+                "result_year": reward.result_year,
+                "returned": _plain(reward.returned),
+                "fee": _plain(reward.fee),
+            }
+            for reward in reward_inputs(fin)
         ],
         "recurring": _recurring(fin),
         "recurring_months": _recurring_months(fin),

@@ -151,8 +151,8 @@ export const GROUPS: { label: string | null; items: NavItem[] }[] = [
         href: "/fechamento",
         label: "Resumos",
         title: "Fechamento do mês",
-        hint: "O fechamento do mês, a semana e o relatório do ano",
-        also: ["/resumo", "/relatorio-anual"],
+        hint: "O fechamento do mês, a semana, o trimestre e o ano",
+        also: ["/resumo", "/revisao", "/relatorio-anual"],
         Icon: MonthCloseIcon,
       },
     ],
@@ -195,6 +195,7 @@ export const SECTIONS: readonly (readonly Tab[])[] = [
   [
     { href: "/fechamento", label: "Fechamento do mês" },
     { href: "/resumo", label: "Resumo da semana" },
+    { href: "/revisao", label: "Revisão do trimestre" },
     { href: "/relatorio-anual", label: "Relatório anual" },
   ],
   [

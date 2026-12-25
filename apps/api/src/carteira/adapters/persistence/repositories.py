@@ -1669,7 +1669,15 @@ class TickerAliasRepository:
 
     def _merge_profile(self, user_id: uuid.UUID, old: str, new: str) -> None:
         source = aliased(AssetProfileRow)
-        fields = ("sector", "segment", "manager", "administrator", "region")
+        fields = (
+            "sector",
+            "segment",
+            "manager",
+            "administrator",
+            "region",
+            "notes",
+            "annual_fee_pct",
+        )
         # CNPJ e razão social andam juntos: os do código novo, ou (sem nenhum) os do antigo.
         mine = AssetProfileRow.cnpj.is_not(None) | AssetProfileRow.legal_name.is_not(None)
         pair = {
@@ -1842,6 +1850,17 @@ class AssetProfileRepository:
             )
         )
 
+    def save_fee(self, user_id: uuid.UUID, ticker: str, annual_fee_pct: Decimal | None) -> None:
+        """Só a taxa de administração, como a anotação: o resto do cadastro não muda."""
+        self._session.execute(
+            insert(AssetProfileRow)
+            .values(user_id=user_id, ticker=ticker, annual_fee_pct=annual_fee_pct)
+            .on_conflict_do_update(
+                index_elements=["user_id", "ticker"],
+                set_={"annual_fee_pct": annual_fee_pct, "updated_at": func.now()},
+            )
+        )
+
     def fill(
         self,
         user_id: uuid.UUID,
@@ -1876,16 +1895,15 @@ class AssetProfileRepository:
         )
 
     def delete(self, user_id: uuid.UUID, ticker: str) -> bool:
-        """Apaga o cadastro; com anotação, só limpa os campos e a anotação fica."""
+        """Apaga o cadastro; com anotação ou taxa, só limpa os campos, e elas ficam."""
+        mine = AssetProfileRow.notes.is_not(None) | AssetProfileRow.annual_fee_pct.is_not(None)
         where = (AssetProfileRow.user_id == user_id, AssetProfileRow.ticker == ticker)
         removed = self._session.scalars(
-            delete(AssetProfileRow)
-            .where(*where, AssetProfileRow.notes.is_(None))
-            .returning(AssetProfileRow.ticker)
+            delete(AssetProfileRow).where(*where, ~mine).returning(AssetProfileRow.ticker)
         ).all()
         kept = self._session.scalars(
             update(AssetProfileRow)
-            .where(*where, AssetProfileRow.notes.is_not(None))
+            .where(*where, mine)
             .values(
                 sector=None,
                 segment=None,

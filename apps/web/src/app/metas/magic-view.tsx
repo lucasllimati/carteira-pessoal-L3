@@ -6,7 +6,8 @@ import { ContributionPlanCard } from "@/components/contribution-plan-card";
 import { GoalTypes } from "@/components/goal-types";
 import { QuotesInvite } from "@/components/quotes-invite";
 import { CurrencySwitch } from "@/components/currency-switch";
-import { EmptyPortfolio } from "@/components/finance";
+import { EmptyScreen } from "@/components/finance";
+import { HowItWorks } from "@/components/how-it-works";
 import { LoadError } from "@/components/load-error";
 import { Modal } from "@/components/modal";
 import { usePortfolio } from "@/components/portfolio-provider";
@@ -30,6 +31,7 @@ import {
   magicSummary,
   sortAssets,
 } from "@/lib/magic";
+import { whenFree } from "@/lib/when-free";
 
 import { AssetList } from "./asset-list";
 import { ContributionCard } from "./contribution-card";
@@ -44,7 +46,7 @@ const FIELD =
 
 export function MagicView() {
   const { quotes, hidden } = usePortfolio();
-  const load = useCallback(() => api.getMagicNumber(quotes), [quotes]);
+  const load = useCallback(() => whenFree(() => api.getMagicNumber(quotes)), [quotes]);
   const { state, reload } = useResource(load);
 
   if (state.kind === "loading") return <Skeleton />;
@@ -52,7 +54,11 @@ export function MagicView() {
   if (state.data.assets.length === 0)
     return (
       <div className="flex flex-col gap-6">
-        <EmptyPortfolio />
+        <h1 className="sr-only">Número mágico</h1>
+        <EmptyScreen title="Quantas cotas faltam para comprar mais uma?">
+          O número mágico é quantas cotas você precisa ter para o rendimento delas comprar outra. A
+          conta de cada ativo aparece quando a carteira tem compras e proventos.
+        </EmptyScreen>
         {/* Quem só tem renda fixa também combina um aporte. */}
         <ContributionPlanCard currency="BRL" hidden={hidden} />
       </div>
@@ -106,11 +112,13 @@ function Report({ report, reload }: { report: MagicReport; reload: () => Promise
       <h1 className="sr-only">Número mágico</h1>
       <p className="text-muted max-w-prose">
         <strong className="text-ink">Número mágico</strong> é quantas cotas você precisa ter para o
-        rendimento delas comprar mais uma. Marque um ou vários ativos para definir uma meta por
-        quantidade ou por valor; sem meta sua, a meta é o próximo nível (quantas cotas por mês o
-        rendimento compra). Os níveis usam o que já foi pago: são uma meta, não uma promessa de
-        renda.
+        rendimento delas comprar mais uma.
       </p>
+      <HowItWorks>
+        Marque um ou vários ativos para definir uma meta por quantidade ou por valor. Sem meta sua,
+        a meta é o próximo nível: quantas cotas por mês o rendimento compra. Os níveis usam o que já
+        foi pago: são uma meta, não uma promessa de renda.
+      </HowItWorks>
       <GoalTypes />
 
       {!quotes && (
@@ -173,7 +181,7 @@ function Report({ report, reload }: { report: MagicReport; reload: () => Promise
             aria-label="Ordenar por"
             value={sort}
             onChange={(event) => setSort(event.target.value as MagicSort)}
-            className={`${FIELD} ml-auto`}
+            className={`${FIELD} w-full sm:ml-auto sm:w-auto`}
           >
             {(Object.keys(MAGIC_SORT_LABEL) as MagicSort[]).map((key) => (
               <option key={key} value={key}>

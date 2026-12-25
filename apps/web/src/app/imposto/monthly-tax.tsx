@@ -52,10 +52,13 @@ export function MonthlyTaxPanel({
   data,
   hidden,
   onChanged,
+  lossUse,
 }: {
   data: MonthlyTax;
   hidden: boolean;
   onChanged: () => Promise<void>;
+  /** O cartão "Prejuízo que pode ser usado", logo abaixo do prejuízo a compensar. */
+  lossUse?: React.ReactNode;
 }) {
   const now = new Date();
   const years = taxYears(data.months);
@@ -75,6 +78,7 @@ export function MonthlyTaxPanel({
         </div>
         <DarfCard months={data.months} today={data.today} hidden={hidden} onChanged={onChanged} />
       </div>
+      {lossUse}
       {year === undefined ? (
         <section className={CARD}>
           <h2 className="font-display text-lg font-semibold">Meses com venda</h2>

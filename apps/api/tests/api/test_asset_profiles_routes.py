@@ -248,7 +248,7 @@ def test_the_export_carries_the_profiles(api: TestClient) -> None:
 
     body = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
 
-    assert body["version"] == 54
+    assert body["version"] == 56
     assert body["asset_profiles"] == [
         {
             "ticker": "HGLG11",
@@ -260,6 +260,7 @@ def test_the_export_carries_the_profiles(api: TestClient) -> None:
             "cnpj": "11222333000181",
             "legal_name": "Fundo Exemplo",
             "notes": None,
+            "annual_fee_pct": None,
         }
     ]
 
@@ -792,3 +793,53 @@ def test_notes_need_the_web_header(api: TestClient) -> None:
 
     assert api.put("/assets/ITSA4/notes", json={"notes": "x"}).status_code == 403
     assert api.get("/assets/ITSA4/profile").status_code == 403
+
+
+def test_the_annual_fee_is_saved_alone_and_survives_the_rest(api: TestClient) -> None:
+    login_with_trades(api)
+    api.put("/assets/ITSA4/profile", json={"sector": "Financeiro"}, headers=WEB)
+
+    saved = api.put("/assets/ITSA4/fee", json={"annual_fee_pct": "0.30"}, headers=WEB)
+
+    assert saved.status_code == 200, saved.text
+    assert (saved.json()["annual_fee_pct"], saved.json()["sector"]) == ("0.3", "Financeiro")
+    api.put("/assets/profiles", json={"items": [{"ticker": "ITSA4"}]}, headers=WEB)
+    api.delete("/assets/ITSA4/profile", headers=WEB)
+    assert profiles(api)["ITSA4"]["annual_fee_pct"] == "0.3"
+    export = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
+    assert [item["annual_fee_pct"] for item in export["asset_profiles"]] == ["0.3000"]
+    cleared = api.put("/assets/ITSA4/fee", json={"annual_fee_pct": None}, headers=WEB)
+    assert cleared.json()["annual_fee_pct"] is None
+
+
+@pytest.mark.parametrize("fee", ["-0.1", "20.01", "0.12345", "x"])
+def test_a_bad_annual_fee_is_refused(api: TestClient, fee: str) -> None:
+    login_with_trades(api)
+
+    response = api.put("/assets/ITSA4/fee", json={"annual_fee_pct": fee}, headers=WEB)
+
+    assert response.status_code == 422
+
+
+def test_the_annual_fee_belongs_to_one_person(api: TestClient) -> None:
+    login_with_trades(api)
+    body = {"annual_fee_pct": "0.30"}
+    api.put("/assets/ITSA4/fee", json=body, headers=WEB)
+
+    assert api.put("/assets/PETR4/fee", json=body, headers=WEB).status_code == 404
+    assert api.put("/assets/ITSA4/fee", json=body).status_code == 403
+    login_with_trades(api, "bia@example.com")
+    assert profiles(api)["ITSA4"]["annual_fee_pct"] is None
+
+
+def test_a_new_code_keeps_the_notes_and_the_fee_of_the_old_one(api: TestClient) -> None:
+    login_with_trades(api)
+    api.put("/assets/ITSA4/notes", json={"notes": "minha tese"}, headers=WEB)
+    api.put("/assets/ITSA4/fee", json={"annual_fee_pct": "0.30"}, headers=WEB)
+    api.put("/assets/WEGE3/profile", json={"sector": "Bens Industriais"}, headers=WEB)
+
+    renamed = api.put("/assets/aliases", json={"old": "ITSA4", "new": "WEGE3"}, headers=WEB)
+
+    assert renamed.status_code == 200, renamed.text
+    item = profiles(api)["WEGE3"]
+    assert (item["notes"], item["annual_fee_pct"]) == ("minha tese", "0.3")

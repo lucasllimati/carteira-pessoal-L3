@@ -8,6 +8,7 @@ import { usePortfolio } from "@/components/portfolio-provider";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import { formatMoney, formatPercent } from "@/lib/format";
+import { whenFree } from "@/lib/when-free";
 import { TILE } from "@/components/ui";
 
 /**
@@ -29,7 +30,10 @@ export function MonthPerformance({
   const { quotes, data } = usePortfolio();
   const anyDollars = data?.summary.some((s) => s.currency === "USD") ?? false;
   const loadReturns = useCallback(
-    () => (quotes ? api.getReturns("BRL", true, null, anyDollars) : Promise.resolve(null)),
+    () =>
+      quotes
+        ? whenFree(() => api.getReturns("BRL", true, null, anyDollars))
+        : Promise.resolve(null),
     [quotes, anyDollars],
   );
   const returns = useResource(loadReturns);

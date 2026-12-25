@@ -79,4 +79,6 @@ Ao criar uma migração, adicione a linha aqui e atualize `docs/architecture/mod
 | `20261225_0073_administrators.py` | `0073` | `users.is_admin` (só a linha de comando muda) e `sessions.admin_until` (até quando a Administração está liberada naquela sessão), ADR 0033 |
 | `20261225_0074_piggy_banks.py` | `0074` | `finance_forecasts.saved_amount` e `saved_for` (cofrinho: o que já está guardado e para o gasto de qual mês). |
 | `20261225_0076_loans.py` | `0076` | `finance_loans`: dívidas e financiamentos (contrato e saldo informado; nome cifrado), ADR 0034. |
-| `20261225_0075_fixed_income_exclusions.py` | `0075` | `import_exclusions.kind` passa a aceitar `fixed`: a linha de renda fixa do extrato que a pessoa exclui (sozinha ou com o investimento) fica lembrada. Vem depois da 0076, que entrou antes. Sem coluna nova. Reversível: o downgrade esquece essas chaves e mantém as outras. |
+| `20261225_0077_asset_annual_fee.py` | `0077` | `user_asset_profiles.annual_fee_pct`: taxa de administração ao ano que a pessoa informou para o ativo (0 a 20%). |
+| `20261225_0078_rewards.py` | `0078` | `finance_rewards`: cashback, pontos e milhas (saldo, o que vence e o resultado do ano; nome cifrado). |
+| `20261225_0075_fixed_income_exclusions.py` | `0075` | `import_exclusions.kind` passa a aceitar `fixed`: a linha de renda fixa do extrato que a pessoa exclui (sozinha ou com o investimento) fica lembrada. Vem depois da 0078, que entrou antes. Sem coluna nova. Reversível: o downgrade esquece essas chaves e mantém as outras. |

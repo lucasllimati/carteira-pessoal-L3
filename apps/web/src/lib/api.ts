@@ -79,6 +79,26 @@ export type Sale = {
   day_trade?: boolean;
 };
 
+/** Uma venda contra ter ficado com as ações (`/portfolio/unsold`). */
+export type UnsoldSale = {
+  trade_date: string;
+  ticker: string;
+  currency: CurrencyCode;
+  quantity: string;
+  proceeds: string;
+  /** Com os desdobramentos depois da venda. */
+  quantity_now: string;
+  value_now: string;
+  /** Proventos com data-ex depois da venda, brutos. */
+  income: string;
+  /** Positivo: ter ficado renderia mais. */
+  difference: string;
+};
+export type UnsoldReport = { items: UnsoldSale[]; missing: string[]; left_out: number };
+
+/** Envia só os códigos ao provedor de cotações; chamar só pelo clique. */
+export const getUnsold = () => request<UnsoldReport>("/portfolio/unsold");
+
 export type CurrencySummary = {
   currency: CurrencyCode;
   total_cost: string;
@@ -1989,6 +2009,24 @@ export const simulateSale = (input: SaleSimulationInput) =>
     headers: { "Content-Type": "application/json" },
   });
 
+/** Uma posição no negativo e o que vendê-la hoje faria no imposto do mês. */
+export type LossUseItem = {
+  ticker: string;
+  pool: TaxPool;
+  /** Sem sinal. */
+  loss: string;
+  cost_pending: boolean;
+  tax: SaleSimulationTax;
+};
+
+/** Prejuízo que pode ser usado (ideia A3): só simula, com as cotações que a tela já tem. */
+export const getLossUse = (prices: { ticker: string; unit_price: string }[]) =>
+  request<{ items: LossUseItem[]; disclaimer: string }>("/tax/loss-use", {
+    method: "POST",
+    body: JSON.stringify({ prices }),
+    headers: { "Content-Type": "application/json" },
+  });
+
 /** Prejuízo a compensar de antes do primeiro lançamento, por grupo. */
 export const setOpeningLosses = (losses: TaxLosses) =>
   request<TaxLosses & { disclaimer: string }>("/tax/opening-losses", {
@@ -2596,6 +2634,8 @@ export type AssetProfile = {
   legal_name: string | null;
   /** Anotações livres da pessoa sobre o ativo (até 1000 caracteres). */
   notes?: string | null;
+  /** Taxa de administração ao ano (%), digitada pela pessoa. */
+  annual_fee_pct?: string | null;
 };
 export type AssetProfileInput = {
   sector: string | null;
@@ -2629,6 +2669,13 @@ export const saveAssetNotes = (ticker: string, notes: string) =>
   request<AssetProfile>(`/assets/${encodeURIComponent(ticker)}/notes`, {
     method: "PUT",
     body: JSON.stringify({ notes }),
+    headers: { "Content-Type": "application/json" },
+  });
+/** Só a taxa de administração ao ano; `null` apaga. */
+export const saveAssetFee = (ticker: string, annualFeePct: string | null) =>
+  request<AssetProfile>(`/assets/${encodeURIComponent(ticker)}/fee`, {
+    method: "PUT",
+    body: JSON.stringify({ annual_fee_pct: annualFeePct }),
     headers: { "Content-Type": "application/json" },
   });
 export const saveAssetProfile = (ticker: string, input: AssetProfileInput) =>
@@ -2888,12 +2935,15 @@ export function listFinanceTransactions(filters: {
   account_id?: string;
   category_id?: string;
   uncategorized?: boolean;
+  /** O ano inteiro do mês pedido. */
+  whole_year?: boolean;
 }): Promise<FinanceTransaction[]> {
   const query = new URLSearchParams();
   query.set("month", filters.month);
   if (filters.account_id) query.set("account_id", filters.account_id);
   if (filters.category_id) query.set("category_id", filters.category_id);
   if (filters.uncategorized) query.set("uncategorized", "true");
+  if (filters.whole_year) query.set("whole_year", "true");
   return request<FinanceTransaction[]>(`/finance/transactions?${query.toString()}`);
 }
 export const createFinanceTransaction = (input: FinanceTransactionInput) =>
@@ -3321,6 +3371,20 @@ export type PersonalInflation = {
 export const getPersonalInflation = () =>
   request<PersonalInflation | null>("/finance/personal-inflation");
 
+/** Um gasto do mês muito acima do comum (`usual`) da categoria. */
+export type UnusualSpending = {
+  id: string;
+  posted_on: string;
+  description: string;
+  category_id: string;
+  amount: string;
+  usual: string;
+  tags: string[];
+};
+
+export const listUnusualSpending = (month: string) =>
+  request<UnusualSpending[]>(`/finance/unusual?month=${encodeURIComponent(month)}`);
+
 // --- Dívidas e financiamentos (ADR 0034) ---------------------------------------------
 
 export type Loan = {
@@ -3389,6 +3453,30 @@ export const listInstallments = (id: string) =>
 /** Só calcula: nada é gravado. */
 export const simulateLoan = (id: string, extra: string) =>
   postJson<LoanSimulation>(`${loanUrl(id)}/simulate`, { extra });
+
+// --- Cashback, pontos e milhas (Finanças) --------------------------------------------
+
+export type Reward = {
+  id: string;
+  name: string;
+  kind: "points" | "miles" | "cashback";
+  /** Pontos e milhas inteiros ("12000.00"); cashback em reais. */
+  balance: string;
+  expiring: string | null;
+  expires_on: string | null;
+  result_year: number | null;
+  returned: string | null;
+  fee: string | null;
+};
+export type RewardInput = Omit<Reward, "id">;
+
+const rewardUrl = (id: string) => `/finance/rewards/${encodeURIComponent(id)}`;
+
+export const listRewards = () => request<Reward[]>("/finance/rewards");
+export const createReward = (body: RewardInput) => postJson<Reward>("/finance/rewards", body);
+export const updateReward = (id: string, body: RewardInput) =>
+  jsonRequest<Reward>(rewardUrl(id), "PUT", body);
+export const deleteReward = (id: string) => request<void>(rewardUrl(id), { method: "DELETE" });
 
 // --- Lançamentos recorrentes (Finanças) ----------------------------------------------
 

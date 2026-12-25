@@ -7,12 +7,16 @@ import { LoadError } from "@/components/load-error";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
+import { whenFree } from "@/lib/when-free";
 import { annualReport, reportYears, type AnnualReport } from "@/lib/annual-report";
 import { formatDate, formatMoney, formatPercent } from "@/lib/format";
 import { todayIso } from "@/lib/forms";
 import { BTN_SECONDARY, TILE } from "@/components/ui";
 
 import { AnnualFinanceSection } from "./annual-finance";
+
+/** O servidor faz um relatório por pessoa: com outro no ar, espera a vez. */
+const loadTax = () => whenFree(api.getMonthlyTax);
 
 /**
  * Relatório anual do investidor (plano 2026-12-11, 8.2): o ano da carteira em uso numa
@@ -28,11 +32,14 @@ export function AnnualReportView() {
   const today = todayIso();
   const history = useResource(api.getHistory);
   const income = useResource(api.getIncome);
-  const tax = useResource(api.getMonthlyTax);
-  const loadValues = useCallback(() => api.getValueHistory("BRL", null, quotes), [quotes]);
+  const tax = useResource(loadTax);
+  const loadValues = useCallback(
+    () => whenFree(() => api.getValueHistory("BRL", null, quotes)),
+    [quotes],
+  );
   const values = useResource(loadValues);
   const loadReturns = useCallback(
-    () => (quotes ? api.getReturns("BRL", true, null) : Promise.resolve(null)),
+    () => (quotes ? whenFree(() => api.getReturns("BRL", true, null)) : Promise.resolve(null)),
     [quotes],
   );
   const returns = useResource(loadReturns);
@@ -148,7 +155,7 @@ function Report({
           <p className="text-muted text-sm">Sem investimentos na bolsa em {report.year}.</p>
         ) : (
           <>
-            <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               <div className={TILE}>
                 <dt className="text-muted text-sm">No início do ano</dt>
                 <dd className="text-xl font-semibold tabular-nums">
@@ -224,7 +231,7 @@ function Report({
         ) : returns === null ? (
           <p className="text-muted text-sm">Sem rentabilidade para {report.year}.</p>
         ) : (
-          <dl className="grid gap-3 sm:grid-cols-2">
+          <dl className="grid grid-cols-2 gap-3">
             <div className={TILE}>
               <dt className="text-muted text-sm">Bolsa no ano</dt>
               <dd className="text-xl font-semibold tabular-nums">
@@ -249,7 +256,7 @@ function Report({
         <h2 id="ano-aportes" className="font-display text-lg font-semibold">
           Compras e vendas
         </h2>
-        <dl className="grid gap-3 sm:grid-cols-2">
+        <dl className="grid grid-cols-2 gap-3">
           <div className={TILE}>
             <dt className="text-muted text-sm">Comprou</dt>
             <dd className="text-xl font-semibold tabular-nums">{money(report.bought)}</dd>
@@ -290,7 +297,7 @@ function Report({
         ) : report.darfMonths === 0 ? (
           <p className="text-muted text-sm">Nenhum DARF da bolsa em {report.year}.</p>
         ) : (
-          <dl className="grid gap-3 sm:grid-cols-2">
+          <dl className="grid grid-cols-2 gap-3">
             <div className={TILE}>
               <dt className="text-muted text-sm">DARF do ano</dt>
               <dd className="text-xl font-semibold tabular-nums">{money(report.darf)}</dd>

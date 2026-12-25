@@ -9,10 +9,15 @@ import { LoadError } from "@/components/load-error";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
+import { whenFree } from "@/lib/when-free";
 
 import { AnnualTaxPanel } from "./annual-tax";
 import { ForeignTaxPanel } from "./foreign-tax";
+import { LossUseCard } from "./loss-use-card";
 import { MonthlyTaxPanel } from "./monthly-tax";
+
+/** O servidor faz um relatório por pessoa: com outro no ar, espera a vez. */
+const loadMonthly = () => whenFree(api.getMonthlyTax);
 
 type Tab = "monthly" | "annual" | "foreign";
 const TABS: { value: Tab; label: string }[] = [
@@ -25,7 +30,7 @@ const TABS: { value: Tab; label: string }[] = [
 export function TaxView() {
   const { hidden, portfolios } = usePortfolio();
   const main = portfolios.find((item) => item.is_main);
-  const monthly = useResource(api.getMonthlyTax);
+  const monthly = useResource(loadMonthly);
   // ?aba=irpf (link "Ficha do IRPF" da tela do ativo) já abre a declaração.
   const startAnnual = useSearchParams().get("aba") === "irpf";
   const [tab, setTab] = useState<Tab>(startAnnual ? "annual" : "monthly");
@@ -34,14 +39,19 @@ export function TaxView() {
   const [annualOpened, setAnnualOpened] = useState(startAnnual);
   const [foreignOpened, setForeignOpened] = useState(false);
 
+  function show(next: Tab) {
+    setTab(next);
+    if (next === "annual") setAnnualOpened(true);
+    if (next === "foreign") setForeignOpened(true);
+  }
+
   return (
     <div className="flex flex-col gap-6">
       <h1 className="sr-only">Imposto de renda</h1>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <p className="text-muted max-w-prose text-sm">
-          Calculado a partir dos seus lançamentos: vendas de ações, FIIs, ETFs e BDRs negociados no
-          Brasil, com o day trade em grupo próprio. O exterior tem apuração anual, na aba própria. O
-          aluguel de ações também não entra aqui nem no arquivo do contador:{" "}
+          Calculado a partir dos seus lançamentos. O exterior tem a aba própria, e o aluguel de
+          ações fica fora da conta do mês:{" "}
           <Link href="/aluguel" className="text-brand font-medium underline underline-offset-4">
             veja o que foi lido das notas
           </Link>
@@ -76,18 +86,12 @@ export function TaxView() {
                 );
                 if (next === null) return;
                 event.preventDefault();
-                setTab(next);
-                if (next === "annual") setAnnualOpened(true);
-                if (next === "foreign") setForeignOpened(true);
+                show(next);
                 event.currentTarget.parentElement
                   ?.querySelector<HTMLButtonElement>(`[data-tab="${next}"]`)
                   ?.focus();
               }}
-              onClick={() => {
-                setTab(option.value);
-                if (option.value === "annual") setAnnualOpened(true);
-                if (option.value === "foreign") setForeignOpened(true);
-              }}
+              onClick={() => show(option.value)}
               className={`focus-visible:outline-brand rounded-full px-4 py-1.5 focus-visible:outline-2 focus-visible:outline-offset-2 ${
                 tab === option.value ? "bg-accent text-on-accent" : "text-muted hover:text-ink"
               }`}
@@ -114,7 +118,12 @@ export function TaxView() {
           <LoadError message={monthly.state.message} onRetry={monthly.reload} />
         )}
         {monthly.state.kind === "ready" && (
-          <MonthlyTaxPanel data={monthly.state.data} hidden={hidden} onChanged={monthly.reload} />
+          <MonthlyTaxPanel
+            lossUse={<LossUseCard />}
+            data={monthly.state.data}
+            hidden={hidden}
+            onChanged={monthly.reload}
+          />
         )}
 
         {monthly.state.kind === "ready" && (
@@ -142,7 +151,13 @@ export function TaxView() {
       </div>
       {annualOpened && (
         <div hidden={tab !== "annual"}>
-          <AnnualTaxPanel hidden={hidden} />
+          <AnnualTaxPanel
+            hidden={hidden}
+            onTab={(next) => {
+              show(next);
+              window.scrollTo({ top: 0 });
+            }}
+          />
         </div>
       )}
       {foreignOpened && (

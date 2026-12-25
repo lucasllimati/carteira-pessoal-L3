@@ -19,6 +19,7 @@ import {
   snapshotSummary,
   type SnapshotAsset,
 } from "@/lib/snapshot";
+import { whenFree } from "@/lib/when-free";
 
 const CONTROL = "border-line bg-surface min-h-11 rounded-full border px-3 py-1.5 sm:min-h-10";
 
@@ -126,7 +127,10 @@ function SnapshotResult({
   assetClass: AssetClass | null;
   hidden: boolean;
 }) {
-  const load = useCallback(() => api.getSnapshot(currency, day, true), [currency, day]);
+  const load = useCallback(
+    () => whenFree(() => api.getSnapshot(currency, day, true)),
+    [currency, day],
+  );
   const { state, reload } = useResource(load);
   if (state.kind === "error") {
     return <LoadError message={state.message} onRetry={reload} className="bg-mist" />;
