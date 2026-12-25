@@ -1,5 +1,28 @@
 # Changelog
 
+## [1.124.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.123.0...v1.124.0) (2026-12-25)
+
+
+### Features
+
+* telas mais calmas, com o patrimônio primeiro ([14a13d6](https://github.com/lucasllimati/carteira-pessoal-L3/commit/14a13d69af1e98ed338f40f69f8294eff3d8c77e))
+
+
+### Bug Fixes
+
+* **fixed-income:** usa os campos com pontuação automática no comparador ([fe50335](https://github.com/lucasllimati/carteira-pessoal-L3/commit/fe503352f3d2f55c0fd57dd03862e1b1b1c2d6ce))
+* **fixed-income:** usa os campos com pontuação automática no comparador ([29a3094](https://github.com/lucasllimati/carteira-pessoal-L3/commit/29a30946128e4d160fe29ecf47c6bd676cfcef02))
+
+## [1.123.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.122.0...v1.123.0) (2026-12-25)
+
+
+### Features
+
+* **fixed-income:** compara CDB, letras e Tesouro depois do imposto ([6e87e31](https://github.com/lucasllimati/carteira-pessoal-L3/commit/6e87e3111550ab849278bfbd0502f3375c63b176))
+* **portfolio:** mostra quanto do aporte veio dos proventos ([e62e2a0](https://github.com/lucasllimati/carteira-pessoal-L3/commit/e62e2a0b16337e8ae43843aa4fbe492e83488d8f))
+* **portfolio:** mostra quanto do aporte veio dos proventos ([81fb55d](https://github.com/lucasllimati/carteira-pessoal-L3/commit/81fb55d21510a851875c77194162cfb9a9691aa4))
+* **web:** simulador com três cenários, imposto e retiradas ([aca95d9](https://github.com/lucasllimati/carteira-pessoal-L3/commit/aca95d9ecb526e20c400fdb7997dd418c950b5c6))
+
 ## [1.122.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.121.0...v1.122.0) (2026-12-25)
 
 
