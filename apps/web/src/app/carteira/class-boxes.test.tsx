@@ -120,7 +120,7 @@ describe("ClassBoxes", () => {
     for (const label of ["Preço médio", "Preço atual", "30 dias", "Variação", "Rentabilidade"]) {
       expect(html).toContain(label);
     }
-    for (const label of ["% na classe", "% na carteira", "Meta", "Comprar?", "Corretora"]) {
+    for (const label of ["% na classe", "% na carteira", "Peso-alvo", "Comprar?", "Corretora"]) {
       expect(html).toContain(label);
     }
     expect(html).toContain("<polyline");

@@ -748,7 +748,7 @@ function EventRow({
             {event.source === "auto"
               ? "Excluir? A busca e a conferência não trazem de volta."
               : event.source === "import"
-                ? "Excluir? Reimportar este arquivo não traz de volta."
+                ? "Excluir? Para recuperar depois, importe o arquivo de novo e toque em Trazer de volta."
                 : "Excluir?"}
           </span>
           <button

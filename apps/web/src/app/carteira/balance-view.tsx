@@ -54,7 +54,7 @@ export function BalanceCards({
               <dd className="tabular-nums">
                 {percent(p.class_weight_pct)}
                 {p.target_pct !== null && (
-                  <span className="text-muted"> · meta {percent(p.target_pct)}</span>
+                  <span className="text-muted"> · alvo {percent(p.target_pct)}</span>
                 )}
               </dd>
               <dd className="text-xs">
@@ -127,10 +127,10 @@ export function BalanceTable({
               Na classe
             </th>
             <th scope="col" className={`${th} text-right`}>
-              Meta
+              Peso-alvo
             </th>
             <th scope="col" className={`${th} text-right`}>
-              Até a meta
+              Até o peso-alvo
             </th>
             <th scope="col" className={`${th} text-right`}>
               Preço teto
@@ -208,8 +208,8 @@ export function BalanceTable({
 /** "faltam R$ 120,00" / "R$ 120,00 acima" / "na meta"; sem meta, nada. */
 function GapText({ position, hidden }: { position: Position; hidden: boolean }) {
   const gap = targetGap(position.target_gap);
-  if (gap === null) return <span className="text-muted">sem meta</span>;
-  if (gap.kind === "on_target") return <span className="text-muted">na meta</span>;
+  if (gap === null) return <span className="text-muted">sem peso-alvo</span>;
+  if (gap.kind === "on_target") return <span className="text-muted">no peso-alvo</span>;
   const amount = formatMoney(gap.amount, position.currency, hidden);
   return gap.kind === "missing" ? (
     <span className="text-brand">faltam {amount}</span>

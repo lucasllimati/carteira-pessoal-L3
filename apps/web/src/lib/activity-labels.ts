@@ -49,7 +49,7 @@ export const ACTION_LABEL: Record<string, string> = {
   "asset.goals_cleared": "Meta por ativo removida",
   "asset.goals_dropped": "Metas de ativo que saiu da carteira",
   "targets.updated": "Metas atualizadas",
-  "targets.tickers_updated": "Metas por ativo atualizadas",
+  "targets.tickers_updated": "Peso-alvo por ativo atualizado",
   "allocation.limits_set": "Limites de concentração atualizados",
   "allocation.region_set": "Meta Brasil × exterior atualizada",
   "allocation.rebalance_set": "Lembrete de rebalancear alterado",

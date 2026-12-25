@@ -52,7 +52,9 @@ export function ClassAllocation({ slices, hidden }: { slices: ClassSlice[]; hidd
             Alocação por classe
           </h2>
           <p className="text-muted text-sm">
-            {hasTargets ? "O traço marca a sua meta." : "Defina metas para saber onde aportar."}
+            {hasTargets
+              ? "O traço marca o seu peso-alvo."
+              : "Defina o peso-alvo de cada classe para saber onde aportar."}
           </p>
         </div>
         <CurrencySwitch options={currencies} value={currency} onChange={setChosen} tone="surface" />
@@ -64,13 +66,13 @@ export function ClassAllocation({ slices, hidden }: { slices: ClassSlice[]; hidd
       </ul>
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={() => setDialog("targets")} className={BTN_SECONDARY}>
-          {hasTargets ? "Ajustar metas" : "Definir metas"}
+          {hasTargets ? "Ajustar pesos-alvo" : "Definir pesos-alvo"}
         </button>
         <button
           type="button"
           onClick={() => setDialog("plan")}
           disabled={!hasTargets}
-          title={hasTargets ? undefined : "Defina as metas primeiro"}
+          title={hasTargets ? undefined : "Defina os pesos-alvo primeiro"}
           className={`${PRIMARY} disabled:cursor-not-allowed`}
         >
           Planejar aporte
@@ -79,7 +81,7 @@ export function ClassAllocation({ slices, hidden }: { slices: ClassSlice[]; hidd
       <Modal
         open={dialog === "targets"}
         onClose={() => setDialog(null)}
-        title={`Metas em ${currency === "BRL" ? "reais" : "dólares"}`}
+        title={`Peso-alvo de cada classe em ${currency === "BRL" ? "reais" : "dólares"}`}
       >
         <TargetsForm currency={currency} slices={rows} onSaved={() => setDialog(null)} />
       </Modal>
@@ -222,7 +224,7 @@ function TargetsForm({
         </p>
       )}
       <button type="submit" disabled={busy || problem !== null} className={`${PRIMARY} self-start`}>
-        {busy ? "Salvando…" : "Salvar metas"}
+        {busy ? "Salvando…" : "Salvar pesos-alvo"}
       </button>
     </form>
   );
@@ -258,8 +260,8 @@ function PlanForm({ currency, hidden }: { currency: CurrencyCode; hidden: boolea
     <form onSubmit={(event) => void plan(event)} className="flex flex-col gap-4" noValidate>
       <p className="text-muted text-sm">
         O aporte vai para as classes que estão abaixo da meta, na proporção do que falta para cada
-        uma. Com metas por ativo, o valor da classe é dividido entre os ativos do mesmo jeito, sem
-        os que estão acima do preço teto. Ninguém precisa vender nada.
+        uma. Com peso-alvo por ativo, o valor da classe é dividido entre os ativos do mesmo jeito,
+        sem os que estão acima do preço teto. Ninguém precisa vender nada.
       </p>
       <div className="flex flex-wrap items-end gap-3">
         <label className={`${LABEL} min-w-40 flex-1`}>
@@ -330,7 +332,7 @@ export function PlanTickers({
   if (!item.has_ticker_targets) {
     return (
       <p className="text-muted text-xs">
-        Para dividir entre os ativos, defina as metas dos ativos em Balanceamento.
+        Para dividir entre os ativos, defina o peso-alvo dos ativos em Balanceamento.
       </p>
     );
   }

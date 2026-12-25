@@ -1,4 +1,4 @@
-# apps/web/src/app/metas: Metas por ativo (`/metas`)
+# apps/web/src/app/metas: Número mágico (`/metas`)
 
 | Arquivo | Para que serve |
 | --- | --- |

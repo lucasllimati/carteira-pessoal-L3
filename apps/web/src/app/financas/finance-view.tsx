@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { LoadError } from "@/components/load-error";
+import { Segmented } from "@/components/segmented";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
@@ -35,18 +36,25 @@ type Tab =
   | "rules"
   | "accounts"
   | "import";
-// Na ordem de quem começa: cadastrar a conta, trazer o extrato e só depois olhar o resto.
-const TABS: { value: Tab; label: string }[] = [
-  { value: "summary", label: "Resumo" },
-  { value: "accounts", label: "Contas" },
-  { value: "import", label: "Importar extrato" },
-  { value: "transactions", label: "Lançamentos" },
-  { value: "trends", label: "Tendências" },
-  { value: "budget", label: "Orçamento" },
-  { value: "forecast", label: "Previsão" },
-  { value: "cards", label: "Cartões" },
-  { value: "rules", label: "Regras" },
-];
+type Group = "daily" | "setup";
+/** O que se usa sempre e o que se arruma de vez em quando (T5). */
+const TABS: Record<Group, { value: Tab; label: string }[]> = {
+  daily: [
+    { value: "summary", label: "Resumo" },
+    { value: "transactions", label: "Lançamentos" },
+    { value: "budget", label: "Orçamento" },
+    { value: "cards", label: "Cartões" },
+    { value: "forecast", label: "Previsão" },
+    { value: "trends", label: "Tendências" },
+  ],
+  setup: [
+    { value: "accounts", label: "Contas e categorias" },
+    { value: "import", label: "Importar extrato" },
+    { value: "rules", label: "Regras" },
+  ],
+};
+const PANEL_ID = "painel-financas";
+const tabId = (tab: Tab) => `aba-financas-${tab}`;
 
 /**
  * Finanças (ADR 0014): contas, gastos e receitas do dia a dia, por pessoa (não pela
@@ -78,6 +86,8 @@ export function FinanceView() {
     },
     [router],
   );
+  const group: Group = TABS.setup.some((t) => t.value === tab) ? "setup" : "daily";
+  const tabs = TABS[group];
   const [month, setMonth] = useState(() => currentMonth());
   const [version, setVersion] = useState(0);
   // Sugestões pelo histórico: lidas uma vez, ao abrir Resumo, Previsão ou Regras (não a cada mês),
@@ -134,30 +144,41 @@ export function FinanceView() {
   return (
     <div className="flex flex-col gap-6">
       <h1 className="sr-only">Finanças</h1>
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-col gap-4">
         <p className="text-muted max-w-prose text-sm">
           Importe o extrato do banco ou lance à mão as contas, os gastos e as receitas do dia a dia.
           As categorias aprendem com as suas correções, e as descrições ficam cifradas.
         </p>
+        <Segmented
+          label="Tipo de tela"
+          value={group}
+          onChange={(next) => setTab(TABS[next][0].value)}
+          options={[
+            { value: "daily", label: "Dia a dia" },
+            { value: "setup", label: "Configurar" },
+          ]}
+        />
         <div
           role="tablist"
           aria-label="Parte de Finanças"
           // No celular, uma faixa que rola de lado (em vez de três linhas de abas); a borda
           // direita esmaece para mostrar que há mais abas, e o espaço no fim deixa a última
           // aba sair do esmaecido.
-          className="bg-mist relative flex max-w-full overflow-x-auto rounded-full [mask-image:linear-gradient(to_right,black_calc(100%-2.5rem),transparent)] p-1 text-sm font-medium lg:[mask-image:none]"
+          className="bg-mist relative flex w-fit max-w-full overflow-x-auto rounded-full [mask-image:linear-gradient(to_right,black_calc(100%-2.5rem),transparent)] p-1 text-sm font-medium lg:[mask-image:none]"
         >
-          {TABS.map((option) => (
+          {tabs.map((option) => (
             <button
               key={option.value}
               type="button"
               role="tab"
+              id={tabId(option.value)}
+              aria-controls={PANEL_ID}
               aria-selected={tab === option.value}
               tabIndex={tab === option.value ? 0 : -1}
               data-tab={option.value}
               onKeyDown={(event) => {
                 const next = moveTab(
-                  TABS.map((t) => t.value),
+                  tabs.map((t) => t.value),
                   tab,
                   event.key,
                 );
@@ -181,132 +202,137 @@ export function FinanceView() {
         </div>
       </div>
 
-      {tab !== "accounts" && tab !== "import" && tab !== "rules" && (
-        <MonthNav month={month} onChange={setMonth} />
-      )}
+      <div
+        role="tabpanel"
+        id={PANEL_ID}
+        aria-labelledby={tabId(tab)}
+        className="flex flex-col gap-6"
+      >
+        {group === "daily" && <MonthNav month={month} onChange={setMonth} />}
 
-      <Glossary />
+        <Glossary />
 
-      {failed && (
-        <LoadError
-          message={failed.message}
-          onRetry={async () => {
-            await Promise.all([accounts.reload(), categories.reload()]);
-          }}
-        />
-      )}
-      {!ready && !failed && (
-        <div role="status" className="grid gap-4 sm:grid-cols-3">
-          <span className="sr-only">Carregando Finanças…</span>
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="bg-surface h-24 animate-pulse rounded-2xl" />
-          ))}
-        </div>
-      )}
-      {ready && accounts.state.kind === "ready" && categories.state.kind === "ready" && (
-        <>
-          {tab === "summary" && suggested && month === currentMonth() && (
-            <ChargeAlerts
-              rises={suggested.price_rises}
-              repeated={suggested.repeated}
-              hidden={hidden}
-            />
-          )}
-          {tab === "summary" && (
-            <SummaryTab
-              key={`${month}-${version}`}
-              month={month}
-              categories={categories.state.data}
-              hidden={hidden}
-              onChanged={changed}
-              onOpen={setTab}
-            />
-          )}
-          {tab === "summary" && suggested && month === currentMonth() && (
-            <YearFeesNote fees={suggested.fees} hidden={hidden} />
-          )}
-          {tab === "trends" && (
-            <TrendsTab
-              key={`${month}-${version}`}
-              month={month}
-              categories={categories.state.data}
-              hidden={hidden}
-            />
-          )}
-          {tab === "transactions" && (
-            <TransactionsTab
-              key={`${month}-${version}`}
-              month={month}
-              accounts={accounts.state.data}
-              categories={categories.state.data}
-              hidden={hidden}
-              onChanged={changed}
-              onRecurringChanged={staleSuggestions}
-              onOpen={setTab}
-            />
-          )}
-          {tab === "budget" && (
-            <BudgetTab
-              key={`${month}-${version}`}
-              month={month}
-              categories={categories.state.data}
-              hidden={hidden}
-            />
-          )}
-          {tab === "forecast" && (
-            <ForecastTab
-              key={`${month}-${version}`}
-              month={month}
-              categories={categories.state.data}
-              accounts={accounts.state.data}
-              hidden={hidden}
-              suggested={suggested?.recurring ?? []}
-              onSuggestionsChanged={loadSuggestions}
-            />
-          )}
-          {tab === "cards" && (
-            <CardsTab
-              key={`${month}-${version}`}
-              month={month}
-              accounts={accounts.state.data}
-              hidden={hidden}
-              onChanged={changed}
-              onOpen={setTab}
-            />
-          )}
-          {tab === "rules" && (
-            <RulesTab
-              accounts={accounts.state.data}
-              categories={categories.state.data}
-              hidden={hidden}
-              onChanged={changed}
-              suggested={suggested?.rules ?? []}
-              onSuggestionsChanged={loadSuggestions}
-            />
-          )}
-          {tab === "accounts" && (
-            <AccountsTab
-              accounts={accounts.state.data}
-              categories={categories.state.data}
-              hidden={hidden}
-              onChanged={changed}
-            />
-          )}
-          {tab === "import" && (
-            <ImportTab
-              accounts={accounts.state.data}
-              categories={categories.state.data}
-              hidden={hidden}
-              onChanged={changed}
-              onOpen={setTab}
-              onSeeEntries={(imported) => {
-                setMonth(imported);
-                setTab("transactions");
-              }}
-            />
-          )}
-        </>
-      )}
+        {failed && (
+          <LoadError
+            message={failed.message}
+            onRetry={async () => {
+              await Promise.all([accounts.reload(), categories.reload()]);
+            }}
+          />
+        )}
+        {!ready && !failed && (
+          <div role="status" className="grid gap-4 sm:grid-cols-3">
+            <span className="sr-only">Carregando Finanças…</span>
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="bg-surface h-24 animate-pulse rounded-2xl" />
+            ))}
+          </div>
+        )}
+        {ready && accounts.state.kind === "ready" && categories.state.kind === "ready" && (
+          <>
+            {tab === "summary" && suggested && month === currentMonth() && (
+              <ChargeAlerts
+                rises={suggested.price_rises}
+                repeated={suggested.repeated}
+                hidden={hidden}
+              />
+            )}
+            {tab === "summary" && (
+              <SummaryTab
+                key={`${month}-${version}`}
+                month={month}
+                categories={categories.state.data}
+                hidden={hidden}
+                onChanged={changed}
+                onOpen={setTab}
+              />
+            )}
+            {tab === "summary" && suggested && month === currentMonth() && (
+              <YearFeesNote fees={suggested.fees} hidden={hidden} />
+            )}
+            {tab === "trends" && (
+              <TrendsTab
+                key={`${month}-${version}`}
+                month={month}
+                categories={categories.state.data}
+                hidden={hidden}
+              />
+            )}
+            {tab === "transactions" && (
+              <TransactionsTab
+                key={`${month}-${version}`}
+                month={month}
+                accounts={accounts.state.data}
+                categories={categories.state.data}
+                hidden={hidden}
+                onChanged={changed}
+                onRecurringChanged={staleSuggestions}
+                onOpen={setTab}
+              />
+            )}
+            {tab === "budget" && (
+              <BudgetTab
+                key={`${month}-${version}`}
+                month={month}
+                categories={categories.state.data}
+                hidden={hidden}
+              />
+            )}
+            {tab === "forecast" && (
+              <ForecastTab
+                key={`${month}-${version}`}
+                month={month}
+                categories={categories.state.data}
+                accounts={accounts.state.data}
+                hidden={hidden}
+                suggested={suggested?.recurring ?? []}
+                onSuggestionsChanged={loadSuggestions}
+              />
+            )}
+            {tab === "cards" && (
+              <CardsTab
+                key={`${month}-${version}`}
+                month={month}
+                accounts={accounts.state.data}
+                hidden={hidden}
+                onChanged={changed}
+                onOpen={setTab}
+              />
+            )}
+            {tab === "rules" && (
+              <RulesTab
+                accounts={accounts.state.data}
+                categories={categories.state.data}
+                hidden={hidden}
+                onChanged={changed}
+                suggested={suggested?.rules ?? []}
+                onSuggestionsChanged={loadSuggestions}
+              />
+            )}
+            {tab === "accounts" && (
+              <AccountsTab
+                accounts={accounts.state.data}
+                categories={categories.state.data}
+                hidden={hidden}
+                onChanged={changed}
+              />
+            )}
+            {tab === "import" && (
+              <ImportTab
+                accounts={accounts.state.data}
+                categories={categories.state.data}
+                hidden={hidden}
+                onChanged={changed}
+                onOpen={setTab}
+                onSeeEntries={(imported) => {
+                  setMonth(imported);
+                  setTab("transactions");
+                }}
+              />
+            )}
+          </>
+        )}
+      </div>
     </div>
   );
 }

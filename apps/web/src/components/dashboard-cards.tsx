@@ -168,7 +168,7 @@ export function TopRecommendationsCard({
       />
       {!hasTargets ? (
         <p className="text-muted text-sm">
-          Defina as metas dos ativos em Posições para ver o que falta comprar.
+          Defina o peso-alvo dos ativos em Posições para ver o que falta comprar.
         </p>
       ) : rows.length === 0 ? (
         <p className="text-muted text-sm">
@@ -207,16 +207,16 @@ const ALERT: Record<
   class_targets: {
     text: () => "Defina quanto quer em cada classe para o app dizer onde aportar.",
     href: "/carteira",
-    action: "Definir metas",
+    action: "Definir pesos-alvo",
   },
   ticker_targets: {
-    text: () => "Já há metas por classe; defina também as metas dos ativos dentro delas.",
+    text: () => "As classes já têm peso-alvo; defina também o dos ativos dentro delas.",
     href: "/carteira",
-    action: "Metas dos ativos",
+    action: "Peso-alvo dos ativos",
   },
   ticker_targets_sum: {
     text: (n) =>
-      `As metas dos ativos de ${count(n, "classe")} não somam 100%: até você ajustar, valem na proporção.`,
+      `Os pesos-alvo dos ativos de ${count(n, "classe")} não somam 100%: até você ajustar, valem na proporção.`,
     href: "/carteira",
     action: "Ajustar",
   },
@@ -270,8 +270,8 @@ export function AlertsCard({ alerts, embedded = false }: { alerts: Alert[]; embe
       )}
       {alerts.length === 0 ? (
         <p className="text-muted text-sm">
-          Nada pendente nos investimentos: metas definidas e preços dentro do combinado. Faturas e
-          DARF aparecem nos avisos do topo e na Agenda.
+          Nada pendente nos investimentos: pesos-alvo definidos e preços dentro do combinado.
+          Faturas e DARF aparecem nos avisos do topo e na Agenda.
         </p>
       ) : (
         <ul className="flex flex-col gap-2 text-sm">

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { useConfirm } from "@/components/confirm-dialog";
 import * as api from "@/lib/api";
 import { saveFile } from "@/lib/save-file";
 import { formatBytes, RECEIPT_ACCEPT, receiptError } from "@/lib/receipts";
@@ -20,6 +21,7 @@ const KIND_LABEL: Record<api.Receipt["kind"], string> = {
  * é só um link; aberto, lista, baixa, envia e apaga. A lista só é pedida ao abrir.
  */
 export function TransactionReceipts({ item }: { item: api.FinanceTransaction }) {
+  const confirm = useConfirm();
   const [list, setList] = useState<api.Receipt[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -81,6 +83,11 @@ export function TransactionReceipts({ item }: { item: api.FinanceTransaction }) 
                   disabled={busy}
                   onClick={() =>
                     void run(async () => {
+                      const sure = await confirm(
+                        "O comprovante é apagado de vez: não dá para recuperar. O lançamento continua.",
+                        { title: "Apagar o comprovante?", confirmLabel: "Apagar" },
+                      );
+                      if (!sure) return;
                       await api.deleteReceipt(receipt.id);
                       await reload();
                     })

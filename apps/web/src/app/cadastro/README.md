@@ -1,6 +1,6 @@
 # apps/web/src/app/cadastro: Cadastro dos ativos (`/cadastro`)
 
-Aba de Posições (Ativos | Metas por ativo | Cadastro dos ativos). Setor, segmento, gestora, administrador e região de cada ativo (ADR 0012) e os códigos que mudaram (ADR 0013). O cadastro é da pessoa e vale em todas as carteiras dela; a Distribuição da carteira (Análise → Risco) usa estes campos para agrupar. Dados de `GET /asset-profiles` e da carteira aberta.
+Aba de Posições (Ativos | Número mágico | Cadastro dos ativos). Setor, segmento, gestora, administrador e região de cada ativo (ADR 0012) e os códigos que mudaram (ADR 0013). O cadastro é da pessoa e vale em todas as carteiras dela; a Distribuição da carteira (Análise → Risco) usa estes campos para agrupar. Dados de `GET /asset-profiles` e da carteira aberta.
 
 | Arquivo | Para que serve |
 | --- | --- |

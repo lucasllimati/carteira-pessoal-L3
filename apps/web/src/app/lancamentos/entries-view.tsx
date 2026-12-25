@@ -585,7 +585,7 @@ function TradeRow({
           <span className="flex items-center gap-2 text-sm">
             <span className="text-muted">
               {trade.source === "import"
-                ? "Excluir? Reimportar este arquivo não traz de volta."
+                ? "Excluir? Para recuperar depois, importe o arquivo de novo e toque em Trazer de volta."
                 : "Excluir?"}
             </span>
             <button

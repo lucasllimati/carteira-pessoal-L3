@@ -245,7 +245,7 @@ export function ClassBoxes({
         );
       })}
       <p className="text-muted text-xs">
-        &quot;Comprar?&quot; usa só as suas metas, o preço teto e o limite por ativo. Não é
+        &quot;Comprar?&quot; usa só o seu peso-alvo, o preço teto e o limite por ativo. Não é
         recomendação de compra.
       </p>
       <Modal

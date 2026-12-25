@@ -11,7 +11,7 @@ import { ACCOUNT_KINDS, INSTITUTIONS, institutionLabel, type FinanceCategory } f
 import { formatDate, formatMoney } from "@/lib/format";
 import { count } from "@/lib/plural";
 import { DECIMAL_HINT, parseDecimalInput, todayIso } from "@/lib/forms";
-import { ROW_LINK, ROW_QUIET } from "@/components/ui";
+import { BTN_LINK, ROW_LINK, ROW_QUIET } from "@/components/ui";
 
 export function AccountsTab({
   accounts,
@@ -230,6 +230,14 @@ function AccountForm({
     payment_account_id: saved?.payment_account_id ?? "",
   }));
   const card = values.kind === "credit_card";
+  // Conta nova: pergunta só quanto tem hoje. Quem vai trazer meses passados abre a data.
+  const [past, setPast] = useState(Boolean(saved));
+  const simple = !card && !past;
+  const balanceLabel = card
+    ? "Dívida antiga"
+    : simple
+      ? "Quanto tem na conta agora"
+      : "Saldo no começo do dia";
   const payers = accounts.filter(
     (a) => a.kind !== "credit_card" && a.id !== saved?.id && a.currency === values.currency,
   );
@@ -244,7 +252,7 @@ function AccountForm({
     const negative = raw.startsWith("-");
     const opening = parseDecimalInput(negative ? raw.slice(1) : raw, 2);
     if (opening === null) {
-      setError(`${card ? "Dívida antiga" : "Saldo no começo do dia"}: ${DECIMAL_HINT}.`);
+      setError(`${balanceLabel}: ${DECIMAL_HINT}.`);
       return;
     }
     if (!values.name.trim()) {
@@ -324,7 +332,7 @@ function AccountForm({
           </select>
         </label>
         <label className={LABEL}>
-          {card ? "Dívida antiga (com sinal de menos)" : "Saldo no começo do dia"}
+          {card ? "Dívida antiga (com sinal de menos)" : simple ? `${balanceLabel}?` : balanceLabel}
           <MoneyInput
             allowNegative
             aria-describedby="fin-saldo-dica"
@@ -333,20 +341,38 @@ function AccountForm({
             className={FIELD}
           />
         </label>
-        <label className={LABEL}>
-          {card ? "Data dessa dívida" : "De que dia é esse saldo"}
-          <input
-            type="date"
-            value={values.opening_date}
-            onChange={set("opening_date")}
-            className={FIELD}
-          />
-        </label>
+        {!simple && (
+          <label className={LABEL}>
+            {card ? "Data dessa dívida" : "De que dia é esse saldo"}
+            <input
+              type="date"
+              value={values.opening_date}
+              onChange={set("opening_date")}
+              className={FIELD}
+            />
+          </label>
+        )}
         <p id="fin-saldo-dica" className="text-muted text-xs sm:col-span-2">
           {card
             ? "A dívida antiga é só o que você já devia e não vai aparecer em nenhuma fatura importada. Exemplo: -350,00. Se vai importar todas as faturas, deixe 0,00."
-            : "O app parte desse saldo e soma os lançamentos desse dia em diante. Exemplo: se o extrato começa em 1º de março, informe quanto havia na conta antes do primeiro lançamento desse dia."}
+            : simple
+              ? "O app soma o que entrar e sair de hoje em diante. Não sabe o valor? Deixe 0,00 e corrija depois."
+              : "O app parte desse saldo e soma os lançamentos desse dia em diante. Exemplo: se o extrato começa em 1º de março, informe quanto havia na conta antes do primeiro lançamento desse dia."}
         </p>
+        {!card && !saved && (
+          <button
+            type="button"
+            onClick={() => {
+              if (past) setValues((current) => ({ ...current, opening_date: todayIso() }));
+              setPast(!past);
+            }}
+            className={`${BTN_LINK} self-start justify-self-start text-left sm:col-span-2`}
+          >
+            {past
+              ? "Só quero informar o saldo de hoje"
+              : "Vou importar o extrato de meses passados"}
+          </button>
+        )}
         <label className={LABEL}>
           Moeda
           <select value={values.currency} onChange={set("currency")} className={FIELD}>

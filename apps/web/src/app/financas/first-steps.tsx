@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 
+import { usePortfolio } from "@/components/portfolio-provider";
+import { ownerTag } from "@/lib/start-screen";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import { firstSteps } from "@/lib/finance";
@@ -12,17 +14,20 @@ import { BTN_LINK } from "@/components/ui";
 
 const DISMISSED = "carteira:finance-first-steps";
 
-function wasDismissed(): boolean {
+// Uma escolha por pessoa: quem divide o computador vê os próprios primeiros passos.
+const dismissedKey = (email: string) => `${DISMISSED}:${ownerTag(email)}`;
+
+function wasDismissed(email: string): boolean {
   try {
-    return localStorage.getItem(DISMISSED) === "off";
+    return localStorage.getItem(dismissedKey(email)) === "off";
   } catch {
     return false;
   }
 }
 
-function dismiss() {
+function dismiss(email: string) {
   try {
-    localStorage.setItem(DISMISSED, "off");
+    localStorage.setItem(dismissedKey(email), "off");
   } catch {
     // navegação privada: some só nesta visita
   }
@@ -44,7 +49,9 @@ export function FirstSteps({
   categorized: boolean;
   onOpen: (tab: TabName) => void;
 }) {
-  const [hidden, setHidden] = useState(wasDismissed);
+  const { session } = usePortfolio();
+  const email = session.kind === "signed-in" ? session.account.email : "";
+  const [hidden, setHidden] = useState(() => wasDismissed(email));
   const load = useCallback(async () => {
     const [budget, forecasts, rules] = await Promise.all([
       api.getMonthBudget(month),
@@ -67,15 +74,15 @@ export function FirstSteps({
   const finished = steps !== null && steps.every((step) => step.done);
   // Tudo feito: guarda, para a próxima visita não reservar a linha à toa.
   useEffect(() => {
-    if (finished) dismiss();
-  }, [finished]);
+    if (finished) dismiss(email);
+  }, [finished, email]);
   if (hidden || extra.state.kind === "error") return null;
   const next = steps?.find((step) => !step.done);
   return (
     <StepsCard
       steps={steps}
       onDismiss={() => {
-        dismiss();
+        dismiss(email);
         setHidden(true);
       }}
       action={
