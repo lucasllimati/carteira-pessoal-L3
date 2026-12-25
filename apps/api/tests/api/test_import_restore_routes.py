@@ -237,6 +237,30 @@ def test_restoring_one_of_two_identical_events_brings_exactly_it_back(
     assert len(event_ids(api)) == 2
 
 
+def test_a_restored_event_joins_the_one_typed_by_hand(api: TestClient) -> None:
+    """Excluiu a linha do arquivo e lançou o mesmo evento à mão, com a data-ex: ao trazer a
+    linha de volta, é um evento só (as ações não dobram)."""
+    sign_up(api)
+    content = statement(settled_buy("12/01/2026"), BONUS)
+    send(api, content, name="m.xlsx")
+    [event] = event_ids(api)
+    assert api.delete(f"/corporate-events/{event}", headers=WEB).status_code == 204
+    typed = {
+        "ticker": "ITSA4",
+        "kind": "bonus",
+        "event_date": "2026-04-10",
+        "quantity": "20",
+        "total_cost": "0",
+    }
+    created = api.post("/corporate-events", json=typed, headers=WEB)
+    assert created.status_code == 201, created.text
+
+    result = send(api, content, name="m.xlsx", restore=True)
+
+    assert (result["inserted"], result["excluded"]) == (0, 0)
+    assert len(event_ids(api)) == 1
+
+
 def test_an_excluded_event_is_remembered_only_in_its_own_portfolio(api: TestClient) -> None:
     sign_up(api)
     content = statement(settled_buy("12/01/2026"), BONUS)

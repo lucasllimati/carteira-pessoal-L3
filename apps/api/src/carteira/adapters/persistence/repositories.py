@@ -401,6 +401,11 @@ _ScopedTable = (
     | type[IssueConfirmationRow]
 )
 
+# As tabelas cujas linhas vêm de arquivo e têm chave contra repetição.
+_KeyedTable = (
+    type[TradeRow] | type[IncomeEventRow] | type[CorporateEventRow] | type[SubscriptionRightRow]
+)
+
 
 class _PortfolioScoped:
     """Base dos repositórios de dado por carteira (ADR 0009).
@@ -431,6 +436,31 @@ class _PortfolioScoped:
             msg = "writing needs a portfolio"
             raise ValueError(msg)
         return self._portfolio_id
+
+    def _saved_keys(
+        self,
+        table: _KeyedTable,
+        user_id: uuid.UUID,
+        keys: Iterable[str],
+        *,
+        excluded: str | None = None,
+    ) -> set[str]:
+        """Das chaves pedidas, as já gravadas nesta carteira, em lotes; com `excluded`, também
+        as das linhas que a pessoa excluiu (importar de novo não as traz)."""
+        wanted = list(keys)
+        found: set[str] = set()
+        for start in range(0, len(wanted), KEY_QUERY_SIZE):
+            chunk = wanted[start : start + KEY_QUERY_SIZE]
+            found.update(
+                self._session.scalars(
+                    select(table.dedupe_key).where(
+                        self._owned(table, user_id), table.dedupe_key.in_(chunk)
+                    )
+                )
+            )
+            if excluded is not None:
+                found |= self._excluded(user_id, excluded, chunk)
+        return found
 
     def _excluded(self, user_id: uuid.UUID, kind: str, keys: Sequence[str]) -> set[str]:
         """Chaves de linhas de arquivo que a pessoa excluiu: contam como já existentes."""
@@ -590,21 +620,7 @@ class LedgerRepository(_PortfolioScoped):
         return row
 
     def existing_keys(self, user_id: uuid.UUID, keys: Iterable[str]) -> set[str]:
-        wanted = list(keys)
-        if not wanted:
-            return set()
-        found: set[str] = set()
-        for start in range(0, len(wanted), KEY_QUERY_SIZE):
-            chunk = wanted[start : start + KEY_QUERY_SIZE]
-            found.update(
-                self._session.scalars(
-                    select(TradeRow.dedupe_key).where(
-                        self._owned(TradeRow, user_id), TradeRow.dedupe_key.in_(chunk)
-                    )
-                )
-            )
-            found |= self._excluded(user_id, "trade", chunk)
-        return found
+        return self._saved_keys(TradeRow, user_id, keys, excluded="trade")
 
     def add_trades(
         self,
@@ -2240,22 +2256,7 @@ class IncomeRepository(_PortfolioScoped):
         )
 
     def existing_keys(self, user_id: uuid.UUID, keys: Iterable[str]) -> set[str]:
-        wanted = list(keys)
-        if not wanted:
-            return set()
-        found: set[str] = set()
-        for start in range(0, len(wanted), KEY_QUERY_SIZE):
-            chunk = wanted[start : start + KEY_QUERY_SIZE]
-            found.update(
-                self._session.scalars(
-                    select(IncomeEventRow.dedupe_key).where(
-                        self._owned(IncomeEventRow, user_id),
-                        IncomeEventRow.dedupe_key.in_(chunk),
-                    )
-                )
-            )
-            found |= self._excluded(user_id, "income", chunk)
-        return found
+        return self._saved_keys(IncomeEventRow, user_id, keys, excluded="income")
 
     def add_events(
         self,
@@ -2891,22 +2892,7 @@ class CorporateEventRepository(_PortfolioScoped):
 
     def existing_keys(self, user_id: uuid.UUID, keys: Iterable[str]) -> set[str]:
         """Chaves já gravadas ou que a pessoa excluiu: importar de novo não as traz."""
-        wanted = list(keys)
-        if not wanted:
-            return set()
-        found: set[str] = set()
-        for start in range(0, len(wanted), KEY_QUERY_SIZE):
-            chunk = wanted[start : start + KEY_QUERY_SIZE]
-            found.update(
-                self._session.scalars(
-                    select(CorporateEventRow.dedupe_key).where(
-                        self._owned(CorporateEventRow, user_id),
-                        CorporateEventRow.dedupe_key.in_(chunk),
-                    )
-                )
-            )
-            found |= self._excluded(user_id, "event", chunk)
-        return found
+        return self._saved_keys(CorporateEventRow, user_id, keys, excluded="event")
 
     def exclude_event(self, user_id: uuid.UUID, row: CorporateEventRow) -> None:
         """Exclui um evento do arquivo e lembra a chave: importar de novo não o traz."""
@@ -3035,19 +3021,7 @@ class SubscriptionRightsRepository(_PortfolioScoped):
 
     def existing_keys(self, user_id: uuid.UUID, keys: Sequence[str]) -> set[str]:
         """Das chaves pedidas, as que já estão nesta carteira (em lotes)."""
-        found: set[str] = set()
-        for start in range(0, len(keys), INSERT_BATCH_SIZE):
-            found.update(
-                self._session.scalars(
-                    select(SubscriptionRightRow.dedupe_key).where(
-                        self._owned(SubscriptionRightRow, user_id),
-                        SubscriptionRightRow.dedupe_key.in_(
-                            keys[start : start + INSERT_BATCH_SIZE]
-                        ),
-                    )
-                )
-            )
-        return found
+        return self._saved_keys(SubscriptionRightRow, user_id, keys)
 
     def add(
         self, user_id: uuid.UUID, import_id: uuid.UUID, moves: Sequence[tuple[RightsMove, str]]
