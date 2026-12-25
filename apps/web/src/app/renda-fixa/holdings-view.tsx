@@ -20,6 +20,7 @@ import { CLASS_LABEL, holdingClasses } from "@/lib/classes";
 import type { CurrencyCode } from "@/lib/format";
 import { sumMoney } from "@/lib/decimal";
 import { todayIso } from "@/lib/forms";
+import { balanceDates, netToday } from "@/lib/holdings";
 import { fixedIncomeStory } from "@/lib/screen-stories";
 import { formatDate, formatMoney, formatPercent } from "@/lib/format";
 
@@ -207,6 +208,8 @@ function CurrencyGroup({
   const order = holdingClasses(currency);
   const classes = order.filter((c) => holdings.some((h) => h.asset_class === c));
   const id = `investimentos-${currency}`;
+  const dates = balanceDates(outside);
+  const net = netToday(outside);
 
   return (
     <section aria-labelledby={id} className="flex flex-col gap-4">
@@ -219,6 +222,7 @@ function CurrencyGroup({
           <dd className="font-display text-2xl font-semibold tabular-nums">
             {formatMoney(sum(outside, "current_value"), currency, hidden)}
           </dd>
+          {dates && <dd className="text-on-panel-muted text-xs">{dates}</dd>}
         </div>
         <div className={TILE}>
           {/* Só o que está no patrimônio: a reserva mostra o rendimento dela ao lado. */}
@@ -248,6 +252,18 @@ function CurrencyGroup({
           )}
         </div>
       </dl>
+      {net && (
+        <p className="text-muted text-sm">
+          Se resgatasse hoje, pela curva da taxa, já sem IOF e IR:{" "}
+          <strong className="text-ink tabular-nums">
+            {formatMoney(net.net, currency, hidden)}
+          </strong>
+          , contra {formatMoney(net.informed, currency, hidden)} de saldo informado.{" "}
+          {net.covered < net.total &&
+            `Conta ${net.covered} de ${net.total} investimentos: os outros não têm taxa ou tributação no cadastro. `}
+          É uma estimativa.
+        </p>
+      )}
       {classes.map((assetClass) => (
         <ClassBlock
           key={assetClass}

@@ -41,11 +41,12 @@ import { NextDaysCard } from "./next-days-card";
 import { ReturnsSnapshot } from "./returns-snapshot";
 import { belowCeiling, portfolioAlerts } from "@/lib/alerts";
 import * as api from "@/lib/api";
-import type { ClassSlice, CurrencySummary, Position, ReserveOverview } from "@/lib/api";
+import type { ClassSlice, CurrencySummary, Holding, Position, ReserveOverview } from "@/lib/api";
 import { CLASS_LABEL } from "@/lib/classes";
 import { progressPercent, subtractMoney, sumMoney } from "@/lib/decimal";
 import { currentMonth } from "@/lib/finance";
 import { todayIso } from "@/lib/forms";
+import { balanceDates } from "@/lib/holdings";
 import { liquidReserve, monthsLabel, realSpending, reserveMonths } from "@/lib/insights";
 import { rollingAverages } from "@/lib/chart-stats";
 import { averageNote, estimatedNote } from "@/lib/income-story";
@@ -161,6 +162,7 @@ export function Overview() {
             <Hero
               summary={summary}
               positions={data.positions}
+              holdings={data.holdings}
               currencies={currencies}
               onCurrency={setChosen}
               hidden={hidden}
@@ -285,6 +287,7 @@ function GoToFinances() {
 function Hero({
   summary,
   positions,
+  holdings,
   currencies,
   onCurrency,
   hidden,
@@ -292,6 +295,7 @@ function Hero({
 }: {
   summary: CurrencySummary;
   positions: Position[];
+  holdings: Holding[];
   currencies: CurrencyCode[];
   onCurrency: (currency: CurrencyCode) => void;
   hidden: boolean;
@@ -299,6 +303,9 @@ function Hero({
 }) {
   const { currency } = summary;
   const hasHoldings = summary.holdings_value !== "0.00";
+  const balance = balanceDates(
+    holdings.filter((h) => h.currency === currency && !h.is_emergency_reserve),
+  );
   return (
     <section
       aria-labelledby="patrimonio"
@@ -367,6 +374,7 @@ function Hero({
               <dd className="text-lg font-semibold tabular-nums">
                 {formatMoney(summary.holdings_value, currency, hidden)}
               </dd>
+              {balance && <dd className="text-on-panel-muted text-xs">{balance}</dd>}
             </div>
           </>
         )}
