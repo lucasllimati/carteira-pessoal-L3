@@ -8,7 +8,6 @@ Os códigos D, T, R e O são da [revisão de 2026-12-23](plans/2026-12-23-revisa
 
 | Item | O que muda |
 | --- | --- |
-| D10 Patrimônio | Linha da reserva na ponte e aviso de que o dólar fica fora do histórico |
 | D11 Renda fixa | "Saldo de DD/MM" no total e valor líquido pela curva |
 | D12 Proventos | Projeção em faixa, com as cotas de hoje |
 | D13 Preço teto | Taxa editável, "baseado em N meses" e o CDI ao lado |
