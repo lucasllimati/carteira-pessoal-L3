@@ -21,6 +21,7 @@ const GROWTH: HoldingGrowth = {
     { day: "2029-01-02", value: "2200.00" },
   ],
   reals: [REAL],
+  market: [],
 };
 
 const html = (
@@ -43,6 +44,34 @@ describe("real × projetado", () => {
       ["2026-11-16", 1800, undefined],
       ["2029-01-02", 2200, undefined],
     ]);
+  });
+
+  it("liga os preços do Tesouro e não os perde no dia do valor real", () => {
+    const price = (day: string, value: string): RealPoint => ({
+      ...REAL,
+      day,
+      value,
+      source: "treasury",
+    });
+    const growth = {
+      ...GROWTH,
+      // Um dia só da curva fica entre dois preços: sairia da dica sem o do Tesouro.
+      points: [...GROWTH.points, { day: "2023-02-15", value: "1240.00" }],
+      market: [price("2023-01-31", "1190.00"), price("2023-03-01", "1200.00")],
+    };
+
+    const points = chartPoints(growth, "BRL", false);
+
+    expect(points.map((p) => [p.key, p.market?.value, p.real?.value])).toEqual([
+      ["2020-03-02", undefined, undefined],
+      ["2023-01-31", 1190, undefined],
+      ["2023-03-01", 1200, 1200],
+      ["2026-11-16", undefined, undefined],
+      ["2029-01-02", undefined, undefined],
+    ]);
+    expect(html(growth)).toContain("desde a última compra ou resgate");
+    expect(html(GROWTH)).not.toContain("Preço do Tesouro");
+    expect(html(growth, { hidden: true })).not.toContain("1.190");
   });
 
   it("diz quanto o real ficou abaixo ou acima", () => {

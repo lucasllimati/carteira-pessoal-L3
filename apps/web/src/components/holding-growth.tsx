@@ -12,7 +12,12 @@ import {
 
 import { CurveChart, type CurveChartPoint } from "./charts/curve-chart";
 
-const NAMES = { curve: "Projetado", real: "Valor real", gap: "Diferença" };
+const NAMES = {
+  curve: "Projetado",
+  real: "Valor real",
+  gap: "Diferença",
+  market: "Preço do Tesouro",
+};
 const COUPON: readonly TreasuryBond[] = ["prefixado_juros", "ipca_juros", "igpm_juros"];
 
 /** Real × projetado: a curva da taxa combinada desde a aplicação e os saldos informados. */
@@ -60,6 +65,12 @@ export function HoldingGrowthChart({
         </li>
         {last?.source === "balance" && (
           <li>Se o saldo informado já vem sem o imposto, é normal ficar abaixo da curva.</li>
+        )}
+        {growth.market.length > 0 && (
+          <li>
+            Preço do Tesouro: o valor de resgate no fim de cada mês, pela quantidade que você
+            informou, desde a última compra ou resgate.
+          </li>
         )}
         {bond && bond !== "selic" && (
           <li>
@@ -124,17 +135,34 @@ export function chartPoints(
     label: formatMonth(day.slice(0, 7)),
     title: formatDate(day),
   });
+  const projection = ({ projected }: RealPoint) => ({
+    curve: projected === null ? null : toChartNumber(projected),
+    curveText: projected === null ? "sem projeção" : money(projected),
+  });
+  // Onde há preços do Tesouro, só os dias deles: assim a dica traz sempre os dois valores.
+  const [first, last] = [growth.market[0]?.day, growth.market.at(-1)?.day];
+  const priced = (day: string) =>
+    first !== undefined && last !== undefined && first < day && day < last;
   const byDay = new Map<string, CurveChartPoint>(
-    growth.points.map((point) => [
-      point.day,
-      { ...text(point.day), curve: toChartNumber(point.value), curveText: money(point.value) },
-    ]),
+    growth.points
+      .filter((point) => !priced(point.day))
+      .map((point) => [
+        point.day,
+        { ...text(point.day), curve: toChartNumber(point.value), curveText: money(point.value) },
+      ]),
   );
+  for (const point of growth.market) {
+    byDay.set(point.day, {
+      ...text(point.day),
+      ...projection(point),
+      market: { value: toChartNumber(point.value), text: money(point.value) },
+    });
+  }
   for (const real of growth.reals) {
     byDay.set(real.day, {
+      market: byDay.get(real.day)?.market,
       ...text(real.day),
-      curve: real.projected === null ? null : toChartNumber(real.projected),
-      curveText: real.projected === null ? "sem projeção" : money(real.projected),
+      ...projection(real),
       real: {
         value: toChartNumber(real.value),
         text: money(real.value),

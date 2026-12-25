@@ -190,9 +190,30 @@ def test_treasury_value_comes_only_with_the_quotes_opt_in(api: TestClient) -> No
     assert listed[other_id]["treasury_quote"] is None  # título sem preço no arquivo
 
 
+def test_treasury_history_comes_only_with_the_quotes_opt_in(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    first = {"entry_date": "2026-01-05", "kind": "deposit", "amount": "1700.00"}
+    holding_id = create(api, {**PREFIXADO, "first_entry": first})
+
+    without = api.get(f"/holdings/{holding_id}").json()["growth"]
+    market = api.get(f"/holdings/{holding_id}?quotes=true", headers=WEB).json()["growth"]["market"]
+
+    assert without["market"] == []
+    # Outubro de 2025 é de antes da compra. Quantidade: 2,37.
+    assert [(p["day"], p["value"], p["source"]) for p in market] == [
+        ("2026-09-30", "1777.50", "treasury"),
+        ("2026-10-30", "1801.20", "treasury"),
+        ("2026-11-13", "1809.07", "treasury"),
+    ]
+    assert market[0]["projected"] is not None
+
+
 def test_treasury_provider_is_not_called_without_opt_in(api: TestClient) -> None:
     class Exploding:
         def prices(self) -> dict[object, object]:
+            raise AssertionError("sem opt-in nada sai")
+
+        def history(self, _key: object) -> list[object]:
             raise AssertionError("sem opt-in nada sai")
 
     api.app.dependency_overrides[get_treasury_provider] = Exploding  # type: ignore[attr-defined]

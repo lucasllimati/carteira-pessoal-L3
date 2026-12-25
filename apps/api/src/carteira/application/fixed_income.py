@@ -20,7 +20,7 @@
   do arquivo público x quantidade. Sem o preço daquele título, fica sem valor.
 """
 
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from decimal import Decimal
@@ -276,6 +276,8 @@ class Growth:
 
     points: list[tuple[date, Money]]  # em ordem; depois de hoje é projeção
     reals: list[Real]
+    # Fim de cada mês pelo preço de resgate do Tesouro, desde a última compra ou resgate.
+    market: list[Real] = field(default_factory=list)
 
 
 def growth(
@@ -292,11 +294,15 @@ def growth(
     if quote is not None and quote.price.base_date >= max([first, *(day for day, _, _ in known)]):
         known.append((quote.price.base_date, quote.value, True))
     known = known[-MAX_CURVE_POINTS:]
+    # A quantidade informada é a de hoje: antes da última compra ou resgate era outra.
+    settled = max(day for day, _ in start.flows)
+    priced = [] if quote is None else [(d, v) for d, v in quote.history if settled <= d <= today]
+    priced = priced[-MAX_CURVE_POINTS:]
     days = _curve_days(first, view.maturity_date, today)
     try:
         values = project_days(
             start.flows,
-            {*days, *(day for day, _, _ in known)},
+            {*days, *(day for day, _, _ in known), *(day for day, _ in priced)},
             view.indexer,
             found.assumptions,
             today,
@@ -306,17 +312,18 @@ def growth(
         return None  # valores absurdos: sem curva, nunca 500
     if not values:
         return None
+
+    def real(day: date, value: Money, *, from_treasury: bool) -> Real:
+        projected = Money(values[day], view.currency) if day <= days[-1] else None
+        return Real(day, value, projected, from_treasury)
+
     return Growth(
         points=[(day, Money(values[day], view.currency)) for day in days],
-        reals=[
-            Real(
-                day,
-                value,
-                Money(values[day], view.currency) if day <= days[-1] else None,
-                from_treasury,
-            )
-            for day, value, from_treasury in known
-        ],
+        reals=[real(day, value, from_treasury=treasury) for day, value, treasury in known],
+        # Um ponto só não faz linha.
+        market=[real(day, value, from_treasury=True) for day, value in priced]
+        if len(priced) > 1
+        else [],
     )
 
 
@@ -354,10 +361,13 @@ def _net(view: HoldingView, gross: Money | None, on: date, today: date) -> NetEs
 class TreasuryQuote:
     value: Money
     price: TreasuryPrice
+    history: tuple[tuple[date, Money], ...] = ()  # fim de cada mês, pela quantidade de hoje
 
 
 def treasury_quote(
-    view: HoldingView, prices: Mapping[TreasuryKey, TreasuryPrice]
+    view: HoldingView,
+    prices: Mapping[TreasuryKey, TreasuryPrice],
+    history: Callable[[TreasuryKey], Sequence[tuple[date, Decimal]]] | None = None,
 ) -> TreasuryQuote | None:
     """Valor de hoje pelo PU de resgate público x quantidade; `None` sem o título."""
     if view.treasury is None or view.maturity_date is None:
@@ -366,4 +376,9 @@ def treasury_quote(
     price = prices.get((bond, view.maturity_date))
     if price is None:
         return None
-    return TreasuryQuote(value=treasury_value(price, quantity), price=price)
+    months = () if history is None else history((bond, view.maturity_date))
+    return TreasuryQuote(
+        value=treasury_value(price.redemption_price, quantity),
+        price=price,
+        history=tuple((day, treasury_value(unit, quantity)) for day, unit in months),
+    )

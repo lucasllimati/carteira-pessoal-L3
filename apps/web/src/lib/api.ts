@@ -2443,6 +2443,8 @@ export type HoldingGrowth = {
   today: string;
   points: { day: string; value: string }[];
   reals: RealPoint[];
+  /** Preço do Tesouro no fim de cada mês, desde a última compra; vazio sem cotações. */
+  market: RealPoint[];
 };
 
 export type HoldingInput = {

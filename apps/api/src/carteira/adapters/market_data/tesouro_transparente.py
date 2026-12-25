@@ -8,8 +8,9 @@
   `Tipo Titulo;Data Vencimento;Data Base;Taxa Compra Manha;Taxa Venda Manha;
   PU Compra Manha;PU Venda Manha;PU Base Manha`. "PU Venda" é o preço pelo qual o
   Tesouro recompra o título (o resgate antecipado de quem investe).
-- Fica o dia mais recente de cada título (tipo + vencimento). Tipo desconhecido e linha
-  com PU de resgate zerado (título sem recompra naquele dia) são pulados.
+- Fica o dia mais recente de cada título (tipo + vencimento) e, para o gráfico, o último dia
+  publicado de cada mês (o histórico inteiro seriam centenas de milhares de linhas). Tipo
+  desconhecido e linha com PU de resgate zerado (título sem recompra naquele dia) são pulados.
 - Proteções: host fixo, User-Agent genérico, sem cookies, proxy nem redirecionamento,
   sem compressão, corpo até 40 MB em streaming, linha até 512 bytes, até 400 mil
   linhas, prazo total de 60 s. Cabeçalho diferente, data inválida ou no futuro, número
@@ -24,12 +25,14 @@ import logging
 import threading
 import time
 from collections.abc import Callable, Iterator
+from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 
 import httpx
 
 from carteira.adapters.market_data.b3_http import no_cookie_client
+from carteira.domain.calendar import YearMonth
 from carteira.domain.fixed_income import (
     TreasuryKey,
     TreasuryPrice,
@@ -57,6 +60,7 @@ MAX_UNIT_PRICE = Decimal(10_000_000)
 RATE_RANGE = (Decimal(-100), Decimal(100))
 FIRST_YEAR = 2002
 MAX_BONDS = 5_000  # títulos distintos (tipo + vencimento); hoje são poucas centenas
+MAX_MONTHLY_POINTS = 100_000  # título x mês; o arquivo de verdade fica em poucos milhares
 _COLUMNS = 8
 _HEADERS = {
     "User-Agent": "Mozilla/5.0 (compatible)",
@@ -65,6 +69,15 @@ _HEADERS = {
 }
 
 type Prices = dict[TreasuryKey, TreasuryPrice]
+type Monthly = dict[TreasuryKey, dict[YearMonth, tuple[date, Decimal]]]
+
+
+@dataclass(frozen=True, slots=True)
+class Published:
+    """O que se aproveita do arquivo."""
+
+    prices: Prices = field(default_factory=dict)
+    monthly: Monthly = field(default_factory=dict)
 
 
 class InvalidTreasuryFileError(ValueError):
@@ -96,12 +109,34 @@ def _number(raw: str) -> Decimal | None:
     return value
 
 
-def parse_prices(lines: Iterator[str], today: date) -> Prices:
-    """O dia mais recente de cada título; arquivo estranho → `InvalidTreasuryFileError`."""
+def _check_ranges(price: Decimal | None, rate: Decimal | None) -> None:
+    if price is not None and not Decimal(0) <= price < MAX_UNIT_PRICE:
+        raise InvalidTreasuryFileError("preço")
+    if rate is not None and not RATE_RANGE[0] < rate < RATE_RANGE[1]:
+        raise InvalidTreasuryFileError("taxa")
+
+
+def _keep_month_end(
+    months: dict[YearMonth, tuple[date, Decimal]], base: date, price: Decimal
+) -> bool:
+    """Fica com o dia mais recente do mês; `True` se o mês é novo."""
+    month = YearMonth.from_date(base)
+    known = months.get(month)
+    if known is None or base > known[0]:
+        months[month] = (base, price)
+    return known is None
+
+
+def parse_prices(lines: Iterator[str], today: date) -> Published:
+    """O dia mais recente de cada título e o fim de cada mês.
+
+    Arquivo estranho → `InvalidTreasuryFileError`."""
     header = next(lines, None)
     if header is None or header.lstrip("﻿").strip() != HEADER:
         raise InvalidTreasuryFileError("cabeçalho")
     prices: Prices = {}
+    monthly: Monthly = {}
+    points = 0
     latest_allowed = today + timedelta(days=1)
     for count, line in enumerate(lines, start=1):
         if count > MAX_ROWS:
@@ -118,10 +153,7 @@ def parse_prices(lines: Iterator[str], today: date) -> Prices:
             raise InvalidTreasuryFileError("data base")
         price = _number(cells[6])
         rate = _number(cells[4])
-        if price is not None and not Decimal(0) <= price < MAX_UNIT_PRICE:
-            raise InvalidTreasuryFileError("preço")
-        if rate is not None and not RATE_RANGE[0] < rate < RATE_RANGE[1]:
-            raise InvalidTreasuryFileError("taxa")
+        _check_ranges(price, rate)
         if bond is None or price is None or price == 0:
             continue
         key = (bond, maturity)
@@ -130,13 +162,16 @@ def parse_prices(lines: Iterator[str], today: date) -> Prices:
             prices[key] = TreasuryPrice(bond, maturity, base, price, rate)
             if len(prices) > MAX_BONDS:
                 raise InvalidTreasuryFileError("títulos demais")
+        points += _keep_month_end(monthly.setdefault(key, {}), base, price)
+        if points > MAX_MONTHLY_POINTS:
+            raise InvalidTreasuryFileError("meses demais")
     if not prices:
         raise InvalidTreasuryFileError("vazio")
-    return prices
+    return Published(prices, monthly)
 
 
 class TesouroTransparenteProvider:
-    """Porta `TreasuryPriceProvider`: preços do dia mais recente publicado, por título."""
+    """Porta `TreasuryPriceProvider`: preços do dia mais recente e do fim de cada mês."""
 
     def __init__(
         self,
@@ -149,35 +184,39 @@ class TesouroTransparenteProvider:
         self._clock = clock
         self._today = today
         self._lock = threading.Lock()
-        self._prices: Prices = {}
+        self._published = Published()
         self._stored_on: date | None = None
         self._failed_at: float | None = None
 
     def prices(self) -> Prices:
         if self._fresh():
-            return self._prices
+            return self._published.prices
         if not self._lock.acquire(blocking=False):
-            return self._prices  # outra busca está baixando: serve o anterior, sem fila
+            return self._published.prices  # outra busca está baixando: serve o anterior, sem fila
         try:
             if self._fresh():
-                return self._prices
+                return self._published.prices
             try:
                 fetched = self._fetch()
             except Exception as exc:
                 logger.warning("tesouro transparente fetch failed: %s", type(exc).__name__)
                 self._failed_at = self._clock()
-                return self._prices  # falha não apaga o resultado bom
-            self._prices, self._stored_on, self._failed_at = fetched, self._today(), None
-            return self._prices
+                return self._published.prices  # falha não apaga o resultado bom
+            self._published, self._stored_on, self._failed_at = fetched, self._today(), None
+            return fetched.prices
         finally:
             self._lock.release()
 
+    def history(self, key: TreasuryKey) -> list[tuple[date, Decimal]]:
+        """Fim de cada mês do título, em ordem; só o que já está na memória."""
+        return sorted(self._published.monthly.get(key, {}).values())
+
     def _fresh(self) -> bool:
-        if self._prices and self._stored_on == self._today():
+        if self._published.prices and self._stored_on == self._today():
             return True
         return self._failed_at is not None and self._clock() - self._failed_at < FAILURE_SECONDS
 
-    def _fetch(self) -> Prices:
+    def _fetch(self) -> Published:
         deadline = self._clock() + TOTAL_DEADLINE_SECONDS
         timeout = httpx.Timeout(DOWNLOAD_TIMEOUT_SECONDS, pool=2.0)
         with self._client.stream("GET", CSV_URL, headers=_HEADERS, timeout=timeout) as response:

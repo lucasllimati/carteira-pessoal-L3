@@ -51,7 +51,8 @@ def ok(body: bytes) -> object:
 
 def test_golden_file_keeps_the_latest_day_of_each_bond() -> None:
     expected = json.loads((FIXTURES / "precos-sintetico.expected.json").read_text("utf-8"))
-    prices = parse_prices(iter(GOLDEN.decode().splitlines()), date.fromisoformat(expected["today"]))
+    today = date.fromisoformat(expected["today"])
+    prices = parse_prices(iter(GOLDEN.decode().splitlines()), today).prices
     got = sorted(
         (
             {
@@ -66,6 +67,30 @@ def test_golden_file_keeps_the_latest_day_of_each_bond() -> None:
         key=lambda item: (item["bond"], item["maturity"]),
     )
     assert got == expected["prices"]
+
+
+def test_history_keeps_the_last_published_day_of_each_month() -> None:
+    rows = [
+        "Tesouro Prefixado;01/01/2029;30/10/2026;14,0;14,1;700,00;690,00;690,00",
+        "Tesouro Prefixado;01/01/2029;03/11/2026;14,0;14,1;700,00;691,00;691,00",
+        "Tesouro Prefixado;01/01/2029;30/11/2026;14,0;14,1;700,00;699,50;699,50",
+        "Tesouro Prefixado;01/01/2029;27/11/2026;14,0;14,1;700,00;698,00;698,00",
+        "Tesouro Prefixado;01/01/2029;01/12/2026;14,0;14,1;700,00;0,00;0,00",  # sem recompra
+        "Tesouro Selic;01/03/2029;30/11/2026;0,07;0,08;20000,00;19000,00;19000,00",
+    ]
+    built, seen = provider(ok("\n".join([tt.HEADER, *rows]).encode()))
+    key = (TreasuryBond.PREFIXED, date(2029, 1, 1))
+
+    assert built.history(key) == []  # sozinha não busca nada
+    assert seen == []
+    built.prices()
+
+    assert built.history(key) == [
+        (date(2026, 10, 30), Decimal("690.00")),
+        (date(2026, 11, 30), Decimal("699.50")),
+    ]
+    assert built.history((TreasuryBond.IPCA, date(2035, 5, 15))) == []
+    assert len(seen) == 1
 
 
 def test_provider_downloads_the_public_file_without_any_personal_data() -> None:
@@ -161,6 +186,12 @@ def test_too_many_rows_are_refused(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(tt, "MAX_ROWS", 2)
     with pytest.raises(InvalidTreasuryFileError):
         parse_prices(iter(GOLDEN.decode().splitlines()), TODAY)
+
+
+def test_too_many_months_are_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(tt, "MAX_MONTHLY_POINTS", 2)
+    with pytest.raises(InvalidTreasuryFileError, match="meses"):
+        parse_prices(iter(GOLDEN.decode().splitlines()), date(2026, 12, 8))
 
 
 def test_network_error_and_redirect_give_no_prices() -> None:

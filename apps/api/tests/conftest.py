@@ -286,6 +286,16 @@ class FakeTreasury:
         price = TreasuryPrice(bond, maturity, date(2026, 11, 13), Decimal("763.32"), Decimal(14))
         return {(bond, maturity): price}
 
+    def history(self, key: TreasuryKey) -> list[tuple[date, Decimal]]:
+        if key != (TreasuryBond.PREFIXED, date(2029, 1, 1)):
+            return []
+        return [
+            (date(2025, 10, 31), Decimal("690.00")),
+            (date(2026, 9, 30), Decimal("750.00")),
+            (date(2026, 10, 30), Decimal("760.00")),
+            (date(2026, 11, 13), Decimal("763.32")),
+        ]
+
 
 # Rotas que conferem o código da verificação em duas etapas com `datetime.now(UTC)`.
 _CLOCK_ROUTES = (
