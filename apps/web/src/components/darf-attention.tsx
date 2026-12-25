@@ -6,11 +6,16 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 
 import * as api from "@/lib/api";
 import { formatDate, formatMoney, formatMonthLong } from "@/lib/format";
-import { darfsByStatus } from "@/lib/tax";
+import { darfsByStatus, thermometer, type Thermometer } from "@/lib/tax";
 
 import { usePortfolio } from "./portfolio-provider";
 
-type Attention = { upcoming: api.TaxMonth[]; past: api.TaxMonth[] };
+type Attention = {
+  upcoming: api.TaxMonth[];
+  past: api.TaxMonth[];
+  /** Vendas de ações deste mês contra o limite de isenção. */
+  exemption: Thermometer;
+};
 
 /** Sicalc Web, onde a Receita emite o DARF (página oficial; o app não envia nada para lá). */
 export const SICALC_URL = "https://sicalc.receita.fazenda.gov.br/sicalc/principal";
@@ -49,7 +54,11 @@ export function DarfAttentionProvider({ children }: { children: React.ReactNode 
     const request = ++latest.current;
     try {
       const tax = await api.getMonthlyTax();
-      if (request === latest.current) setAttention(darfsByStatus(tax.months, tax.today));
+      if (request !== latest.current) return;
+      setAttention({
+        ...darfsByStatus(tax.months, tax.today),
+        exemption: thermometer(tax.months, tax.today.slice(0, 7), tax.stock_exemption_limit_now),
+      });
     } catch {
       // Servidor ocupado ou fora do ar: mantém o último aviso (sem laço de novas tentativas).
     }
@@ -76,6 +85,11 @@ function useAttention(): Attention | null {
 
 /** Os DARFs que pedem atenção, já calculados pela moldura (a Agenda lê daqui). */
 export const useDarfAttention = useAttention;
+
+/** Quanto das vendas de ações do mês ainda cabe na isenção (só da carteira principal). */
+export function useStockExemption(): Thermometer | null {
+  return useAttention()?.exemption ?? null;
+}
 
 /** Quantos DARFs pedem atenção e se algum já venceu (0 = nada a mostrar). */
 export function useDarfAttentionCount(): { count: number; overdue: boolean } {

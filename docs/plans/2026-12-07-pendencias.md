@@ -78,7 +78,7 @@ A ordem única: os seus pedidos (N1 a N7) e o que falta das [novas ideias](2026-
 | 9 | N6 Tesouro Selic com taxa | "Selic + 0,116%" como indexador próprio, com a Selic diária do Banco Central | #532 |
 | 10 | N7 Proventos do exterior | Passou na frente a seu pedido. Os proventos em dólar entram já sem os 30% retidos nos EUA, com o bruto ao lado, e a página de cada ativo mostra o que ele já pagou e desdobrou desde 2000. O dia do pagamento vem da Massive, com a chave gratuita que só o dono pode criar. **Sem fonte confirmada:** provento anunciado antes da data-ex | #522 e #525 |
 | 11 | P2 Importar a partir de uma data | Escolher a data de corte ao enviar o arquivo e ver o que ficou de fora | neste PR |
-| 12 | Ideias pequenas de investimentos | A1, A2, A6, A7, A9 e A11 | na fila |
+| 12 | Ideias pequenas de investimentos | A6, A7, A9 e A11 (A1 e A2 prontas) | em andamento |
 | 13 | Ideias pequenas de gastos | B1, B4, B6, B8, B9, C4 e C6 | na fila |
 | 14 | Ideias maiores | A3, A4, A5, A10, B2, B3, B5, B7, B10, C1, C2, C3, C5, C7, D2 e D4 | na fila |
 | 15 | Renda fixa apagada fica apagada | Lembrar o aporte ou resgate importado que a pessoa apagou, como já acontece com compras, proventos e eventos: hoje ele volta se um extrato sobreposto for enviado (achado da revisão do P2) | na fila |
@@ -89,8 +89,8 @@ Cada ideia de [`2026-12-24-novas-ideias.md`](2026-12-24-novas-ideias.md) foi con
 
 | Ideia | Situação | O que há hoje | O que falta | Ordem |
 | --- | --- | --- | --- | --- |
-| A1 Simular uma venda | existe | "Simular venda" em Posições: ganho, IR, isenção, prejuízo usado e peso depois | O botão na página do ativo e o peso sobre a carteira inteira | 12 |
-| A2 Quanto cabe na isenção | existe | "Ainda cabem R$ X" em Imposto | Mostrar na Visão geral e no simulador | 12 |
+| A1 Simular uma venda | pronto | "Simular venda" em Posições e na página do ativo: ganho, IR, isenção, prejuízo usado e peso na carteira inteira | Nada | 12 |
+| A2 Quanto cabe na isenção | pronto | "Ainda cabem R$ X" em Imposto, no simulador de venda e na Visão geral (no mês com venda) | Nada | 12 |
 | A3 Prejuízo que pode ser usado | falta | O prejuízo a compensar por categoria | A lista das posições no negativo e o efeito no IR; `tax-validator` | 14 |
 | A4 Quanto custa a carteira | em parte | Corretagem e taxas somadas em Vendas | Custódia, taxa de administração informada, IOF e o % do patrimônio | 14 |
 | A5 E se eu não tivesse vendido | falta | O resultado de cada venda | O valor de hoje das cotas vendidas e os proventos perdidos | 14 |
