@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.130.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.129.1...v1.130.0) (2026-12-25)
+
+
+### Features
+
+* **finance:** aba Tendências com renda contra gasto, ano contra ano e dias de gasto ([20aea6b](https://github.com/lucasllimati/carteira-pessoal-L3/commit/20aea6bfca1f5dbe9bde4471e7907973b6e11852))
+
 ## [1.129.1](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.129.0...v1.129.1) (2026-12-25)
 
 
