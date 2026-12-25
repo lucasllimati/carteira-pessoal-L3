@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.145.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.144.0...v1.145.0) (2026-12-25)
+
+
+### Features
+
+* **holdings:** linha do preço do Tesouro no Real × projetado ([f4a7083](https://github.com/lucasllimati/carteira-pessoal-L3/commit/f4a7083740da2058719bf6cbaec2e37e10623f37))
+
 ## [1.144.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.143.1...v1.144.0) (2026-12-25)
 
 
