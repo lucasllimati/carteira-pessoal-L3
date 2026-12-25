@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.120.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.119.1...v1.120.0) (2026-12-25)
+
+
+### Features
+
+* **account:** mostra os aparelhos conectados e renova a sessão pelo uso ([8c435f6](https://github.com/lucasllimati/carteira-pessoal-L3/commit/8c435f64a014e7daebdcd578d5c4fb4c61d75267))
+* **account:** mostra os aparelhos conectados e renova a sessão pelo uso ([bdf89c0](https://github.com/lucasllimati/carteira-pessoal-L3/commit/bdf89c09a41c2c2fb6ce548b2ef752689b21902f))
+* **fixed-income:** aceita "Selic + taxa" como indexador ([a8afa82](https://github.com/lucasllimati/carteira-pessoal-L3/commit/a8afa825ce33247d1665065c866d6825fa4353a9))
+* **fixed-income:** aceita "Selic + taxa" como indexador ([251eaea](https://github.com/lucasllimati/carteira-pessoal-L3/commit/251eaea68e3f0d54d7059e6574ce5e255f465f4e))
+* **scripts:** cria o modo de produção para usar no computador ([b80f877](https://github.com/lucasllimati/carteira-pessoal-L3/commit/b80f8773dc3ea19bc822ad62ecbb34a70f3cf5fb))
+* **scripts:** cria o modo de produção para usar no computador ([5019c02](https://github.com/lucasllimati/carteira-pessoal-L3/commit/5019c02d8432813cdb8b1b7b4996d627fe7b2a42))
+
 ## [1.119.1](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.119.0...v1.119.1) (2026-12-25)
 
 
