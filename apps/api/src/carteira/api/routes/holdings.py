@@ -1,7 +1,7 @@
 """Renda fixa e outros: investimentos acompanhados pelo valor e seus movimentos.
 
 Sempre do usuário da sessão. Investimento ou movimento de outra pessoa (ou id
-inválido) = 404. Excluir movimento importado = 409 (sai desfazendo a importação).
+inválido) = 404. O que veio do extrato, excluído, fica lembrado: importar de novo não o traz.
 
 Lista e detalhe trazem a projeção na curva (estimativa bruta, antes do IR) de quem tem
 indexador e, com `?quotes=true` (opt-in de cotações), o valor de hoje do título do
@@ -648,6 +648,8 @@ def delete_holding(
         cases.delete_holding(repo, ledger_repo, audit_repo, user_id, _parse_id(holding_id))
     except cases.HoldingNotFoundError:
         raise HTTPException(status.HTTP_404_NOT_FOUND, _NOT_FOUND) from None
+    except DomainError as exc:
+        raise _unprocessable(exc) from None
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -699,6 +701,6 @@ def delete_entry(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
         )
     except (cases.HoldingNotFoundError, cases.HoldingEntryNotFoundError):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Movimento não encontrado.") from None
-    except cases.ImportedEntryError as exc:
-        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from None
+    except DomainError as exc:
+        raise _unprocessable(exc) from None
     return Response(status_code=status.HTTP_204_NO_CONTENT)

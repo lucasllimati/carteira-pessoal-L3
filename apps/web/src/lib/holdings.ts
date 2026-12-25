@@ -66,3 +66,20 @@ export function netToday(holdings: Holding[]): NetToday | null {
     total: open.length,
   };
 }
+
+const KEPT_OUT =
+  "Importar o extrato de novo não traz de volta o que veio dele; para isso, envie o arquivo em " +
+  'Importar e use "Trazer de volta".';
+
+/** Pergunta antes de excluir um movimento; o que veio do extrato fica lembrado. */
+export function entryDeleteQuestion(imported: boolean): string {
+  return imported ? `Excluir este movimento? ${KEPT_OUT}` : "Excluir este movimento?";
+}
+
+/** Pergunta antes de excluir o investimento inteiro. */
+export function holdingDeleteQuestion(holding: Pick<Holding, "name" | "imported">): string {
+  const question = `Excluir ${holding.name} e todos os movimentos?`;
+  return holding.imported
+    ? `${question} Os saldos que você informou se perdem. ${KEPT_OUT}`
+    : `${question} Isto não pode ser desfeito.`;
+}

@@ -13,6 +13,7 @@ import type {
 import { CLASS_LABEL } from "@/lib/classes";
 import { describeIndexer, GROSS_ESTIMATE, NET_NOTE, TREASURY_LABEL } from "@/lib/fixed-income";
 import { formatDate, formatMoney, formatMonthLong, formatPercent } from "@/lib/format";
+import { entryDeleteQuestion, holdingDeleteQuestion } from "@/lib/holdings";
 
 import { SignedMoney } from "./finance";
 import { HoldingGrowthChart } from "./holding-growth";
@@ -274,26 +275,24 @@ function DetailView({
                   {entry.kind !== "close" && (
                     <span className="tabular-nums">{money(entry.amount)}</span>
                   )}
-                  {!entry.imported && (
-                    <button
-                      type="button"
-                      aria-label={`Excluir ${ENTRY_LABEL[entry.kind].toLowerCase()} de ${formatDate(entry.entry_date)}`}
-                      onClick={() => {
-                        void ask("Excluir este movimento?", { confirmLabel: "Excluir" }).then(
-                          (yes) => {
-                            if (yes)
-                              void remove(
-                                () => api.deleteHoldingEntry(holding.id, entry.id),
-                                onChanged,
-                              );
-                          },
-                        );
-                      }}
-                      className="text-muted hover:text-loss focus-visible:outline-brand rounded-full px-2 py-1 text-xs font-semibold focus-visible:outline-2"
-                    >
-                      Excluir
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    aria-label={`Excluir ${ENTRY_LABEL[entry.kind].toLowerCase()} de ${formatDate(entry.entry_date)}`}
+                    onClick={() => {
+                      void ask(entryDeleteQuestion(entry.imported), {
+                        confirmLabel: "Excluir",
+                      }).then((yes) => {
+                        if (yes)
+                          void remove(
+                            () => api.deleteHoldingEntry(holding.id, entry.id),
+                            onChanged,
+                          );
+                      });
+                    }}
+                    className="text-muted hover:text-loss focus-visible:outline-brand rounded-full px-2 py-1 text-xs font-semibold focus-visible:outline-2"
+                  >
+                    Excluir
+                  </button>
                 </span>
               </li>
             ))}
@@ -319,7 +318,7 @@ function DetailView({
         <button
           type="button"
           onClick={() => {
-            void ask(`Excluir ${holding.name} e todos os movimentos? Isto não pode ser desfeito.`, {
+            void ask(holdingDeleteQuestion(holding), {
               confirmLabel: "Excluir",
               title: "Excluir investimento",
             }).then((yes) => {
