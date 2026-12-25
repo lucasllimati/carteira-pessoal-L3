@@ -452,7 +452,7 @@ def test_the_export_carries_the_dismissed_estimates(api: TestClient, b3: FakeB3)
 
     body = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
 
-    assert body["version"] == 50
+    assert body["version"] == 51
     # A chave do anúncio e a da data com (para o Yahoo também não o trazer, ADR 0025).
     first, second = body["income_auto_dismissals"]
     for dismissed in (first, second):
@@ -573,7 +573,7 @@ def test_announcements_are_private_and_leave_in_the_export(api: TestClient, b3: 
     login_with_trades(api, "bia@example.com")
 
     assert announced(api) == []
-    assert body["version"] == 50
+    assert body["version"] == 51
     [exported] = body["income_announcements"]
     assert (exported["ticker"], exported["rate"], exported["com_date"]) == (
         "ITSA4",

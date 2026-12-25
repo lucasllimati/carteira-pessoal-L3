@@ -62,6 +62,8 @@
 | `scenario.test.ts` | Rendimento, inflação, imposto, retirada, conservação do dinheiro, meta, CSV e tempo de 50 anos. |
 | `simulator-form.ts` | Dos campos digitados ao plano do motor, com o erro de cada campo e as taxas dos três cenários (% ao ano, % do CDI, IPCA+). |
 | `simulator-form.test.ts` | Taxas, campos opcionais, erros e a meta de "viver de renda". |
+| `saved-scenarios.ts` | Cenário guardado: dos campos do simulador para a API (`toInputs`), de volta (`toFields`) e o resumo para comparar (`summarize`). |
+| `saved-scenarios.test.ts` | Ida e volta sem perder nada, campos vazios e o resumo, inclusive sem o CDI. |
 | `chance.ts` | Chance de bater a meta (Monte Carlo com semente fixa); estimativa em `number`, nunca um saldo. |
 | `chance.test.ts` | Sem oscilação dá o mesmo que o motor; com oscilação, a faixa abre; resultado repetível. |
 | `planning.ts` | Taxas e textos do simulador: `monthlyRate`, `realYearlyRate`, `interest` (juros do mês em centavos, meio para o par), `targetForIncome` (patrimônio que paga uma renda), `duration` e `simulatorRates` (CDI e IPCA de partida). |
