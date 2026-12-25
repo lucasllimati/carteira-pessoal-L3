@@ -60,8 +60,10 @@ from carteira.application.dedupe import (
     income_fields,
     keys_in_order,
     rights_fields,
+    statement_line_fields,
     trade_fields,
 )
+from carteira.application.holdings import FIXED_INCOME_LINE
 from carteira.application.import_since import cut_before
 from carteira.application.income import drop_estimates
 from carteira.application.limits import (
@@ -484,18 +486,33 @@ def _import_statement(  # noqa: PLR0917 - etapa interna de import_file
     trade_keys = dedupe_keys(parsed.trades)
     income_keys = income_dedupe_keys(parsed.income)
     event_keys = event_dedupe_keys(parsed.events)
-    file_keys = _FileKeys(trade_keys, income_keys, event_keys)
+    movements = parsed.fixed_income
+    line_keys = keys_in_order(
+        statement_line_fields(_holding_ref(m.product), m.entry) for m in movements
+    )
+    file_keys = _FileKeys(trade_keys, income_keys, event_keys, line_keys)
     brokers = _fill_brokers(repos, user_id, safe_name, parsed.trades, trade_keys)
     file_hash = _file_hash(content, since)
     existing = repo.find_import_by_hash(user_id, file_hash)
-    freed = file_keys.restore(repos, user_id) if restore_excluded else _FileKeys([], [], [])
+    freed = file_keys.restore(repos, user_id) if restore_excluded else _FileKeys([], [], [], [])
     if existing is not None:
         if not freed.any():
             return _same_file_again(repos, user_id, existing, source, parsed, file_keys, brokers)
-        # Arquivo já importado: só as linhas pedidas de volta são candidatas. Renda fixa e
-        # direitos que a pessoa apagou depois não voltam de carona.
-        parsed = replace(parsed, fixed_income=[], rights=[])
+        # Arquivo já importado: só as linhas pedidas de volta são candidatas. Os direitos que
+        # a pessoa apagou depois não voltam de carona.
+        parsed = replace(parsed, rights=[])
     only = None if existing is None else freed
+    chosen = (
+        set(line_keys) - repo.excluded_keys(user_id, FIXED_INCOME_LINE, line_keys)
+        if only is None
+        else set(only.fixed)
+    )
+    fixed_in = len(movements if only is None else only.fixed)
+    # O que segue de fora não cria investimento, não ocupa os tetos nem gera aviso.
+    parsed = replace(
+        parsed,
+        fixed_income=[m for m, key in zip(movements, line_keys, strict=True) if key in chosen],
+    )
     trades_in = len(parsed.trades if only is None else only.trades)
     income_in = len(parsed.income if only is None else only.income)
     events_in = len(parsed.events if only is None else only.events)
@@ -523,12 +540,12 @@ def _import_statement(  # noqa: PLR0917 - etapa interna de import_file
         only_events=None if only is None else only.events,
     )
     refused = _exclude_again(repos, user_id, positions, freed.trades, freed.events)
-    fixed = _store_fixed_income(repos, user_id, row.id, parsed.fixed_income)
+    fixed = _store_fixed_income(repos, user_id, row.id, movements, line_keys, chosen=chosen)
     rights = _store_rights(repos, user_id, row.id, parsed.rights)
     inserted = income + positions.trades + positions.events + fixed + rights
     row.trades_inserted = inserted if existing is None else repo.count_of_import(user_id, row.id)
     excluded = file_keys.excluded(repos, user_id)
-    read = total if existing is None else trades_in + income_in + events_in
+    read = total if existing is None else trades_in + income_in + events_in + fixed_in
     repos.audit.record(
         user_id,
         _action(existing),
@@ -559,7 +576,7 @@ def _import_statement(  # noqa: PLR0917 - etapa interna de import_file
             ImportCount("trades", trades_in, positions.trades),
             ImportCount("events", events_in, positions.events),
             ImportCount("income", income_in, income),
-            ImportCount("fixed_income", len(parsed.fixed_income), fixed),
+            ImportCount("fixed_income", fixed_in, fixed),
             # Só aparece quando o extrato tem direitos ou recibos (ADR 0030).
             *((ImportCount("rights", len(parsed.rights), rights),) if parsed.rights else ()),
         ),
@@ -650,9 +667,10 @@ class _FileKeys:
     trades: list[str]
     income: list[str]
     events: list[str]
+    fixed: list[str]  # linhas de renda fixa (`statement_line_fields`)
 
     def any(self) -> bool:
-        return bool(self.trades or self.income or self.events)
+        return bool(self.trades or self.income or self.events or self.fixed)
 
     def restore(self, repos: Repositories, user_id: uuid.UUID) -> "_FileKeys":
         """Tira da lista de excluídas as linhas deste arquivo e devolve as que saíram dela."""
@@ -660,6 +678,7 @@ class _FileKeys:
             sorted(repos.ledger.include_again(user_id, "trade", self.trades)),
             sorted(repos.income.include_again(user_id, "income", self.income)),
             sorted(repos.events.include_again(user_id, "event", self.events)),
+            sorted(repos.ledger.include_again(user_id, FIXED_INCOME_LINE, self.fixed)),
         )
 
     def excluded(self, repos: Repositories, user_id: uuid.UUID) -> int:
@@ -668,6 +687,7 @@ class _FileKeys:
             repos.ledger.count_excluded(user_id, "trade", self.trades)
             + repos.income.count_excluded(user_id, "income", self.income)
             + repos.events.count_excluded(user_id, "event", self.events)
+            + repos.ledger.count_excluded(user_id, FIXED_INCOME_LINE, self.fixed)
         )
 
 
@@ -942,11 +962,21 @@ def _store_fixed_income(
     user_id: uuid.UUID,
     import_id: uuid.UUID,
     movements: list[FixedIncomeMovement],
+    line_keys: list[str],
+    *,
+    chosen: Collection[str],
 ) -> int:
-    """Um investimento por produto (criado na primeira vez) e os aportes e resgates."""
-    if not movements:
+    """Um investimento por produto (criado na primeira vez) e os aportes e resgates.
+
+    Recebe o arquivo inteiro, com a chave de cada linha, e grava só as de `chosen`: a chave de
+    linhas iguais depende da ordem no arquivo, então não dá para cortar antes."""
+    refs = {
+        _holding_ref(m.product): m
+        for m, line in zip(movements, line_keys, strict=True)
+        if line in chosen
+    }
+    if not refs:
         return 0
-    refs = {_holding_ref(m.product): m for m in movements}
     holdings = repos.holdings.by_source_refs(user_id, refs)
     missing = [ref for ref in refs if ref not in holdings]
     require_room(repos.holdings.count(user_id), len(missing), MAX_HOLDINGS_PER_USER)
@@ -961,15 +991,17 @@ def _store_fixed_income(
             is_emergency_reserve=False,
             source_ref=ref,
         )
-    owners = [holdings[_holding_ref(m.product)].id for m in movements]
-    keys = keys_in_order(
-        holding_entry_fields(owner, m.entry) for owner, m in zip(owners, movements, strict=True)
-    )
+    kept = [
+        (holdings[ref].id, m.entry, line)
+        for m, line in zip(movements, line_keys, strict=True)
+        if (ref := _holding_ref(m.product)) in refs
+    ]
+    keys = keys_in_order(holding_entry_fields(owner, entry) for owner, entry, _ in kept)
     known = repos.holdings.existing_entry_keys(user_id, keys)
     new = [
-        (owner, m.entry, key)
-        for owner, m, key in zip(owners, movements, keys, strict=True)
-        if key not in known
+        (owner, entry, key)
+        for (owner, entry, line), key in zip(kept, keys, strict=True)
+        if line in chosen and key not in known
     ]
     return len(repos.holdings.add_entries(user_id, import_id, new))
 

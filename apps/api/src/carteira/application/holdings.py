@@ -6,8 +6,9 @@
   classes, das metas e do plano de aporte (ver `reserve.py`).
 - Toda mudança trava o usuário (como as importações) e vai para a auditoria com o
   nome do investimento, sem valores.
-- Movimentos importados (extrato da B3) só saem desfazendo a importação; o cadastro
-  (nome, classe, instituição, reserva) pode ser editado sempre.
+- O movimento importado (extrato da B3) pode ser excluído, sozinho ou com o investimento:
+  a linha fica lembrada (`import_exclusions`), e importar de novo não a traz de volta. O
+  cadastro (nome, classe, instituição, reserva) pode ser editado sempre.
 """
 
 import re
@@ -26,10 +27,17 @@ from carteira.adapters.persistence.repositories import (
     LedgerRepository,
     to_holding_entry,
 )
-from carteira.application.dedupe import first_free_key, holding_entry_fields
+from carteira.application.dedupe import (
+    Occurrences,
+    first_free_key,
+    holding_entry_fields,
+    key_for,
+    statement_line_fields,
+)
 from carteira.application.limits import (
     MAX_HOLDING_ENTRIES_PER_USER,
     MAX_HOLDINGS_PER_USER,
+    MAX_IMPORT_EXCLUSIONS_PER_USER,
     check_entry_ranges,
     require_room,
 )
@@ -58,6 +66,8 @@ _ACCOUNT_LIKE = re.compile(
     r"\b(?:ag(?:[eê]ncia)?|c/?c|conta|cpf)\b\W{0,3}\d|\d{4,}-\d|\d{3}\.\d{3}\.\d{3}-?\d{2}",
     re.IGNORECASE,
 )
+# `kind` da linha de renda fixa em `import_exclusions`.
+FIXED_INCOME_LINE = "fixed"
 ENTRY_LABEL = {
     HoldingEntryKind.DEPOSIT: "aporte",
     HoldingEntryKind.WITHDRAWAL: "resgate",
@@ -72,10 +82,6 @@ class HoldingNotFoundError(DomainError):
 
 class HoldingEntryNotFoundError(DomainError):
     """Movimento inexistente ou de outro usuário."""
-
-
-class ImportedEntryError(DomainError):
-    """Movimento importado: sai desfazendo a importação."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -359,6 +365,33 @@ def update_holding(  # noqa: PLR0917 - repositórios + dados do cadastro
     audit.record(user_id, "holding.updated", draft.name)
 
 
+def _remember_lines(
+    ledger_repo: LedgerRepository,
+    user_id: uuid.UUID,
+    row: HoldingRow,
+    entries: Iterable[HoldingEntryRow],
+) -> None:
+    """Lembra as linhas do extrato que saem com estes movimentos. Só o investimento criado por
+    importação as tem; o movimento digitado igual ao do arquivo ocupa a linha dele. O saldo
+    é sempre digitado: o extrato não traz."""
+    if row.source_ref is None:
+        return
+    currency = Currency(row.currency)
+    occurrences = Occurrences()
+    keys = []
+    for entry_row in entries:
+        entry = to_holding_entry(entry_row, currency)
+        if entry.kind is HoldingEntryKind.BALANCE:
+            continue
+        number = occurrences.of(holding_entry_fields(row.id, entry), entry_row.dedupe_key)
+        keys.append(key_for(statement_line_fields(row.source_ref, entry), number))
+    if keys:
+        require_room(
+            ledger_repo.count_exclusions(user_id), len(keys), MAX_IMPORT_EXCLUSIONS_PER_USER
+        )
+        ledger_repo.exclude_lines(user_id, FIXED_INCOME_LINE, keys)
+
+
 def delete_holding(
     repo: HoldingRepository,
     ledger_repo: LedgerRepository,
@@ -366,10 +399,11 @@ def delete_holding(
     user_id: uuid.UUID,
     holding_id: uuid.UUID,
 ) -> None:
-    """Apaga o investimento e todos os movimentos dele (inclusive importados)."""
+    """Apaga o investimento e todos os movimentos dele; os importados ficam lembrados."""
     ledger_repo.lock_user(user_id)
     row = _row_or_raise(repo, user_id, holding_id)
     name = row.name
+    _remember_lines(ledger_repo, user_id, row, repo.entry_rows(user_id, holding_id))
     repo.delete(user_id, holding_id)
     audit.record(user_id, "holding.deleted", name)
 
@@ -410,10 +444,7 @@ def delete_entry(  # noqa: PLR0917 - repositórios + ids
     entry = repo.get_entry(user_id, entry_id)
     if entry is None or entry.holding_id != holding_id:
         raise HoldingEntryNotFoundError("Movimento não encontrado.")
-    if entry.import_id is not None:
-        raise ImportedEntryError(
-            "Movimentos importados só saem desfazendo a importação, em Importar."
-        )
+    _remember_lines(ledger_repo, user_id, row, [entry])
     label = (
         f"{row.name}: {ENTRY_LABEL[HoldingEntryKind(entry.kind)]} em {entry.entry_date:%d/%m/%Y}"
     )

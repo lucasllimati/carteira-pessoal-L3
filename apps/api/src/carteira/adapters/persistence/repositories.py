@@ -474,13 +474,17 @@ class _PortfolioScoped:
             )
         )
 
-    def count_excluded(self, user_id: uuid.UUID, kind: str, keys: Iterable[str]) -> int:
-        """Quantas linhas do arquivo a pessoa excluiu antes (o aviso na importação)."""
+    def excluded_keys(self, user_id: uuid.UUID, kind: str, keys: Iterable[str]) -> set[str]:
+        """Das linhas do arquivo, as que a pessoa excluiu antes."""
         wanted = list(dict.fromkeys(keys))
         found: set[str] = set()
         for start in range(0, len(wanted), KEY_QUERY_SIZE):
             found |= self._excluded(user_id, kind, wanted[start : start + KEY_QUERY_SIZE])
-        return len(found)
+        return found
+
+    def count_excluded(self, user_id: uuid.UUID, kind: str, keys: Iterable[str]) -> int:
+        """Quantas linhas do arquivo a pessoa excluiu antes (o aviso na importação)."""
+        return len(self.excluded_keys(user_id, kind, keys))
 
     def count_exclusions(self, user_id: uuid.UUID) -> int:
         """Linhas de arquivo excluídas pela pessoa (todas as carteiras): têm teto."""
