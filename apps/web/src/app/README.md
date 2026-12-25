@@ -22,7 +22,7 @@
 | `proventos` | `/proventos` | Indicadores, proventos por mês, ranking com yield on cost, histórico por ano e extrato, com registro manual ([README](proventos/README.md)). |
 | `renda-fixa` | `/renda-fixa` | Renda fixa, Tesouro, fundos, cripto e saldo em conta, acompanhados pelo valor: por classe, com detalhe, aportes, resgates, saldo e encerramento ([README](renda-fixa/README.md)). |
 | `reserva` | `/reserva` | Reserva de emergência fora do patrimônio: valor, meta em meses de custo, rendimento por mês e onde está ([README](reserva/README.md)). |
-| `lancamentos` | `/lancamentos` | Aportes por mês e extrato de compras e vendas com busca, filtros, novo, editar e excluir manuais ([README](lancamentos/README.md)). |
+| `lancamentos` | `/lancamentos` | Compras e vendas por mês e extrato com busca, filtros, novo, editar e excluir manuais ([README](lancamentos/README.md)). |
 | `imposto` | `/imposto` | Imposto de renda: apuração mensal com DARF e o que vai para a declaração (IRPF) ([README](imposto/README.md)). |
 | `financas` | `/financas` | Finanças por pessoa: resumo, lançamentos, cartões, contas, importar, orçamento, previsão e regras ([README](financas/README.md)). |
 | `conta` | `/conta` | Conta e privacidade (LGPD): baixar meus dados, sair dos outros dispositivos e apagar a conta ([README](conta/README.md)). Também **trocar senha**. |

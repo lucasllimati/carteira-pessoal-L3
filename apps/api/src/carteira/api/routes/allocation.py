@@ -7,8 +7,8 @@
 - `PUT /allocation/targets`: troca as metas de uma moeda (somam 100%; vazio apaga).
 - `PUT /allocation/tickers`: troca as metas por ativo de uma classe (somam 100%;
   vazio apaga). Cada ativo precisa estar naquela classe e moeda (422 se não).
-- `GET`/`PUT /allocation/region`: meta (%) da carteira em uso no exterior, isto é, nos
-  investimentos em dólar; o resto é Brasil. Vazio tira a meta.
+- `GET`/`PUT /allocation/region`: meta (%) da carteira em uso no exterior (a região do
+  cadastro de cada ativo); o resto é Brasil. Vazio tira a meta.
 - `POST /allocation/plan`: quanto do aporte vai para cada classe e, com metas por
   ativo, para cada ativo (sem os acima do preço teto). O valor vai no corpo, nunca na
   URL (URLs aparecem em logs de acesso). Com `quotes`, busca cotações (só os tickers

@@ -229,8 +229,8 @@ export function PositionsView() {
       <ClassAllocation slices={data.classes} hidden={hidden} />
       <RegionTargetCard
         key={activePortfolio?.id}
-        brl={data.summary.find((s) => s.currency === "BRL")?.net_worth ?? "0.00"}
-        usd={data.summary.find((s) => s.currency === "USD")?.net_worth ?? "0.00"}
+        positions={data.positions}
+        holdings={data.holdings}
         hidden={hidden}
       />
       <SalesSection sales={data.realized} costs={data.trading_costs} hidden={hidden} />

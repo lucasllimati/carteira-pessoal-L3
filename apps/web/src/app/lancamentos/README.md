@@ -11,7 +11,7 @@
 ## O que a tela mostra
 
 - **Coisas para conferir:** a central de inconsistências (`IssuesCard`), com valor ou preço estranho e o botão para corrigir.
-- **Aportes por mês:** 6 meses, 12 meses, 2 anos, 5 anos ou tudo (acima de dois anos, uma coluna por ano), com o "Aplicado hoje" (custo do que ainda está na carteira) e com compras (com custos) acima da linha e vendas (líquidas) abaixo, na mesma escala. A chave Reais/Dólares aparece quando há as duas moedas.
+- **Compras e vendas por mês** (só a bolsa; o aporte do mês, com a renda fixa, fica em Metas e no Fechamento): 6 meses, 12 meses, 2 anos, 5 anos ou tudo (acima de dois anos, uma coluna por ano), com o "Aplicado hoje" (custo do que ainda está na carteira) e com compras (com custos) acima da linha e vendas (líquidas) abaixo, na mesma escala. A chave Reais/Dólares aparece quando há as duas moedas.
 - **Extrato:** agrupado por mês, com busca por ativo e filtros de período (6 ou 12 meses, ou um ano), de tipo (compra ou venda), de origem (à mão ou importado) e de corretora (uma, ou as linhas sem nenhuma), 40 por vez com "Mostrar mais". "Definir corretora" preenche a mesma corretora em todos os do filtro. "Exportar ou editar na planilha" baixa tudo em Excel ou CSV (ADR 0024).
 
 ## Lançamentos manuais

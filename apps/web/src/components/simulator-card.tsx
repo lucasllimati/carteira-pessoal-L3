@@ -14,8 +14,11 @@ import {
   formatMonthLong,
   toChartNumber,
 } from "@/lib/format";
-import { parseDecimalInput, todayIso } from "@/lib/forms";
-import { averageNewMoney } from "@/lib/pace";
+import { parseDecimalInput } from "@/lib/forms";
+import { averageContribution } from "@/lib/contribution-plan";
+import { pick } from "@/lib/plural";
+import { whenFree } from "@/lib/when-free";
+import { currentMonth, shiftMonth } from "@/lib/finance";
 import {
   monthlyRate,
   reachedText,
@@ -28,8 +31,9 @@ import {
 import { CARD } from "./ui";
 
 const HORIZON_MONTHS = 600; // 50 anos
-/** Só o dinheiro novo importa aqui: sem cotações, a série sai mais rápido e nada vai para fora. */
-const loadHistory = () => api.getValueHistory("BRL", null, false);
+/** Os 12 meses fechados: o mês em curso está pela metade e puxaria a média para baixo. */
+const loadContributions = () =>
+  whenFree(() => api.getContributionPlan(shiftMonth(currentMonth(), -1)));
 /** CDI e IPCA públicos; sem eles (ou com erro), o simulador usa exemplos e diz isso. */
 const loadPremises = () => api.getMarketPremises().catch(() => null);
 
@@ -105,11 +109,13 @@ export function SimulatorCard({
 }) {
   const [edited, setEdited] = useState<Partial<Fields>>({});
   const [mode, setMode] = useState<Mode>("amount");
-  const { state: history } = useResource(loadHistory);
+  const { state: contributions } = useResource(loadContributions);
   const { state: premisesState } = useResource(loadPremises);
   const rates = simulatorRates(premisesState.kind === "ready" ? premisesState.data : null);
   const average =
-    history.kind === "ready" ? averageNewMoney(history.data.points, todayIso()) : null;
+    contributions.kind === "ready"
+      ? averageContribution(contributions.data.find((c) => c.currency === "BRL")?.months ?? [])
+      : null;
   const fields: Fields = {
     start: edited.start ?? startingPoint.replace(".", ","),
     monthly: edited.monthly ?? (average ? average.perMonth.replace(".", ",") : "1000"),
@@ -206,18 +212,23 @@ export function SimulatorCard({
           </label>
         ))}
       </div>
-      {edited.monthly === undefined && history.kind !== "loading" && (
+      {edited.monthly === undefined && contributions.kind !== "loading" && (
         <p className="text-muted text-sm">
           {average ? (
             <>
-              O aporte por mês é o seu ritmo real na bolsa: o dinheiro novo (compras menos vendas)
-              dos últimos {average.months} meses, dividido pelos meses. Depósitos em renda fixa não
-              entram. Mude para simular outro valor.
+              O aporte por mês é a sua média{" "}
+              {pick(
+                average.months,
+                "do último mês fechado",
+                `dos últimos ${average.months} meses fechados`,
+              )}
+              : bolsa e renda fixa, menos vendas e resgates, sem a reserva. É o mesmo aporte do mês
+              do Fechamento e das Metas. Mude para simular outro valor.
             </>
           ) : (
             <>
-              Ainda não há histórico de compras para calcular o seu ritmo: R$ 1.000 por mês é só um
-              exemplo.
+              Não deu para calcular a sua média (sem aportes em meses fechados, ou saiu mais do que
+              entrou): R$ 1.000 por mês é só um exemplo.
             </>
           )}{" "}
         </p>

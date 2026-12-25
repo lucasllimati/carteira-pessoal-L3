@@ -12,6 +12,7 @@ describe("monthClose", () => {
   const base = {
     month: "2026-11",
     today: "2026-12-01",
+    contribution: { done: "1200.00", stocks: "1000.00", holdings: "200.00" },
     history: [
       {
         month: "2026-10",
@@ -53,7 +54,7 @@ describe("monthClose", () => {
     expect(close).toEqual({
       bought: "1200.00",
       sold: "200.00",
-      netContribution: "1000.00",
+      contribution: { done: "1200.00", stocks: "1000.00", holdings: "200.00" },
       invested: "10500.00",
       income: "74.80",
       estimated: "0.00",
@@ -66,7 +67,7 @@ describe("monthClose", () => {
       spent: "3500.00",
       leftover: "1500.00",
       savingsRate: "30.0",
-      investedOfLeftover: "66.7",
+      investedOfLeftover: "80.0",
     });
   });
 
@@ -95,6 +96,7 @@ describe("monthClose edges", () => {
       month: "2026-11",
       today: "2026-11-20",
       history: flows("0.00", "0.00"),
+      contribution: null,
       income: [
         { pay_date: "2026-11-14", ticker: "A", amount: "10.00", currency: "BRL" as const },
         { pay_date: "2026-11-25", ticker: "B", amount: "99.00", currency: "BRL" as const },
@@ -110,10 +112,11 @@ describe("monthClose edges", () => {
       month: "2026-11",
       today: "2026-12-01",
       history: flows("100.00", "300.00"),
+      contribution: { done: "-150.00", stocks: "-200.00", holdings: "50.00" },
       income: [],
       trend: [{ month: "2026-11", currency: "BRL" as const, income: "1000.00", expense: "500.00" }],
     });
-    expect(close.netContribution).toBe("-200.00");
+    expect(close.contribution?.done).toBe("-150.00");
     expect(close.investedOfLeftover).toBeNull();
   });
 
@@ -122,6 +125,7 @@ describe("monthClose edges", () => {
       month: "2026-11",
       today: "2026-12-01",
       history: [],
+      contribution: null,
       income: [],
       trend: [
         { month: "2026-11", currency: "BRL" as const, income: "1000.00", expense: "1200.00" },
@@ -139,6 +143,7 @@ describe("monthClose edges", () => {
       month: "2026-11",
       today: "2026-12-01",
       history: [],
+      contribution: null,
       income: [],
       trend: [{ month: "2026-11", currency: "BRL" as const, income: "0.00", expense: "50.00" }],
     });
@@ -160,6 +165,7 @@ describe("monthClose estimates and comparison", () => {
       month: "2026-11",
       today: "2026-12-01",
       history: [],
+      contribution: null,
       trend: [],
       income: [paid("2026-11-05", "auto"), paid("2026-11-06", "import")],
     });
@@ -194,7 +200,7 @@ describe("monthSentences", () => {
   const close = {
     bought: "1200.00",
     sold: "200.00",
-    netContribution: "1000.00",
+    contribution: { done: "1000.00", stocks: "800.00", holdings: "200.00" },
     invested: "10500.00",
     income: "50.00",
     estimated: "10.00",
@@ -212,7 +218,7 @@ describe("monthSentences", () => {
     expect(monthSentences(close, money)).toEqual([
       "Entrou R$ 5000.00 e saiu R$ 3500.00: sobrou R$ 1500.00 (30,0% do que entrou).",
       "Você gastou R$ 500.00 a mais do que no mês anterior.",
-      "Você colocou R$ 1000.00 na bolsa, já descontadas as vendas.",
+      "Você colocou R$ 1000.00 nos investimentos, já descontados vendas e resgates.",
       "Os proventos pagaram R$ 50.00, dos quais R$ 10.00 ainda são estimativa.",
     ]);
   });
@@ -225,7 +231,7 @@ describe("monthSentences", () => {
         leftover: "-1000.00",
         savingsRate: "-20.0",
         before: null,
-        netContribution: "-300.00",
+        contribution: { done: "-300.00", stocks: "-300.00", holdings: "0.00" },
         income: "0.00",
       },
       money,
@@ -233,8 +239,14 @@ describe("monthSentences", () => {
 
     expect(sentences).toEqual([
       "Entrou R$ 5000.00 e saiu R$ 6000.00: faltou R$ 1000.00.",
-      "Você vendeu R$ 300.00 a mais do que comprou na bolsa.",
+      "Você tirou R$ 300.00 a mais do que colocou nos investimentos.",
     ]);
+  });
+
+  it("sem o aporte do mês (ainda carregando) não fala dele", () => {
+    const sentences = monthSentences({ ...close, contribution: null }, money);
+
+    expect(sentences.some((s) => s.includes("investimentos"))).toBe(false);
   });
 
   it("sem a série de Finanças não fala de gasto", () => {

@@ -27,8 +27,8 @@ Nomes conferidos no código em 2026-12-07. Classes de domínio ficam em `apps/ap
 | Preço teto | `user_asset_settings.ceiling_price` | Preço acima do qual a pessoa não quer comprar (sugestão Bazin) |
 | Plano de aporte | `domain/portfolio/rebalance.py` | Quanto comprar por classe e por ativo para chegar às metas, sem vender |
 | Limite de concentração | `concentration_limits` | % da carteira acima do qual um ativo ou uma classe é apontado |
-| Meta no exterior | `portfolios.exterior_target_pct` | % da carteira que a pessoa quer em investimentos em dólar; o resto é Brasil. BDRs e ETFs internacionais em reais na B3 contam como Brasil |
-| Aporte planejado × feito | `contribution_plans` / `monthly_contributions` | Combinado por mês contra o dinheiro novo do mês: compras e aplicações menos vendas e resgates, na bolsa e na renda fixa (reserva fora). Saldo de partida não é aporte |
+| Meta no exterior | `portfolios.exterior_target_pct` | % da carteira que a pessoa quer no exterior; o resto é Brasil. Exterior é a região do cadastro: o que está em dólar e os BDRs, ou a escolha da pessoa (ex.: ETF da B3 que investe lá fora) |
+| Aporte planejado × feito | `contribution_plans` / `monthly_contributions` | Combinado por mês contra o dinheiro novo do mês: compras e aplicações menos vendas e resgates, na bolsa e na renda fixa (reserva fora). Saldo de partida não é aporte. É o "aporte do mês" de todas as telas (Metas, Fechamento, simulador) |
 | Número mágico | `magic_number` | Quantas unidades de um ativo é preciso ter para o rendimento delas comprar mais uma: preço ÷ rendimento por unidade, arredondado para cima |
 | Meta por ativo | `asset_goals` / `GoalStep` | Quantidade ou valor de mercado a alcançar num ativo, em etapas |
 | Lista de acompanhamento | `watchlist_items` | Ativos que a pessoa quer acompanhar antes de comprar |
@@ -104,7 +104,7 @@ O mesmo texto em palavras simples fica no "?" das telas (`apps/web/src/lib/gloss
 | Ganho da bolsa no mês / no período | Variação do valor de mercado, vendas e proventos, sem o dinheiro novo, a partir do primeiro fechamento | `GET /portfolio/returns` (`gain`) |
 | Ganho com preço e vendas | O ganho do ano sem os proventos, que aparecem à parte | `lib/annual-report.ts` (`result`) |
 | Rentabilidade | Ganho em %, ponderado no tempo (mês a mês, encadeado); "Bolsa" ou "Bolsa + renda fixa" | `GET /portfolio/returns` (ADR 0015) |
-| Dinheiro novo | Compras − vendas no período (aporte líquido) | `contributed` da série de valor |
+| Dinheiro novo | Na bolsa, compras − vendas no período; o aporte do mês (abaixo do plano) soma a renda fixa | `contributed` da série de valor |
 | Patrimônio líquido | Investimentos, reserva e contas − faturas em aberto; hoje a mercado, no mês a mês com a bolsa pelo custo | `NetWorthPoint`, `/patrimonio` |
 | Média de proventos por mês | Proventos dos 12 meses fechados ÷ meses fechados desde o primeiro provento (no máximo 12) | `average_months` (`domain/income.py`) |
 | Dividend yield (DY) | Proventos dos 12 meses fechados ÷ valor de hoje | `lib/income-yield.ts` |
