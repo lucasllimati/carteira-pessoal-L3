@@ -18,11 +18,9 @@ Os códigos D, T, R e O são da [revisão de 2026-12-23](plans/2026-12-23-revisa
 | Todas | Textos de ajuda com uma frase e "Como é calculado" |
 | Técnica | Medir as consultas pesadas antes de mexer (O5) |
 
-## P3: administração e endereço público
+## P3: endereço público
 
-1. **Perfil de administrador:** criado só por linha de comando, exige 2FA e senha recente e não vê dado financeiro de ninguém.
-2. **Tela Administração:** pessoas, convites, link de senha, recuperação de 2FA, aparelhos, saúde do sistema, backups e auditoria. Restaurar um backup continua por comando.
-3. **Endereço público grátis:** Tailscale Funnel, com os dados e as chaves no computador do dono, que precisa ficar ligado (decisão de 2026-12-25, H8). Antes: IP real no limitador de tentativas, cópia do backup fora do computador, restauração testada e roteiro no celular. Publicar só com o OK do dono.
+1. **Endereço público grátis:** Tailscale Funnel, com os dados e as chaves no computador do dono, que precisa ficar ligado (decisão de 2026-12-25, H8). Antes: IP real no limitador de tentativas, cópia do backup fora do computador, restauração testada e roteiro no celular. Publicar só com o OK do dono.
 
 ## P4: funcionalidades novas
 

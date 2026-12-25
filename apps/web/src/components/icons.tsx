@@ -23,6 +23,12 @@ export const OverviewIcon = (p: IconProps) => (
     <path d="M4 19V10M10 19V5M16 19v-6M22 19H2" />
   </Svg>
 );
+export const ShieldIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M12 3l7.5 3v5.5c0 4.5-3.1 8-7.5 9.5-4.4-1.5-7.5-5-7.5-9.5V6z" />
+    <path d="M9 12l2.2 2.2L15.2 10" />
+  </Svg>
+);
 export const PositionsIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M4 6h16M4 12h16M4 18h10" />

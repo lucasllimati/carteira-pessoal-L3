@@ -23,6 +23,7 @@ def test_register_creates_account_and_logs_in(api: TestClient) -> None:
         "email": "ana@example.com",
         "two_factor": False,
         "two_factor_setup_required": False,
+        "admin": False,
     }
 
 

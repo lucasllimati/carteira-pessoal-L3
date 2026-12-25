@@ -45,6 +45,8 @@ class UserRow(_Timestamps, Base):
     # Chave de dados (DEK) da pessoa, embrulhada pela chave mestra (core/crypto.py); criada
     # na primeira vez que um campo dela precisa ser cifrado.
     data_key: Mapped[bytes | None] = mapped_column(LargeBinary)
+    # Abre a tela Administração (ADR 0033). Só a linha de comando do servidor muda.
+    is_admin: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
 
 
 class SessionRow(_Timestamps, Base):
@@ -65,6 +67,8 @@ class SessionRow(_Timestamps, Base):
     )
     # Rótulo de lista fixa (`core/devices.py`), nunca o User-Agent inteiro.
     device: Mapped[str | None] = mapped_column(String(40))
+    # Até quando a Administração está liberada nesta sessão (senha e código conferidos).
+    admin_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class UserTotpRow(_Timestamps, Base):

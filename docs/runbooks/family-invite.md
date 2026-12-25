@@ -2,6 +2,8 @@
 
 Fora do computador local o cadastro é fechado: só entra quem recebe um convite seu. Leva 1 minuto.
 
+Com a tela **Administração** liberada para a sua conta, dá para convidar por lá, em **Convites**. Para liberar, ligue antes a verificação em duas etapas em Conta e rode uma vez: `uv run python -m carteira.admin grant-admin seu-email@exemplo.com`.
+
 ## Passos
 
 1. Na máquina do servidor, a partir da raiz do projeto (com o mesmo `.env` da API):

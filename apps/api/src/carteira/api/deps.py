@@ -91,6 +91,10 @@ class SecondStepRequiredError(Exception):
     """Falta ligar a verificação em duas etapas: 403 com `two_factor_setup_required`."""
 
 
+class AdminLockedError(Exception):
+    """A Administração venceu (ou nunca foi liberada) nesta sessão: 403 com `admin_locked`."""
+
+
 class PortfolioNotFoundError(Exception):
     """A carteira do header não é da pessoa (ou sumiu): 404 com `PORTFOLIO_NOT_FOUND_CODE`."""
 

@@ -86,6 +86,8 @@ class MeOut(AccountOut):
     two_factor: bool
     # Falta ligar a segunda etapa, e este servidor só abre os dados com ela.
     two_factor_setup_required: bool
+    # A conta abre a tela Administração (ADR 0033); sozinho não libera nada.
+    admin: bool
 
 
 class LoginOut(BaseModel):
@@ -313,6 +315,7 @@ def me(
         email=user.email,
         two_factor=enabled,
         two_factor_setup_required=settings.two_factor_required and not enabled,
+        admin=user.is_admin,
     )
 
 
