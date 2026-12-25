@@ -521,6 +521,7 @@ export function firstSteps(state: {
 /** Nomes das abas no endereço (`/financas?aba=importar`), em português. */
 export const TAB_SLUGS = {
   resumo: "summary",
+  tendencias: "trends",
   lancamentos: "transactions",
   orcamento: "budget",
   previsao: "forecast",

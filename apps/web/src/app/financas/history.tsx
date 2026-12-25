@@ -26,7 +26,7 @@ const WEEKDAYS = [
 ] as const;
 
 /** Tom de uma célula pelo tamanho do valor (um só matiz, do claro ao forte; dataviz). */
-function heat(value: string, max: number, hidden: boolean): React.CSSProperties | undefined {
+export function heat(value: string, max: number, hidden: boolean): React.CSSProperties | undefined {
   const amount = toChartNumber(value);
   if (hidden || max <= 0 || amount <= 0) return undefined;
   return {
@@ -45,11 +45,13 @@ const DAY_NUMBER = new Intl.NumberFormat("pt-BR", {
   maximumFractionDigits: 1,
 });
 
-function dayAmount(value: string, hidden: boolean) {
+export function dayAmount(value: string, hidden: boolean) {
   if (hidden) return "•••";
   return (
     <>
-      <span aria-hidden="true">{DAY_NUMBER.format(toChartNumber(value))}</span>
+      <span aria-hidden="true">
+        {DAY_NUMBER.format(toChartNumber(value)).replace(/\u00a0/g, " ")}
+      </span>
       <span className="sr-only">{formatMoney(value, "BRL", false)}</span>
     </>
   );

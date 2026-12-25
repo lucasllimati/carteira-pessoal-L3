@@ -37,6 +37,6 @@ Os códigos D, T, R e O são da [revisão de 2026-12-23](plans/2026-12-23-revisa
 
 ## P4: funcionalidades novas
 
-1. Estilo de vida contra a renda (B6).
+1. Desafios do mês (B9).
 2. Cofrinho dos gastos do ano, dívidas e financiamentos (SAC e Price), inflação pessoal e nota da saúde financeira (B2, B3, B5 e C3).
 3. As outras ideias, na ordem das [pendências](plans/2026-12-07-pendencias.md).

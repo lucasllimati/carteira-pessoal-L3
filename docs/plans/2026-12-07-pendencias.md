@@ -79,7 +79,7 @@ A ordem única: os seus pedidos (N1 a N7) e o que falta das [novas ideias](2026-
 | 10 | N7 Proventos do exterior | Passou na frente a seu pedido. Os proventos em dólar entram já sem os 30% retidos nos EUA, com o bruto ao lado, e a página de cada ativo mostra o que ele já pagou e desdobrou desde 2000. O dia do pagamento vem da Massive, com a chave gratuita que só o dono pode criar. **Sem fonte confirmada:** provento anunciado antes da data-ex | #522 e #525 |
 | 11 | P2 Importar a partir de uma data | Escolher a data de corte ao enviar o arquivo e ver o que ficou de fora | neste PR |
 | 12 | Ideias pequenas de investimentos | A1, A2, A6, A7, A9 e A11 | pronto |
-| 13 | Ideias pequenas de gastos | B1, B4 e B8 prontas; faltam B6, B9, C4 e C6 | em andamento |
+| 13 | Ideias pequenas de gastos | B1, B4, B6, B8, C4 e C6 prontas; falta B9 | em andamento |
 | 14 | Ideias maiores | A3, A4, A5, A10, B2, B3, B5, B7, B10, C1, C2, C3, C5, C7, D2 e D4 | na fila |
 | 15 | Renda fixa apagada fica apagada | Lembrar o aporte ou resgate importado que a pessoa apagou, como já acontece com compras, proventos e eventos: hoje ele volta se um extrato sobreposto for enviado (achado da revisão do P2) | na fila |
 | 16 | Real × projetado na renda fixa (A12, pedido do dono) | No detalhe de cada investimento com a taxa cadastrada, o gráfico da curva desde a aplicação, com as taxas de cada época, ao lado dos saldos informados e do preço do Tesouro | neste PR |
@@ -107,7 +107,7 @@ Cada ideia de [`2026-12-24-novas-ideias.md`](2026-12-24-novas-ideias.md) foi con
 | B3 Cofrinho dos gastos do ano | em parte | Objetivos e previsões a cada N meses | Quanto guardar por mês para cada previsão | 14 |
 | B4 Assinatura mais cara ou repetida | pronto | Em Finanças → Resumo: "Cobranças para conferir" e a soma de tarifas e IOF do ano | Nada | 13 |
 | B5 Inflação pessoal | falta | Gasto por categoria e o IPCA de 12 meses | A comparação | 14 |
-| B6 Estilo de vida | em parte | Receita e gasto no Relatório anual | A comparação de 12 a 24 meses e o aviso | 13 |
+| B6 Estilo de vida | pronto | Em Finanças → Tendências: renda e gasto contra os mesmos meses do ano anterior, com quanto do aumento virou gasto | Nada | 13 |
 | B7 Cashback e milhas | falta | Nada | Modelo e tela | 14 |
 | B8 Preço em horas de trabalho | pronto | Em Finanças → Resumo, "Gastos do mês": a opção, desligada por padrão, mostra o tempo de trabalho de cada categoria | Nada | 13 |
 | B9 Desafios do mês | em parte | Orçamento por categoria com aviso | O desafio e o resultado no Fechamento | 13 |
@@ -115,9 +115,9 @@ Cada ideia de [`2026-12-24-novas-ideias.md`](2026-12-24-novas-ideias.md) foi con
 | C1 Chance de bater a meta | falta | Simulador de um número só | A simulação e a faixa de 10% a 90% | 14 |
 | C2 Projeção em faixa | em parte | Simulador com cenários | O gráfico em leque | 14 |
 | C3 Nota da saúde financeira | falta | Reserva em meses, taxa de poupança e cobertura | A nota com os critérios abertos | 14 |
-| C4 Mapa de calor | em parte | Calendário do mês | Por dia da semana, em vários meses | 13 |
+| C4 Mapa de calor | pronto | Em Finanças → Tendências: gasto médio por dia da semana e por dia do mês, em até 12 meses fechados | Nada | 13 |
 | C5 Gasto fora do padrão | falta | O aviso parecido dos ativos | O mesmo em Finanças, com "está certo" | 14 |
-| C6 Ano contra ano | em parte | Relatório anual e o mês anterior | O mesmo mês do ano passado, por categoria | 13 |
+| C6 Ano contra ano | pronto | Em Finanças → Tendências: o mês ou o ano até aqui contra o mesmo período do ano passado, por categoria (os proventos, em Proventos) | Nada | 13 |
 | C7 Pergunta livre | em parte | Filtros em cada tela | Filtros salvos e CSV de Finanças | 14 |
 | D1 Calendário do ano | em parte | Agenda de 60 dias, com arquivo | Datas oficiais do ano, com fonte | espera fonte |
 | D2 Lista para o IRPF | em parte | Conferência do ano e pacote do contador | No pacote: exterior, aluguel, prejuízo a compensar e IRRF que sobrou; a lista do que falta | 14 |

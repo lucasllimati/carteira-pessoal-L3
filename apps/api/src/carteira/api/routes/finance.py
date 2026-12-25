@@ -66,6 +66,7 @@ from carteira.domain.calendar import YearMonth
 from carteira.domain.errors import DomainError
 from carteira.domain.finance.accounts import AccountKind, Institution
 from carteira.domain.finance.categories import CategoryKind
+from carteira.domain.finance.trends import Comparison, Lifestyle
 from carteira.domain.money import Currency
 
 router = APIRouter(prefix="/finance", tags=["finanças"], dependencies=[Depends(require_web_client)])
@@ -1135,6 +1136,89 @@ def month_days(fin: Fin, month: Annotated[str, Query(pattern=_MONTH)]) -> list[D
     return [
         DayFlowOut(day=d.day, income=f"{d.income:.2f}", expense=f"{d.expense:.2f}") for d in result
     ]
+
+
+class LifestyleOut(BaseModel):
+    months: int
+    first: str
+    last: str
+    income_before: str
+    income_now: str
+    expense_before: str
+    expense_now: str
+    verdict: Lifestyle
+
+
+class CategoryChangeOut(BaseModel):
+    kind: CategoryKind
+    category_id: uuid.UUID | None
+    now: str
+    before: str
+
+
+class ComparisonOut(BaseModel):
+    start: date
+    end: date
+    before_start: date
+    before_end: date
+    rows: list[CategoryChangeOut]
+
+
+class RhythmOut(BaseModel):
+    months: int
+    weekdays: list[str]
+    days: list[str]
+
+
+class TrendsOut(BaseModel):
+    lifestyle: LifestyleOut | None
+    month: ComparisonOut
+    year: ComparisonOut
+    rhythm: RhythmOut | None
+
+
+def _comparison_out(result: Comparison) -> ComparisonOut:
+    return ComparisonOut(
+        start=result.now.start,
+        end=result.now.end,
+        before_start=result.before.start,
+        before_end=result.before.end,
+        rows=[
+            CategoryChangeOut(
+                kind=r.kind, category_id=r.category_id, now=f"{r.now:.2f}", before=f"{r.before:.2f}"
+            )
+            for r in result.rows
+        ],
+    )
+
+
+@router.get("/trends")
+def trends(fin: Fin, today: Today, month: Annotated[str, Query(pattern=_MONTH)]) -> TrendsOut:
+    """Renda contra gasto, ano contra ano e ritmo dos gastos, em reais (somado no banco)."""
+    with _errors():
+        result = summary_cases.trends(fin, calendar_month(month), today)
+    life, pace = result.lifestyle, result.rhythm
+    return TrendsOut(
+        lifestyle=life
+        and LifestyleOut(
+            months=life.months,
+            first=str(life.first),
+            last=str(life.last),
+            income_before=f"{life.income_before:.2f}",
+            income_now=f"{life.income_now:.2f}",
+            expense_before=f"{life.expense_before:.2f}",
+            expense_now=f"{life.expense_now:.2f}",
+            verdict=life.verdict,
+        ),
+        month=_comparison_out(result.month),
+        year=_comparison_out(result.year),
+        rhythm=pace
+        and RhythmOut(
+            months=pace.months,
+            weekdays=[f"{v:.2f}" for v in pace.weekdays],
+            days=[f"{v:.2f}" for v in pace.days],
+        ),
+    )
 
 
 # --- Orçamento (F3) -----------------------------------------------------------------
