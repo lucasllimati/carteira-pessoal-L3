@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.124.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.123.0...v1.124.0) (2026-12-25)
+
+
+### Features
+
+* telas mais calmas, com o patrimônio primeiro ([14a13d6](https://github.com/lucasllimati/carteira-pessoal-L3/commit/14a13d69af1e98ed338f40f69f8294eff3d8c77e))
+
+
+### Bug Fixes
+
+* **fixed-income:** usa os campos com pontuação automática no comparador ([fe50335](https://github.com/lucasllimati/carteira-pessoal-L3/commit/fe503352f3d2f55c0fd57dd03862e1b1b1c2d6ce))
+* **fixed-income:** usa os campos com pontuação automática no comparador ([29a3094](https://github.com/lucasllimati/carteira-pessoal-L3/commit/29a30946128e4d160fe29ecf47c6bd676cfcef02))
+
 ## [1.123.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.122.0...v1.123.0) (2026-12-25)
 
 
