@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.137.1](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.137.0...v1.137.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* **import:** não dobra o evento trazido de volta que já foi lançado à mão ([dd16d2d](https://github.com/lucasllimati/carteira-pessoal-L3/commit/dd16d2d87cc44c18044be8cb90c241067bf3a82a))
+
 ## [1.137.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.136.0...v1.137.0) (2026-12-25)
 
 
