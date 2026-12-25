@@ -1,12 +1,9 @@
 /**
- * Simulador (plano 2026-11-30, fase 4): "aportando R$ X por mês, quando chego a R$ Y?".
- * Dinheiro em centavos com `BigInt` (regra money-and-dates), juros do mês arredondados
- * meio para o par; só a taxa anual → mensal passa por `number`, arredondada a 8 casas
- * (é parâmetro, não dinheiro). Uma estimativa: rendimento constante e sem imposto; a
- * inflação, se informada, é descontada da rentabilidade (valores de hoje).
+ * Taxas e textos do simulador: taxa anual → mensal, rendimento acima da inflação, juros
+ * do mês em centavos com `BigInt` (meio para o par) e as premissas de partida. O motor
+ * está em `scenario.ts`. Só as taxas passam por `number`, arredondadas a 8 casas.
  */
 import { fromCents, toCents } from "./decimal";
-import { DECIMAL_HINT, parseDecimalInput } from "./forms";
 
 const ZERO = BigInt(0);
 const ONE = BigInt(1);
@@ -57,58 +54,6 @@ export function targetForIncome(monthlyIncome: string, monthlyRatePct: string): 
   return fromCents((numerator + units - ONE) / units);
 }
 
-export type SimulationPoint = { month: number; balance: string; contributed: string };
-
-export function simulate(input: {
-  start: string;
-  monthly: string;
-  monthlyRatePct: string;
-  target: string | null;
-  months: number;
-}): { points: SimulationPoint[]; reachedAt: number | null } {
-  const units = rateUnits(input.monthlyRatePct);
-  const monthly = toCents(input.monthly);
-  const target = input.target === null ? null : toCents(input.target);
-  let balance = toCents(input.start);
-  let contributed = balance;
-  const points: SimulationPoint[] = [
-    { month: 0, balance: fromCents(balance), contributed: fromCents(contributed) },
-  ];
-  let reachedAt: number | null = target !== null && balance >= target ? 0 : null;
-  for (let month = 1; month <= input.months && reachedAt === null; month += 1) {
-    balance += interest(balance, units) + monthly;
-    contributed += monthly;
-    points.push({ month, balance: fromCents(balance), contributed: fromCents(contributed) });
-    if (target !== null && balance >= target) reachedAt = month;
-  }
-  return { points, reachedAt };
-}
-
-type Fields = { start: string; monthly: string; yearly: string; target: string };
-
-const MAX_CENTS = BigInt(10) ** BigInt(15); // R$ 10 trilhões
-const MAX_RATE_CENTS = BigInt(100000); // 1.000,00 % ao ano
-
-/** Erros de cada campo do simulador (vazio, negativo ou fora da faixa), em pt-BR. */
-export function simulatorInputErrors(fields: Fields): Partial<Record<keyof Fields, string>> {
-  const errors: Partial<Record<keyof Fields, string>> = {};
-  for (const key of ["start", "monthly", "target"] as const) {
-    const value = parseDecimalInput(fields[key], 2);
-    if (value === null || value.startsWith("-")) {
-      errors[key] = `Informe um valor (${DECIMAL_HINT}).`;
-    } else if (toCents(value) > MAX_CENTS) {
-      errors[key] = "Use até R$ 10 trilhões.";
-    }
-  }
-  const rate = parseDecimalInput(fields.yearly, 2);
-  if (rate === null) {
-    errors.yearly = "Informe a taxa (ex.: 10,5).";
-  } else if (rate.startsWith("-") || toCents(rate) > MAX_RATE_CENTS) {
-    errors.yearly = "Use uma taxa entre 0% e 1.000% ao ano.";
-  }
-  return errors;
-}
-
 /** "1 ano e 2 meses" (0 meses: "agora"). */
 export function duration(months: number): string {
   const years = Math.floor(months / 12);
@@ -118,13 +63,6 @@ export function duration(months: number): string {
     rest ? `${rest} ${rest === 1 ? "mês" : "meses"}` : "",
   ].filter(Boolean);
   return parts.length ? parts.join(" e ") : "agora";
-}
-
-/** A frase do resultado: já tem, chega em N, ou não chega no horizonte de 50 anos. */
-export function reachedText(reachedAt: number | null): string {
-  if (reachedAt === null) return "Em 50 anos você não chega à meta com esses números.";
-  if (reachedAt === 0) return "Você já tem o valor da meta.";
-  return `Você chega à meta em ${duration(reachedAt)}`;
 }
 
 /** O que o simulador usa de partida: CDI e IPCA do Banco Central (`GET /market/premises`). */
