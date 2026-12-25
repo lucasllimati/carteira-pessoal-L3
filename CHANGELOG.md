@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.127.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.126.0...v1.127.0) (2026-12-25)
+
+
+### Features
+
+* **finance:** mostra quanto dá para gastar por dia e o gasto em horas de trabalho ([6292dac](https://github.com/lucasllimati/carteira-pessoal-L3/commit/6292dac1a8b80c19d2a942279d33f279a1ee3ed5))
+
 ## [1.126.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.125.0...v1.126.0) (2026-12-25)
 
 
