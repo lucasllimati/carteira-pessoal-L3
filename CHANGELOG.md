@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.122.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.121.0...v1.122.0) (2026-12-25)
+
+
+### Features
+
+* **fixed-income:** compara o valor real com o projetado pela taxa ([74bc6c2](https://github.com/lucasllimati/carteira-pessoal-L3/commit/74bc6c2bd168410791d6973b571ba0b035dda6b8))
+* **fixed-income:** mostra os vencimentos por ano e indexador ([2612988](https://github.com/lucasllimati/carteira-pessoal-L3/commit/2612988d80447c2c610366f4e33546a6bf80ce95))
+* **fixed-income:** mostra os vencimentos por ano e indexador ([3593097](https://github.com/lucasllimati/carteira-pessoal-L3/commit/3593097c68785ef2d2cad31705d68f10d205847d))
+* **tax:** mostra quanto ainda cabe na isenção antes de vender ([009df18](https://github.com/lucasllimati/carteira-pessoal-L3/commit/009df1827de007b72764c53aeac1023639e2528f))
+* **tax:** mostra quanto ainda cabe na isenção antes de vender ([bf9784e](https://github.com/lucasllimati/carteira-pessoal-L3/commit/bf9784ed4c7018b3e9d4427ae8df477a3dc82fb4))
+
 ## [1.121.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.120.0...v1.121.0) (2026-12-25)
 
 
