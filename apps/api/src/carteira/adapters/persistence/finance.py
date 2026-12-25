@@ -44,6 +44,7 @@ from carteira.adapters.persistence.models import (
     FinanceTransactionRow,
 )
 from carteira.adapters.persistence.repositories import LedgerRepository
+from carteira.domain.finance.coverage import ImportedMonth
 
 _BATCH = 1000
 
@@ -614,6 +615,24 @@ class FinanceRepository:
             MonthFlowSum(int(y), int(m), account, category, Decimal(total))
             for y, m, account, category, _, total in rows
         ]
+
+    def imported_months(self, user_id: uuid.UUID) -> list[ImportedMonth]:
+        """Primeiro e último lançamento importado de cada conta em cada mês, com as
+        transferências (também vieram no extrato), no banco e sem decifrar."""
+        posted = FinanceTransactionRow.posted_on
+        rows = self._session.execute(
+            select(FinanceTransactionRow.account_id, func.min(posted), func.max(posted))
+            .where(
+                FinanceTransactionRow.user_id == user_id,
+                FinanceTransactionRow.import_id.is_not(None),
+            )
+            .group_by(
+                FinanceTransactionRow.account_id,
+                func.extract("year", posted),
+                func.extract("month", posted),
+            )
+        ).all()
+        return [ImportedMonth(account, first, last) for account, first, last in rows]
 
     def day_flows(self, user_id: uuid.UUID, *, start: date, end: date) -> list[DayFlowSum]:
         """Somas por dia, conta, categoria e sinal fora de transferência (o calendário do

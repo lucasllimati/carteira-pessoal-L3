@@ -17,6 +17,7 @@
 - Meses fechados (`closed`): os `AVERAGE_MONTHS` (12) meses antes do escolhido, pelas
   mesmas regras da tendência. É a base única do gasto médio, da taxa de poupança e da
   reserva em meses em todas as telas (revisão 2026-12-14). Mesma consulta da tendência.
+  O mês em que pode faltar extrato continua na média e vai marcado em `incomplete` (D18).
 - Calendário e gasto por categoria mês a mês: também sem "Para terceiros" (D1), pelo mesmo
   motivo; o cartão "Te devem" mostra esse valor.
 """
@@ -35,6 +36,7 @@ from carteira.application.finance.transactions import count_transfer_suggestions
 from carteira.domain.calendar import YearMonth
 from carteira.domain.finance.accounts import AccountKind
 from carteira.domain.finance.categories import OWED_CATEGORY, CategoryKind
+from carteira.domain.finance.coverage import incomplete_months
 from carteira.domain.finance.transfers import MAX_DAYS
 from carteira.domain.finance.trends import (
     Comparison,
@@ -80,6 +82,14 @@ class MonthFlow:
 
 
 @dataclass(frozen=True, slots=True)
+class IncompleteMonth:
+    """Mês em que pode faltar extrato, e os nomes das contas."""
+
+    month: YearMonth
+    accounts: list[str]
+
+
+@dataclass(frozen=True, slots=True)
 class MonthSummary:
     month: YearMonth
     accounts: list[AccountView]
@@ -89,6 +99,7 @@ class MonthSummary:
     owed: Decimal  # o que ainda devem à pessoa, em reais (zero = nada)
     closed: list[MonthFlow]  # os 12 meses antes de `month` (base do gasto médio)
     card_credits: list[CardCredit]
+    incomplete: list[IncompleteMonth]  # entre os fechados e `month`, se já fechou
 
 
 @dataclass(frozen=True, slots=True)
@@ -234,7 +245,17 @@ def _owed(fin: Finance, money: dict[uuid.UUID, Currency], wanted: uuid.UUID | No
     return max(total, Decimal(0))
 
 
-def month_summary(fin: Finance, month: YearMonth) -> MonthSummary:
+def missing_statements(
+    fin: Finance, accounts: Sequence[AccountView], months: Iterable[YearMonth], today: date
+) -> list[IncompleteMonth]:
+    """Os meses fechados sem o extrato inteiro de alguma conta aberta (`coverage`)."""
+    names = {a.id: a.name for a in accounts if not a.archived}
+    informed = {a.id: a.bank_balance_date for a in accounts if not a.archived}
+    found = incomplete_months(fin.repo.imported_months(fin.user_id), informed, months, today)
+    return [IncompleteMonth(m, sorted(names[i] for i in ids)) for m, ids in found.items()]
+
+
+def month_summary(fin: Finance, month: YearMonth, today: date) -> MonthSummary:
     # Sem `ensure`: um GET não grava as categorias padrão.
     book = _book(fin)
     months = _window(month, AVERAGE_MONTHS + 1)
@@ -247,15 +268,17 @@ def month_summary(fin: Finance, month: YearMonth) -> MonthSummary:
     flows = fin.repo.month_flows(fin.user_id, start=months[0].first_day(), end=month.last_day())
     owed_category = _owed_category(fin)
     every = _trend(flows, book, months, skip=owed_category)
+    accounts = list_accounts(fin)
     return MonthSummary(
         month,
-        list_accounts(fin),
+        accounts,
         totals,
         pairs,
         [f for f in every if f.month in recent],
         _owed(fin, book.money, owed_category),
         [f for f in every if f.month < month],
         card_credits,
+        missing_statements(fin, accounts, months, today),
     )
 
 

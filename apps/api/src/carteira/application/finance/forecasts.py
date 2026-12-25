@@ -35,7 +35,13 @@ from carteira.application.finance.budgets import (
 from carteira.application.finance.context import DESCRIPTION, Finance, FinanceNotFoundError
 from carteira.application.finance.recurring import DESCRIPTION as RECURRING_DESCRIPTION
 from carteira.application.finance.recurring import expense_months, settled
-from carteira.application.finance.summary import AVERAGE_MONTHS, average_flow, moved_in
+from carteira.application.finance.summary import (
+    AVERAGE_MONTHS,
+    IncompleteMonth,
+    average_flow,
+    missing_statements,
+    moved_in,
+)
 from carteira.application.limits import require_room
 from carteira.domain.calendar import YearMonth
 from carteira.domain.finance.accounts import AccountKind
@@ -105,6 +111,7 @@ class BalanceProjection:
     months_used: int  # quantos meses fechados entraram na média (até 12)
     left: MonthLeft  # o que ainda falta entrar e sair no mês em curso
     balances: list[Decimal]  # no fim de cada um dos 12 meses
+    incomplete: list[IncompleteMonth]  # meses da média em que pode faltar extrato
 
 
 @dataclass(frozen=True, slots=True)
@@ -296,12 +303,9 @@ def _balance(
     if average is None:
         return None
     income, expense, used = average
+    accounts = list_accounts(fin)
     start = sum(
-        (
-            a.balance.amount
-            for a in list_accounts(fin)
-            if a.currency is Currency.BRL and not a.archived
-        ),
+        (a.balance.amount for a in accounts if a.currency is Currency.BRL and not a.archived),
         Decimal(0),
     )
     received, spent = moved_in(fin, month, Currency.BRL)
@@ -316,7 +320,11 @@ def _balance(
     balances = project_balance(
         start, left=left, income=income, expense=expense, committed=committed
     )
-    return BalanceProjection(start, income, expense, used, left, balances)
+    # `month` é o mês em curso: os da média são os 12 antes dele, todos fechados.
+    window = [month.shift(-offset) for offset in range(1, AVERAGE_MONTHS + 1)]
+    reais = [a for a in accounts if a.currency is Currency.BRL]
+    incomplete = missing_statements(fin, reais, window, month.first_day())
+    return BalanceProjection(start, income, expense, used, left, balances, incomplete)
 
 
 def _outside_totals(fin: Finance) -> set[uuid.UUID]:

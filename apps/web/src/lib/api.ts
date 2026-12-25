@@ -2773,6 +2773,9 @@ export type FinanceRule = {
   max_amount: string | null;
 };
 
+/** Mês fechado em que pode faltar extrato, e os nomes das contas. */
+export type IncompleteMonth = { month: string; accounts: string[] };
+
 export type FinanceSummary = {
   /** Saldo de "Para terceiros (a receber)" em todo o histórico, em reais. */
   owed: string;
@@ -2787,6 +2790,8 @@ export type FinanceSummary = {
   /** O que entrou nos cartões sem categoria no mês, fora das somas: estorno ou pagamento da
    * fatura sem ligação (a pessoa diz qual). */
   card_credits: { currency: CurrencyCode; total: string; count: number }[];
+  /** Meses fechados (até `month`) em que pode faltar extrato: continuam nas médias, marcados. */
+  incomplete: IncompleteMonth[];
 };
 
 export type FinancePreview = {
@@ -3228,6 +3233,8 @@ export type BalanceProjection = {
   income: string;
   expense: string;
   months_used: number;
+  /** Meses da média em que pode faltar extrato. */
+  incomplete: IncompleteMonth[];
   /** O que ainda falta entrar e sair no mês em curso: o resto já está em `start`. */
   income_left: string;
   expense_left: string;
