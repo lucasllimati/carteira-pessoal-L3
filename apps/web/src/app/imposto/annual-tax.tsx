@@ -53,8 +53,8 @@ export function AnnualTaxPanel({ hidden }: { hidden: boolean }) {
       )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-muted max-w-prose text-sm">
-          Ano-calendário {data.year}: declaração entregue em {data.year + 1}. Bens de bolsa vão pelo
-          custo de aquisição, nunca pelo valor de mercado.
+          Ano-calendário {data.year} <TermHint term="Ano-calendário" />: declaração entregue em{" "}
+          {data.year + 1}. Bens de bolsa vão pelo custo de aquisição, nunca pelo valor de mercado.
         </p>
         <div role="group" aria-label="Ano-calendário" className="flex flex-wrap gap-2">
           {data.years.map((y) => (

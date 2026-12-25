@@ -1,5 +1,6 @@
 "use client";
 
+import { TermHint } from "@/components/term-hint";
 import Link from "next/link";
 import { useEffect } from "react";
 
@@ -36,7 +37,7 @@ export function AssetsCard({ data, hidden }: { data: Irpf; hidden: boolean }) {
     <section aria-labelledby="bens" className={CARD}>
       <div className="flex flex-col gap-1">
         <h2 id="bens" className="font-display text-lg font-semibold">
-          Bens e Direitos
+          Bens e Direitos <TermHint term="Bens e Direitos" />
         </h2>
         <p className="text-muted max-w-prose text-sm">
           Uma ficha por ativo, com os campos que o programa pede. A tabela mostra a posição dos dois

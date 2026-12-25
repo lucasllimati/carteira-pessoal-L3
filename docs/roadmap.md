@@ -14,8 +14,7 @@ Os códigos D, T, R e O são da [revisão de 2026-12-23](plans/2026-12-23-revisa
 
 | Tela | O que muda |
 | --- | --- |
-| Visão geral | Juntar os três cartões de ação (resto do T1); "Hoje no mercado" pela ordem do impacto em reais (T15) |
-| Menu e cabeçalho | Título visível em 360 px (T2), "Resumos" para semana, mês e ano e Importar à vista (T3), glossário no menu (T12), modo "só gastos" (T6) |
+| Menu | Modo "só gastos" (T6) |
 | Metas | "Número mágico" e "Peso-alvo" no lugar dos vários sentidos de "meta" (T4) |
 | Finanças | Abas em "Dia a dia" e "Configurar" (T5); a primeira conta pergunta "Quanto tem agora?" (T7) |
 | Importar | "Toque para escolher" e os passos antes do envio (T8) |
@@ -23,6 +22,7 @@ Os códigos D, T, R e O são da [revisão de 2026-12-23](plans/2026-12-23-revisa
 | Análise e tabelas | Pista de que há mais ao lado e primeira coluna fixa (T11) |
 | Família | Confirmar o e-mail antes de compartilhar; "Sair" à mão (T14) |
 | Imposto, Agenda e Cadastro | Passo a passo do mês, filtro por tipo e edição em lote |
+| Revisão visual final | Todas as telas no computador e no celular, com carteira cheia e com conta nova: proporções, espaços vazios, textos confusos e próximo passo claro (pedido de 2026-12-25) |
 | Todas | Botões, etiquetas e seletores únicos (T13); textos de ajuda com uma frase e "Como é calculado" |
 | Técnica | O1, O2, O3, O4 e O6; medir as consultas pesadas antes de mexer (O5) |
 

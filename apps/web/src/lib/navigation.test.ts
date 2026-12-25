@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { DESTINATIONS, POSITIONS, SECTIONS } from "@/components/nav-items";
+import { DESTINATIONS, GROUPS, POSITIONS, SECTIONS } from "@/components/nav-items";
 
 import { currentDestination, isActive, isEntryActive, sectionTabs } from "./navigation";
 
@@ -96,6 +96,20 @@ describe("abas do menu de verdade", () => {
   it("o cadastro dos ativos é uma aba de Posições e acende Posições", () => {
     expect(sectionTabs("/cadastro", SECTIONS)?.[0].href).toBe("/carteira");
     expect(isEntryActive("/cadastro", POSITIONS)).toBe(true);
+  });
+
+  it("Importar tem item próprio no menu e só ele acende", () => {
+    const items = GROUPS.flatMap((group) => group.items);
+    expect(items.filter((i) => isEntryActive("/importar", i)).map((i) => i.label)).toEqual([
+      "Importar",
+    ]);
+  });
+
+  it("Resumos é o nome no menu; a tela segue com o título dela", () => {
+    const items = GROUPS.flatMap((group) => group.items);
+    expect(items.find((i) => isEntryActive("/resumo", i))?.label).toBe("Resumos");
+    expect(currentDestination("/fechamento", DESTINATIONS)?.label).toBe("Fechamento do mês");
+    expect(currentDestination("/glossario", DESTINATIONS)?.label).toBe("Glossário");
   });
 
   it("o resumo da semana e o relatório anual são abas do Fechamento do mês", () => {

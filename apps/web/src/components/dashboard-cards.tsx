@@ -20,23 +20,33 @@ import { StaleQuoteNote } from "./stale-quotes";
 import { BTN_LINK, CARD } from "./ui";
 
 const TOP = 5;
+/** Dentro do cartão "O que fazer agora": sem moldura, e o título só para leitor de tela. */
+const EMBEDDED = "flex flex-col gap-4";
 
 function CardHeader({
   id,
   title,
   href,
   action,
+  embedded,
 }: {
   id: string;
   title: string;
   href: string;
   action: string;
+  embedded: boolean;
 }) {
   return (
     <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-      <h2 id={id} className="font-display text-lg font-semibold">
-        {title}
-      </h2>
+      {embedded ? (
+        <h3 id={id} className="font-semibold">
+          {title}
+        </h3>
+      ) : (
+        <h2 id={id} className="font-display text-lg font-semibold">
+          {title}
+        </h2>
+      )}
       <Link href={href} className={`${BTN_LINK} whitespace-nowrap`}>
         {action}
       </Link>
@@ -58,6 +68,7 @@ export function TopOpportunitiesCard({
   hidden,
   quotes,
   limits,
+  embedded = false,
 }: {
   positions: Position[];
   watch: WatchItem[];
@@ -65,6 +76,7 @@ export function TopOpportunitiesCard({
   hidden: boolean;
   quotes: boolean;
   limits: Limits;
+  embedded?: boolean;
 }) {
   const rows = homeOpportunities(
     positions,
@@ -72,12 +84,13 @@ export function TopOpportunitiesCard({
     limits,
   ).slice(0, TOP);
   return (
-    <section aria-labelledby="painel-oportunidades" className={CARD}>
+    <section aria-labelledby="painel-oportunidades" className={embedded ? EMBEDDED : CARD}>
       <CardHeader
         id="painel-oportunidades"
         title="Oportunidades"
         href="/analise/oportunidades"
         action="Ver análise"
+        embedded={embedded}
       />
       {!quotes ? (
         <p className="text-muted text-sm">Ligue as cotações para comparar com o preço de hoje.</p>
@@ -133,22 +146,25 @@ export function TopRecommendationsCard({
   classes,
   hidden,
   limits,
+  embedded = false,
 }: {
   positions: Position[];
   classes: readonly ClassGap[];
   hidden: boolean;
   limits: Limits;
+  embedded?: boolean;
 }) {
   const rows = buyRecommendations(positions, classes, limits).slice(0, TOP);
   const heldBack = heldBackByLimit(positions, classes, limits);
   const hasTargets = positions.some((p) => p.target_pct !== null);
   return (
-    <section aria-labelledby="painel-comprar" className={CARD}>
+    <section aria-labelledby="painel-comprar" className={embedded ? EMBEDDED : CARD}>
       <CardHeader
         id="painel-comprar"
         title="Comprar para rebalancear"
         href={PLAN_HREF}
         action="Registrar aporte do mês"
+        embedded={embedded}
       />
       {!hasTargets ? (
         <p className="text-muted text-sm">
@@ -240,12 +256,18 @@ const ALERT: Record<
 };
 
 /** O que pede uma ação agora; sem nada pendente, diz que está tudo em dia. */
-export function AlertsCard({ alerts }: { alerts: Alert[] }) {
+export function AlertsCard({ alerts, embedded = false }: { alerts: Alert[]; embedded?: boolean }) {
   return (
-    <section aria-labelledby="painel-avisos" className={CARD}>
-      <h2 id="painel-avisos" className="font-display text-lg font-semibold">
-        Para fazer
-      </h2>
+    <section aria-labelledby="painel-avisos" className={embedded ? EMBEDDED : CARD}>
+      {embedded ? (
+        <h3 id="painel-avisos" className="sr-only">
+          A fazer
+        </h3>
+      ) : (
+        <h2 id="painel-avisos" className="font-display text-lg font-semibold">
+          Para fazer
+        </h2>
+      )}
       {alerts.length === 0 ? (
         <p className="text-muted text-sm">
           Nada pendente nos investimentos: metas definidas e preços dentro do combinado. Faturas e
@@ -256,9 +278,9 @@ export function AlertsCard({ alerts }: { alerts: Alert[] }) {
           {alerts.map((alert) => (
             <li
               key={alert.kind}
-              className="bg-mist/60 flex items-center justify-between gap-3 rounded-xl px-3 py-2.5"
+              className="bg-mist/60 flex flex-wrap items-center justify-between gap-x-3 rounded-xl px-3 py-2.5"
             >
-              <span>{ALERT[alert.kind].text(alert.count)}</span>
+              <span className="min-w-48 flex-1">{ALERT[alert.kind].text(alert.count)}</span>
               <Link href={ALERT[alert.kind].href} className={`${BTN_LINK} shrink-0`}>
                 {ALERT[alert.kind].action}
               </Link>

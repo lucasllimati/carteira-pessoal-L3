@@ -148,6 +148,26 @@ export const GLOSSARY = [
     meaning:
       "Recibo negociado na B3 que representa ações de empresas de fora, como Apple ou Microsoft, em reais.",
   },
+  {
+    term: "Número mágico",
+    meaning:
+      "Quantas cotas de um ativo você precisa ter para o rendimento delas comprar mais uma cota, pelo que já foi pago.",
+  },
+  {
+    term: "Método Bazin",
+    meaning:
+      "Uma forma de chegar ao preço teto: os proventos de 12 meses por ação divididos pelo rendimento mínimo que você quer (6% ao ano no método original).",
+  },
+  {
+    term: "Ano-calendário",
+    meaning:
+      "O ano em que as coisas aconteceram. A declaração é entregue no ano seguinte: o que houve em 2026 é declarado em 2027.",
+  },
+  {
+    term: "Bens e Direitos",
+    meaning:
+      "A ficha da declaração com o que você tinha em 31 de dezembro. Investimento da bolsa entra pelo custo, não pelo preço do dia.",
+  },
 ] as const satisfies readonly { term: string; meaning: string }[];
 
 export type GlossaryTerm = (typeof GLOSSARY)[number]["term"];

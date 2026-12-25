@@ -19,6 +19,7 @@ import { Modal } from "./modal";
 import {
   ACCOUNT,
   DESTINATIONS,
+  GLOSSARY,
   GROUPS,
   MOBILE_LEFT,
   MOBILE_RIGHT,
@@ -160,6 +161,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </nav>
           <div className="border-line mt-6 flex flex-col gap-1 border-t pt-4 [@media(max-height:900px)]:mt-2 [@media(max-height:900px)]:gap-0 [@media(max-height:900px)]:pt-2">
             <SideLink item={PORTFOLIOS} pathname={pathname} />
+            <SideLink item={GLOSSARY} pathname={pathname} />
             <Link
               href={ACCOUNT.href}
               aria-current={isActive(pathname, ACCOUNT.href) ? "page" : undefined}
@@ -211,10 +213,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   {hidden ? "Mostrar valores" : "Ocultar valores"}
                 </span>
               </button>
+              {/* Em 360 px o título precisa do espaço: a conta está em "Mais". */}
               <Link
                 href={ACCOUNT.href}
                 aria-label={`Conta e privacidade (${email})`}
-                className="bg-mist text-ink focus-visible:outline-brand grid size-9 place-items-center rounded-full text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 lg:hidden"
+                className="bg-mist text-ink focus-visible:outline-brand hidden size-9 shrink-0 place-items-center rounded-full text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 sm:grid lg:hidden"
               >
                 {initialOf(email)}
               </Link>

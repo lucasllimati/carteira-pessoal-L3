@@ -127,7 +127,7 @@ export function PendingLine({ urgent, children }: { urgent: string | null; child
     <>
       {count === 0 && (
         <p className={`bg-surface text-muted flex min-h-13 items-center ${box}`}>
-          Nenhuma pendência na carteira.
+          Nenhum aviso agora.
         </p>
       )}
       <details
@@ -135,7 +135,7 @@ export function PendingLine({ urgent, children }: { urgent: string | null; child
       >
         <summary className="flex min-h-13 cursor-pointer items-center">
           <span className="min-w-0 truncate">
-            <span className="font-semibold">{plural(count, "pendência", "pendências")}</span>
+            <span className="font-semibold">{plural(count, "aviso", "avisos")}</span>
             {urgent && <span className="text-loss font-medium"> · {urgent}</span>}
           </span>
         </summary>
