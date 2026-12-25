@@ -53,8 +53,15 @@ export function NetWorthView() {
   }
   const brl = data?.summary.find((s) => s.currency === "BRL");
   const reserves = reserve.state.kind === "ready" ? reserve.state.data : [];
+  const usd = data?.summary.find((s) => s.currency === "USD");
+  const reserveOf = (currency: api.ReserveOverview["currency"]) =>
+    reserves.find((o) => o.currency === currency);
   const incomeData = income.state.kind === "ready" ? income.state.data : null;
   const financeData = finance.state.kind === "ready" ? finance.state.data : null;
+  const hasDollars =
+    Number(usd?.net_worth ?? 0) !== 0 ||
+    Number(reserveOf("USD")?.current_value ?? 0) !== 0 ||
+    (financeData?.accounts.some((a) => a.currency === "USD" && Number(a.balance) !== 0) ?? false);
 
   return (
     <div className="flex flex-col gap-6">
@@ -63,7 +70,7 @@ export function NetWorthView() {
       <NetWorthCard
         investments={brl?.net_worth ?? "0.00"}
         reserve={{
-          data: reserves.find((o) => o.currency === "BRL") ?? null,
+          data: reserveOf("BRL") ?? null,
           failed: reserve.state.kind === "error",
         }}
         finance={{
@@ -74,15 +81,21 @@ export function NetWorthView() {
           data: incomeData?.summary.find((s) => s.currency === "BRL") ?? null,
           failed: income.state.kind === "error",
         }}
-        foreignInvestments={data?.summary.find((s) => s.currency === "USD")?.net_worth}
-        foreignReserve={reserves.find((o) => o.currency === "USD")?.current_value}
+        foreignInvestments={usd?.net_worth}
+        foreignReserve={reserveOf("USD")?.current_value}
         onRetry={() => {
           void Promise.all([reserve.reload(), finance.reload(), income.reload()]);
         }}
         netWorthHistory={history.state.kind === "ready" ? history.state.data : null}
         hidden={hidden}
       />
-      <NetWorthHistoryCard hidden={hidden} summary={brl} history={history} />
+      <NetWorthHistoryCard
+        hidden={hidden}
+        summary={brl}
+        reserve={reserveOf("BRL")?.current_value}
+        hasDollars={hasDollars}
+        history={history}
+      />
       {/* Quem ainda não investe (só usa Finanças) vê o convite curto aqui. */}
       {!brl && <InvestInvite />}
     </div>

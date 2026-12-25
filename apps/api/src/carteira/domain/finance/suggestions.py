@@ -79,13 +79,13 @@ class RuleSuggestion:
     count: int
 
 
-def _index(month: YearMonth) -> int:
+def month_index(month: YearMonth) -> int:
     return month.year * 12 + month.month - 1
 
 
-def _interval(months: list[YearMonth]) -> int | None:
+def steady_interval(months: list[YearMonth]) -> int | None:
     """O intervalo constante entre os meses (já em ordem), se houver um aceito."""
-    gaps = {_index(b) - _index(a) for a, b in itertools.pairwise(months)}
+    gaps = {month_index(b) - month_index(a) for a, b in itertools.pairwise(months)}
     if len(gaps) != 1:
         return None
     [gap] = gaps
@@ -170,8 +170,8 @@ def _groups(entries: Iterable[Seen]) -> dict[str, _Group]:
 def _found(pattern: str, group: _Group, today: YearMonth) -> RecurringExpense | None:
     """O gasto que volta, se o grupo tem intervalo certo, valores parecidos e segue ativo."""
     months = sorted(group.by_month)
-    every = _interval(months)
-    if every is None or _index(today) - _index(months[-1]) > every:
+    every = steady_interval(months)
+    if every is None or month_index(today) - month_index(months[-1]) > every:
         return None
     amounts = [group.by_month[m] for m in months]
     if not _steady(amounts) or group.latest is None:

@@ -10,26 +10,38 @@ import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import { currentMonth, shiftMonth, tabFromQuery, TAB_SLUGS } from "@/lib/finance";
 import { formatMonthLong } from "@/lib/format";
+import { whenFree } from "@/lib/when-free";
 
 import { AccountsTab } from "./accounts-tab";
 import { BudgetTab } from "./budget-tab";
 import { CardsTab } from "./cards-tab";
+import { ChargeAlerts, NO_SUGGESTIONS, YearFeesNote } from "./charge-alerts";
 import { Glossary } from "./first-steps";
 import { ForecastTab } from "./forecast-tab";
 import { ImportTab } from "./import-tab";
 import { RulesTab } from "./rules-tab";
 import { SummaryTab } from "./summary-tab";
 import { TransactionsTab } from "./transactions-tab";
+import { TrendsTab } from "./trends-tab";
 import { ROW_ACTION } from "@/components/ui";
 
 type Tab =
-  "summary" | "transactions" | "budget" | "forecast" | "cards" | "rules" | "accounts" | "import";
+  | "summary"
+  | "trends"
+  | "transactions"
+  | "budget"
+  | "forecast"
+  | "cards"
+  | "rules"
+  | "accounts"
+  | "import";
 // Na ordem de quem começa: cadastrar a conta, trazer o extrato e só depois olhar o resto.
 const TABS: { value: Tab; label: string }[] = [
   { value: "summary", label: "Resumo" },
   { value: "accounts", label: "Contas" },
   { value: "import", label: "Importar extrato" },
   { value: "transactions", label: "Lançamentos" },
+  { value: "trends", label: "Tendências" },
   { value: "budget", label: "Orçamento" },
   { value: "forecast", label: "Previsão" },
   { value: "cards", label: "Cartões" },
@@ -68,19 +80,27 @@ export function FinanceView() {
   );
   const [month, setMonth] = useState(() => currentMonth());
   const [version, setVersion] = useState(0);
-  // Sugestões pelo histórico: lidas uma vez, ao abrir Previsão ou Regras (não a cada mês),
+  // Sugestões pelo histórico: lidas uma vez, ao abrir Resumo, Previsão ou Regras (não a cada mês),
   // e de novo depois de aceitar uma. Falhou (servidor ocupado): as abas abrem sem elas.
   const [suggested, setSuggested] = useState<api.FinanceSuggestions | null>(null);
-  const wantsSuggestions = tab === "forecast" || tab === "rules";
+  const wantsSuggestions = tab === "summary" || tab === "forecast" || tab === "rules";
   // Uma leitura por vez (o servidor atende uma por pessoa): quem pede enquanto outra está
   // em andamento espera a mesma, em vez de levar um "ocupado" e esvaziar a lista.
+  // Mudou algo durante a leitura: a resposta já nasce velha, então lê de novo antes de mostrar.
+  const suggestionsVersion = useRef(0);
   const loadingSuggestions = useRef<Promise<void> | null>(null);
   const loadSuggestions = useCallback((): Promise<void> => {
     loadingSuggestions.current ??= (async () => {
       try {
-        setSuggested(await api.getFinanceSuggestions());
+        let read: number;
+        let found: api.FinanceSuggestions;
+        do {
+          read = suggestionsVersion.current;
+          found = await whenFree(api.getFinanceSuggestions);
+        } while (read !== suggestionsVersion.current);
+        setSuggested(found);
       } catch {
-        setSuggested({ recurring: [], rules: [] });
+        setSuggested(NO_SUGGESTIONS);
       } finally {
         loadingSuggestions.current = null;
       }
@@ -92,7 +112,10 @@ export function FinanceView() {
     if (wantsSuggestions && suggested === null) void loadSuggestions();
   }, [wantsSuggestions, suggested, loadSuggestions]);
   // O que o histórico sugere mudou (um recorrente ou um lançamento novo): relê ao abrir a aba.
-  const staleSuggestions = useCallback(() => setSuggested(null), []);
+  const staleSuggestions = useCallback(() => {
+    suggestionsVersion.current += 1;
+    setSuggested(null);
+  }, []);
   const changed = useCallback(async () => {
     setVersion((value) => value + 1);
     staleSuggestions();
@@ -182,6 +205,13 @@ export function FinanceView() {
       )}
       {ready && accounts.state.kind === "ready" && categories.state.kind === "ready" && (
         <>
+          {tab === "summary" && suggested && month === currentMonth() && (
+            <ChargeAlerts
+              rises={suggested.price_rises}
+              repeated={suggested.repeated}
+              hidden={hidden}
+            />
+          )}
           {tab === "summary" && (
             <SummaryTab
               key={`${month}-${version}`}
@@ -190,6 +220,17 @@ export function FinanceView() {
               hidden={hidden}
               onChanged={changed}
               onOpen={setTab}
+            />
+          )}
+          {tab === "summary" && suggested && month === currentMonth() && (
+            <YearFeesNote fees={suggested.fees} hidden={hidden} />
+          )}
+          {tab === "trends" && (
+            <TrendsTab
+              key={`${month}-${version}`}
+              month={month}
+              categories={categories.state.data}
+              hidden={hidden}
             />
           )}
           {tab === "transactions" && (

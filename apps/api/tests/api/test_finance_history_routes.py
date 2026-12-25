@@ -92,12 +92,15 @@ def test_another_person_sees_nothing(api: TestClient) -> None:
 
     assert history.json()["rows"] == []
     assert days.json() == []
+    trends = api.get("/finance/trends", params={"month": "2026-11"}, headers=WEB).json()
+    assert (trends["month"]["rows"], trends["year"]["rows"]) == ([], [])
+    assert (trends["lifestyle"], trends["rhythm"]) == (None, None)
 
 
 def test_months_outside_the_calendar_are_refused(api: TestClient) -> None:
     sign_up(api)
 
-    for path in ("/finance/spending-history", "/finance/days"):
+    for path in ("/finance/spending-history", "/finance/days", "/finance/trends"):
         assert api.get(path, params={"month": "9999-12"}, headers=WEB).status_code == 422
 
 
@@ -137,3 +140,50 @@ def test_what_was_paid_for_others_stays_out_of_the_calendar_and_history(
 
     assert days == [{"day": "2026-11-05", "income": "0.00", "expense": "40.00"}]
     assert [r["category_id"] for r in body["rows"]] == [names["Mercado"]]
+
+
+def test_trends_compare_with_last_year_and_leave_out_other_money(api: TestClient) -> None:
+    from datetime import date  # noqa: PLC0415
+
+    from carteira.api.deps import today  # noqa: PLC0415
+
+    sign_up(api)
+    bank = account(api)
+    names = categories(api)
+    market, pay = names["Mercado"], names["Salário"]
+    for month in ("2025-08", "2025-09", "2025-10"):
+        add(api, bank, f"{month}-05", "5000.00", pay)
+        add(api, bank, f"{month}-10", "-4000.00", market)
+    for month in ("2026-08", "2026-09", "2026-10"):
+        add(api, bank, f"{month}-05", "6000.00", pay)
+        add(api, bank, f"{month}-10", "-4900.00", market)
+    add(api, bank, "2026-11-03", "-100.00", market)
+    add(api, bank, "2025-11-03", "-60.00", market)
+    add(api, bank, "2025-11-04", "-999.00", market)  # depois do mesmo dia
+    add(api, bank, "2026-11-02", "-500.00", names["Para terceiros (a receber)"])
+    add(api, account(api, "USD"), "2026-11-02", "-70.00", market)
+    api.app.dependency_overrides[today] = lambda: date(2026, 11, 3)  # type: ignore[attr-defined]
+    try:
+        body = api.get("/finance/trends", params={"month": "2026-11"}, headers=WEB).json()
+        ahead = api.get("/finance/trends", params={"month": "2027-03"}, headers=WEB).json()
+    finally:
+        api.app.dependency_overrides.pop(today, None)  # type: ignore[attr-defined]
+
+    assert ahead == body  # mês que ainda não começou: vale o mês em curso
+    assert body["lifestyle"] == {
+        "months": 3,
+        "first": "2026-08",
+        "last": "2026-10",
+        "income_before": "5000.00",
+        "income_now": "6000.00",
+        "expense_before": "4000.00",
+        "expense_now": "4900.00",
+        "verdict": "absorbed",
+    }
+    assert (body["month"]["end"], body["month"]["before_end"]) == ("2026-11-03", "2025-11-03")
+    assert body["month"]["rows"] == [
+        {"kind": "expense", "category_id": market, "now": "100.00", "before": "60.00"}
+    ]
+    assert body["year"]["start"] == "2026-01-01"
+    # 3 meses de R$ 4.900 no dia 10, em 12 meses fechados desde novembro de 2025.
+    assert body["rhythm"]["days"][9] == "1225.00"

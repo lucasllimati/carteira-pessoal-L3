@@ -66,6 +66,7 @@ from carteira.domain.calendar import YearMonth
 from carteira.domain.errors import DomainError
 from carteira.domain.finance.accounts import AccountKind, Institution
 from carteira.domain.finance.categories import CategoryKind
+from carteira.domain.finance.trends import Comparison, Lifestyle
 from carteira.domain.money import Currency
 
 router = APIRouter(prefix="/finance", tags=["finanças"], dependencies=[Depends(require_web_client)])
@@ -1137,6 +1138,89 @@ def month_days(fin: Fin, month: Annotated[str, Query(pattern=_MONTH)]) -> list[D
     ]
 
 
+class LifestyleOut(BaseModel):
+    months: int
+    first: str
+    last: str
+    income_before: str
+    income_now: str
+    expense_before: str
+    expense_now: str
+    verdict: Lifestyle
+
+
+class CategoryChangeOut(BaseModel):
+    kind: CategoryKind
+    category_id: uuid.UUID | None
+    now: str
+    before: str
+
+
+class ComparisonOut(BaseModel):
+    start: date
+    end: date
+    before_start: date
+    before_end: date
+    rows: list[CategoryChangeOut]
+
+
+class RhythmOut(BaseModel):
+    months: int
+    weekdays: list[str]
+    days: list[str]
+
+
+class TrendsOut(BaseModel):
+    lifestyle: LifestyleOut | None
+    month: ComparisonOut
+    year: ComparisonOut
+    rhythm: RhythmOut | None
+
+
+def _comparison_out(result: Comparison) -> ComparisonOut:
+    return ComparisonOut(
+        start=result.now.start,
+        end=result.now.end,
+        before_start=result.before.start,
+        before_end=result.before.end,
+        rows=[
+            CategoryChangeOut(
+                kind=r.kind, category_id=r.category_id, now=f"{r.now:.2f}", before=f"{r.before:.2f}"
+            )
+            for r in result.rows
+        ],
+    )
+
+
+@router.get("/trends")
+def trends(fin: Fin, today: Today, month: Annotated[str, Query(pattern=_MONTH)]) -> TrendsOut:
+    """Renda contra gasto, ano contra ano e ritmo dos gastos, em reais (somado no banco)."""
+    with _errors():
+        result = summary_cases.trends(fin, calendar_month(month), today)
+    life, pace = result.lifestyle, result.rhythm
+    return TrendsOut(
+        lifestyle=life
+        and LifestyleOut(
+            months=life.months,
+            first=str(life.first),
+            last=str(life.last),
+            income_before=f"{life.income_before:.2f}",
+            income_now=f"{life.income_now:.2f}",
+            expense_before=f"{life.expense_before:.2f}",
+            expense_now=f"{life.expense_now:.2f}",
+            verdict=life.verdict,
+        ),
+        month=_comparison_out(result.month),
+        year=_comparison_out(result.year),
+        rhythm=pace
+        and RhythmOut(
+            months=pace.months,
+            weekdays=[f"{v:.2f}" for v in pace.weekdays],
+            days=[f"{v:.2f}" for v in pace.days],
+        ),
+    )
+
+
 # --- Orçamento (F3) -----------------------------------------------------------------
 
 
@@ -1507,9 +1591,38 @@ class RuleSuggestionOut(BaseModel):
     count: int
 
 
+class PriceRiseOut(BaseModel):
+    pattern: str
+    category_id: uuid.UUID | None
+    usual: str
+    amount: str
+    every_months: int
+    month: str
+
+
+class RepeatedChargeOut(BaseModel):
+    pattern: str
+    category_id: uuid.UUID | None
+    amount: str
+    count: int
+    month: str
+    days: list[int]
+    refunded: int
+
+
+class YearFeesOut(BaseModel):
+    year: int
+    fees: str
+    iof: str
+    count: int
+
+
 class SuggestionsOut(BaseModel):
     recurring: list[RecurringOut]
     rules: list[RuleSuggestionOut]
+    price_rises: list[PriceRiseOut]
+    repeated: list[RepeatedChargeOut]
+    fees: YearFeesOut
 
 
 SuggestionsGate = Annotated[ReportGate, Depends(get_finance_suggestions_gate)]
@@ -1518,7 +1631,8 @@ SuggestionsGate = Annotated[ReportGate, Depends(get_finance_suggestions_gate)]
 @router.get("/suggestions")
 def suggestions(fin: Fin, gate: SuggestionsGate, today: Today) -> SuggestionsOut:
     """Gastos que voltam (para virar previsão ou recorrente) e textos repetidos sem regra
-    (para virar regra), pelo histórico. Só leitura; decifra até 25 meses: uma por pessoa de cada vez
+    (para virar regra), pelo histórico, e as cobranças para conferir: mais caras, repetidas e
+    as tarifas e o IOF do ano. Só leitura; decifra até 25 meses: uma por pessoa de cada vez
     e poucas no processo (trava própria, para abrir junto com a projeção)."""
     with _gate(gate, fin.user_id), _errors():
         result = suggestion_cases.suggestions(fin, today)
@@ -1541,6 +1655,35 @@ def suggestions(fin: Fin, gate: SuggestionsGate, today: Today) -> SuggestionsOut
             RuleSuggestionOut(pattern=s.pattern, category_id=s.category_id, count=s.count)
             for s in result.rules
         ],
+        price_rises=[
+            PriceRiseOut(
+                pattern=r.pattern,
+                category_id=r.category_id,
+                usual=f"{r.usual:.2f}",
+                amount=f"{r.amount:.2f}",
+                every_months=r.every,
+                month=str(r.month),
+            )
+            for r in result.price_rises
+        ],
+        repeated=[
+            RepeatedChargeOut(
+                pattern=r.pattern,
+                category_id=r.category_id,
+                amount=f"{r.amount:.2f}",
+                count=r.count,
+                month=str(r.month),
+                days=r.days,
+                refunded=r.refunded,
+            )
+            for r in result.repeated
+        ],
+        fees=YearFeesOut(
+            year=result.fees.year,
+            fees=f"{result.fees.fees:.2f}",
+            iof=f"{result.fees.iof:.2f}",
+            count=result.fees.count,
+        ),
     )
 
 

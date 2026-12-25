@@ -3031,6 +3031,47 @@ export type DayFlow = { day: string; income: string; expense: string };
 export const getMonthDays = (month: string) =>
   request<DayFlow[]>(`/finance/days?month=${encodeURIComponent(month)}`);
 
+/** Médias por mês dos últimos meses fechados contra os mesmos meses do ano anterior. */
+export type LifestyleTrend = {
+  months: number;
+  first: string;
+  last: string;
+  income_before: string;
+  income_now: string;
+  expense_before: string;
+  expense_now: string;
+  verdict: "absorbed" | "saved" | "spending_up" | "income_down" | "spending_down" | "steady";
+};
+
+export type CategoryChange = {
+  kind: "expense" | "income";
+  category_id: string | null;
+  now: string;
+  before: string;
+};
+
+export type PeriodComparison = {
+  start: string;
+  end: string;
+  before_start: string;
+  before_end: string;
+  /** Da maior diferença para a menor. */
+  rows: CategoryChange[];
+};
+
+/** Gasto médio por dia da semana (de segunda a domingo) e por dia do mês (1 a 31). */
+export type Rhythm = { months: number; weekdays: string[]; days: string[] };
+
+export type FinanceTrends = {
+  lifestyle: LifestyleTrend | null;
+  month: PeriodComparison;
+  year: PeriodComparison;
+  rhythm: Rhythm | null;
+};
+
+export const getFinanceTrends = (month: string) =>
+  request<FinanceTrends>(`/finance/trends?month=${encodeURIComponent(month)}`);
+
 // --- Orçamento (Finanças F3) ------------------------------------------------------
 
 export type BudgetStatus = "ok" | "warn" | "over" | "none";
@@ -3306,7 +3347,39 @@ export type RecurringSuggestion = {
 /** Texto repetido que nenhuma regra pega (categoria quando as escolhas à mão concordam). */
 export type RuleSuggestion = { pattern: string; category_id: string | null; count: number };
 
-export type FinanceSuggestions = { recurring: RecurringSuggestion[]; rules: RuleSuggestion[] };
+/** Cobrança de preço estável cuja última veio pelo menos 5% acima da média das anteriores. */
+export type PriceRise = {
+  pattern: string;
+  category_id: string | null;
+  usual: string;
+  amount: string;
+  every_months: number;
+  /** AAAA-MM da última cobrança. */
+  month: string;
+};
+
+/** O que costuma vir uma vez e veio repetido no mês, com o mesmo valor. */
+export type RepeatedCharge = {
+  pattern: string;
+  category_id: string | null;
+  amount: string;
+  count: number;
+  month: string;
+  days: number[];
+  /** Quantas foram estornadas: `days` ainda as inclui, `count` não. */
+  refunded: number;
+};
+
+/** Tarifas bancárias e IOF do ano, com os estornos abatidos. */
+export type YearFees = { year: number; fees: string; iof: string; count: number };
+
+export type FinanceSuggestions = {
+  recurring: RecurringSuggestion[];
+  rules: RuleSuggestion[];
+  price_rises: PriceRise[];
+  repeated: RepeatedCharge[];
+  fees: YearFees;
+};
 
 export const getFinanceSuggestions = () => request<FinanceSuggestions>("/finance/suggestions");
 
