@@ -63,6 +63,15 @@ describe("manifest", () => {
     }
   });
 
+  it("os atalhos abrem telas que existem", () => {
+    const shortcuts = data.shortcuts ?? [];
+    expect(shortcuts).not.toHaveLength(0);
+    for (const { url } of shortcuts) {
+      const page = new URL(`.${url.split("?")[0]}/page.tsx`, import.meta.url);
+      expect(readFileSync(fileURLToPath(page), "utf-8")).toContain("export default");
+    }
+  });
+
   it("o ícone da Apple tem 180 px", () => {
     expect(pngSize(fileURLToPath(new URL("./apple-icon.png", import.meta.url)))).toBe("180x180");
   });

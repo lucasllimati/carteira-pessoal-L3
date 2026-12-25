@@ -12,6 +12,7 @@ import { CHART_FIGURE, ChartTip, ChartTipStrip, type Tip, topParts } from "./cha
  * Com `stacked`, as séries sobem uma em cima da outra (2px de espaço entre elas); com
  * `markers`, um traço horizontal por coluna marca uma referência (ex.: o orçamento do
  * mês), descrito pela série de `kind: "mark"`.
+ * No alto contraste do sistema, as barras guardam a cor delas (sem isso, sumiam).
  * Os números chegam prontos para desenhar; os textos (já formatados, ou ocultos)
  * vêm de quem chama.
  */
@@ -169,8 +170,8 @@ export function ColumnChart({
                 aria-hidden="true"
                 className={
                   s.kind === "mark"
-                    ? `h-0.5 w-3 ${s.colorClass}`
-                    : `size-2.5 rounded-sm ${s.colorClass}`
+                    ? `h-0.5 w-3 forced-color-adjust-none forced-colors:bg-[CanvasText] ${s.colorClass}`
+                    : `size-2.5 rounded-sm forced-color-adjust-none ${s.colorClass}`
                 }
               />
               {s.name}
@@ -213,7 +214,7 @@ export function ColumnChart({
                   tabIndex={index === focusable ? 0 : -1}
                   onFocus={() => setActive(index)}
                   onBlur={() => setActive(null)}
-                  className="focus-visible:outline-brand absolute inset-0 rounded-md focus-visible:outline-2"
+                  className="focus-visible:outline-brand absolute inset-0 rounded-md forced-color-adjust-none focus-visible:outline-2"
                 >
                   <span
                     className={`absolute left-1/2 w-[58%] ${barClass} -translate-x-1/2 transition-opacity ${last > 0 ? "" : "rounded-t-[4px]"} ${series[0]?.colorClass} ${highlighted ? "" : "opacity-40"}`}
@@ -253,7 +254,7 @@ export function ColumnChart({
                   )}
                   {marker !== null && marker > 0 && (
                     <span
-                      className={`absolute left-1/2 h-0.5 w-[78%] max-w-9 -translate-x-1/2 ${markClass} ${highlighted ? "" : "opacity-40"}`}
+                      className={`absolute left-1/2 h-0.5 w-[78%] max-w-9 -translate-x-1/2 forced-colors:bg-[CanvasText] ${markClass} ${highlighted ? "" : "opacity-40"}`}
                       style={{ bottom: `${100 - axis + (marker / span) * 100}%` }}
                     />
                   )}

@@ -15,6 +15,13 @@ export default function manifest(): MetadataRoute.Manifest {
     display: "standalone",
     lang: "pt-BR",
     dir: "ltr",
+    categories: ["finance"],
+    // Toque longo no ícone (Android e Windows): o que mais se faz com pressa.
+    shortcuts: [
+      { name: "Anotar um gasto", short_name: "Gastos", url: "/financas" },
+      { name: "Lançar compra ou venda", short_name: "Compra", url: "/lancamentos?novo=1" },
+      { name: "Agenda", url: "/agenda" },
+    ],
     // Fundo do Mata claro: a barra do app instalado e a tela de abertura combinam com o
     // topo da página. O manifest é estático, então o tema escolhido não chega aqui.
     theme_color: APP_BACKGROUND.light,

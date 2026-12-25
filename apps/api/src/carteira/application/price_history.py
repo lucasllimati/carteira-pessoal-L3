@@ -16,7 +16,9 @@
 - Resposta vazia (ativo deslistado, código errado) também não marca, mas fica lembrada
   na memória do processo até o fim do dia (`EMPTY_ANSWERS`, só ticker e moeda): não é
   pedida de novo a cada tela. Vale só quando o intervalo inclui dias já publicados; o
-  vazio dos últimos `SETTLE_DAYS` é atraso do provedor e continua sendo pedido. O preço
+  vazio dos últimos `SETTLE_DAYS` é atraso do provedor, fim de semana ou feriado, e só é
+  pedido de novo depois de `RETRY_SECONDS` (`RECENT_ANSWERS`): sem isso, no fim de semana
+  cada tela esperava o provedor responder por todos os ativos. O preço
   de um dia pedido no formulário (`close_on`) não usa nem grava esse cache: ali a
   pessoa pede de propósito, e um código novo ou corrigido precisa de resposta na hora.
 - Leitura: a parte diária da série (últimos 5 anos) num intervalo só; a parte semanal,
@@ -28,6 +30,7 @@
   `PriceHistoryRepository` com `writer`, DE-4), nunca na transação de quem pediu.
 """
 
+import time
 from collections.abc import Iterable, Mapping, Sequence
 from datetime import date, timedelta
 from decimal import Decimal
@@ -44,6 +47,9 @@ SPARSE_POINTS = 60  # até isto, os pontos diários são lidos um a um, não num
 _DAY = timedelta(days=1)
 # Ativo e moeda cuja resposta veio vazia, com o dia em que veio (cache negativo de um dia).
 EMPTY_ANSWERS: dict[Key, date] = {}
+RETRY_SECONDS = 30 * 60
+# Ativo e moeda cujo fim ainda não foi publicado: até que dia se pediu e quando.
+RECENT_ANSWERS: dict[Key, tuple[date, float]] = {}
 
 
 class PriceStore(Protocol):
@@ -131,7 +137,7 @@ def _fill(
         head, tail = _gaps(covered.get((ticker, currency)), end)
         if head is not None:
             heads[ticker] = (currency, *head)
-        if tail is not None:
+        if tail is not None and not (remember_empty and _just_asked((ticker, currency), end)):
             tails[ticker] = (currency, *tail)
     settled = today - timedelta(days=SETTLE_DAYS)
     for requests in (heads, tails):
@@ -145,7 +151,16 @@ def _fill(
             kept = {day: close for day, close in prices.items() if low <= day <= high}
             if remember_empty and not kept and low <= settled:
                 EMPTY_ANSWERS[ticker, currency] = today
-            store.save(ticker, currency, kept, _covered(low, high, kept, settled))
+            covers = _covered(low, high, kept, settled)
+            if remember_empty and high > settled and (covers is None or covers[1] < high):
+                RECENT_ANSWERS[ticker, currency] = (high, time.monotonic())
+            store.save(ticker, currency, kept, covers)
+
+
+def _just_asked(key: Key, end: date) -> bool:
+    """O provedor respondeu há pouco e ainda não tinha publicado até `end`."""
+    asked = RECENT_ANSWERS.get(key)
+    return asked is not None and end <= asked[0] and time.monotonic() - asked[1] < RETRY_SECONDS
 
 
 def _gaps(
