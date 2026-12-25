@@ -18,6 +18,7 @@ import { categoryChanges, monthClose, monthSentences, uncategorizedShare } from 
 import { whenFree } from "@/lib/when-free";
 
 import { MonthNav } from "../financas/finance-view";
+import { ChallengeResults } from "../financas/month-challenges";
 import { MonthPerformance } from "./month-performance";
 import { MonthTax } from "./month-tax";
 import { BTN_SECONDARY, TILE } from "@/components/ui";
@@ -128,6 +129,7 @@ export function MonthCloseView() {
         />
       ) : null}
 
+      <ChallengeResults month={month} hidden={hidden} />
       <MonthTax month={month} hidden={hidden} />
       <div className="print:hidden">
         <GoalMilestones currency="BRL" />
