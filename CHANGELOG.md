@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.146.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.145.0...v1.146.0) (2026-12-25)
+
+
+### Features
+
+* **carteira:** amortização de fundo baixa o custo das cotas ([870102b](https://github.com/lucasllimati/carteira-pessoal-L3/commit/870102bd2a41c243cc0f8973134d0a0332119199))
+* **carteira:** amortização de fundo baixa o custo das cotas ([a07dbe6](https://github.com/lucasllimati/carteira-pessoal-L3/commit/a07dbe6bfbfecc14a5f3956d386bdba0ed95a578))
+
 ## [1.145.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.144.0...v1.145.0) (2026-12-25)
 
 
