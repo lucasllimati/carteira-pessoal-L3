@@ -3,6 +3,7 @@
  * 8.3). Dinheiro em centavos (`decimal.ts`).
  */
 import { percentOf, subtractMoney, sumMoney, toCents } from "./decimal";
+import type { CurrencyCode } from "./format";
 
 /**
  * Proventos de 12 meses só dos ativos que a carteira tem hoje: o que veio de um ativo já
@@ -93,4 +94,13 @@ export function upcomingByYear(
     result.set(year, sumMoney([result.get(year) ?? "0.00", event.amount]));
   }
   return result;
+}
+
+/** As moedas da tela de Proventos: as que já têm provento e as dos ativos de hoje. Só com as
+ * primeiras, quem tem ativos em dólar sem nenhum provento gravado não via o dólar. */
+export function incomeCurrencies(
+  summary: readonly { currency: CurrencyCode }[],
+  positions: readonly { currency: CurrencyCode }[],
+): CurrencyCode[] {
+  return [...new Set([...summary, ...positions].map((item) => item.currency))].sort();
 }

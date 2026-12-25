@@ -4,14 +4,17 @@ import { buyRecommendations } from "./analysis";
 import type { AssetPriceTrend, ClassSlice, Holding, Position } from "./api";
 import {
   type BoxRow,
+  boxTotals,
   brokersText,
   buyHint,
   classBoxes,
   investedIn,
   loadClassOrder,
+  loadClosedClasses,
   moveClass,
   nextSort,
   saveClassOrder,
+  saveClosedClasses,
   sortRows,
   sortedClasses,
 } from "./class-boxes";
@@ -277,6 +280,17 @@ describe("ordem das caixas", () => {
     expect([...saved.keys()].join()).not.toContain("ana");
   });
 
+  it("lembra as caixas recolhidas, só as classes que existem", () => {
+    saveClosedClasses("ana@example.com", "BRL", ["fiis"]);
+    expect(loadClosedClasses("ana@example.com", "BRL")).toEqual(["fiis"]);
+    expect(loadClosedClasses("bia@example.com", "BRL")).toEqual([]);
+    const [key] = [...saved.keys()];
+    saved.set(key, '["inventada","acoes"]');
+    expect(loadClosedClasses("ana@example.com", "BRL")).toEqual(["acoes"]);
+    saved.set(key, "{");
+    expect(loadClosedClasses("ana@example.com", "BRL")).toEqual([]);
+  });
+
   it("ignora o que não conhece e o que veio estragado", () => {
     saveClassOrder("ana@example.com", "BRL", ["fiis"]);
     const [key] = [...saved.keys()];
@@ -286,6 +300,45 @@ describe("ordem das caixas", () => {
     saved.set(key, "{");
     expect(loadClassOrder("ana@example.com", "BRL")).toEqual([]);
     expect(sortedClasses("USD", ["fiis", "reits"])[0]).toBe("reits");
+  });
+});
+
+describe("boxTotals", () => {
+  const priced = (ticker: string, extra: Partial<Position>) =>
+    position(ticker, { unrealized_profit: "0.00", total_return: "0.00", ...extra });
+
+  it("pondera pelo aplicado, e não pela média das porcentagens", () => {
+    const totals = boxTotals(
+      [
+        priced("A", { total_cost: "900.00", unrealized_profit: "90.00", total_return: "180.00" }),
+        priced("B", { total_cost: "100.00", unrealized_profit: "-50.00", total_return: "-50.00" }),
+      ],
+      [],
+    );
+    expect(totals.change).toBe("4.00");
+    expect(totals.returned).toBe("13.00");
+    expect(totals.left_out).toBe(0);
+  });
+
+  it("hoje compara com o valor de ontem", () => {
+    const [up] = [priced("A", { market_value: "102.00", day_change: "2.00" })];
+    expect(boxTotals([up], []).day).toBe("2.00");
+    expect(boxTotals([priced("A", {})], []).day).toBeNull();
+  });
+
+  it("quem está sem cotação sai da conta e é contado; proventos somam todos", () => {
+    const totals = boxTotals(
+      [priced("A", { unrealized_profit: "10.00", total_return: "10.00" }), position("B")].map(
+        (p) => ({ ...p, income_received: "5.00" }),
+      ),
+      [],
+    );
+    expect(totals).toMatchObject({ change: "10.00", left_out: 1, income: "10.00" });
+  });
+
+  it("renda fixa: rendimento sobre o aportado, sem variação; o desconhecido fica fora", () => {
+    const totals = boxTotals([], [holding("CDB"), holding("Antigo", { incomplete: true })]);
+    expect(totals).toMatchObject({ change: null, returned: "20.00", left_out: 1 });
   });
 });
 

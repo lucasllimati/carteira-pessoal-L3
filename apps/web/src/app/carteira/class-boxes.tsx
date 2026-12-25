@@ -1,24 +1,28 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { type ReactNode, useCallback, useMemo, useState } from "react";
 
+import { SignedPercent } from "@/components/finance";
 import { Modal } from "@/components/modal";
-import { ROW_ACTION } from "@/components/ui";
+import { BTN_LINK, ROW_ACTION } from "@/components/ui";
 import { useConcentrationLimits } from "@/components/use-concentration-limits";
 import { useResource } from "@/components/use-resource";
+import { compareDecimal } from "@/lib/analysis";
 import * as api from "@/lib/api";
 import type { AssetClass, AssetPriceTrend, ClassSlice, Holding, Position } from "@/lib/api";
 import {
   type ClassBox,
   classBoxes,
   loadClassOrder,
+  loadClosedClasses,
   moveClass,
   saveClassOrder,
+  saveClosedClasses,
   sortedClasses,
 } from "@/lib/class-boxes";
 import { CLASS_COLOR, CLASS_LABEL } from "@/lib/classes";
 import type { CurrencyCode } from "@/lib/format";
-import { formatMoney, formatShare } from "@/lib/format";
+import { formatMoney, formatPercent, formatShare, isNegative } from "@/lib/format";
 import { bookValues, fundTickers } from "@/lib/fund-report";
 import { count } from "@/lib/plural";
 import { DEFAULT_TREND, TREND_PERIODS, type TrendDays } from "@/lib/price-trend";
@@ -64,6 +68,7 @@ function useBookValues(positions: Position[], quotes: boolean) {
 /**
  * Posições por classe: uma caixa por classe, que se arrasta pelo cabeçalho (ou anda com as
  * setas) e guarda a ordem neste navegador; dentro dela, a lista ordena por qualquer coluna.
+ * O cabeçalho traz os totais da classe, e a lista recolhe (também lembrado no navegador).
  */
 export function ClassBoxes({
   positions,
@@ -90,6 +95,8 @@ export function ClassBoxes({
   email: string;
 }) {
   const [order, setOrder] = useState(() => loadClassOrder(email, currency));
+  const [closed, setClosed] = useState(() => loadClosedClasses(email, currency));
+  const searching = search.trim() !== "";
   const [days, setDays] = useState<TrendDays>(DEFAULT_TREND);
   const [dragging, setDragging] = useState<AssetClass | null>(null);
   const [showing, setShowing] = useState<Position | null>(null);
@@ -117,10 +124,32 @@ export function ClassBoxes({
     setMoved(`${CLASS_LABEL[source]} mudou de lugar.`);
   }
 
+  function close(next: AssetClass[]) {
+    setClosed(next);
+    saveClosedClasses(email, currency, next);
+  }
+  const shown = boxes.map((box) => box.assetClass);
+  const allClosed = shown.every((value) => closed.includes(value));
+
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-muted text-sm">
+        {!searching && shown.length > 1 && (
+          <button
+            type="button"
+            onClick={() =>
+              // As classes fora do filtro atual ficam como estavam.
+              close([
+                ...closed.filter((value) => !shown.includes(value)),
+                ...(allClosed ? [] : shown),
+              ])
+            }
+            className={BTN_LINK}
+          >
+            {allClosed ? "Abrir todas" : "Recolher todas"}
+          </button>
+        )}
+        <p className="text-muted flex-1 text-sm">
           Arraste uma caixa pelo título, ou use as setas, para mudar a ordem.
           <span className="hidden md:inline">
             {" "}
@@ -159,46 +188,62 @@ export function ClassBoxes({
       <p aria-live="polite" className="sr-only">
         {moved}
       </p>
-      {boxes.map((box, index) => (
-        <section
-          key={box.assetClass}
-          aria-labelledby={`caixa-${box.assetClass}`}
-          onDragOver={(event) => {
-            if (dragging !== null && dragging !== box.assetClass) event.preventDefault();
-          }}
-          onDrop={(event) => {
-            event.preventDefault();
-            if (dragging !== null) place(dragging, box.assetClass);
-            setDragging(null);
-          }}
-          className={`bg-surface flex min-w-0 flex-col rounded-2xl ${
-            dragging === box.assetClass ? "opacity-60" : ""
-          }`}
-        >
-          <BoxHeader
-            box={box}
-            currency={currency}
-            hidden={hidden}
-            onDrag={setDragging}
-            previous={boxes[index - 1]?.assetClass ?? null}
-            next={boxes[index + 1]?.assetClass ?? null}
-            onPlace={place}
-          />
-          {box.rows.length > 0 && (
-            <BoxPositions
+      {boxes.map((box, index) => {
+        const open = searching || !closed.includes(box.assetClass);
+        return (
+          <section
+            key={box.assetClass}
+            aria-labelledby={`caixa-${box.assetClass}`}
+            onDragOver={(event) => {
+              if (dragging !== null && dragging !== box.assetClass) event.preventDefault();
+            }}
+            onDrop={(event) => {
+              event.preventDefault();
+              if (dragging !== null) place(dragging, box.assetClass);
+              setDragging(null);
+            }}
+            className={`bg-surface flex min-w-0 flex-col rounded-2xl ${
+              dragging === box.assetClass ? "opacity-60" : ""
+            }`}
+          >
+            <BoxHeader
               box={box}
-              days={drawn}
-              showMarket={showMarket}
+              currency={currency}
               hidden={hidden}
-              onPrice={setShowing}
-              bookValues={books}
+              open={open}
+              onToggle={
+                searching
+                  ? null
+                  : () =>
+                      close(
+                        open
+                          ? [...closed, box.assetClass]
+                          : closed.filter((value) => value !== box.assetClass),
+                      )
+              }
+              onDrag={setDragging}
+              previous={boxes[index - 1]?.assetClass ?? null}
+              next={boxes[index + 1]?.assetClass ?? null}
+              onPlace={place}
             />
-          )}
-          {box.holdings.length > 0 && (
-            <HoldingRows holdings={box.holdings} netWorth={netWorth} hidden={hidden} />
-          )}
-        </section>
-      ))}
+            <div id={`lista-${box.assetClass}`} hidden={!open}>
+              {open && box.rows.length > 0 && (
+                <BoxPositions
+                  box={box}
+                  days={drawn}
+                  showMarket={showMarket}
+                  hidden={hidden}
+                  onPrice={setShowing}
+                  bookValues={books}
+                />
+              )}
+              {open && box.holdings.length > 0 && (
+                <HoldingRows holdings={box.holdings} netWorth={netWorth} hidden={hidden} />
+              )}
+            </div>
+          </section>
+        );
+      })}
       <p className="text-muted text-xs">
         &quot;Comprar?&quot; usa só as suas metas, o preço teto e o limite por ativo. Não é
         recomendação de compra.
@@ -220,10 +265,37 @@ export function ClassBoxes({
   );
 }
 
+/** Um número do cabeçalho, com a nota pequena embaixo. */
+function Total({
+  label,
+  hint,
+  note,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  note?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div className="min-w-0 xl:text-right">
+      <dt className="text-muted text-xs" title={hint}>
+        {label}
+      </dt>
+      <dd className="font-semibold whitespace-nowrap tabular-nums">
+        {children}
+        {note && <span className="text-muted block text-xs font-normal">{note}</span>}
+      </dd>
+    </div>
+  );
+}
+
 function BoxHeader({
   box,
   currency,
   hidden,
+  open,
+  onToggle,
   onDrag,
   previous,
   next,
@@ -232,12 +304,17 @@ function BoxHeader({
   box: ClassBox;
   currency: CurrencyCode;
   hidden: boolean;
+  open: boolean;
+  /** `null` durante uma busca: as caixas ficam abertas para mostrar o que foi achado. */
+  onToggle: (() => void) | null;
   onDrag: (assetClass: AssetClass | null) => void;
   previous: AssetClass | null;
   next: AssetClass | null;
   onPlace: (source: AssetClass, target: AssetClass) => void;
 }) {
   const name = CLASS_LABEL[box.assetClass];
+  const { totals } = box;
+  const money = (value: string) => formatMoney(value, currency, hidden);
   return (
     <header
       draggable
@@ -247,54 +324,123 @@ function BoxHeader({
         onDrag(box.assetClass);
       }}
       onDragEnd={() => onDrag(null)}
-      className="flex cursor-grab flex-wrap items-center justify-between gap-x-6 gap-y-2 p-4 active:cursor-grabbing"
+      className="flex cursor-grab flex-wrap items-center gap-x-6 gap-y-3 p-4 active:cursor-grabbing"
     >
-      <div className="flex min-w-0 items-center gap-3">
+      <div className="flex min-w-0 flex-1 items-center gap-3">
+        <Grip />
         <span
           aria-hidden="true"
           className="h-8 w-1.5 shrink-0 rounded-full"
           style={{ background: CLASS_COLOR[box.assetClass] }}
         />
-        <div>
-          <h3 id={`caixa-${box.assetClass}`} className="font-display text-lg font-semibold">
-            {name}
-          </h3>
-          <p className="text-muted text-sm">
-            {count(box.rows.length + box.holdings.length, "ativo")}
-            {box.weight !== null && ` · ${formatShare(box.weight, hidden)} da carteira`}
-          </p>
-        </div>
+        <h3 id={`caixa-${box.assetClass}`} className="font-display text-lg font-semibold">
+          {name}
+        </h3>
       </div>
-      <div className="flex w-full items-center justify-between gap-4 sm:w-auto">
-        <div className="sm:text-right">
-          <p className="text-lg font-semibold tabular-nums">
-            {formatMoney(box.value, currency, hidden)}
-          </p>
-          <p className="text-muted text-xs tabular-nums">
-            aplicado {formatMoney(box.cost, currency, hidden)}
-          </p>
-        </div>
-        <div className="flex gap-1">
+      <dl className="order-last grid w-full grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-3 xl:order-none xl:flex xl:w-auto xl:items-start">
+        <Total label="Ativos">{box.rows.length + box.holdings.length}</Total>
+        <Total label="Valor total" note={<>aplicado {money(box.cost)}</>}>
+          {money(box.value)}
+        </Total>
+        {totals.change !== null && (
+          <Total
+            label="Variação"
+            hint="Valor de hoje contra o aplicado, sem os proventos"
+            note={totals.day !== null && <>hoje {formatPercent(totals.day, hidden)}</>}
+          >
+            <SignedPercent value={totals.change} hidden={hidden} />
+          </Total>
+        )}
+        {totals.returned !== null && (
+          <Total
+            label="Rentabilidade"
+            hint="A variação somada aos proventos recebidos e ao rendimento da renda fixa"
+            note={totals.left_out > 0 && `sem ${count(totals.left_out, "ativo")}`}
+          >
+            <SignedPercent value={totals.returned} hidden={hidden} />
+          </Total>
+        )}
+        {totals.income !== "0.00" && (
+          <Total label="Proventos" hint="Recebidos dos ativos desta classe que você tem hoje">
+            {money(totals.income)}
+          </Total>
+        )}
+        {box.weight !== null && (
+          <Total
+            label={box.target === null ? "% na carteira" : "% na carteira / meta"}
+            note={box.gap !== null && gapText(box.gap, money)}
+          >
+            {formatShare(box.weight, hidden)}
+            {box.target !== null && (
+              <span className="text-muted font-normal"> / {formatShare(box.target, hidden)}</span>
+            )}
+          </Total>
+        )}
+      </dl>
+      <div className="flex shrink-0 gap-1">
+        <button
+          type="button"
+          disabled={previous === null}
+          onClick={() => previous !== null && onPlace(box.assetClass, previous)}
+          aria-label={`Mover ${name} para cima`}
+          className={ROW_ACTION}
+        >
+          ↑
+        </button>
+        <button
+          type="button"
+          disabled={next === null}
+          onClick={() => next !== null && onPlace(box.assetClass, next)}
+          aria-label={`Mover ${name} para baixo`}
+          className={ROW_ACTION}
+        >
+          ↓
+        </button>
+        {onToggle && (
           <button
             type="button"
-            disabled={previous === null}
-            onClick={() => previous !== null && onPlace(box.assetClass, previous)}
-            aria-label={`Mover ${name} para cima`}
+            aria-expanded={open}
+            aria-controls={`lista-${box.assetClass}`}
+            aria-label={`Lista de ${name}`}
+            onClick={onToggle}
             className={ROW_ACTION}
           >
-            ↑
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 16 16"
+              className={`size-4 ${open ? "rotate-180" : ""}`}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M4 6l4 4 4-4" />
+            </svg>
           </button>
-          <button
-            type="button"
-            disabled={next === null}
-            onClick={() => next !== null && onPlace(box.assetClass, next)}
-            aria-label={`Mover ${name} para baixo`}
-            className={ROW_ACTION}
-          >
-            ↓
-          </button>
-        </div>
+        )}
       </div>
     </header>
+  );
+}
+
+function gapText(gap: string, money: (value: string) => string): string {
+  if (compareDecimal(gap, "0") === 0) return "na meta";
+  return isNegative(gap) ? `sobram ${money(gap.slice(1))}` : `faltam ${money(gap)}`;
+}
+
+/** Os pontinhos à esquerda: mostram por onde a caixa se arrasta. */
+function Grip() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 10 16"
+      className="text-muted hidden h-4 w-2.5 shrink-0 sm:block"
+      fill="currentColor"
+    >
+      {[3, 8, 13].flatMap((y) =>
+        [2, 8].map((x) => <circle key={`${x}-${y}`} cx={x} cy={y} r="1.4" />),
+      )}
+    </svg>
   );
 }
