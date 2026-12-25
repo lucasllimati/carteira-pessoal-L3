@@ -1,11 +1,13 @@
 # docs/: documentação do projeto
 
-Comece por **[fluxos.md](fluxos.md)**: como tudo se conecta (desenvolvimento, Claude Code, dados, segurança, documentação).
+Comece por **[CONTEXTO-RAPIDO.md](CONTEXTO-RAPIDO.md)**: o que é, onde está cada coisa e as regras que mais pegam.
 
 | Item | Conteúdo | Atualize quando |
 | --- | --- | --- |
-| `fluxos.md` | Visão ponta a ponta de todos os fluxos, com diagramas | Mudar processo, pipeline, camada ou ferramenta |
-| `roadmap.md` | Fases 0 a 4, o que já foi entregue (com data), o que falta e o que depende do dono | Concluir ou repriorizar uma entrega |
+| `CONTEXTO-RAPIDO.md` | Uma página para começar qualquer tarefa; no máximo 100 linhas | Mudar contrato, regra geral ou comando |
+| `fluxos` | Como cada área funciona de ponta a ponta, um arquivo por área | Mudar processo, pipeline, camada ou ferramenta |
+| `roadmap.md` | A lista única do que falta, em ordem | Concluir ou repriorizar uma entrega |
+| `entregas.md` | Histórico do que foi entregue por fase, até 2026-12-24 | Não atualizar: daí em diante, `CHANGELOG.md` |
 | `adr` | Decisões de arquitetura numeradas (skill `adr`) | Tomar ou rever uma decisão relevante |
 | `architecture` | Diagramas de componentes e do fluxo de importação, dicionário de dados com o ER (`modelo-de-dados.md`, skill `data-doc`) e identidade visual | Mudar camadas, integrações, tabela ou coluna |
 | `domain` | Glossário PT-BR ↔ nomes no código | Surgir conceito de negócio novo |
