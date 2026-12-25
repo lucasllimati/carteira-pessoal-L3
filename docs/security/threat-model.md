@@ -115,9 +115,7 @@ flowchart LR
 ## Riscos aceitos
 
 - **LGPD:** exportar, apagar a conta e sair dos outros dispositivos existem (2026-11-16). A exclusão é imediata e definitiva, sem carência; os backups cifrados guardam a conta por até 12 meses (retenção mensal) e, se um deles for restaurado, a conta volta: o runbook manda apagar de novo as contas excluídas depois da data do backup. Isso deve constar no aviso de privacidade.
-- `APP_ENV` padrão `local`: o cadastro já é fechado por padrão, mas `/docs`, a prévia sem login e o cookie sem `Secure` (sem proxy https) dependem de `APP_ENV=prod` no deploy.
-
-- `APP_ENV` tem padrão `local`: uma instância exposta (ex.: túnel) sem `APP_ENV=prod` deixaria a prévia sem login acessível. Mitigação pendente: definir `APP_ENV` explicitamente no deploy (runbook do túnel) e no `.env.example` (edição manual do dono; o agente não lê nem edita `.env*`).
+- `APP_ENV` tem padrão `local`: uma instância exposta (ex.: túnel) sem `APP_ENV=prod` deixaria acessíveis `/docs` e a prévia sem login, e o cookie sem `Secure` fora de https. Mitigação: o `pnpm start:prod` liga `APP_ENV=prod` nos processos, seja qual for o `.env`, e o runbook `production.md` manda usá-lo antes de abrir o túnel, que só aponta para a web. Nele o uvicorn roda com `--no-proxy-headers`: o `X-Forwarded-For` não escolhe o IP do limite de tentativas. O `start:all` se recusa a subir com o serviço `cloudflared` rodando, e o `start:prod` confere as chaves antes de tocar no banco. Aceito: ligar o túnel depois, com o `start:all` já no ar; a API não valida o token do Access (o runbook manda ligar a validação no túnel).
 - Sem rate limit na prévia enquanto ela for só local.
 
 - Valores monetários não cifrados campo a campo (necessários para agregação); mitigados por disco cifrado e isolamento.

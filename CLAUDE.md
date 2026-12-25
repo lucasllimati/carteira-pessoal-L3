@@ -12,6 +12,7 @@ Idioma: docs, UI, conversa, commits e PRs em pt-BR; código, nomes de arquivo e 
 | Banco local | `docker compose up -d db` · `uv run alembic -c apps/api/alembic.ini upgrade head` |
 | API dev | `uv run uvicorn carteira.api.main:app --reload` |
 | Web dev | `pnpm dev:web` |
+| Uso local em modo de produção | `pnpm start:prod` (quem roda é o dono; `docs/runbooks/production.md`) |
 | Lint | `uv run ruff check . && uv run mypy` · `pnpm lint && pnpm typecheck` |
 | Formatar | `uv run ruff format .` · `pnpm format` |
 | Testes | `uv run pytest` · `uv run pytest -m fiscal` · `pnpm test` |

@@ -1,15 +1,20 @@
-"""Sobe tudo para usar o app no dia a dia, num terminal só: `pnpm start:all`.
+"""Sobe tudo para usar o app, num terminal só: `pnpm start:all` ou `pnpm start:prod`.
 
 1. Docker no ar (abre o Docker Desktop se precisar) e o banco (`docker compose up -d db`).
 2. Migrações (`alembic upgrade head`): banco sempre na versão do código. Havendo migração
    nova num banco com dados, faz o backup antes; sem backup, só segue se você disser "sim".
 3. API (uvicorn, recarrega ao editar) e, **só depois que ela responde**, o web (next dev).
-4. Abre http://localhost:3000 no navegador.
+4. Abre http://localhost:3000 no navegador (`--no-browser` não abre).
+
+`start:prod` (`--prod`) é o modo para usar de verdade (docs/runbooks/production.md): monta o
+web antes de mexer no banco, liga `APP_ENV=prod` só nos processos que abre (sem `/docs`,
+cookie `Secure`, conta nova só com convite), não recarrega ao editar e religa o que cair.
 
 Saída das duas com prefixo `[api]`/`[web]`. Ctrl+C encerra API e web (o banco continua
 no Docker; `docker compose stop db` para parar).
 """
 
+import argparse
 import io
 import os
 import re
@@ -22,7 +27,7 @@ import time
 import urllib.error
 import urllib.request
 import webbrowser
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -30,6 +35,10 @@ API_HEALTH = "http://127.0.0.1:8000/health"
 WEB_URL = "http://localhost:3000"
 WINDOWS = os.name == "nt"
 OK_STATUS = range(200, 500)  # respondeu (mesmo 404): o servidor está no ar
+RESTARTS = 5  # em produção, quantas vezes cada serviço é religado antes de desistir
+RESTART_WAIT = 5  # segundos
+
+type Commands = dict[str, list[str]]
 
 
 def say(message: str) -> None:
@@ -110,6 +119,31 @@ def may_migrate(*, backed_up: bool, ask: Callable[[str], str]) -> bool:
     return answer.strip().lower() == "sim"
 
 
+def check_settings(uv: str, env: Mapping[str, str]) -> None:
+    """Chave fraca é recusada antes de o banco ser tocado, não só quando a API sobe."""
+    code = "from carteira.core.config import get_settings; get_settings()"
+    done = subprocess.run([uv, "run", "python", "-c", code], cwd=ROOT, env=dict(env), check=False)
+    if done.returncode != 0:
+        say("O .env não serve para produção (veja acima). Nada foi alterado no banco.")
+        raise SystemExit(1)
+
+
+def service_runs(query: str) -> bool:
+    """Pela saída de `sc query`: o estado 4 é "em execução" em qualquer idioma."""
+    return re.search(r":\s*4\s", query) is not None
+
+
+def tunnel_is_on() -> bool:
+    """O `cloudflared` como serviço do Windows volta sozinho ao ligar o computador."""
+    sc = shutil.which("sc.exe") if WINDOWS else None
+    if sc is None:
+        return False
+    found = subprocess.run(
+        [sc, "query", "cloudflared"], capture_output=True, text=True, errors="replace", check=False
+    )
+    return found.returncode == 0 and service_runs(found.stdout)
+
+
 def backup_before_migrating(uv: str) -> None:
     current = subprocess.run(
         [uv, "run", "alembic", "-c", "apps/api/alembic.ini", "current"],
@@ -144,11 +178,37 @@ def migrate(uv: str) -> None:
         raise SystemExit(1)
 
 
-def start(name: str, args: list[str]) -> subprocess.Popen[str]:
+def commands(uv: str, pnpm: str, *, prod: bool) -> Commands:
+    """Como subir a API e o web em cada modo; os dois só escutam neste computador."""
+    api = [uv, "run", "uvicorn", "carteira.api.main:app", "--host", "127.0.0.1"]
+    if not prod:
+        return {"api": [*api, "--reload"], "web": [pnpm, "dev:web"]}
+    # Sem confiar no X-Forwarded-For, que qualquer um escreve: atrás do túnel, o IP vem de
+    # `TRUST_CLOUDFLARE_IP` (api/deps.py::client_ip).
+    return {
+        "api": [*api, "--no-proxy-headers", "--no-server-header"],
+        "web": [pnpm, "--filter", "@carteira/web", "start"],
+    }
+
+
+def environment(base: Mapping[str, str], *, prod: bool) -> dict[str, str]:
+    """O `APP_ENV` do terminal vence o do `.env`: o modo escolhido é o que vale."""
+    return {**base, "APP_ENV": "prod"} if prod else dict(base)
+
+
+def build_web(pnpm: str) -> None:
+    say("Montando o web para produção (pode levar um minuto)...")
+    if subprocess.run([pnpm, "build"], cwd=ROOT, check=False).returncode != 0:
+        say("O web não montou (veja acima). Nada foi alterado no banco.")
+        raise SystemExit(1)
+
+
+def start(name: str, args: list[str], env: Mapping[str, str]) -> subprocess.Popen[str]:
     flags = subprocess.CREATE_NEW_PROCESS_GROUP if WINDOWS else 0
     process = subprocess.Popen(
         args,
         cwd=ROOT,
+        env=dict(env),
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
@@ -184,41 +244,95 @@ def stop(process: subprocess.Popen[str]) -> None:
         process.kill()
 
 
+def supervise(
+    running: dict[str, subprocess.Popen[str]],
+    restart: Callable[[str], subprocess.Popen[str]],
+    *,
+    restarts: int,
+    pause: Callable[[float], None] = time.sleep,
+) -> None:
+    """Espera enquanto os serviços vivem; volta quando um cai e não pode mais ser religado."""
+    left = dict.fromkeys(running, restarts)
+    while True:
+        for name, process in list(running.items()):
+            if process.poll() is None:
+                continue
+            if left[name] <= 0:
+                return
+            left[name] -= 1
+            say(f"O serviço '{name}' parou. Religando em {RESTART_WAIT} s...")
+            pause(RESTART_WAIT)
+            running[name] = restart(name)
+        pause(1)
+
+
+def options(args: Sequence[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Sobe o banco, a API e o web.")
+    parser.add_argument("--prod", action="store_true", help="modo de produção, neste computador")
+    parser.add_argument("--no-browser", action="store_true", help="não abre o navegador")
+    return parser.parse_args(args)
+
+
+def prepare(docker: str, uv: str, pnpm: str, env: Mapping[str, str], *, prod: bool) -> None:
+    """Em produção, o `.env` e o web vêm antes: se falharem, o banco nem é tocado."""
+    if prod:
+        check_settings(uv, env)
+        build_web(pnpm)
+    ensure_docker(docker)
+    ensure_database(docker)
+    backup_before_migrating(uv)
+    migrate(uv)
+
+
+def blocked(*, prod: bool) -> str | None:
+    """Por que não dá para subir agora; `None` = pode."""
+    for url, what in ((API_HEALTH, "uma API na porta 8000"), (WEB_URL, "um web na porta 3000")):
+        if answers(url):
+            return f"Já tem {what} rodando (outro terminal?). Feche-o e rode de novo."
+    if os.environ.get("CARTEIRA_DATABASE_URL"):
+        # A migração iria para esse banco e o backup para o do compose.
+        return "Há CARTEIRA_DATABASE_URL neste terminal. Remova a variável e rode de novo."
+    if not prod and tunnel_is_on():
+        return (
+            "O túnel da Cloudflare está ligado e publicaria o modo de desenvolvimento. Use "
+            "`pnpm start:prod` ou pare o túnel (docs/runbooks/production.md)."
+        )
+    return None
+
+
 def main() -> int:
+    chosen = options()
     # Saída redirecionada no Windows usa cp1252: um "▲" do web derrubaria o repasse (e o
     # web travaria com o cano cheio). O que não couber vira "?".
     for stream in (sys.stdout, sys.stderr):
         if isinstance(stream, io.TextIOWrapper):
             stream.reconfigure(errors="replace")
     docker, uv, pnpm = tool("docker"), tool("uv"), tool("pnpm")
-    for url, what in ((API_HEALTH, "uma API na porta 8000"), (WEB_URL, "um web na porta 3000")):
-        if answers(url):
-            say(f"Já tem {what} rodando (outro terminal?). Feche-o e rode de novo.")
-            return 1
-    if os.environ.get("CARTEIRA_DATABASE_URL"):
-        # A migração iria para esse banco e o backup para o do compose.
-        say("Há CARTEIRA_DATABASE_URL neste terminal. Remova a variável e rode de novo.")
+    reason = blocked(prod=chosen.prod)
+    if reason is not None:
+        say(reason)
         return 1
-    ensure_docker(docker)
-    ensure_database(docker)
-    backup_before_migrating(uv)
-    migrate(uv)
-    running: list[subprocess.Popen[str]] = []
+    env = environment(os.environ, prod=chosen.prod)
+    prepare(docker, uv, pnpm, env, prod=chosen.prod)
+    how = commands(uv, pnpm, prod=chosen.prod)
+    running: dict[str, subprocess.Popen[str]] = {}
     try:
         say("Subindo a API em http://127.0.0.1:8000 ...")
-        api = start("api", [uv, "run", "uvicorn", "carteira.api.main:app", "--reload"])
-        running.append(api)
+        api = running["api"] = start("api", how["api"], env)
         if not wait(lambda: answers(API_HEALTH) or api.poll() is not None, 90) or api.poll():
             say("A API não subiu (veja as linhas [api] acima).")
             return 1
         say("Subindo o web...")
-        web = start("web", [pnpm, "dev:web"])
-        running.append(web)
+        web = running["web"] = start("web", how["web"], env)
         if wait(lambda: answers(WEB_URL) or web.poll() is not None, 120) and web.poll() is None:
             say(f"Pronto: {WEB_URL} (Ctrl+C para encerrar)")
-            webbrowser.open(WEB_URL)
-        while all(process.poll() is None for process in running):
-            time.sleep(1)
+            if not chosen.no_browser:
+                webbrowser.open(WEB_URL)
+        supervise(
+            running,
+            lambda name: start(name, how[name], env),
+            restarts=RESTARTS if chosen.prod else 0,
+        )
     except KeyboardInterrupt:
         say("Encerrando API e web...")
         return 0
@@ -226,7 +340,7 @@ def main() -> int:
         say("Um dos serviços parou (veja acima). Encerrando o outro.")
         return 1
     finally:
-        for process in running:
+        for process in running.values():
             stop(process)
 
 

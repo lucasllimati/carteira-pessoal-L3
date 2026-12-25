@@ -198,7 +198,7 @@ uv run pytest --cov           # com cobertura (mínimo 80%; domínio fiscal 95%)
 Regras completas: `.claude/rules/testing.md`.
 
 `test_anonymize_note.py` cobre o `scripts/anonymize_note.py` (texto sintético, sem PDF).
-| `test_dev_script.py` | Quando o `scripts/dev.py` faz backup antes de migrar. |
+| `test_dev_script.py` | Quando o `scripts/dev.py` faz backup antes de migrar; no modo de produção, os comandos, o `APP_ENV` e quantas vezes religa um serviço. |
 | `test_sharding.py` | A divisão da suíte entre as máquinas da CI (`PYTEST_SHARD=N/TOTAL`): todo arquivo num grupo só, pesos parecidos, mesma divisão para a mesma entrada, valor inválido recusado. |
 | `test_sync_main_script.py` | O que o `scripts/sync_main.py` apaga depois do merge e o que mantém (main, PR aberto, nunca enviada, commit fora da main, worktree alterado). |
 | `test_check_conflicts_hook.py` | O hook `check_conflicts.py` do Claude Code: quais comandos o disparam (git, `pnpm sync`, `gh pr ...`), leitura da lista de PRs do GitHub (só os `CONFLICTING`, sem o PR do bot), texto do aviso e silêncio sem conflito; e o `.gitattributes`: roadmap, threat model e índice de planos juntam por união, sem marcador de conflito. |
