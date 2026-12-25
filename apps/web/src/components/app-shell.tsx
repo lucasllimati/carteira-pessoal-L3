@@ -224,7 +224,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           )}
           {/* Fora do `main` (que remonta ao trocar de carteira): a conta é a mesma. */}
-          {!isActive(pathname, ACCOUNT.href) && <SecurityNotice email={email} />}
+          {!isActive(pathname, ACCOUNT.href) && (
+            <SecurityNotice email={email} twoFactor={session.account.two_factor} />
+          )}
           <IdleSignOut email={email} />
 
           <main

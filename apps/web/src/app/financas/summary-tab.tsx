@@ -46,7 +46,7 @@ export function SummaryTab({
 
   if (summary.state.kind === "loading") {
     return (
-      <div role="status" className="bg-surface h-48 animate-pulse rounded-2xl">
+      <div key="carregando" role="status" className="bg-surface h-dvh animate-pulse rounded-2xl">
         <span className="sr-only">Carregando o resumo…</span>
       </div>
     );

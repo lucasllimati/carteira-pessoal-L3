@@ -412,3 +412,15 @@ def test_enable_only_switches_on_the_secret_that_was_checked(engine: Engine) -> 
         session.rollback()
 
     assert (stale, current, again) == (False, True, False)
+
+
+def test_me_tells_if_the_second_step_is_on(api: TestClient) -> None:
+    sign_up(api)
+    assert api.get("/auth/me").json() == {"email": EMAIL, "two_factor": False}
+
+    pending = api.post("/account/2fa/setup", json={"password": PASSWORD}, headers=WEB)
+    assert pending.status_code == 200
+    assert api.get("/auth/me").json()["two_factor"] is False  # pedido, mas ainda não ligado
+
+    turn_on(api)
+    assert api.get("/auth/me").json()["two_factor"] is True

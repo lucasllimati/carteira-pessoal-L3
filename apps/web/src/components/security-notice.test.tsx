@@ -55,12 +55,13 @@ describe("SecurityNotice", () => {
     expect(html).toContain("Agora não");
   });
 
-  it("diz a verdade sobre a chave de acesso: a senha continua valendo", () => {
-    const html = render();
+  it("com a resposta vinda da sessão, já nasce no lugar, sem consultar", () => {
+    const show = (twoFactor: boolean) =>
+      renderToStaticMarkup(<SecurityNotice email={EMAIL} twoFactor={twoFactor} />);
 
-    expect(html).toContain("chave de acesso");
-    expect(html).toContain("a senha continua valendo");
-    expect(html).toContain("só a verificação em duas etapas fecha essa porta");
+    expect(show(false)).toContain("Proteja sua conta (2 min).");
+    expect(show(true)).toBe("");
+    expect(mock.requested).toBe(0);
   });
 
   it("com a verificação em duas etapas ligada, não mostra nada", () => {

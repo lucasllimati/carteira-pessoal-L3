@@ -76,6 +76,12 @@ class AccountOut(BaseModel):
     email: str
 
 
+class MeOut(AccountOut):
+    """Quem está logado. `two_factor` evita que a faixa de segurança chegue depois da tela."""
+
+    two_factor: bool
+
+
 class LoginOut(BaseModel):
     email: str | None
     two_factor_required: bool = False
@@ -263,11 +269,12 @@ def logout(
 
 
 @router.get("/me")
-def me(user_id: CurrentUserId, user_repo: Users) -> AccountOut:
+def me(user_id: CurrentUserId, user_repo: Users, second_repo: TwoFactor) -> MeOut:
     user = user_repo.get(user_id)
     if user is None:  # pragma: no cover - sessão aponta para usuário apagado (cascade evita)
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Faça login para continuar.")
-    return AccountOut(email=user.email)
+    second = second_repo.get(user_id)
+    return MeOut(email=user.email, two_factor=second is not None and second.enabled_at is not None)
 
 
 class ResetIn(BaseModel):

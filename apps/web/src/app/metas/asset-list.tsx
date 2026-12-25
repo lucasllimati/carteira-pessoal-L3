@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+
 import type { MagicAsset, MagicBasisKey, MagicLevel } from "@/lib/api";
 import { CLASS_LABEL } from "@/lib/classes";
 import {
@@ -11,10 +13,14 @@ import {
   toChartNumber,
 } from "@/lib/format";
 import { goalStepText, isReached, levelMeaning } from "@/lib/magic";
+import { ShowMore } from "@/components/show-more";
 import { ROW_ACTION } from "@/components/ui";
 
 const TH = "px-3 py-3 font-medium";
 const TD = "px-3 py-3.5 align-top tabular-nums";
+
+/** Cartões à vista no celular antes do "Mostrar mais". */
+const CARDS = 10;
 
 type Props = {
   assets: MagicAsset[];
@@ -28,38 +34,47 @@ type Props = {
 
 /** Um ativo por linha (tabela em telas largas) ou por cartão (celular). */
 export function AssetList(props: Props) {
+  const [shown, setShown] = useState(CARDS);
   return (
     <>
       <ul className="grid gap-3 md:grid-cols-2 xl:hidden">
-        {props.assets.map((asset) => (
+        {props.assets.slice(0, shown).map((asset) => (
           <li key={asset.ticker} className="bg-surface flex flex-col gap-3 rounded-2xl p-4">
-            <div className="flex items-start justify-between gap-3">
-              <Name asset={asset} {...props} />
-              <Actions asset={asset} {...props} />
-            </div>
-            <dl className="grid grid-cols-2 gap-3 text-sm tabular-nums">
-              <Field label="Você tem">
-                <Holding asset={asset} {...props} />
-              </Field>
-              <Field label="Rende por cota">
-                <Income asset={asset} {...props} />
-              </Field>
-              <Field label="Número mágico">
-                <Magic asset={asset} {...props} />
-              </Field>
-              <Field label="Próximo nível">
-                <Missing asset={asset} {...props} />
-              </Field>
-              <div className="col-span-2 flex flex-col gap-1">
-                <dt className="text-muted text-xs">Meta</dt>
-                <dd>
-                  <Goal asset={asset} {...props} />
-                </dd>
-              </div>
-            </dl>
+            <Name asset={asset} {...props} />
+            {/* No celular, a meta fica à vista; as contas por trás dela abrem com um toque. */}
+            <Goal asset={asset} {...props} />
+            <Actions asset={asset} {...props} row />
+            <details>
+              <summary className="text-brand flex min-h-11 cursor-pointer items-center text-sm font-medium">
+                Número mágico e rendimento
+                <span className="sr-only"> de {asset.ticker}</span>
+              </summary>
+              <dl className="grid grid-cols-2 gap-3 pt-1 text-sm tabular-nums">
+                <Field label="Você tem">
+                  <Holding asset={asset} {...props} />
+                </Field>
+                <Field label="Rende por cota">
+                  <Income asset={asset} {...props} />
+                </Field>
+                <Field label="Número mágico">
+                  <Magic asset={asset} {...props} />
+                </Field>
+                <Field label="Próximo nível">
+                  <Missing asset={asset} {...props} />
+                </Field>
+              </dl>
+            </details>
           </li>
         ))}
       </ul>
+      {props.assets.length > shown && (
+        <div className="flex justify-center xl:hidden">
+          <ShowMore
+            remaining={props.assets.length - shown}
+            onClick={() => setShown(props.assets.length)}
+          />
+        </div>
+      )}
       <div className="bg-surface hidden overflow-x-auto rounded-2xl xl:block">
         <table className="w-full text-left text-sm">
           <caption className="sr-only">Número mágico e meta de cada ativo</caption>
@@ -140,9 +155,9 @@ function Name({ asset, selected, onToggle }: Cell) {
   );
 }
 
-function Actions({ asset, onGoal, onDetail }: Cell) {
+function Actions({ asset, onGoal, onDetail, row = false }: Cell & { row?: boolean }) {
   return (
-    <div className="flex flex-col items-end gap-1.5">
+    <div className={row ? "flex flex-wrap gap-2" : "flex flex-col items-end gap-1.5"}>
       <button
         type="button"
         onClick={() => onGoal(asset.ticker)}

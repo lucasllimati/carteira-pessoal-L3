@@ -336,19 +336,28 @@ body {
   }
 }
 
-/* Bloco que abre e fecha: com `flex`, o navegador some com a setinha nativa. Esta
-   aparece em todo `summary` em linha e gira quando o bloco está aberto. */
-summary:is(.flex, .inline-flex)::before {
+/* Bloco que abre e fecha: a mesma setinha em todos, no lugar da nativa (que some com
+   `flex` e muda de desenho em cada navegador). Gira quando o bloco está aberto. */
+summary {
+  list-style: none;
+}
+
+summary::-webkit-details-marker {
+  display: none;
+}
+
+summary::before {
   content: "";
+  display: inline-block;
   flex: none;
   width: 0.4rem;
   height: 0.4rem;
   margin-inline: 0.15rem 0.6rem;
   border-right: 2px solid currentColor;
   border-bottom: 2px solid currentColor;
-  transform: rotate(-45deg);
+  transform: translateY(-0.1rem) rotate(-45deg);
 }
 
-details[open] > summary:is(.flex, .inline-flex)::before {
-  transform: rotate(45deg);
+details[open] > summary::before {
+  transform: translateY(-0.15rem) rotate(45deg);
 }

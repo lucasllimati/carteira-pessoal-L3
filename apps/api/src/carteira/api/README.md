@@ -23,7 +23,7 @@
 | GET | `/health` | Não | todos | `{"status": "ok", "version": "<versão>"}`, usado por healthcheck e DAST |
 | GET | `/docs`, `/redoc`, `/openapi.json` | Não | só `local` e `test` | Documentação interativa e esquema OpenAPI (404 em staging/prod) |
 | POST | `/auth/register`, `/auth/login`, `/auth/login/2fa`, `/auth/logout` | — | todos (cadastro só em local) | Conta, sessão e a segunda etapa do login com 2FA ([routes/README.md](routes/README.md)) |
-| GET | `/auth/me` | Sim | todos | E-mail da conta logada |
+| GET | `/auth/me` | Sim | todos | E-mail da conta logada e se a verificação em duas etapas está ligada (`two_factor`) |
 | POST/GET/DELETE | `/imports` | Sim | todos | Importar, listar e desfazer importações |
 | POST `/preview`, POST/GET, DELETE `/{id}` | `/imports/brokerage-notes` | Sim | todos | Notas de corretagem em PDF: prévia, aplicar as taxas, listar e desfazer (ADR 0017) |
 | GET | `/portfolio` | Sim | todos | Carteira salva (com cotações opcionais, classe de cada posição, classes com metas, investimentos por valor e patrimônio total) |

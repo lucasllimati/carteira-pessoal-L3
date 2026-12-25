@@ -169,7 +169,7 @@ function Report({ report, reload }: { report: MagicReport; reload: () => Promise
         <div className="flex flex-wrap items-center gap-2">
           <div role="group" aria-label="Classe" className="flex flex-wrap gap-2">
             <Chip pressed={chosenClass === null} onClick={() => setAssetClass(null)}>
-              Todas <span className="opacity-70">{inCurrency.length}</span>
+              Todas <span className="font-normal">{inCurrency.length}</span>
             </Chip>
             {counts.map(({ assetClass: value, count }) => (
               <Chip
@@ -177,7 +177,7 @@ function Report({ report, reload }: { report: MagicReport; reload: () => Promise
                 pressed={chosenClass === value}
                 onClick={() => setAssetClass(value)}
               >
-                {CLASS_LABEL[value]} <span className="opacity-70">{count}</span>
+                {CLASS_LABEL[value]} <span className="font-normal">{count}</span>
               </Chip>
             ))}
           </div>

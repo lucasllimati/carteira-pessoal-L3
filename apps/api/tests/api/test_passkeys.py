@@ -88,7 +88,7 @@ def test_register_list_and_log_in_without_the_password(api: TestClient) -> None:
     assert added["last_used_at"] is None
     assert entered.status_code == 200, entered.text
     assert entered.json() == {"email": ANA}
-    assert api.get("/auth/me").json() == {"email": ANA}
+    assert api.get("/auth/me").json() == {"email": ANA, "two_factor": False}
     assert {"passkey.added", "passkey.login"} <= set(actions(api))
     assert api.get("/account/passkeys", headers=WEB).json()[0]["last_used_at"] is not None
 

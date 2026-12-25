@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
+import { count as plural } from "@/lib/plural";
+
 import { BTN_LINK, CARD, CARD_TITLE, SUBTITLE } from "./ui";
 
 /**
@@ -104,11 +106,11 @@ export function EmptyState({
 }
 
 /**
- * Bloco recolhido que só aparece se algum filho renderizou algo, com a contagem no
- * título. Os avisos decidem sozinhos se aparecem; o bloco observa quantos apareceram
- * (uma regra CSS esconderia, mas não sabe contar).
+ * Pendências em uma linha só. Os avisos decidem sozinhos se aparecem; o bloco observa
+ * quantos apareceram (uma regra CSS esconderia, mas não sabe contar). A linha existe desde o
+ * começo e não muda de altura, então a tela não pula quando um aviso chega.
  */
-export function CollapsedIfEmpty({ summary, children }: { summary: string; children: ReactNode }) {
+export function PendingLine({ urgent, children }: { urgent: string | null; children: ReactNode }) {
   const body = useRef<HTMLDivElement>(null);
   const [count, setCount] = useState(0);
   useEffect(() => {
@@ -120,14 +122,27 @@ export function CollapsedIfEmpty({ summary, children }: { summary: string; child
     observer.observe(el, { childList: true });
     return () => observer.disconnect();
   }, []);
+  const box = "rounded-2xl px-5 text-sm sm:px-6";
   return (
-    <details className={`bg-surface rounded-2xl px-5 py-1 sm:px-6 ${count === 0 ? "hidden" : ""}`}>
-      <summary className="text-brand flex min-h-11 cursor-pointer items-center text-sm font-medium">
-        {summary} ({count})
-      </summary>
-      <div ref={body} className="flex flex-col gap-4 pb-4">
-        {children}
-      </div>
-    </details>
+    <>
+      {count === 0 && (
+        <p className={`bg-surface text-muted flex min-h-13 items-center ${box}`}>
+          Nenhuma pendência na carteira.
+        </p>
+      )}
+      <details
+        className={`${box} ${urgent ? "bg-loss/10" : "bg-surface"} ${count === 0 ? "hidden" : ""}`}
+      >
+        <summary className="flex min-h-13 cursor-pointer items-center">
+          <span className="min-w-0 truncate">
+            <span className="font-semibold">{plural(count, "pendência", "pendências")}</span>
+            {urgent && <span className="text-loss font-medium"> · {urgent}</span>}
+          </span>
+        </summary>
+        <div ref={body} className="flex flex-col gap-4 pb-4">
+          {children}
+        </div>
+      </details>
+    </>
   );
 }
