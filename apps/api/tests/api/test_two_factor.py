@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from carteira.adapters.persistence.repositories import TwoFactorRepository
 from carteira.admin import disable_two_factor
+from carteira.application.administration import AdminError
 from carteira.application.two_factor import MAX_FAILED_CODES_PER_HOUR
 from carteira.core.totp import TIME_STEP_SECONDS, secret_bytes
 from conftest import freeze_route_clock
@@ -499,7 +500,7 @@ def test_the_admin_can_rescue_who_lost_the_phone(
     assert password_step(api)["two_factor_required"] is False
     actions = [event["action"] for event in api.get("/account/activity", headers=WEB).json()]
     assert "2fa.disabled_by_admin" in actions
-    with pytest.raises(ValueError, match="não tem"):
+    with pytest.raises(AdminError, match="não tem"):
         disable_two_factor(session_factory, EMAIL)
     with pytest.raises(ValueError, match="Nenhuma conta"):
         disable_two_factor(session_factory, "outra@example.com")
