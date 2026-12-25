@@ -295,6 +295,90 @@ def test_concentration_limits_are_private_and_need_the_web_header(api: TestClien
     assert api.get("/allocation/limits", headers=WEB).status_code == 401
 
 
+NO_REMINDER = {"distance_points": None, "every_months": None, "reviewed_on": None, "next_on": None}
+
+
+def test_the_rebalance_reminder_counts_from_the_last_review(api: TestClient) -> None:
+    login_with_portfolio(api)
+    assert api.get("/allocation/rebalance", headers=WEB).json() == NO_REMINDER
+
+    saved = api.put(
+        "/allocation/rebalance", json={"distance_points": "5", "every_months": 6}, headers=WEB
+    ).json()
+
+    # Sem revisão antes, o prazo começa no dia em que a pessoa ligou o aviso.
+    assert saved == {
+        "distance_points": "5",
+        "every_months": 6,
+        "reviewed_on": "2026-04-02",
+        "next_on": "2026-10-02",
+    }
+    api.app.dependency_overrides[today] = lambda: date(2026, 8, 31)  # type: ignore[attr-defined]
+    # Mudar o intervalo não conta como revisão.
+    changed = api.put("/allocation/rebalance", json={"every_months": 3}, headers=WEB).json()
+    assert (changed["reviewed_on"], changed["next_on"]) == ("2026-04-02", "2026-07-02")
+    assert changed["distance_points"] is None
+    reviewed = api.post("/allocation/rebalance/reviewed", headers=WEB).json()
+    assert (reviewed["reviewed_on"], reviewed["next_on"]) == ("2026-08-31", "2026-11-30")
+    exported = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
+    assert exported["rebalance_reminder"] == {
+        "distance_points": None,
+        "every_months": 3,
+        "reviewed_on": "2026-08-31",
+    }
+
+
+def test_turning_the_interval_on_starts_counting_that_day(api: TestClient) -> None:
+    """Salvar só a distância não é revisão, e desligar e religar recomeça a contagem."""
+    login_with_portfolio(api)
+
+    def save(day: date, **body: object) -> tuple[object, object]:
+        api.app.dependency_overrides[today] = lambda: day  # type: ignore[attr-defined]
+        saved = api.put("/allocation/rebalance", json=body, headers=WEB).json()
+        return saved["reviewed_on"], saved["next_on"]
+
+    assert save(date(2026, 1, 10), distance_points="5") == (None, None)
+    assert save(date(2026, 8, 1), distance_points="5", every_months=3) == (
+        "2026-08-01",
+        "2026-11-01",
+    )
+    assert save(date(2026, 9, 1), distance_points="5")[1] is None
+    assert save(date(2027, 2, 1), every_months=6) == ("2027-02-01", "2027-08-01")
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"distance_points": "0"},
+        {"distance_points": "51"},
+        {"distance_points": "5.123"},
+        {"every_months": 0},
+        {"every_months": 25},
+    ],
+)
+def test_the_rebalance_reminder_refuses_bad_values(api: TestClient, bad: dict[str, object]) -> None:
+    login_with_portfolio(api)
+
+    assert api.put("/allocation/rebalance", json=bad, headers=WEB).status_code == 422
+
+
+def test_the_rebalance_reminder_is_private_and_needs_the_web_header(api: TestClient) -> None:
+    login_with_portfolio(api, "ana@example.com")
+    mine = api.put("/allocation/rebalance", json={"every_months": 6}, headers=WEB).json()
+    api.cookies.clear()
+    api.post("/auth/register", json={"email": "bia@example.com", "password": PASSWORD}, headers=WEB)
+
+    assert api.get("/allocation/rebalance", headers=WEB).json() == NO_REMINDER
+    api.post("/allocation/rebalance/reviewed", headers=WEB)
+    assert api.put("/allocation/rebalance", json={"every_months": 1}).status_code == 403
+    assert api.post("/allocation/rebalance/reviewed").status_code == 403
+    api.cookies.clear()
+    assert api.get("/allocation/rebalance", headers=WEB).status_code == 401
+    assert api.post("/allocation/rebalance/reviewed", headers=WEB).status_code == 401
+    api.post("/auth/login", json={"email": "ana@example.com", "password": PASSWORD}, headers=WEB)
+    assert api.get("/allocation/rebalance", headers=WEB).json() == mine
+
+
 def test_the_plan_flags_a_class_that_ends_above_the_limit(api: TestClient) -> None:
     login_with_portfolio(api)
     api.put(

@@ -39,6 +39,7 @@ export function WeekView() {
   const loadIssues = useCallback(() => whenFree(() => api.getPortfolioIssues(quotes)), [quotes]);
   const issues = useResource(loadIssues);
   const limits = useConcentrationLimits();
+  const reminder = useResource(api.getRebalanceReminder).state;
 
   if (!data) {
     if (offline) return <PortfolioUnavailable />;
@@ -127,6 +128,7 @@ export function WeekView() {
           watch: watchItems,
           tickerTargets: data.ticker_targets,
           limits,
+          reminder: reminder.kind === "ready" ? reminder.data : null,
           currency,
         })}
       />

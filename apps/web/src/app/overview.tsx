@@ -78,6 +78,7 @@ export function Overview() {
   const finance = useResource(loadFinance);
   const income = useResource(api.getIncome);
   const limits = useConcentrationLimits();
+  const reminder = useResource(api.getRebalanceReminder).state;
   // Uma busca só da rentabilidade: "Quanto a bolsa rendeu" e a frase-resumo do topo.
   const anyDollars = data?.summary.some((s) => s.currency === "USD") ?? false;
   const loadReturns = useCallback(
@@ -240,6 +241,7 @@ export function Overview() {
                 watch: watchItems,
                 tickerTargets: data.ticker_targets,
                 limits,
+                reminder: reminder.kind === "ready" ? reminder.data : null,
                 currency,
               })}
             />

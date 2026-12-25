@@ -210,6 +210,17 @@ const ALERT: Record<
     href: "/analise/risco#concentracao",
     action: "Ver",
   },
+  off_target: {
+    text: (n) =>
+      `${count(n, "classe se afastou", "classes se afastaram")} da meta mais do que você combinou.`,
+    href: "/analise/risco#rebalancear",
+    action: "Ver",
+  },
+  rebalance_due: {
+    text: () => "Chegou a data que você marcou para revisar a carteira.",
+    href: "/analise/risco#rebalancear",
+    action: "Revisar",
+  },
   cost_pending: {
     text: (n) =>
       `${count(n, "ativo")} com bonificação ou subscrição sem custo: o preço médio está menor.`,

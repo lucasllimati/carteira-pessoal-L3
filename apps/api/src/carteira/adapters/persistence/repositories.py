@@ -67,6 +67,7 @@ from carteira.adapters.persistence.models import (
     PortfolioRow,
     PriceCoverageRow,
     PriceHistoryRow,
+    RebalanceReminderRow,
     RecoveryCodeRow,
     ReserveGoalRow,
     SessionRow,
@@ -3680,6 +3681,66 @@ class ConcentrationRepository:
             .on_conflict_do_update(
                 index_elements=["user_id"],
                 set_={"asset_pct": asset_pct, "class_pct": class_pct, "updated_at": func.now()},
+            )
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class RebalanceReminder:
+    distance_points: Decimal | None = None
+    every_months: int | None = None
+    reviewed_on: date | None = None
+
+
+class RebalanceRepository:
+    """Lembrete de rebalancear da pessoa (sempre do usuário da sessão)."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def get(self, user_id: uuid.UUID) -> RebalanceReminder:
+        row = self._session.execute(
+            select(
+                RebalanceReminderRow.distance_points,
+                RebalanceReminderRow.every_months,
+                RebalanceReminderRow.reviewed_on,
+            ).where(RebalanceReminderRow.user_id == user_id)
+        ).first()
+        return RebalanceReminder(*row) if row is not None else RebalanceReminder()
+
+    def set(
+        self,
+        user_id: uuid.UUID,
+        distance_points: Decimal | None,
+        every_months: int | None,
+        today: date,
+    ) -> None:
+        """Troca as preferências. Ligar o intervalo começa a contar hoje; mudar um intervalo
+        já ligado mantém a última revisão."""
+        values = {"distance_points": distance_points, "every_months": every_months}
+        start = today if every_months is not None else None
+        self._session.execute(
+            insert(RebalanceReminderRow)
+            .values(user_id=user_id, reviewed_on=start, **values)
+            .on_conflict_do_update(
+                index_elements=["user_id"],
+                set_={
+                    **values,
+                    "reviewed_on": case(
+                        (RebalanceReminderRow.every_months.is_(None), start),
+                        else_=RebalanceReminderRow.reviewed_on,
+                    ),
+                    "updated_at": func.now(),
+                },
+            )
+        )
+
+    def mark_reviewed(self, user_id: uuid.UUID, today: date) -> None:
+        self._session.execute(
+            insert(RebalanceReminderRow)
+            .values(user_id=user_id, reviewed_on=today)
+            .on_conflict_do_update(
+                index_elements=["user_id"], set_={"reviewed_on": today, "updated_at": func.now()}
             )
         )
 

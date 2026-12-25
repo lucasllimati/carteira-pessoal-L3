@@ -101,7 +101,7 @@ Cada ideia de [`2026-12-24-novas-ideias.md`](2026-12-24-novas-ideias.md) foi con
 | A8 Previdência | falta | Nada | Fonte legal com vigência para o limite e as tabelas | espera fonte |
 | A9 Bola de neve | em parte | Aportes e proventos por ano, lado a lado | Quanto do aporte veio de provento, e a curva | 12 |
 | A10 Carteira de referência | falta | Comparação com índices | Definir a carteira teórica e comparar | 14 |
-| A11 Lembrete de rebalancear | em parte | Metas e o peso atual | O aviso por distância da meta e a cada N meses | 12 |
+| A11 Lembrete de rebalancear | pronto | Em Análise → Risco: aviso por distância da meta e a cada N meses, na Visão geral, no Resumo da semana e na Agenda | Nada | 12 |
 | B1 Quanto gastar por dia | falta | Recorrentes, faturas e plano de aporte | A conta e o cartão | 13 |
 | B2 Dívidas e financiamentos | falta | Nada | Modelo, migração e ADR | 14 |
 | B3 Cofrinho dos gastos do ano | em parte | Objetivos e previsões a cada N meses | Quanto guardar por mês para cada previsão | 14 |
