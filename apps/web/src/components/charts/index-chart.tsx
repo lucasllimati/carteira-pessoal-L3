@@ -44,6 +44,7 @@ export function IndexChart({
   heightClass = "h-64",
   baseline = 100,
   formatTick = pctTick,
+  band,
 }: {
   /** AAAA-MM-DD de cada ponto. */
   dates: string[];
@@ -55,6 +56,8 @@ export function IndexChart({
   /** Linha de referência do eixo: 100 no índice, 0 em dinheiro (simulador). */
   baseline?: number;
   formatTick?: (value: number) => string;
+  /** Pinta a área entre duas séries (as chaves de baixo e de cima), sem buracos nelas. */
+  band?: [string, string];
 }) {
   const [active, setActive] = useState<number | null>(null);
   const area = useRef<HTMLDivElement>(null);
@@ -83,6 +86,12 @@ export function IndexChart({
       });
       return d.trim();
     });
+    const [under, over] = (band ?? []).map((key) => series.find((s) => s.key === key));
+    const edge = (values: (number | null)[]) => values.map((v, i) => `${xs[i]},${y(v ?? 0)}`);
+    const area =
+      under && over
+        ? `M${[...edge(over.values), ...edge(under.values).reverse()].join(" L")} Z`
+        : null;
     const last = dates.length - 1;
     const rows =
       dates.length > TABLE_DAILY_LIMIT
@@ -97,8 +106,8 @@ export function IndexChart({
       baseline,
       ...(baseline - low > room ? [low] : []),
     ];
-    return { days, xs, y, paths, labels: labelIndexes(days, MAX_LABELS), rows, ticks };
-  }, [dates, series, baseline]);
+    return { days, xs, y, paths, area, labels: labelIndexes(days, MAX_LABELS), rows, ticks };
+  }, [dates, series, baseline, band]);
 
   if (dates.length === 0) return null;
 
@@ -168,6 +177,7 @@ export function IndexChart({
             preserveAspectRatio="none"
             className="h-full w-full overflow-visible"
           >
+            {drawing.area && <path d={drawing.area} fill="var(--cat-1)" fillOpacity={0.14} />}
             {series.map((s, i) => (
               <path
                 key={s.key}

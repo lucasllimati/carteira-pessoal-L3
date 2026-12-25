@@ -28,7 +28,16 @@ export type Chance = {
   low: number;
   middle: number;
   high: number;
+  /** A mesma faixa no começo e no fim de cada ano do plano, para o gráfico. */
+  years: { month: number; low: number; middle: number; high: number }[];
 };
+
+/** De uma lista ordenada: 1 em cada 10 abaixo, o do meio e 1 em cada 10 acima. */
+const spread = (sorted: Float64Array) => ({
+  low: sorted[PATHS * 0.1],
+  middle: sorted[PATHS * 0.5],
+  high: sorted[PATHS * 0.9],
+});
 
 export function chanceOf(
   plan: Plan,
@@ -46,8 +55,8 @@ export function chanceOf(
   const drift = Math.log(1 + Number(afterFee(yearlyPct, plan.feePct)) / 100) / 12 - sigma ** 2 / 2;
   const inflation = Math.pow(1 + Number(plan.inflationPct) / 100, 1 / 12);
   const raise = 1 + Number(plan.raisePct) / 100;
-  // No prazo da meta quase todo aporte já tem a alíquota final: basta ela na estimativa.
-  const tax = Number(taxBps(plan.tax, plan.months)) / 10000;
+  // Em cada data quase todo aporte já tem a alíquota do prazo inteiro: basta ela na estimativa.
+  const taxAt = (month: number) => Number(taxBps(plan.tax, month)) / 10000;
   const flows = new Float64Array(plan.months + 1);
   const prices = new Float64Array(plan.months + 1);
   let monthly = Number(plan.monthly);
@@ -65,10 +74,18 @@ export function chanceOf(
     flows[item.month] += item.kind === "in" ? Number(item.amount) : -Number(item.amount);
   }
 
-  const ends = new Float64Array(PATHS);
+  // Uma lista por data mostrada: o começo, cada fim de ano e o prazo.
+  const marks: { month: number; tax: number; price: number; nets: Float64Array }[] = [];
+  for (let month = 0; month <= plan.months; month += 1) {
+    if (month % 12 !== 0 && month !== plan.months) continue;
+    const price = month === 0 ? 1 : prices[month];
+    marks.push({ month, tax: taxAt(month), price, nets: new Float64Array(PATHS) });
+  }
   for (let path = 0; path < PATHS; path += 1) {
     let balance = Number(plan.start);
     let cost = balance;
+    marks[0].nets[path] = balance;
+    let mark = 1;
     for (let month = 1; month <= plan.months; month += 1) {
       balance *= Math.exp(drift + sigma * normal());
       const flow = flows[month];
@@ -76,17 +93,20 @@ export function chanceOf(
       if (flow >= 0) cost += flow;
       else if (balance > 0) cost *= Math.max(0, 1 + flow / balance);
       balance = Math.max(0, balance + flow);
+      if (marks[mark]?.month === month) {
+        const { tax, price, nets } = marks[mark];
+        nets[path] = (balance - Math.max(0, balance - cost) * tax) / price;
+        mark += 1;
+      }
     }
-    const net = balance - Math.max(0, balance - cost) * tax;
-    ends[path] = net / (plan.months > 0 ? prices[plan.months] : 1);
   }
-  ends.sort();
+  for (const { nets } of marks) nets.sort();
+  const ends = marks[marks.length - 1].nets;
   const goal = Number(target);
   const reached = ends.reduce((count, end) => count + (end >= goal ? 1 : 0), 0);
   return {
     pct: Math.round((reached / PATHS) * 100),
-    low: ends[PATHS * 0.1],
-    middle: ends[PATHS * 0.5],
-    high: ends[PATHS * 0.9],
+    ...spread(ends),
+    years: marks.map(({ month, nets }) => ({ month, ...spread(nets) })),
   };
 }

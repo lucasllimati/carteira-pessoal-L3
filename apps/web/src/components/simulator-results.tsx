@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 
-import { chanceOf } from "@/lib/chance";
+import { type Chance, chanceOf } from "@/lib/chance";
 import { currentMonth, shiftMonth } from "@/lib/finance";
 import {
   formatCompactMoney,
@@ -35,6 +35,8 @@ const COLOR: Record<ScenarioKey, string> = {
   base: "var(--cat-1)",
   high: "var(--cat-3)",
 };
+/** A faixa provável: 8 em cada 10 simulações ficam entre estas duas linhas. */
+const RANGE: [string, string] = ["low", "high"];
 /** Em prazos longos, um ponto por trimestre desenha a mesma curva. */
 const DENSE_MONTHS = 240;
 
@@ -155,6 +157,10 @@ export function SimulatorResults({ input, goal }: { input: SimulatorInput; goal:
         </ul>
       </section>
 
+      {chance && Number(volatility) > 0 && plan.months > 0 && (
+        <ProbableRange years={chance.years} volatility={volatility} />
+      )}
+
       <section aria-labelledby="simulador-evolucao" className={CARD}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 id="simulador-evolucao" className={CARD_TITLE}>
@@ -274,6 +280,57 @@ export function SimulatorResults({ input, goal }: { input: SimulatorInput; goal:
         </details>
       </section>
     </>
+  );
+}
+
+/** Projeção em faixa (ideia C2): o patrimônio de cada ano com o rendimento oscilando. */
+export function ProbableRange({
+  years,
+  volatility,
+}: {
+  years: Chance["years"];
+  volatility: string;
+}) {
+  const now = currentMonth();
+  const months = years.map((year) => shiftMonth(now, year.month));
+  const line = (key: "low" | "middle" | "high", name: string, color: string) => ({
+    key,
+    name,
+    color,
+    main: key === "middle",
+    values: years.map((year) => year[key]),
+    texts: years.map((year) => about(year[key])),
+  });
+  return (
+    <section aria-labelledby="simulador-faixa" className={CARD}>
+      <div>
+        <h2 id="simulador-faixa" className={CARD_TITLE}>
+          Faixa provável
+        </h2>
+        <p className="text-muted text-sm">
+          Quanto você pode ter em cada ano, em valores de hoje e sem o imposto do resgate. Em 8 de
+          cada 10 simulações, o valor fica dentro da faixa.
+        </p>
+      </div>
+      <IndexChart
+        ariaLabel="Faixa provável do patrimônio em cada ano"
+        baseline={0}
+        formatTick={(value) => formatCompactMoney(value, "BRL")}
+        dates={months.map((month) => `${month}-01`)}
+        labels={months.map(formatMonth)}
+        titles={months.map(formatMonthLong)}
+        series={[
+          line("high", "Se for bem", "var(--cat-3)"),
+          line("middle", "No meio", "var(--cat-1)"),
+          line("low", "Se for mal", "var(--cat-2)"),
+        ]}
+        band={RANGE}
+      />
+      <p className="text-muted text-xs">
+        Cenário base com o rendimento oscilando {volatility.replace(".", ",")}% ao ano. É uma
+        estimativa, não uma promessa: fora da faixa também acontece.
+      </p>
+    </section>
   );
 }
 
