@@ -71,6 +71,7 @@ def test_assets_never_bought_can_be_followed_with_a_ceiling_and_a_note(
             "ceiling_price": None,
             "note": None,
             "market_price": None,
+            "quote_as_of": None,
             "day_change_pct": None,
             "ceiling_gap_pct": None,
         },
@@ -80,6 +81,7 @@ def test_assets_never_bought_can_be_followed_with_a_ceiling_and_a_note(
             "ceiling_price": "45",
             "note": "Comprar em breve",
             "market_price": None,
+            "quote_as_of": None,
             "day_change_pct": None,
             "ceiling_gap_pct": None,
         },
@@ -100,6 +102,7 @@ def test_with_quotes_the_item_shows_the_price_and_the_gap_to_the_ceiling(
         "-1.25",
         "20.00",
     )
+    assert item["quote_as_of"] == "2026-04-01T18:00:00Z"
     assert quotes.requested == {"WEGE3": Currency.BRL}
 
 

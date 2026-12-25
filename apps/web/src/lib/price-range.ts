@@ -34,6 +34,8 @@ export function unavailableText(reason: PriceWindowGap, days: number): string {
       return `Sem fechamentos nos últimos ${days} dias.`;
     case "short_history":
       return `O histórico guardado é mais curto que ${days} dias.`;
+    case "few_sessions":
+      return `Faltam fechamentos no meio dos últimos ${days} dias: faixa não mostrada.`;
     case "possible_split":
       return "Variação de 30% ou mais de um dia para o outro (possível desdobramento ou grupamento): faixa não mostrada.";
   }

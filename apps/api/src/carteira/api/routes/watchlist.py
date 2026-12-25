@@ -8,6 +8,7 @@
 - `DELETE /watchlist/{ticker}`: 404 se o ativo não está na lista desta pessoa.
 """
 
+from datetime import datetime
 from decimal import Decimal
 from typing import Annotated, Literal
 
@@ -47,6 +48,8 @@ class WatchOut(BaseModel):
     ceiling_price: str | None
     note: str | None
     market_price: str | None = None
+    # De quando é a cotação: parada, a distância até o teto pode não valer mais.
+    quote_as_of: datetime | None = None
     day_change_pct: str | None = None
     # (teto - cotação) / teto x 100: positivo = abaixo do teto.
     ceiling_gap_pct: str | None = None
@@ -65,6 +68,7 @@ def _out(item: cases.WatchItem) -> WatchOut:
         ceiling_price=None if item.ceiling is None else plain(item.ceiling.amount),
         note=item.note,
         market_price=None if quote is None else money_out(quote.price),
+        quote_as_of=None if quote is None else quote.as_of,
         day_change_pct=None if quote is None else pct_out(quote.day_change_pct),
         ceiling_gap_pct=pct_out(item.ceiling_gap_pct),
     )

@@ -33,6 +33,7 @@ forma; as escolhas abaixo são minhas, como proposta.
   mínima e máxima são fechamentos, com a data (empate: o dia mais recente).
 - A API **recusa** a janela (em vez de chutar) quando: não há fechamento (`no_data`); o
   histórico conhecido começa mais de 7 dias depois do início da janela (`short_history`);
+  há menos de 70% dos pregões esperados na janela (`few_sessions`, desde 2026-12-25);
   ou dois fechamentos seguidos pulam 30% ou mais (`possible_split`).
 
 ## Limites conhecidos

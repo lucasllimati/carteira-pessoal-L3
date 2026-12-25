@@ -22,6 +22,8 @@ export function trendGapText(reason: PriceWindowGap): string {
       return "sem preço recente";
     case "short_history":
       return "histórico mais curto";
+    case "few_sessions":
+      return "poucos fechamentos";
     case "possible_split":
       return "possível desdobramento no período";
   }

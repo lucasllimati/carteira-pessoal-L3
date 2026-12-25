@@ -1629,6 +1629,8 @@ export type WatchItem = {
   ceiling_price: string | null;
   note: string | null;
   market_price: string | null;
+  /** De quando é a cotação. */
+  quote_as_of: string | null;
   day_change_pct: string | null;
   /** (teto − cotação) ÷ teto × 100: positivo = abaixo do teto. */
   ceiling_gap_pct: string | null;
@@ -1640,7 +1642,7 @@ export const getWatchlist = (quotes: boolean) =>
   );
 
 /** Por que uma janela de preço não tem número (a API recusa em vez de chutar). */
-export type PriceWindowGap = "no_data" | "short_history" | "possible_split";
+export type PriceWindowGap = "no_data" | "short_history" | "few_sessions" | "possible_split";
 
 /** Média, mínima e máxima dos fechamentos dos últimos `days` dias corridos (hoje fora). */
 export type PriceWindow = {
