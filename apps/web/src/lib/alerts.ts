@@ -88,7 +88,9 @@ export function portfolioAlerts({
       w.currency === currency &&
       !owned.has(w.ticker) &&
       w.ceiling_gap_pct !== null &&
-      !isNegative(w.ceiling_gap_pct),
+      !isNegative(w.ceiling_gap_pct) &&
+      // Cotação parada não avisa: o preço pode não ser mais esse.
+      !isStaleQuote(w.quote_as_of, today),
   ).length;
   if (cheap > 0) alerts.push({ kind: "watch_below_ceiling", count: cheap });
   return alerts;

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { PriceInput } from "@/components/number-input";
 import { SignedPercent } from "@/components/finance";
 import { LoadError } from "@/components/load-error";
+import { StaleQuoteNote } from "@/components/stale-quotes";
 import { FIELD, LABEL, PRIMARY } from "@/components/trade-form";
 import type { Resource } from "@/components/use-resource";
 import * as api from "@/lib/api";
@@ -123,6 +124,7 @@ function WatchRow({
             ? ` · ${formatPercent(item.ceiling_gap_pct.replace("-", "")).replace("+", "")} acima do teto`
             : ` · ${formatPercent(item.ceiling_gap_pct).replace("+", "")} abaixo do teto`)}
       </p>
+      <StaleQuoteNote quotedOn={item.quote_as_of} />
       {error && (
         <p role="alert" className="text-loss text-xs">
           {error}

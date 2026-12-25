@@ -163,7 +163,7 @@ export function opportunities(
               averageCost: null,
               ceilingPrice: w.ceiling_price,
               tags: tags(null, w.ceiling_gap_pct),
-              quotedOn: null,
+              quotedOn: w.quote_as_of,
               weight: null,
               overLimit: false,
             },
