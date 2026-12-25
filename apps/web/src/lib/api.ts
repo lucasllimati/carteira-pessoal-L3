@@ -1631,6 +1631,8 @@ export type WatchItem = {
   ceiling_price: string | null;
   note: string | null;
   market_price: string | null;
+  /** De quando é a cotação. */
+  quote_as_of: string | null;
   day_change_pct: string | null;
   /** (teto − cotação) ÷ teto × 100: positivo = abaixo do teto. */
   ceiling_gap_pct: string | null;
@@ -1642,7 +1644,7 @@ export const getWatchlist = (quotes: boolean) =>
   );
 
 /** Por que uma janela de preço não tem número (a API recusa em vez de chutar). */
-export type PriceWindowGap = "no_data" | "short_history" | "possible_split";
+export type PriceWindowGap = "no_data" | "short_history" | "few_sessions" | "possible_split";
 
 /** Média, mínima e máxima dos fechamentos dos últimos `days` dias corridos (hoje fora). */
 export type PriceWindow = {
@@ -3032,6 +3034,47 @@ export type DayFlow = { day: string; income: string; expense: string };
 
 export const getMonthDays = (month: string) =>
   request<DayFlow[]>(`/finance/days?month=${encodeURIComponent(month)}`);
+
+/** Médias por mês dos últimos meses fechados contra os mesmos meses do ano anterior. */
+export type LifestyleTrend = {
+  months: number;
+  first: string;
+  last: string;
+  income_before: string;
+  income_now: string;
+  expense_before: string;
+  expense_now: string;
+  verdict: "absorbed" | "saved" | "spending_up" | "income_down" | "spending_down" | "steady";
+};
+
+export type CategoryChange = {
+  kind: "expense" | "income";
+  category_id: string | null;
+  now: string;
+  before: string;
+};
+
+export type PeriodComparison = {
+  start: string;
+  end: string;
+  before_start: string;
+  before_end: string;
+  /** Da maior diferença para a menor. */
+  rows: CategoryChange[];
+};
+
+/** Gasto médio por dia da semana (de segunda a domingo) e por dia do mês (1 a 31). */
+export type Rhythm = { months: number; weekdays: string[]; days: string[] };
+
+export type FinanceTrends = {
+  lifestyle: LifestyleTrend | null;
+  month: PeriodComparison;
+  year: PeriodComparison;
+  rhythm: Rhythm | null;
+};
+
+export const getFinanceTrends = (month: string) =>
+  request<FinanceTrends>(`/finance/trends?month=${encodeURIComponent(month)}`);
 
 // --- Orçamento (Finanças F3) ------------------------------------------------------
 

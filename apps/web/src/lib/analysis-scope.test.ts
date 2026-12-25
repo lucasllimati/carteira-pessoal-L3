@@ -42,6 +42,7 @@ function watchItem(ticker: string, currency: "BRL" | "USD" = "BRL"): WatchItem {
     ceiling_price: null,
     note: null,
     market_price: null,
+    quote_as_of: null,
     day_change_pct: null,
     ceiling_gap_pct: null,
   };

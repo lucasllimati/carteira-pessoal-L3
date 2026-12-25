@@ -22,16 +22,26 @@ import { ImportTab } from "./import-tab";
 import { RulesTab } from "./rules-tab";
 import { SummaryTab } from "./summary-tab";
 import { TransactionsTab } from "./transactions-tab";
+import { TrendsTab } from "./trends-tab";
 import { ROW_ACTION } from "@/components/ui";
 
 type Tab =
-  "summary" | "transactions" | "budget" | "forecast" | "cards" | "rules" | "accounts" | "import";
+  | "summary"
+  | "trends"
+  | "transactions"
+  | "budget"
+  | "forecast"
+  | "cards"
+  | "rules"
+  | "accounts"
+  | "import";
 // Na ordem de quem começa: cadastrar a conta, trazer o extrato e só depois olhar o resto.
 const TABS: { value: Tab; label: string }[] = [
   { value: "summary", label: "Resumo" },
   { value: "accounts", label: "Contas" },
   { value: "import", label: "Importar extrato" },
   { value: "transactions", label: "Lançamentos" },
+  { value: "trends", label: "Tendências" },
   { value: "budget", label: "Orçamento" },
   { value: "forecast", label: "Previsão" },
   { value: "cards", label: "Cartões" },
@@ -214,6 +224,14 @@ export function FinanceView() {
           )}
           {tab === "summary" && suggested && month === currentMonth() && (
             <YearFeesNote fees={suggested.fees} hidden={hidden} />
+          )}
+          {tab === "trends" && (
+            <TrendsTab
+              key={`${month}-${version}`}
+              month={month}
+              categories={categories.state.data}
+              hidden={hidden}
+            />
           )}
           {tab === "transactions" && (
             <TransactionsTab

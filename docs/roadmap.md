@@ -12,8 +12,6 @@ Os códigos D, T, R e O são da [revisão de 2026-12-23](plans/2026-12-23-revisa
 | D12 Proventos | Projeção em faixa, com as cotas de hoje |
 | D13 Preço teto | Taxa editável, "baseado em N meses" e o CDI ao lado |
 | D14 Custo a informar | Nota nos totais que incluem ativos com custo incompleto |
-| D15 Cotação velha | Data da cotação na lista de acompanhamento e nas Oportunidades |
-| D16 Faixa de preço | Recusar janela com poucos pregões |
 | D17 Ganhos | Teste de que os ganhos fecham entre si e a legenda "por que difere" |
 | D18 Médias de Finanças | Marcar o mês sem extrato completo |
 | D19 e O7 Amortização | Evento novo no ledger; separado, por mudar a base dos cálculos |
@@ -42,6 +40,6 @@ Os códigos D, T, R e O são da [revisão de 2026-12-23](plans/2026-12-23-revisa
 
 ## P4: funcionalidades novas
 
-1. Estilo de vida contra a renda (B6).
+1. Desafios do mês (B9).
 2. Cofrinho dos gastos do ano, dívidas e financiamentos (SAC e Price), inflação pessoal e nota da saúde financeira (B2, B3, B5 e C3).
 3. As outras ideias, na ordem das [pendências](plans/2026-12-07-pendencias.md).

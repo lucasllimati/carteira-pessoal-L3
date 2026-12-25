@@ -52,6 +52,9 @@ Watchlist = Annotated[WatchlistRepository, Depends(watchlist)]
 Prices = Annotated[PriceHistoryRepository, Depends(price_history)]
 
 
+Gap = Literal["no_data", "short_history", "few_sessions", "possible_split"]
+
+
 class WindowOut(BaseModel):
     days: int
     # Média, mínima e máxima dos fechamentos da janela; nulos quando a janela é recusada.
@@ -61,9 +64,10 @@ class WindowOut(BaseModel):
     high: str | None
     high_date: date | None
     sessions: int
-    # Por que a janela não tem número: sem pregão na janela, histórico mais curto que ela, ou
-    # um salto de 30% ou mais num pregão (possível desdobramento ou grupamento).
-    unavailable: Literal["no_data", "short_history", "possible_split"] | None
+    # Por que a janela não tem número: sem pregão na janela, histórico mais curto que ela,
+    # menos de 70% dos pregões esperados, ou um salto de 30% ou mais num pregão (possível
+    # desdobramento ou grupamento).
+    unavailable: Gap | None
 
 
 class AssetRangesOut(BaseModel):
@@ -84,7 +88,7 @@ class ChangeOut(BaseModel):
     # Variação do preço em % desde `since`; nula quando a janela é recusada.
     change_pct: str | None
     since: date | None
-    unavailable: Literal["no_data", "short_history", "possible_split"] | None
+    unavailable: Gap | None
 
 
 class PointOut(BaseModel):

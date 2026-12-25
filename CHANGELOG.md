@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.129.1](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.129.0...v1.129.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* **portfolio:** avisa cotação parada e recusa faixa com buraco ([9c40cdc](https://github.com/lucasllimati/carteira-pessoal-L3/commit/9c40cdcc93bf06c893864b6faba8149f3fd0efe1))
+
 ## [1.129.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.128.2...v1.129.0) (2026-12-25)
 
 
