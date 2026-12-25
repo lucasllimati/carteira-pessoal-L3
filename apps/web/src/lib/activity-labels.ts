@@ -119,7 +119,7 @@ export const ACTION_LABEL: Record<string, string> = {
   "password.changed": "Senha alterada",
   "password.reset": "Senha redefinida pelo link",
   "password.reset_link": "Link para redefinir a senha gerado",
-  "sessions.revoked": "Outros dispositivos desconectados",
+  "sessions.revoked": "Aparelhos desconectados",
   "2fa.enabled": "Verificação em duas etapas ligada",
   "2fa.disabled": "Verificação em duas etapas desligada",
   "2fa.recovery_codes": "Novos códigos de recuperação",

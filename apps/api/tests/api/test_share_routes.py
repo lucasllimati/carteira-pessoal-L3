@@ -286,7 +286,7 @@ def test_export_lists_both_sides(api: TestClient, quotes: FakeQuotes) -> None:
     sign_in(api, VIEWER)
     received = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
 
-    assert given["version"] == 47
+    assert given["version"] == 48
     assert [s["viewer_email"] for s in given["shares_given"]] == [VIEWER]
     assert [s["owner_email"] for s in received["shares_received"]] == [OWNER]
     assert received["trades"] == []

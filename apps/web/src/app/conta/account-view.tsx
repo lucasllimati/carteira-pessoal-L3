@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 import { usePortfolio } from "@/components/portfolio-provider";
 import { LoadError } from "@/components/load-error";
@@ -9,6 +9,7 @@ import { useResource } from "@/components/use-resource";
 import { DELETE_CONFIRMATION, deleteConfirmationReady } from "@/lib/account";
 import { activityDetail, activityLabel } from "@/lib/activity-labels";
 import * as api from "@/lib/api";
+import { deviceName, lastUse, revokedMessage, signedInAt } from "@/lib/devices";
 import { saveFile } from "@/lib/save-file";
 import { MIN_PASSWORD_LENGTH, newPasswordError } from "@/lib/credentials";
 
@@ -29,11 +30,6 @@ const INPUT =
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : "Erro inesperado.";
-}
-
-function revokedMessage(count: number): string {
-  if (count === 0) return "Nenhum outro dispositivo estava conectado.";
-  return count === 1 ? "1 dispositivo desconectado." : `${count} dispositivos desconectados.`;
 }
 
 /** Região sempre presente: leitores de tela anunciam o sucesso e o erro quando aparecem. */
@@ -154,11 +150,16 @@ function ExportCard({ askCode }: { askCode: boolean }) {
   );
 }
 
+/** Quem está com a conta aberta: desconecta um aparelho da lista ou todos os outros. */
 function SessionsCard({ askCode }: { askCode: boolean }) {
+  const { state, reload } = useResource(api.getSessions);
   const { outcome, run } = useAction();
   const id = useId();
+  // null = todos os outros; senão, só o aparelho escolhido na lista.
+  const [target, setTarget] = useState<api.DeviceSession | null>(null);
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
+  const passwordField = useRef<HTMLInputElement>(null);
   const busy = outcome.kind === "busy";
   const ready = password.length > 0 && (!askCode || code.trim().length > 0);
 
@@ -166,38 +167,96 @@ function SessionsCard({ askCode }: { askCode: boolean }) {
     event.preventDefault();
     if (!ready || busy) return;
     void run(async () => {
-      const message = revokedMessage(
-        await api.revokeOtherSessions(password, askCode ? code : undefined),
-      );
+      const given = askCode ? code : undefined;
+      let message: string;
+      if (target === null) {
+        message = revokedMessage(await api.revokeOtherSessions(password, given));
+      } else {
+        await api.revokeSession(target.id, password, given);
+        message = `${deviceName(target)}: desconectado.`;
+      }
       setPassword("");
       setCode("");
+      setTarget(null);
+      await reload();
       return message;
     });
   };
 
   return (
     <Card>
-      <h2 className="font-display text-lg font-semibold">Sair dos outros dispositivos</h2>
+      <h2 className="font-display text-lg font-semibold">Aparelhos conectados</h2>
       <p className="text-muted text-sm">
-        Encerra o acesso em todos os outros navegadores e celulares, como um aparelho perdido ou
-        emprestado. Este aqui continua conectado. Pedimos a senha
-        {askCode ? " e um código" : ""} para que só você possa fazer isso.
+        Navegadores e celulares com a sua conta aberta. Não reconhece um deles? Desconecte e troque
+        a senha. Um aparelho sai sozinho depois de 14 dias sem uso.
       </p>
+      {state.kind === "loading" && (
+        <Pulse label="Carregando os aparelhos…" className="bg-mist h-24 rounded-xl" />
+      )}
+      {state.kind === "error" && <LoadError message={state.message} onRetry={reload} />}
+      {state.kind === "ready" && (
+        <ul className="divide-line flex flex-col divide-y" aria-label="Aparelhos conectados">
+          {state.data.map((session) => (
+            <li key={session.id} className="flex items-center justify-between gap-3 py-3">
+              <div className="min-w-0">
+                <p className="text-sm font-medium">
+                  {deviceName(session)}
+                  {session.current && <span className="text-muted"> (este aparelho)</span>}
+                </p>
+                <p className="text-muted text-xs">
+                  {lastUse(session)}, {signedInAt(session)}
+                </p>
+              </div>
+              {!session.current && (
+                <button
+                  type="button"
+                  aria-label={`Desconectar ${deviceName(session)}, ${signedInAt(session)}`}
+                  onClick={() => {
+                    setTarget(session);
+                    passwordField.current?.focus();
+                  }}
+                  className={`${BTN_SECONDARY} shrink-0`}
+                >
+                  Desconectar
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
       <form onSubmit={submit} className="flex flex-col gap-3 sm:max-w-sm">
+        <p id={`${id}-target`} className="text-sm">
+          {target === null
+            ? "Para desconectar todos os outros de uma vez, confirme que é você."
+            : `Para desconectar ${deviceName(target)}, confirme que é você.`}
+        </p>
         <label htmlFor={`${id}-password`} className="text-sm font-medium">
           Senha atual
         </label>
         <PasswordInput
+          ref={passwordField}
           id={`${id}-password`}
+          aria-describedby={`${id}-target`}
           autoComplete="current-password"
           value={password}
           onChange={(event) => setPassword(event.target.value)}
           className={INPUT}
         />
         {askCode && <CodeField id={`${id}-code`} value={code} onChange={setCode} />}
-        <button type="submit" className={`${BTN_SECONDARY} self-start`} disabled={!ready || busy}>
-          {busy ? "Desconectando…" : "Sair dos outros dispositivos"}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button type="submit" className={BTN_SECONDARY} disabled={!ready || busy}>
+            {busy
+              ? "Desconectando…"
+              : target === null
+                ? "Sair dos outros dispositivos"
+                : "Desconectar o aparelho escolhido"}
+          </button>
+          {target !== null && (
+            <button type="button" className={BTN_SECONDARY} onClick={() => setTarget(null)}>
+              Cancelar
+            </button>
+          )}
+        </div>
         <Feedback outcome={outcome} />
       </form>
     </Card>

@@ -110,7 +110,13 @@ Uma sessão de login aberta (cookie `carteira_session`).
 | --- | --- | --- | --- | --- |
 | token_hash | VARCHAR(64) | não | P0 | SHA-256 do token do cookie (PK); o token em si não é gravado |
 | user_id | UUID | não | P3 | Dono (FK, cascade) |
-| expires_at | TIMESTAMPTZ | não | P3 | Expira em 30 dias; expiradas são apagadas a cada login |
+| expires_at | TIMESTAMPTZ | não | P3 | 14 dias depois do último uso anotado, até 90 dias do login (ADR 0032); expiradas são apagadas a cada login |
+| id | UUID | não | P3 | Nome da sessão na API ("Aparelhos conectados"); único (desde a 0067) |
+| last_seen_at | TIMESTAMPTZ | não | P2 | Último uso, anotado no máximo uma vez por hora (desde a 0067) |
+| device | VARCHAR(40) | sim | P2 | Rótulo de lista fixa ("Chrome no Windows", `core/devices.py`); nunca o `User-Agent` (desde a 0067). Exportação v48 |
+| created_at / updated_at | TIMESTAMPTZ | não | P3 | `created_at` é o login, de onde se conta o teto de 90 dias |
+
+- **Únicos:** `uq_sessions__id`
 
 ## `passkeys`
 

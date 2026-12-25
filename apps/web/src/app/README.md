@@ -25,7 +25,7 @@
 | `lancamentos` | `/lancamentos` | Compras e vendas por mês e extrato com busca, filtros, novo, editar e excluir manuais ([README](lancamentos/README.md)). |
 | `imposto` | `/imposto` | Imposto de renda: apuração mensal com DARF e o que vai para a declaração (IRPF) ([README](imposto/README.md)). |
 | `financas` | `/financas` | Finanças por pessoa: resumo, lançamentos, cartões, contas, importar, orçamento, previsão e regras ([README](financas/README.md)). |
-| `conta` | `/conta` | Conta e privacidade (LGPD): baixar meus dados, sair dos outros dispositivos e apagar a conta ([README](conta/README.md)). Também **trocar senha**. |
+| `conta` | `/conta` | Conta e privacidade (LGPD): baixar meus dados, ver e desconectar aparelhos e apagar a conta ([README](conta/README.md)). Também **trocar senha**. |
 | `redefinir-senha` | `/redefinir-senha` | Página pública (fora da moldura e sem sessão) do link de redefinição de senha gerado pelo administrador ([README](redefinir-senha/README.md)). |
 | `mais` | `/mais` | Menu do celular para as seções fora da barra inferior ([README](mais/README.md)). |
 | `fechamento` | `/fechamento` | Fechamento do mês: investimentos, proventos, dinheiro do dia a dia e maiores gastos num lugar só, com impressão em PDF ([README](fechamento/README.md)). |

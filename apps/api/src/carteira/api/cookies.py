@@ -27,7 +27,8 @@ def set_session_cookie(
     response.set_cookie(
         SESSION_COOKIE,
         token,
-        max_age=int(auth.SESSION_TTL.total_seconds()),
+        # O prazo de verdade está no banco (14 dias sem uso); o cookie só não some antes.
+        max_age=int(auth.SESSION_MAX_AGE.total_seconds()),
         httponly=True,
         samesite="lax",
         secure=_secure(request, settings),

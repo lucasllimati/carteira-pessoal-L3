@@ -55,6 +55,16 @@ class SessionRow(_Timestamps, Base):
     token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # Nome da sessão na API ("Aparelhos conectados"): o hash do token nunca sai do servidor.
+    id: Mapped[uuid.UUID] = mapped_column(
+        default=uuid.uuid4, server_default=text("gen_random_uuid()"), unique=True
+    )
+    # Atualizado no máximo uma vez por hora (`SessionRepository.touch`).
+    last_seen_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    # Rótulo de lista fixa (`core/devices.py`), nunca o User-Agent inteiro.
+    device: Mapped[str | None] = mapped_column(String(40))
 
 
 class UserTotpRow(_Timestamps, Base):

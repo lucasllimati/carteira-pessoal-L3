@@ -68,7 +68,7 @@ from carteira.application.finance.export import export_finance
 from carteira.core import plural
 from carteira.core.config import Settings
 from carteira.core.crypto import DecryptionError, master_key_ready
-from carteira.core.security import WeakPasswordError
+from carteira.core.security import WeakPasswordError, hash_token
 
 router = APIRouter(prefix="/account", tags=["account"], dependencies=[Depends(require_web_client)])
 
@@ -95,6 +95,17 @@ class RevokeIn(BaseModel):
 
 class RevokeOut(BaseModel):
     revoked: int
+
+
+class SessionOut(BaseModel):
+    id: uuid.UUID
+    # Rótulo de lista fixa ("Chrome no Windows"); nulo quando não deu para saber.
+    device: str | None
+    created_at: datetime
+    # Com até uma hora de atraso (o uso é anotado no máximo uma vez por hora).
+    last_seen_at: datetime
+    expires_at: datetime
+    current: bool
 
 
 class ActivityOut(BaseModel):
@@ -218,6 +229,63 @@ def export(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
             "Cache-Control": "no-store",
         },
     )
+
+
+@router.get("/sessions")
+def list_sessions(
+    user_id: CurrentUserId, token: SessionToken, session_repo: Sessions
+) -> list[SessionOut]:
+    """Aparelhos com a conta aberta, do uso mais recente ao mais antigo."""
+    current = hash_token(token)
+    return [
+        SessionOut(
+            id=row.id,
+            device=row.device,
+            created_at=row.created_at,
+            last_seen_at=row.last_seen_at,
+            expires_at=row.expires_at,
+            current=row.token_hash == current,
+        )
+        for row in session_repo.list_active(user_id, datetime.now(UTC))
+    ]
+
+
+@router.post("/sessions/{session_id}/revoke", status_code=status.HTTP_204_NO_CONTENT)
+def revoke_one(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
+    session_id: uuid.UUID,
+    body: RevokeIn,
+    request: Request,
+    user_id: CurrentUserId,
+    token: SessionToken,
+    user_repo: Users,
+    session_repo: Sessions,
+    audit_repo: Audit,
+    second_repo: TwoFactor,
+    settings: AppSettings,
+) -> None:
+    """Desconecta um aparelho. Pede a senha (e o código) como "sair dos outros": só o cookie
+    roubado não basta para expulsar o dono. Sessão alheia, encerrada ou a atual: 404."""
+    with password_check(request, user_id):
+        confirm_code_if_enabled(
+            request,
+            user_id,
+            settings=settings,
+            users=user_repo,
+            repo=second_repo,
+            code=body.code,
+        )
+        removed = account.revoke_one_session(
+            user_repo,
+            session_repo,
+            user_id=user_id,
+            session_id=session_id,
+            current_token=token,
+            password=body.password,
+        )
+    if not removed:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Aparelho não encontrado.")
+    logger.info("session revoked user_id=%s", user_id)
+    audit_repo.record(user_id, "sessions.revoked", "1 sessão encerrada")
 
 
 @router.post("/sessions/revoke-others")

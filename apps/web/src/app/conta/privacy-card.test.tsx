@@ -42,7 +42,9 @@ describe("PrivacyCard", () => {
     expect(html).toContain("Abrir sempre com os valores ocultos");
     expect(html).not.toContain("checked");
     expect(html).toContain("Sair sozinho depois de ficar parado");
-    expect(html).toContain("A sessão continua aberta até você sair ou ela vencer (30 dias).");
+    expect(html).toContain(
+      "A sessão continua aberta até você sair ou ela vencer (14 dias sem uso).",
+    );
   });
 
   it("oferece as cinco escolhas de tempo, em português", () => {
