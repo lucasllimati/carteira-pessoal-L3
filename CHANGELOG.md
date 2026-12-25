@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.128.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.127.0...v1.128.0) (2026-12-25)
+
+
+### Features
+
+* **simulator:** guarda cenários com nome e compara lado a lado ([c799bcd](https://github.com/lucasllimati/carteira-pessoal-L3/commit/c799bcd1d57afdb8c680cd50a6007afe0585cfd5))
+
 ## [1.127.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.126.0...v1.127.0) (2026-12-25)
 
 
