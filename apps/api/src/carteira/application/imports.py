@@ -22,6 +22,9 @@ Dois tipos de arquivo:
 Linha que a pessoa excluiu não volta sozinha; com `restore_excluded` ela pede de volta as
 deste arquivo. Se o arquivo já estava importado, entram só essas, na mesma importação.
 
+Com `since`, só o que o arquivo traz a partir dessa data entra na conta (`import_since.py`);
+o que está salvo de antes não muda. O arquivo inteiro, enviado depois, traz só o que faltou.
+
 Toda importação e exclusão fica na auditoria (nome do arquivo e contagens, sem valores).
 """
 
@@ -32,6 +35,7 @@ import uuid
 from collections import defaultdict
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
+from datetime import date
 from decimal import Decimal
 from functools import partial
 
@@ -58,6 +62,7 @@ from carteira.application.dedupe import (
     rights_fields,
     trade_fields,
 )
+from carteira.application.import_since import cut_before
 from carteira.application.income import drop_estimates
 from carteira.application.limits import (
     MAX_EVENTS_PER_USER,
@@ -132,6 +137,8 @@ class ImportResult:
     skipped: tuple[tuple[str, int], ...] = ()
     notes: tuple[str, ...] = ()
     excluded: int = 0  # linhas do arquivo que a pessoa excluiu e seguem de fora
+    since: date | None = None  # importou só a partir desta data
+    older: int = 0  # linhas de antes de `since`, que ficaram de fora
 
 
 @dataclass(frozen=True, slots=True)
@@ -205,24 +212,73 @@ def import_file(
     file_name: str,
     content: bytes,
     restore_excluded: bool = False,
+    since: date | None = None,
 ) -> ImportResult:
     source, parsed = parse_file(file_name, content)
+    older = 0
+    if since is not None:
+        parsed, older = cut_before(parsed, since)
+        if older and _total_read(parsed) == 0:
+            raise EmptyImportError(
+                f"O arquivo não tem nada a partir de {since:%d/%m/%Y}: "
+                f"{plural.count(older, 'linha é', 'linhas são')} de antes dessa data."
+            )
+    result = _import_parsed(
+        repos,
+        user_id,
+        file_name,
+        content,
+        source,
+        parsed,
+        restore_excluded=restore_excluded,
+        since=since,
+    )
+    return replace(result, since=since, older=older)
+
+
+def _file_hash(content: bytes, since: date | None) -> str:
+    """Hash que identifica o envio. O arquivo cortado tem o dele, separado do inteiro: um não
+    trava o outro (nem depois de desfazer um dos dois) e a `dedupe_key` evita a duplicata."""
+    whole = hashlib.sha256(content).hexdigest()
+    if since is None:
+        return whole
+    return hashlib.sha256(f"{whole}|since={since.isoformat()}".encode()).hexdigest()
+
+
+def _import_parsed(  # noqa: PLR0917 - etapa interna de import_file
+    repos: Repositories,
+    user_id: uuid.UUID,
+    file_name: str,
+    content: bytes,
+    source: str,
+    parsed: ParseResult,
+    *,
+    restore_excluded: bool,
+    since: date | None,
+) -> ImportResult:
     if source in STATEMENT_SOURCES:
         return _import_statement(
-            repos, user_id, file_name, content, source, parsed, restore_excluded=restore_excluded
+            repos,
+            user_id,
+            file_name,
+            content,
+            source,
+            parsed,
+            restore_excluded=restore_excluded,
+            since=since,
         )
     if not parsed.trades:
         first = parsed.errors[0].message if parsed.errors else "Arquivo vazio."
         raise EmptyImportError(f"Nenhum lançamento válido no arquivo. {first}")
     check_trade_ranges(parsed.trades)
     repo = repos.ledger
-    file_hash = hashlib.sha256(content).hexdigest()
     safe_name = ledger_file_name(file_name)
 
     repo.lock_user(user_id)
     keys = dedupe_keys(parsed.trades)
     freed = repo.include_again(user_id, "trade", keys) if restore_excluded else set()
     brokers = _fill_brokers(repos, user_id, safe_name, parsed.trades, keys)
+    file_hash = _file_hash(content, since)
     existing = repo.find_import_by_hash(user_id, file_hash)
     if existing is not None and not freed:
         return _already_imported(
@@ -380,6 +436,7 @@ def _import_statement(  # noqa: PLR0917 - etapa interna de import_file
     parsed: ParseResult,
     *,
     restore_excluded: bool,
+    since: date | None,
 ) -> ImportResult:
     total = _total_read(parsed)
     if total == 0:
@@ -387,7 +444,6 @@ def _import_statement(  # noqa: PLR0917 - etapa interna de import_file
         raise EmptyImportError(f"Nada reconhecido no extrato. {first}")
     _check_statement_ranges(parsed)
     repo = repos.ledger
-    file_hash = hashlib.sha256(content).hexdigest()
     safe_name = ledger_file_name(file_name)
 
     repo.lock_user(user_id)
@@ -396,6 +452,7 @@ def _import_statement(  # noqa: PLR0917 - etapa interna de import_file
     event_keys = event_dedupe_keys(parsed.events)
     file_keys = _FileKeys(trade_keys, income_keys, event_keys)
     brokers = _fill_brokers(repos, user_id, safe_name, parsed.trades, trade_keys)
+    file_hash = _file_hash(content, since)
     existing = repo.find_import_by_hash(user_id, file_hash)
     freed_trades: set[str] = set()
     freed_income: set[str] = set()

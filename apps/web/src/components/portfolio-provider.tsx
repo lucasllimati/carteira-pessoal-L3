@@ -69,7 +69,7 @@ type PortfolioContextValue = {
   /** Apaga a conta na API e volta ao login sem nada dela na memória. Erros sobem para a tela. */
   deleteAccount: (password: string, confirmation: string, code?: string) => Promise<void>;
   /** "sheet": é a planilha da carteira, que se confere antes de gravar (nada foi importado). */
-  importFile: (file: File, restoreExcluded?: boolean) => Promise<"sheet" | "done">;
+  importFile: (file: File, restoreExcluded?: boolean, since?: string) => Promise<"sheet" | "done">;
   undoImport: (id: string) => Promise<void>;
   setQuotes: (enabled: boolean) => void;
   toggleHidden: () => void;
@@ -349,12 +349,12 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
         await api.deleteAccount(password, confirmation, code);
         signedOut();
       },
-      importFile: async (file, restoreExcluded = false) => {
+      importFile: async (file, restoreExcluded = false, since = "") => {
         const started = generation.current;
         setLastImport(null); // se este falhar, o resultado do arquivo anterior não reaparece
         setStatus({ kind: "loading", message: `Importando ${file.name}…` });
         try {
-          const result = await api.importFile(file, restoreExcluded);
+          const result = await api.importFile(file, restoreExcluded, since);
           // Trocou de carteira durante a importação: o resultado não é desta carteira.
           if (started === generation.current) setLastImport(result);
           api.ledgerChanged();

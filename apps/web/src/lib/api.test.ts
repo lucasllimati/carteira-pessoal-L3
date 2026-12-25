@@ -99,6 +99,19 @@ describe("cliente da API", () => {
     expect(sent).toEqual([null, "true"]);
   });
 
+  it("só manda a data de corte quando a pessoa escolhe uma", async () => {
+    const fetchMock = mockFetch(201, { excluded: 0 });
+    const file = new File(["x"], "c.csv");
+
+    await importFile(file);
+    await importFile(file, false, "2026-01-01");
+
+    const sent = fetchMock.mock.calls.map(([, init]) =>
+      ((init as RequestInit).body as FormData).get("since"),
+    );
+    expect(sent).toEqual([null, "2026-01-01"]);
+  });
+
   it("validação de formato da API vira mensagem em português, não 'erro 422'", async () => {
     mockFetch(422, { detail: [{ type: "too_long", msg: "List should have at most 8 items" }] });
 

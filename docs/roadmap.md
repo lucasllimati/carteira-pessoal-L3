@@ -117,7 +117,7 @@ Pedido do dono em 2026-12-11, para refinar o número mágico e as metas por ativ
 
 1. Números: o resto da lista, até D19 (D5, D7 e D8 já saíram).
 2. Ida para a web: R5 a R14.
-3. Pedido do dono: P2 (importar a partir de uma data).
+3. Pedido do dono: P2 (importar a partir de uma data) já saiu.
 4. Telas: T1 a T16. Técnica: O1 a O7.
 5. Ideias novas, em [plans/2026-12-24-novas-ideias.md](plans/2026-12-24-novas-ideias.md): simular uma venda com o IR, quanto cabe na isenção do mês, quanto custa a carteira, quanto posso gastar por dia, dívidas e financiamentos, cofrinho dos gastos do ano, inflação pessoal, chance de bater a meta (Monte Carlo) e outras.
 

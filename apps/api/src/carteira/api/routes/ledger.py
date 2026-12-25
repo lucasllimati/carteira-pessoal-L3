@@ -125,6 +125,9 @@ class ImportOut(BaseModel):
     notes: list[str] = []
     # Linhas deste arquivo que a pessoa excluiu e seguem de fora (`restore_excluded` as traz).
     excluded: int = 0
+    # Importou só a partir de `since`; `older` linhas do arquivo são de antes e ficaram de fora.
+    since: date | None = None
+    older: int = 0
 
 
 class ImportSummaryOut(BaseModel):
@@ -157,6 +160,7 @@ def create_import(
     repos: ImportRepos,
     file: Annotated[UploadFile, File()],
     restore_excluded: Annotated[bool, Form()] = False,
+    since: Annotated[date | None, Form()] = None,
 ) -> ImportOut:
     content = file.file.read(MAX_UPLOAD_BYTES + 1)
     if len(content) > MAX_UPLOAD_BYTES:
@@ -168,6 +172,7 @@ def create_import(
             file_name=file.filename or "",
             content=content,
             restore_excluded=restore_excluded,
+            since=since,
         )
     except UnsupportedFileTypeError as exc:
         raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, str(exc)) from None
@@ -192,6 +197,8 @@ def create_import(
         skipped=[SkippedOut(label=label, count=count) for label, count in result.skipped],
         notes=list(result.notes),
         excluded=result.excluded,
+        since=result.since,
+        older=result.older,
     )
 
 
