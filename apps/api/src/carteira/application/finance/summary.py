@@ -36,6 +36,17 @@ from carteira.domain.calendar import YearMonth
 from carteira.domain.finance.accounts import AccountKind
 from carteira.domain.finance.categories import OWED_CATEGORY, CategoryKind
 from carteira.domain.finance.transfers import MAX_DAYS
+from carteira.domain.finance.trends import (
+    Comparison,
+    DayTotal,
+    LifestyleTrend,
+    Rhythm,
+    compare,
+    last_closed,
+    lifestyle,
+    rhythm,
+    window_start,
+)
 from carteira.domain.money import Currency
 
 TREND_MONTHS = 6
@@ -421,23 +432,51 @@ class DayFlow:
     expense: Decimal  # positivo: o que saiu menos os estornos
 
 
-def month_days(fin: Finance, month: YearMonth) -> list[DayFlow]:
-    """Receitas e gastos de cada dia do mês com movimento, em reais (o calendário), sem
-    "Para terceiros"."""
+def _brl_days(fin: Finance, start: date, end: date) -> list[DayTotal]:
+    """Os totais de cada dia por categoria, em reais, sem "Para terceiros". Somado no banco."""
     book = _book(fin)
     owed = _owed_category(fin)
-    days: dict[date, list[Decimal]] = {}
-    for group in fin.repo.day_flows(fin.user_id, start=month.first_day(), end=month.last_day()):
+    totals = []
+    for group in fin.repo.day_flows(fin.user_id, start=start, end=end):
         if book.money.get(group.account_id) is not Currency.BRL:
             continue
         if owed is not None and group.category_id == owed:
             continue
         kind = book.kind(group.account_id, group.category_id, group.total)
-        if kind is None:
-            continue
-        slot = days.setdefault(group.day, [Decimal(0), Decimal(0)])
-        if kind is CategoryKind.INCOME:
-            slot[0] += group.total
-        else:
-            slot[1] -= group.total
+        if kind is not None:
+            amount = group.total if kind is CategoryKind.INCOME else -group.total
+            totals.append(DayTotal(group.day, kind, group.category_id, amount))
+    return totals
+
+
+def month_days(fin: Finance, month: YearMonth) -> list[DayFlow]:
+    """Receitas e gastos de cada dia do mês com movimento, em reais (o calendário), sem
+    "Para terceiros"."""
+    days: dict[date, list[Decimal]] = {}
+    for item in _brl_days(fin, month.first_day(), month.last_day()):
+        slot = days.setdefault(item.day, [Decimal(0), Decimal(0)])
+        slot[0 if item.kind is CategoryKind.INCOME else 1] += item.amount
     return [DayFlow(day, income, expense) for day, (income, expense) in sorted(days.items())]
+
+
+@dataclass(frozen=True, slots=True)
+class Trends:
+    lifestyle: LifestyleTrend | None
+    month: Comparison
+    year: Comparison
+    rhythm: Rhythm | None
+
+
+def trends(fin: Finance, month: YearMonth, today: date) -> Trends:
+    """Estilo de vida, ano contra ano e ritmo dos gastos (`domain/finance/trends.py`), em
+    reais, com uma leitura só de até 25 meses, somada no banco (sem decifrar). Um mês que ainda
+    não começou não tem o que comparar: vale o mês em curso."""
+    month = min(month, YearMonth.from_date(today))
+    totals = _brl_days(fin, window_start(month, today), month.last_day())
+    last = last_closed(month, today)
+    return Trends(
+        lifestyle=lifestyle(totals, last),
+        month=compare(totals, month.first_day(), month, today),
+        year=compare(totals, date(month.year, 1, 1), month, today),
+        rhythm=rhythm(totals, last),
+    )

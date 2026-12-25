@@ -3033,6 +3033,47 @@ export type DayFlow = { day: string; income: string; expense: string };
 export const getMonthDays = (month: string) =>
   request<DayFlow[]>(`/finance/days?month=${encodeURIComponent(month)}`);
 
+/** Médias por mês dos últimos meses fechados contra os mesmos meses do ano anterior. */
+export type LifestyleTrend = {
+  months: number;
+  first: string;
+  last: string;
+  income_before: string;
+  income_now: string;
+  expense_before: string;
+  expense_now: string;
+  verdict: "absorbed" | "saved" | "spending_up" | "income_down" | "spending_down" | "steady";
+};
+
+export type CategoryChange = {
+  kind: "expense" | "income";
+  category_id: string | null;
+  now: string;
+  before: string;
+};
+
+export type PeriodComparison = {
+  start: string;
+  end: string;
+  before_start: string;
+  before_end: string;
+  /** Da maior diferença para a menor. */
+  rows: CategoryChange[];
+};
+
+/** Gasto médio por dia da semana (de segunda a domingo) e por dia do mês (1 a 31). */
+export type Rhythm = { months: number; weekdays: string[]; days: string[] };
+
+export type FinanceTrends = {
+  lifestyle: LifestyleTrend | null;
+  month: PeriodComparison;
+  year: PeriodComparison;
+  rhythm: Rhythm | null;
+};
+
+export const getFinanceTrends = (month: string) =>
+  request<FinanceTrends>(`/finance/trends?month=${encodeURIComponent(month)}`);
+
 // --- Orçamento (Finanças F3) ------------------------------------------------------
 
 export type BudgetStatus = "ok" | "warn" | "over" | "none";
