@@ -22,6 +22,7 @@ import { DECIMAL_HINT, parseDecimalInput } from "@/lib/forms";
 import { count, pick } from "@/lib/plural";
 import { whenFree } from "@/lib/when-free";
 
+import { IncompleteMonths } from "./incomplete-months";
 import { RecurringSuggestions } from "./suggestions";
 import { YearChart } from "./year-chart";
 import { CARD } from "@/components/ui";
@@ -472,6 +473,7 @@ function BalanceSummary({
             </p>
           )
         ))}
+      <IncompleteMonths months={balance.incomplete} />
     </div>
   );
 }

@@ -1036,6 +1036,11 @@ class CardCreditOut(BaseModel):
     count: int
 
 
+class IncompleteMonthOut(BaseModel):
+    month: str
+    accounts: list[str]
+
+
 class SummaryOut(BaseModel):
     month: str
     accounts: list[AccountOut]
@@ -1050,6 +1055,12 @@ class SummaryOut(BaseModel):
     # O que entrou nos cartões sem categoria no mês, fora das somas: estorno ou pagamento da
     # fatura sem ligação (a pessoa diz qual).
     card_credits: list[CardCreditOut]
+    # Meses fechados (até `month`) em que pode faltar extrato de alguma conta.
+    incomplete: list[IncompleteMonthOut]
+
+
+def _incomplete_out(rows: list[summary_cases.IncompleteMonth]) -> list[IncompleteMonthOut]:
+    return [IncompleteMonthOut(month=str(r.month), accounts=r.accounts) for r in rows]
 
 
 def _flow_out(flow: summary_cases.MonthFlow) -> MonthFlowOut:
@@ -1062,9 +1073,9 @@ def _flow_out(flow: summary_cases.MonthFlow) -> MonthFlowOut:
 
 
 @router.get("/summary")
-def summary(fin: Fin, month: Annotated[str, Query(pattern=_MONTH)]) -> SummaryOut:
+def summary(fin: Fin, today: Today, month: Annotated[str, Query(pattern=_MONTH)]) -> SummaryOut:
     with _errors():
-        result = summary_cases.month_summary(fin, calendar_month(month))
+        result = summary_cases.month_summary(fin, calendar_month(month), today)
     return SummaryOut(
         month=str(result.month),
         accounts=[_account_out(item) for item in result.accounts],
@@ -1086,6 +1097,7 @@ def summary(fin: Fin, month: Annotated[str, Query(pattern=_MONTH)]) -> SummaryOu
             CardCreditOut(currency=c.currency.value, total=f"{c.total:.2f}", count=c.count)
             for c in result.card_credits
         ],
+        incomplete=_incomplete_out(result.incomplete),
     )
 
 
@@ -1449,6 +1461,8 @@ class BalanceProjectionOut(BaseModel):
     expense_left: str
     # Saldo no fim de cada um dos 12 meses (na ordem de `months`).
     balances: list[str]
+    # Meses da média em que pode faltar extrato de alguma conta.
+    incomplete: list[IncompleteMonthOut]
 
 
 class ProjectionOut(BaseModel):
@@ -1564,6 +1578,7 @@ def forecast_projection(
             income_left=f"{result.balance.left.income:.2f}",
             expense_left=f"{result.balance.left.expense:.2f}",
             balances=[f"{b:.2f}" for b in result.balance.balances],
+            incomplete=_incomplete_out(result.balance.incomplete),
         ),
     )
 

@@ -187,3 +187,52 @@ def test_trends_compare_with_last_year_and_leave_out_other_money(api: TestClient
     assert body["year"]["start"] == "2026-01-01"
     # 3 meses de R$ 4.900 no dia 10, em 12 meses fechados desde novembro de 2025.
     assert body["rhythm"]["days"][9] == "1225.00"
+
+
+def import_ofx(api: TestClient, account_id: str, *days: str) -> None:
+    body = "".join(
+        f"<STMTTRN><DTPOSTED>{day}<TRNAMT>-10,00<FITID>F{day}<MEMO>Compra</STMTTRN>" for day in days
+    )
+    head = "<OFX><STMTRS><CURDEF>BRL<BANKTRANLIST>"
+    content = f"{head}{body}</BANKTRANLIST></STMTRS></OFX>".encode()
+    response = api.post(
+        "/finance/imports",
+        data={"account_id": account_id},
+        files={"file": ("extrato.ofx", content, "application/octet-stream")},
+        headers=WEB,
+    )
+    assert response.status_code == 201, response.text
+
+
+def test_a_month_with_half_a_statement_is_marked_without_changing_the_numbers(
+    api: TestClient,
+) -> None:
+    sign_up(api)
+    bank = account(api)
+    typed = account(api, "USD")
+    import_ofx(api, bank, "20261002", "20261030", "20261103")
+    add(api, typed, "2026-10-20", "-5.00", None)  # conta toda digitada: sem extrato a cobrar
+
+    def summary(month: str) -> dict[str, object]:
+        response = api.get("/finance/summary", params={"month": month}, headers=WEB)
+        assert response.status_code == 200, response.text
+        return response.json()  # type: ignore[no-any-return]
+
+    november = summary("2026-11")
+    assert november["incomplete"] == [{"month": "2026-11", "accounts": ["Conta BRL"]}]
+    assert summary("2026-10")["incomplete"] == []
+    closed = {(f["month"], f["currency"]): f["expense"] for f in november["closed"]}  # type: ignore[attr-defined]
+    assert closed["2026-10", "BRL"] == "20.00"
+
+    body = {
+        "name": "Conta BRL",
+        "institution": "inter",
+        "opening_date": "2026-01-01",
+        "archived": True,
+    }
+    archived = api.put(f"/finance/accounts/{bank}", json=body, headers=WEB)
+    assert archived.is_success, archived.text
+    assert summary("2026-11")["incomplete"] == []
+
+    sign_up(api, "bia@example.com")
+    assert summary("2026-11")["incomplete"] == []

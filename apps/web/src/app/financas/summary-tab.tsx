@@ -29,6 +29,7 @@ import { DailyAllowanceCard } from "./daily-allowance";
 import type { TabName } from "./finance-view";
 import { FirstSteps } from "./first-steps";
 import { MonthCalendar, SpendingHistory } from "./history";
+import { IncompleteMonths } from "./incomplete-months";
 import { useWorkHours, WorkHoursOption } from "./work-hours";
 import { BTN_SECONDARY, CARD } from "@/components/ui";
 
@@ -155,6 +156,8 @@ export function SummaryTab({
 
       {data.transfer_suggestions > 0 && <Transfers hidden={hidden} onChanged={onChanged} />}
 
+      <IncompleteMonths months={data.incomplete} />
+
       {currencies.map((currency) => (
         <FlowChart
           key={currency}
@@ -207,7 +210,12 @@ export function SummaryTab({
       ))}
 
       <MonthCalendar month={month} hidden={hidden} />
-      <SpendingHistory month={month} categories={categories} hidden={hidden} />
+      <SpendingHistory
+        month={month}
+        categories={categories}
+        incomplete={data.incomplete}
+        hidden={hidden}
+      />
     </div>
   );
 }

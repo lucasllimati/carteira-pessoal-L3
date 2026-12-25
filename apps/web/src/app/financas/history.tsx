@@ -156,12 +156,16 @@ export function MonthCalendar({ month, hidden }: { month: string; hidden: boolea
 export function SpendingHistory({
   month,
   categories,
+  incomplete,
   hidden,
 }: {
   month: string;
   categories: FinanceCategory[];
+  /** Meses em que pode faltar extrato: marcados no cabeçalho. */
+  incomplete: api.IncompleteMonth[];
   hidden: boolean;
 }) {
+  const marked = new Set(incomplete.map((m) => m.month));
   const load = useCallback(() => api.getSpendingHistory(month), [month]);
   const history = useResource(load);
   const names = new Map(categories.map((c) => [c.id, c.name]));
@@ -192,6 +196,7 @@ export function SpendingHistory({
         <p className="text-muted text-sm">
           Os últimos 12 meses, do mais recente para o mais antigo, em reais (estornos descontados).
           A média conta só os meses já fechados com algum gasto.
+          {marked.size > 0 && " O * marca o mês em que pode faltar extrato."}
         </p>
       </div>
       {data.rows.length === 0 ? (
@@ -201,7 +206,7 @@ export function SpendingHistory({
           tabIndex={0}
           role="region"
           aria-label="Tabela de gastos por categoria e mês"
-          className="focus-visible:outline-brand -mx-4 overflow-x-auto rounded-lg px-4 focus-visible:outline-2"
+          className="focus-visible:outline-brand relative -mx-4 overflow-x-auto rounded-lg px-4 focus-visible:outline-2"
         >
           <table className="w-full min-w-[56rem] border-separate border-spacing-0.5 text-xs tabular-nums">
             <caption className="sr-only">Gastos por categoria e mês, em reais</caption>
@@ -216,6 +221,12 @@ export function SpendingHistory({
                 {data.months.map((m) => (
                   <th key={m} scope="col" className="py-1 text-right font-medium">
                     {formatMonth(m)}
+                    {marked.has(m) && (
+                      <>
+                        <span aria-hidden>*</span>
+                        <span className="sr-only"> (pode faltar extrato)</span>
+                      </>
+                    )}
                   </th>
                 ))}
                 <th scope="col" className="py-1 pl-2 text-right font-medium">
