@@ -298,8 +298,8 @@ _ASSET_CLASSES = (
 _EVENT_KINDS = "('split', 'reverse_split', 'bonus', 'subscription')"
 _HOLDING_ENTRY_KINDS = "('deposit', 'withdrawal', 'balance', 'close')"
 _RIGHTS_MOVE_KINDS = "('received', 'bought', 'sold', 'exercised', 'lapsed', 'receipt', 'converted')"
-_INDEX_SERIES = "('cdi')"
-_INDEX_KINDS = "('prefixed', 'cdi', 'ipca')"
+_INDEX_SERIES = "('cdi', 'selic')"
+_INDEX_KINDS = "('prefixed', 'cdi', 'ipca', 'selic')"
 _TAX_REGIMES = "('regressive', 'exempt', 'flat')"
 _TREASURY_BONDS = (
     "('selic', 'prefixado', 'prefixado_juros', 'ipca', 'ipca_juros', 'igpm_juros', "
@@ -1569,7 +1569,7 @@ class ObjectiveRow(_Timestamps, Base):
 
 
 class IndexRateRow(_Timestamps, Base):
-    """Taxa diária de um índice público (CDI). Referência global: sem `user_id`.
+    """Taxa diária de um índice público (CDI e Selic). Referência global: sem `user_id`.
 
     Só dias já publicados; dado fechado não é buscado de novo (regra pipelines.md).
     """

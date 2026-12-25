@@ -4,7 +4,7 @@
  */
 import { parseDecimalInput } from "./forms";
 
-export type IndexKind = "prefixed" | "cdi" | "ipca";
+export type IndexKind = "prefixed" | "cdi" | "ipca" | "selic";
 export type TreasuryBond =
   | "selic"
   | "prefixado"
@@ -40,6 +40,7 @@ export const INDEX_LABEL: Record<IndexKind, string> = {
   prefixed: "Prefixado (% ao ano)",
   cdi: "% do CDI",
   ipca: "IPCA + % ao ano",
+  selic: "Selic + % ao ano",
 };
 
 export const TREASURY_LABEL: Record<TreasuryBond, string> = {
@@ -58,6 +59,15 @@ const RANGE: Record<IndexKind, [number, number, boolean]> = {
   prefixed: [0, 100, false],
   cdi: [0, 300, false],
   ipca: [0, 30, true],
+  selic: [0, 10, true],
+};
+
+/** Exemplo de taxa no campo, por indexador. */
+export const RATE_EXAMPLE: Record<IndexKind, string> = {
+  prefixed: "12,5",
+  cdi: "110",
+  ipca: "6",
+  selic: "0,116",
 };
 
 /** Indexador do formulário: `null` sem tipo escolhido, texto com o erro. */
@@ -88,10 +98,11 @@ export function parseTreasury(
   return { bond, quantity: value };
 }
 
-/** "110% do CDI", "12% ao ano", "IPCA + 6% ao ano". */
+/** "110% do CDI", "12% ao ano", "IPCA + 6% ao ano", "Selic + 0,116% ao ano". */
 export function describeIndexer(indexer: HoldingIndexer): string {
   const rate = indexer.rate.replace(".", ",");
   if (indexer.kind === "cdi") return `${rate}% do CDI`;
   if (indexer.kind === "ipca") return `IPCA + ${rate}% ao ano`;
+  if (indexer.kind === "selic") return `Selic + ${rate}% ao ano`;
   return `${rate}% ao ano`;
 }

@@ -34,6 +34,12 @@ class RateProvider(Protocol):
     def daily_cdi(self, start: date, end: date) -> dict[date, Decimal]: ...
 
 
+class SelicProvider(Protocol):
+    """Taxas diárias da Selic (% ao dia) por data; vazio quando não deu para buscar."""
+
+    def daily_selic(self, start: date, end: date) -> dict[date, Decimal]: ...
+
+
 @dataclass(frozen=True, slots=True)
 class Comparison:
     start: date

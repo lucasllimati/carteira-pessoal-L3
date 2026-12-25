@@ -376,6 +376,11 @@ function Curve({ data, hidden, quotes }: { data: Detail; hidden: boolean; quotes
       `Premissa do CDI: ${formatNumberPct(premises.cdi_annual_pct)} ao ano (média dos ${premises.cdi_days} dias com CDI publicado nos últimos 30 dias; nos dias passados vale o CDI de cada dia).`,
     );
   }
+  if (premises?.selic_annual_pct) {
+    notes.push(
+      `Premissa da Selic: ${formatNumberPct(premises.selic_annual_pct)} ao ano (média dos ${premises.selic_days} dias com Selic publicada nos últimos 30 dias; nos dias passados vale a Selic de cada dia).`,
+    );
+  }
   if (premises?.ipca_12m_pct) {
     const until = premises.ipca_until ? formatMonthLong(premises.ipca_until) : "o último mês";
     notes.push(
