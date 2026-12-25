@@ -99,7 +99,7 @@ Cada ideia de [`2026-12-24-novas-ideias.md`](2026-12-24-novas-ideias.md) foi con
 | A6 Escada de vencimentos | pronto | Em Renda fixa: colunas por ano e indexador, e a tabela por faixa de prazo (com o que já venceu) | Nada | 12 |
 | A7 Comparador de renda fixa | pronto | Aba "Comparador" em Renda fixa: líquido por opção no mesmo prazo, taxa líquida ao ano e CDB equivalente (caso rf-002) | Nada | 12 |
 | A8 Previdência | falta | Nada | Fonte legal com vigência para o limite e as tabelas | espera fonte |
-| A9 Bola de neve | em parte | Aportes e proventos por ano, lado a lado | Quanto do aporte veio de provento, e a curva | 12 |
+| A9 Bola de neve | pronto | Em Análise, abaixo do "Ano a ano": quanto do dinheiro novo de cada ano veio de proventos, e o acumulado | Nada | 12 |
 | A10 Carteira de referência | falta | Comparação com índices | Definir a carteira teórica e comparar | 14 |
 | A11 Lembrete de rebalancear | em parte | Metas e o peso atual | O aviso por distância da meta e a cada N meses | 12 |
 | B1 Quanto gastar por dia | falta | Recorrentes, faturas e plano de aporte | A conta e o cartão | 13 |
