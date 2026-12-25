@@ -12,7 +12,7 @@
 - **Por moeda:** quanto está no patrimônio (fora da reserva, em destaque), o rendimento informado e quanto está na reserva. Totais somados em centavos exatos (`lib/decimal.ts`), nunca em `number`.
 - **Por classe** (Renda fixa, Tesouro Direto, Fundos, Cripto, Saldo em conta, Outros): cada investimento com nome (até duas linhas), instituição, valor atual, rendimento em R$ e % sobre o aplicado e a data do último saldo; sem saldo informado, pede para atualizar. Selo "Reserva" nos que fazem parte da reserva.
 - **Encerrados:** recolhidos num bloco à parte.
-- **Detalhe** (janela, `components/holding-detail.tsx`): valor atual, rendimento, aportes e resgates, ações (atualizar saldo, aportar, resgatar, editar, encerrar, excluir), rendimento dos últimos meses com saldo e o extrato de movimentos (importados da B3 não se excluem um a um).
+- **Detalhe** (janela, `components/holding-detail.tsx`): valor atual, rendimento, o gráfico "Real × projetado" (com a taxa cadastrada), aportes e resgates, ações (atualizar saldo, aportar, resgatar, editar, encerrar, excluir), rendimento dos últimos meses com saldo e o extrato de movimentos (importados da B3 não se excluem um a um).
 
 ## Como os dados entram
 

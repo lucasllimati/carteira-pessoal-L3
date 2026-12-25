@@ -14,20 +14,23 @@ regressiva depende de regra fiscal documentada, ainda não feita).
   (quando guardado); nos demais, a premissa.
 - Selic + taxa: `(1 + Selic do dia) x (1 + taxa)^(1/252)`, com a Selic diária publicada
   nos dias passados e a premissa (a média recente anualizada) nos demais.
-- IPCA + taxa: `(1 + IPCA) x (1 + taxa)` ao ano, pela premissa em todo o período.
+- IPCA + taxa: `(1 + IPCA) x (1 + taxa)` ao ano. Nos meses com IPCA publicado vale o do
+  mês, repartido pelos dias úteis dele (`ipca_by_day`); nos demais, a premissa.
 - Cada fluxo (o último saldo, aportes e resgates depois dele) é levado à data pedida
   a partir do próprio dia; o valor nunca fica negativo.
 """
 
 from bisect import bisect_left
+from collections import deque
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from decimal import ROUND_HALF_EVEN, Decimal, localcontext
 from enum import StrEnum
 from functools import cache
 from typing import Protocol
 
+from carteira.domain.calendar import YearMonth
 from carteira.domain.errors import InvalidTransactionError
 from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT, Currency, Money
 from carteira.domain.tax.business_days import holidays
@@ -133,6 +136,25 @@ def business_days(start: date, end: date) -> int:
     return count
 
 
+def ipca_by_day(monthly: Mapping[YearMonth, Decimal]) -> dict[date, Decimal]:
+    """IPCA mensal (%) repartido por igual, em juros compostos, pelos dias úteis do mês
+    (% ao dia). É uma aproximação: o Tesouro corrige do dia 15 ao dia 15."""
+    daily: dict[date, Decimal] = {}
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        for month, rate in monthly.items():
+            first = month.first_day()
+            length = (month.shift(1).first_day() - first).days
+            closed = _holidays(month.year)
+            days = [
+                day
+                for day in (first + timedelta(days=i) for i in range(length))
+                if day.weekday() < _SATURDAY and day not in closed
+            ]
+            per_day = ((1 + rate / _HUNDRED) ** (Decimal(1) / len(days)) - 1) * _HUNDRED
+            daily.update(dict.fromkeys(days, per_day))
+    return daily
+
+
 def _daily_factor(indexer: Indexer, assumptions: Assumptions) -> Decimal | None:
     """Fator de um dia útil pela premissa."""
     rate = indexer.rate / _HUNDRED
@@ -150,9 +172,9 @@ def _daily_factor(indexer: Indexer, assumptions: Assumptions) -> Decimal | None:
 
 
 def _published_day(indexer: Indexer) -> Callable[[Decimal], Decimal]:
-    """Fator de um dia passado, da taxa publicada (% ao dia) do CDI ou da Selic."""
+    """Fator de um dia passado, da taxa publicada (% ao dia) do CDI, da Selic ou do IPCA."""
     rate = indexer.rate / _HUNDRED
-    if indexer.kind is IndexKind.SELIC:
+    if indexer.kind in {IndexKind.SELIC, IndexKind.IPCA}:
         spread = (1 + rate) ** (Decimal(1) / YEAR_BUSINESS_DAYS)
         return lambda day: (1 + day / _HUNDRED) * spread
     return lambda day: 1 + day / _HUNDRED * rate
@@ -197,6 +219,33 @@ def _segment(  # noqa: PLR0917 - trecho, indexador e as duas fontes de taxa
     return factor * premise ** (missing + future)
 
 
+class _Curve:
+    """Indexador, premissas e taxas publicadas prontos para valer em várias datas."""
+
+    def __init__(
+        self,
+        indexer: Indexer,
+        premise: Decimal,
+        today: date,
+        published: Mapping[date, Decimal] | None,
+    ) -> None:
+        self._indexer = indexer
+        self._premise = premise
+        self._today = today
+        self._published = (
+            _Published(published, today, indexer)
+            if published and indexer.kind is not IndexKind.PREFIXED
+            else None
+        )
+
+    def factor(self, start: date, end: date) -> Decimal:
+        return _segment(start, end, self._indexer, self._premise, self._today, self._published)
+
+
+def _positive_cents(value: Decimal) -> Decimal:
+    return max(value, Decimal(0)).quantize(_CENTS, rounding=ROUND_HALF_EVEN)
+
+
 def project(  # noqa: PLR0917 - fluxos, data, indexador, premissas e a taxa publicada
     flows: Sequence[tuple[date, Decimal]],
     until: date,
@@ -208,23 +257,50 @@ def project(  # noqa: PLR0917 - fluxos, data, indexador, premissas e a taxa publ
 ) -> Money | None:
     """Valor estimado (bruto) em `until`; `None` sem fluxos, antes do início ou sem premissa.
 
-    `published_daily` é a série do indexador (CDI ou Selic); nos outros tipos não é usada."""
+    `published_daily` é a série do indexador (CDI, Selic ou IPCA por dia); no prefixado não
+    é usada."""
     if not flows or until < max(day for day, _ in flows):
         return None
     with localcontext(DOMAIN_DECIMAL_CONTEXT):
         premise = _daily_factor(indexer, assumptions)
         if premise is None:
             return None
-        published = (
-            _Published(published_daily, today, indexer)
-            if published_daily and indexer.kind in DAILY_KINDS
-            else None
-        )
+        curve = _Curve(indexer, premise, today, published_daily)
+        total = sum((amount * curve.factor(day, until) for day, amount in flows), Decimal(0))
+        return Money(_positive_cents(total), currency)
+
+
+def project_days(  # noqa: PLR0917 - os mesmos dados de `project`, em várias datas
+    flows: Sequence[tuple[date, Decimal]],
+    days: Iterable[date],
+    indexer: Indexer,
+    assumptions: Assumptions,
+    today: date,
+    published_daily: Mapping[date, Decimal] | None = None,
+) -> dict[date, Decimal]:
+    """Valor estimado (bruto) em cada dia, só com os fluxos até ele; vazio sem premissa."""
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        premise = _daily_factor(indexer, assumptions)
+        if premise is None:
+            return {}
+        curve = _Curve(indexer, premise, today, published_daily)
+        # De uma data para a próxima, somando os fluxos no caminho: o custo é fluxos + dias.
+        found: dict[date, Decimal] = {}
+        pending = deque(sorted(flows, key=lambda flow: flow[0]))
         total = Decimal(0)
-        for day, amount in flows:
-            total += amount * _segment(day, until, indexer, premise, today, published)
-        total = max(total, Decimal(0))
-        return Money(total.quantize(_CENTS, rounding=ROUND_HALF_EVEN), currency)
+        at: date | None = None
+        for day in sorted(set(days)):
+            while pending and pending[0][0] <= day:
+                moved, amount = pending.popleft()
+                total = amount if at is None else total * curve.factor(at, moved) + amount
+                at = moved
+            if at is None:
+                found[day] = Decimal(0)
+                continue
+            total *= curve.factor(at, day)
+            at = day
+            found[day] = _positive_cents(total)
+        return found
 
 
 def effective_annual_pct(indexer: Indexer, assumptions: Assumptions) -> Decimal | None:

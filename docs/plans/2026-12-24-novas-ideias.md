@@ -38,6 +38,7 @@ Ordem sugerida para o que falta, sem depender do dono:
 | A9 | **Bola de neve dos proventos** | Quanto dos aportes do ano veio de proventos reinvestidos e quanto veio do salário, e a curva ao longo dos anos | P | Aportes e proventos já existem |
 | A10 | **Carteira de referência própria** | A pessoa define uma carteira teórica (por exemplo 40% ações, 30% FII, 30% CDI) e compara a rentabilidade dela com a real | M | Índices que já existem |
 | A11 | **Lembrete de rebalancear** | A cada N meses, ou quando um peso passa X pontos da meta, aviso na Visão geral e na Agenda | P | Metas por classe já existem |
+| A12 | **Real × projetado na renda fixa** (pedido do dono) | Quanto cada CDB, Tesouro ou caixinha valeria hoje e no vencimento só pela taxa, desde a compra, num gráfico ao lado dos saldos informados | P | Feito: indexador e taxas do Banco Central já existiam (ADR 0020) |
 
 ### B. Controle financeiro e gastos
 

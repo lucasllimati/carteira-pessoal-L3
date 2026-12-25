@@ -82,6 +82,8 @@ A ordem única: os seus pedidos (N1 a N7) e o que falta das [novas ideias](2026-
 | 13 | Ideias pequenas de gastos | B1, B4, B6, B8, B9, C4 e C6 | na fila |
 | 14 | Ideias maiores | A3, A4, A5, A10, B2, B3, B5, B7, B10, C1, C2, C3, C5, C7, D2 e D4 | na fila |
 | 15 | Renda fixa apagada fica apagada | Lembrar o aporte ou resgate importado que a pessoa apagou, como já acontece com compras, proventos e eventos: hoje ele volta se um extrato sobreposto for enviado (achado da revisão do P2) | na fila |
+| 16 | Real × projetado na renda fixa (A12, pedido do dono) | No detalhe de cada investimento com a taxa cadastrada, o gráfico da curva desde a aplicação, com as taxas de cada época, ao lado dos saldos informados e do preço do Tesouro | neste PR |
+| 17 | Histórico de preços do Tesouro no gráfico | Hoje entra só o preço mais recente do título; o arquivo público tem todos os dias desde 2002 e daria a linha do valor de mercado desde a compra | na fila |
 
 ## Novas ideias de 2026-12-24: o que já existe e o que falta
 

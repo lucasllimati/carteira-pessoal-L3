@@ -147,6 +147,28 @@ def test_without_indexer_or_past_maturity_there_is_no_projection(api: TestClient
     assert projection["value_today"] is not None
 
 
+def test_detail_compares_each_balance_with_the_curve_since_the_deposit(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    first = {"entry_date": "2025-11-17", "kind": "deposit", "amount": "1000.00"}
+    holding_id = create(api, {**PREFIXADO, "treasury": None, "first_entry": first})
+    balance = {"entry_date": "2026-11-16", "kind": "balance", "amount": "1100.00"}
+    sent = api.post(f"/holdings/{holding_id}/entries", json=balance, headers=WEB)
+    assert sent.status_code == 201, sent.text
+
+    growth = api.get(f"/holdings/{holding_id}").json()["growth"]
+
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        days = Decimal(business_days(date(2025, 11, 17), TODAY))
+        projected = (1000 * Decimal("1.12") ** (days / 252)).quantize(CENTS)
+    assert growth["today"] == "2026-11-16"
+    assert growth["points"][0] == {"day": "2025-11-17", "value": "1000.00"}
+    assert growth["points"][-1]["day"] == "2029-01-01"
+    [real] = growth["reals"]
+    assert (real["value"], real["source"]) == ("1100.00", "balance")
+    assert real["projected"] == str(projected)
+    assert real["gap"] == str(Decimal("1100.00") - projected)
+
+
 def test_treasury_value_comes_only_with_the_quotes_opt_in(api: TestClient) -> None:
     login_as(api, "ana@example.com")
     holding_id = create(api, PREFIXADO)
