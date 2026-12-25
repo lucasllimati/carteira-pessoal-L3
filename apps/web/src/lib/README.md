@@ -45,6 +45,10 @@
 | `trade-periods.ts` | Períodos de Compras e vendas: `flowsIn` e `flowColumns` (aportes por mês ou, acima de dois anos, por ano) e `inTradePeriod`/`tradeYears` (filtro do extrato). |
 | `trade-periods.test.ts` | Cortes de período, soma por ano, filtro do extrato e anos. |
 | `returns.test.ts` | Testes Vitest do começo do período (inclusive 29 de fevereiro), do índice em % e da grade ano × mês. |
+| `quarter.ts` | Revisão do trimestre: último trimestre fechado, os % dos meses juntos e o dinheiro do dia a dia dos três meses. |
+| `quarter.test.ts` | Testes Vitest do trimestre, da conta composta e das somas em reais. |
+| `reference-mix.ts` | Carteira de referência: mistura de índices com os pesos da pessoa (`blend`, base 100, sem rebalancear) e a leitura dos pesos guardados no navegador. |
+| `reference-mix.test.ts` | Testes Vitest da mistura, do dia sem dado, dos pesos recusados e do texto. |
 | `treemap.ts` | `squarify`: mapa de blocos "squarified" (Bruls, Huizing e van Wijk): área proporcional ao valor, retângulos o mais quadrados possível, só para desenhar. |
 | `treemap.test.ts` | Testes Vitest do mapa de blocos: área proporcional dentro da caixa, retângulos perto de quadrados, item sem valor, item único e cobertura da caixa sem sobreposição. |
 | `pace.ts` | Ritmo real: `goalArrival(série, meta, mês atual)` (pelo crescimento médio do patrimônio nos 12 meses **fechados**, sem o mês em curso, o mês em que a meta chega; o que falta sai da mesma série, com a bolsa pelo custo, e volta em `missing`; já batida pela série = mês atual; `null` sem crescimento ou além de 50 anos). `arrivalText`: a frase da meta a partir desse resultado. Centavos em `BigInt`. Um mês só: "no último mês fechado". |
@@ -67,6 +71,8 @@
 | `saved-scenarios.ts` | Cenário guardado: dos campos do simulador para a API (`toInputs`), de volta (`toFields`) e o resumo para comparar (`summarize`). |
 | `saved-scenarios.test.ts` | Ida e volta sem perder nada, campos vazios e o resumo, inclusive sem o CDI. |
 | `chance.ts` | Chance de bater a meta e a faixa provável de cada ano (Monte Carlo com semente fixa); estimativa em `number`, nunca um saldo. |
+| `portfolio-cost.ts` | Quanto custa a carteira por ano: negociações do ano mais a taxa de administração informada, por moeda e em % do valor de hoje. |
+| `portfolio-cost.test.ts` | Testes Vitest da soma, das moedas separadas e de quem entra na lista. |
 | `chance.test.ts` | Sem oscilação dá o mesmo que o motor; com oscilação, a faixa abre; resultado repetível. |
 | `ceiling.ts` | Preço teto pelo método Bazin com a taxa escolhida: `ceilingFor` (conta exata, meio para o par) e `shortBasis` (aviso com menos de 12 meses de ativo). |
 | `ceiling.test.ts` | Mesma conta da API, arredondamento, taxas inválidas e o aviso de poucos meses. |
@@ -226,6 +232,9 @@
 | `concentration.test.ts` | Testes Vitest da concentração e da leitura do limite. |
 | `risk-profile.ts` | Perfil de risco: limites sugeridos por perfil (`RISK_PROFILES`), o perfil em uso (`matchingProfile`) e as metas de classe acima do limite (`targetsAboveLimit`). O perfil não é guardado, só os limites. |
 | `risk-profile.test.ts` | Testes Vitest do perfil de risco. |
+| `irpf-checklist.ts` | Lista para o IRPF: o que a declaração do ano já tem, o que falta e os papéis para juntar. |
+| `irpf-checklist.test.ts` | Testes Vitest da lista: ano vazio, tudo pronto e cada pendência. |
+| `person-store.ts` | `readOwn`/`writeOwn`: escolha de interface guardada neste navegador, por pessoa. |
 | `accountant.ts` | Pacote para o contador: HTML único do ano (Bens e Direitos, pendentes de conferência com o código provável e o valor de 31/12 dos dois anos, rendimentos, DARFs) a partir do que a API apurou; texto escapado, CSP que não carrega nada de fora. As vendas com o custo incompleto abrem o arquivo, e só o que muda sai "a conferir": o DARF, o ganho isento, o prejuízo do grupo e o bem do exterior. |
 | `accountant.test.ts` | Testes Vitest do pacote: seções, valores dos pendentes, DARFs só do ano, escape e ausência de recurso externo. |
 | `objectives.ts` | `addSaved` (soma o que foi guardado agora) e `objectiveView`: progresso de um objetivo (valor guardado ou saldo da conta ligada) e quanto guardar por mês. |

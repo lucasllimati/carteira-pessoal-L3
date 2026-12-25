@@ -116,6 +116,7 @@ describe("abas do menu de verdade", () => {
     expect(sectionTabs("/relatorio-anual", SECTIONS)?.map((tab) => tab.href)).toEqual([
       "/fechamento",
       "/resumo",
+      "/revisao",
       "/relatorio-anual",
     ]);
     expect(currentDestination("/relatorio-anual", DESTINATIONS)?.label).toBe("Relatório anual");

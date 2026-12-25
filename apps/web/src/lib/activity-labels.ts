@@ -38,6 +38,7 @@ export const ACTION_LABEL: Record<string, string> = {
   "asset.profiles_suggested": "Cadastros preenchidos por sugestão",
   "asset.profiles_dropped": "Cadastro de ativo que saiu da carteira removido",
   "asset.notes_set": "Anotação do ativo salva",
+  "asset.fee_set": "Taxa de administração do ativo alterada",
   "asset.grouped": "Ativo colocado num grupo",
   "asset.group_removed": "Ativo tirado de um grupo",
   "asset.ticker_renamed": "Troca de código registrada",

@@ -6,6 +6,7 @@ import { LoadError } from "@/components/load-error";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
+import { whenFree } from "@/lib/when-free";
 import type { DarfStatus } from "@/lib/api";
 import { formatDate, formatMoney, formatMonthLong } from "@/lib/format";
 
@@ -17,9 +18,12 @@ const STATUS: Record<DarfStatus, string> = {
   paid_partial: "Pago em parte",
 };
 
+/** O servidor faz um relatório por pessoa: com outro no ar, espera a vez. */
+const loadTax = () => whenFree(api.getMonthlyTax);
+
 /** O imposto da bolsa no mês escolhido e a situação do DARF. */
 export function MonthTax({ month, hidden }: { month: string; hidden: boolean }) {
-  const tax = useResource(api.getMonthlyTax);
+  const tax = useResource(loadTax);
   const { portfolios, activePortfolioId } = usePortfolio();
   // O imposto é sempre da principal; em outra carteira, o título precisa dizer.
   const elsewhere = portfolios.some((item) => item.id === activePortfolioId && !item.is_main);

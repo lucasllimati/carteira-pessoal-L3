@@ -112,7 +112,8 @@ EXPORT_FORMAT: Final = "carteira-export"
 # v51: + `simulator_scenarios` (cenários guardados do simulador: nome e premissas).
 # v52: + cofrinho nas previsões de Finanças (`forecasts[].saved` e `saved_for`).
 # v54: + `loans` em Finanças (dívidas: o contrato); a v53 está reservada a outra mudança.
-EXPORT_VERSION: Final = 54
+# v55: + taxa de administração ao ano por ativo (`asset_profiles[].annual_fee_pct`).
+EXPORT_VERSION: Final = 55
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
@@ -376,6 +377,9 @@ def export_data(
                 "cnpj": row.cnpj,
                 "legal_name": row.legal_name,
                 "notes": row.notes,
+                "annual_fee_pct": str(row.annual_fee_pct)
+                if row.annual_fee_pct is not None
+                else None,
             }
             for row in data.profiles.list_rows(user_id).values()
         ],

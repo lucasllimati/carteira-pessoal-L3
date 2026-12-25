@@ -7,12 +7,16 @@ import { LoadError } from "@/components/load-error";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
+import { whenFree } from "@/lib/when-free";
 import { annualReport, reportYears, type AnnualReport } from "@/lib/annual-report";
 import { formatDate, formatMoney, formatPercent } from "@/lib/format";
 import { todayIso } from "@/lib/forms";
 import { BTN_SECONDARY, TILE } from "@/components/ui";
 
 import { AnnualFinanceSection } from "./annual-finance";
+
+/** O servidor faz um relatório por pessoa: com outro no ar, espera a vez. */
+const loadTax = () => whenFree(api.getMonthlyTax);
 
 /**
  * Relatório anual do investidor (plano 2026-12-11, 8.2): o ano da carteira em uso numa
@@ -28,7 +32,7 @@ export function AnnualReportView() {
   const today = todayIso();
   const history = useResource(api.getHistory);
   const income = useResource(api.getIncome);
-  const tax = useResource(api.getMonthlyTax);
+  const tax = useResource(loadTax);
   const loadValues = useCallback(() => api.getValueHistory("BRL", null, quotes), [quotes]);
   const values = useResource(loadValues);
   const loadReturns = useCallback(

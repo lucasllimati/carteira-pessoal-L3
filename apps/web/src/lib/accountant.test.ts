@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { accountantReport } from "./accountant";
-import type { Irpf, MonthlyTax } from "./api";
+import type { ForeignTax, Irpf, MonthlyTax } from "./api";
 
 const group = (items: { ticker: string; amount: string }[], total: string) => ({
   sheet: "isentos",
@@ -78,6 +78,10 @@ const irpf = {
   },
   other_income: [],
   cost_gaps: [],
+  losses_end: { comum: "300.00", fii: "0.00", day_trade: "0.00" },
+  doubtful_losses: ["comum"],
+  withholding_left_end: "1.27",
+  lending: null,
 } as unknown as Irpf;
 
 const monthly = {
@@ -94,7 +98,7 @@ const monthly = {
 } as unknown as MonthlyTax;
 
 describe("accountantReport", () => {
-  const html = accountantReport({ irpf, monthly, generatedOn: "2026-02-01" });
+  const html = accountantReport({ irpf, monthly, foreign: null, generatedOn: "2026-02-01" });
 
   it("reúne bens, rendimentos e os DARFs do ano", () => {
     expect(html).toContain("Ano-calendário 2025");
@@ -137,6 +141,7 @@ describe("accountantReport", () => {
         ...monthly,
         months: monthly.months.map((m) => ({ ...m, uncertain: m.month === "2025-03" })),
       },
+      foreign: null,
       generatedOn: "2026-02-01",
     });
 
@@ -157,5 +162,50 @@ describe("accountantReport", () => {
   it("não carrega nada de fora", () => {
     expect(html).toContain("default-src 'none'");
     expect(html).not.toMatch(/(src|href)=/);
+  });
+
+  it("leva o prejuízo, o IRRF que sobrou, o aluguel e o exterior", () => {
+    const foreign = {
+      year: 2025,
+      unavailable: null,
+      holdings: [
+        {
+          ticker: "VOO",
+          group: "03",
+          code: "01",
+          cost_before_brl: "0.00",
+          cost_brl: "2750.00",
+          description: "2 cotas <b>",
+          cost_pending: true,
+        },
+      ],
+      totals: {
+        result_brl: "800.00",
+        loss_before: "0.00",
+        base: "800.00",
+        credit: "20.00",
+        tax_due: "100.00",
+        loss_after: "0.00",
+      },
+      skipped: [],
+    } as unknown as ForeignTax;
+    const lending = { gross: "10.00", withheld: "2.25", net: "7.75", reason: "Exclusiva." };
+    const full = accountantReport({
+      irpf: { ...irpf, lending: { ...lending, settlements: 1 } },
+      monthly,
+      foreign,
+      generatedOn: "2026-02-01",
+    });
+
+    expect(html).toContain("ações, ETF e BDR (a conferir)");
+    expect(html).toContain("300,00");
+    expect(html).toContain("1,27");
+    expect(html).not.toContain("<h2>Exterior");
+    expect(html).not.toContain("Aluguel de ações");
+    expect(full).toContain("7,75");
+    expect(full).toContain("03.01");
+    expect(full).toContain("2.750,00");
+    expect(full).toContain("2 cotas &lt;b&gt; (custo incompleto: conferir)");
+    expect(full).toContain("100,00");
   });
 });

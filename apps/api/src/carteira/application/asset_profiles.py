@@ -3,7 +3,7 @@
 - `list_profiles`: cada ativo do ledger da carteira em uso, com classe, moeda, setor,
   segmento, gestora e a região efetiva (escolhida ou automática).
 - `profile_of`: o cadastro de um ativo do histórico (também o já vendido), para a tela
-  do ativo; `save_notes` grava só a anotação livre dele.
+  do ativo; `save_notes` grava só a anotação livre dele e `save_fee`, só a taxa ao ano.
 - `save_profile` / `clear_profile`: o ativo precisa estar na carteira (404 se não);
   textos limpos no domínio; auditoria sem os textos.
 - Sugestão (ADR 0012), em duas pontas com os terceiros no meio sem conexão aberta:
@@ -17,6 +17,7 @@ import unicodedata
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
+from decimal import Decimal
 
 from carteira.adapters.persistence.models import AssetProfileRow
 from carteira.adapters.persistence.repositories import (
@@ -68,9 +69,11 @@ class ProfileView:
     cnpj: str | None = None
     legal_name: str | None = None
     notes: str | None = None
+    annual_fee_pct: Decimal | None = None
 
 
 MAX_NOTES = 1000
+MAX_ANNUAL_FEE = Decimal(20)
 
 
 @dataclass(frozen=True, slots=True)
@@ -134,6 +137,7 @@ def _view(
         cnpj=row.cnpj if row else None,
         legal_name=row.legal_name if row else None,
         notes=row.notes if row else None,
+        annual_fee_pct=row.annual_fee_pct if row else None,
     )
 
 
@@ -186,6 +190,25 @@ def save_notes(  # noqa: PLR0917 - repositórios + pessoa + ativo + texto, como 
         raise AssetNotFoundError("Ativo não encontrado na sua carteira.")
     profiles.save_notes(user_id, code, text)
     audit.record(user_id, "asset.notes_set", f"{code}: anotação {'salva' if text else 'apagada'}")
+    return code
+
+
+def save_fee(  # noqa: PLR0917 - repositórios + pessoa + ativo + taxa, como save_notes
+    ledger: LedgerRepository,
+    profiles: AssetProfileRepository,
+    audit: AuditRepository,
+    user_id: uuid.UUID,
+    ticker: str,
+    annual_fee_pct: Decimal | None,
+) -> str:
+    """Grava só a taxa de administração ao ano do ativo (nula apaga)."""
+    code = normalize_ticker(ticker)
+    ledger.lock_user(user_id)
+    if ledger.currency_of(user_id, code) is None:
+        raise AssetNotFoundError("Ativo não encontrado na sua carteira.")
+    profiles.save_fee(user_id, code, annual_fee_pct)
+    done = "apagada" if annual_fee_pct is None else "salva"
+    audit.record(user_id, "asset.fee_set", f"{code}: taxa de administração {done}")
     return code
 
 

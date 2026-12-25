@@ -2009,6 +2009,24 @@ export const simulateSale = (input: SaleSimulationInput) =>
     headers: { "Content-Type": "application/json" },
   });
 
+/** Uma posição no negativo e o que vendê-la hoje faria no imposto do mês. */
+export type LossUseItem = {
+  ticker: string;
+  pool: TaxPool;
+  /** Sem sinal. */
+  loss: string;
+  cost_pending: boolean;
+  tax: SaleSimulationTax;
+};
+
+/** Prejuízo que pode ser usado (ideia A3): só simula, com as cotações que a tela já tem. */
+export const getLossUse = (prices: { ticker: string; unit_price: string }[]) =>
+  request<{ items: LossUseItem[]; disclaimer: string }>("/tax/loss-use", {
+    method: "POST",
+    body: JSON.stringify({ prices }),
+    headers: { "Content-Type": "application/json" },
+  });
+
 /** Prejuízo a compensar de antes do primeiro lançamento, por grupo. */
 export const setOpeningLosses = (losses: TaxLosses) =>
   request<TaxLosses & { disclaimer: string }>("/tax/opening-losses", {
@@ -2614,6 +2632,8 @@ export type AssetProfile = {
   legal_name: string | null;
   /** Anotações livres da pessoa sobre o ativo (até 1000 caracteres). */
   notes?: string | null;
+  /** Taxa de administração ao ano (%), digitada pela pessoa. */
+  annual_fee_pct?: string | null;
 };
 export type AssetProfileInput = {
   sector: string | null;
@@ -2647,6 +2667,13 @@ export const saveAssetNotes = (ticker: string, notes: string) =>
   request<AssetProfile>(`/assets/${encodeURIComponent(ticker)}/notes`, {
     method: "PUT",
     body: JSON.stringify({ notes }),
+    headers: { "Content-Type": "application/json" },
+  });
+/** Só a taxa de administração ao ano; `null` apaga. */
+export const saveAssetFee = (ticker: string, annualFeePct: string | null) =>
+  request<AssetProfile>(`/assets/${encodeURIComponent(ticker)}/fee`, {
+    method: "PUT",
+    body: JSON.stringify({ annual_fee_pct: annualFeePct }),
     headers: { "Content-Type": "application/json" },
   });
 export const saveAssetProfile = (ticker: string, input: AssetProfileInput) =>

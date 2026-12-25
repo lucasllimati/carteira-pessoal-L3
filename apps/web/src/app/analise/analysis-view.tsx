@@ -28,6 +28,7 @@ import { SimulatorCard } from "@/components/simulator-card";
 import { EvolutionCard } from "@/components/value-evolution-card";
 import { AdvisorDownload } from "./advisor-download";
 
+import { CostCard } from "./cost-card";
 import { DistributionCard } from "./distribution-card";
 import { OpportunitiesCard } from "./opportunities-card";
 import { RankingsCard } from "./rankings-card";
@@ -253,6 +254,7 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
           {!scope.nothingFound && (
             <RankingsCard positions={positions} hidden={hidden} quotes={quotes} />
           )}
+          <CostCard data={data} currency={currency} hidden={hidden} />
         </>
       )}
 
