@@ -13,14 +13,11 @@ O detalhe de cada item está nas tabelas mais abaixo.
 **Para continuar o desenvolvimento, nesta ordem (nada depende de você):**
 
 1. Histórico de preços do Tesouro no gráfico Real × projetado (ordem 17).
-2. Gastos: cofrinho dos gastos do ano (B3), dívidas e financiamentos (B2), inflação pessoal (B5), nota da saúde financeira (C3), gasto fora do padrão (C5), para onde vai a sobra (B10), cashback e milhas (B7), pergunta livre (C7).
-3. Investimentos: prejuízo que pode ser usado (A3), quanto custa a carteira (A4), e se eu não tivesse vendido (A5), carteira de referência (A10), projeção em faixa e chance de bater a meta (C2 e C1).
-4. Fechamento e imposto: lista para o IRPF (D2) e revisão do trimestre (D4).
-5. O que a revisão geral deixou nas prioridades P2 (telas) e P3 (endereço público) do [roadmap](../roadmap.md).
+2. O que a revisão geral deixou nas prioridades P2 (telas) e P3 (endereço público) do [roadmap](../roadmap.md).
 
 **Só você pode fazer:**
 
-1. Atualizar o banco, com o Docker ligado: `uv run alembic -c apps/api/alembic.ini upgrade head` (entram as migrações 0067, 0068, 0071 e 0072, se ainda não rodou).
+1. Atualizar o banco, com o Docker ligado: `uv run alembic -c apps/api/alembic.ini upgrade head` (entram todas as migrações que ainda não rodaram; a última é a 0075, que vem depois da 0078).
 2. Informar a corretora nas compras que aparecem como "Sem corretora" (Lançamentos, preenchimento em lote).
 3. Criar a chave gratuita da Massive e pôr `MASSIVE_API_KEY` no `.env`, para o dia do pagamento dos proventos dos EUA.
 4. Completar o CNPJ do TRXF11 no cadastro: 28.548.288/0001-52.
