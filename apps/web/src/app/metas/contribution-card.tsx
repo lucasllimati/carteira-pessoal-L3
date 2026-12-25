@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 
+import { MoneyInput } from "@/components/number-input";
 import { StatRow } from "@/components/charts/stat-row";
 import { BTN_LINK, CARD } from "@/components/ui";
 import { FIELD, LABEL } from "@/components/trade-form";
@@ -78,8 +79,7 @@ export function ContributionCard({
       <div className="flex flex-wrap items-end gap-4">
         <label className={`${LABEL} w-48`}>
           Valor do aporte ({currency === "BRL" ? "R$" : "US$"})
-          <input
-            inputMode="decimal"
+          <MoneyInput
             value={text}
             placeholder="1.000,00"
             onChange={(event) => setText(event.target.value)}

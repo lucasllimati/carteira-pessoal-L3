@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { MoneyInput, PercentInput, QuantityInput } from "@/components/number-input";
 import * as api from "@/lib/api";
 import type { AssetClass, Holding, HoldingEntryKind, HoldingInput } from "@/lib/api";
 import { CLASS_LABEL, holdingClasses } from "@/lib/classes";
@@ -197,8 +198,7 @@ export function HoldingForm({
           </label>
           <label className={LABEL}>
             Taxa
-            <input
-              inputMode="decimal"
+            <PercentInput
               value={values.index_rate}
               onChange={set("index_rate")}
               placeholder={RATE_EXAMPLE[values.index_kind || "prefixed"]}
@@ -224,8 +224,7 @@ export function HoldingForm({
           </label>
           <label className={LABEL}>
             Quantidade de títulos
-            <input
-              inputMode="decimal"
+            <QuantityInput
               value={values.treasury_quantity}
               onChange={set("treasury_quantity")}
               placeholder="2,37"
@@ -309,8 +308,7 @@ export function HoldingForm({
           </label>
           <label className={LABEL}>
             Valor
-            <input
-              inputMode="decimal"
+            <MoneyInput
               value={values.first_amount}
               onChange={set("first_amount")}
               placeholder="1.000,00"
@@ -444,8 +442,7 @@ export function HoldingEntryForm({
         {kind !== "close" && (
           <label className={LABEL}>
             {kind === "balance" ? "Saldo na data" : "Valor"}
-            <input
-              inputMode="decimal"
+            <MoneyInput
               value={amount}
               onChange={(event) => setAmount(event.target.value)}
               placeholder="1.000,00"

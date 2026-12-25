@@ -13,6 +13,7 @@ description: Padrão para criar telas e componentes do frontend (Next.js + Tailw
    - [ ] estados carregando / vazio (com ação) / erro (com retry)
    - [ ] funciona em 360 px e em desktop
    - [ ] valores via `formatMoney` e respeitam "ocultar valores"
+   - [ ] campo numérico com `MoneyInput`, `PriceInput`, `QuantityInput` ou `PercentInput`
    - [ ] ganho/perda com sinal + ícone, não só cor
    - [ ] foco visível, labels, contraste AA
 6. Revise com `design:design-critique` e `design:accessibility-review` antes do PR em telas novas.

@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from "react";
 
+import { MoneyInput } from "@/components/number-input";
 import { StatRow } from "@/components/charts/stat-row";
 import { LoadError } from "@/components/load-error";
 import { FIELD, LABEL, PRIMARY } from "@/components/trade-form";
@@ -579,8 +580,7 @@ function ForecastForm({
       </label>
       <label className={LABEL}>
         Valor (R$)
-        <input
-          inputMode="decimal"
+        <MoneyInput
           value={amount}
           onChange={(e) => setAmount(e.target.value)}
           className={`${FIELD} w-32`}

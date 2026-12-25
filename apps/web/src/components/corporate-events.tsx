@@ -1,5 +1,6 @@
 "use client";
 
+import { PriceInput, QuantityInput } from "@/components/number-input";
 import { useConfirm } from "@/components/confirm-dialog";
 import { useState } from "react";
 
@@ -279,8 +280,7 @@ function CostForm({
       </p>
       <label className={LABEL}>
         Custo por ação ({event.currency === "BRL" ? "R$" : "US$"})
-        <input
-          inputMode="decimal"
+        <PriceInput
           value={cost}
           onChange={(e) => setCost(e.target.value)}
           placeholder="18,45"
@@ -399,8 +399,7 @@ export function EventForm({
         </label>
         <label className={LABEL}>
           Quantidade
-          <input
-            inputMode="decimal"
+          <QuantityInput
             value={quantity}
             onChange={(e) => setQuantity(e.target.value)}
             placeholder="100"
@@ -414,8 +413,7 @@ export function EventForm({
         {withCost && (
           <label className={LABEL}>
             Custo por ação (opcional)
-            <input
-              inputMode="decimal"
+            <PriceInput
               value={cost}
               onChange={(e) => setCost(e.target.value)}
               placeholder="18,45"

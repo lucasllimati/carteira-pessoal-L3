@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { MoneyInput, QuantityInput } from "@/components/number-input";
 import { FIELD, LABEL, PRIMARY, toField } from "@/components/trade-form";
 import * as api from "@/lib/api";
 import type { AssetGoalKind, MagicAsset } from "@/lib/api";
@@ -56,6 +57,7 @@ export function GoalForm({
     void send(read.steps);
   }
 
+  const Field = kind === "value" ? MoneyInput : QuantityInput;
   const change = (index: number, value: string) =>
     setFields((current) => current.map((field, i) => (i === index ? value : field)));
 
@@ -95,8 +97,7 @@ export function GoalForm({
           <div key={index} className="flex items-end gap-2">
             <label className={`${LABEL} flex-1`}>
               {fields.length === 1 ? "Meta" : `Etapa ${index + 1}`}
-              <input
-                inputMode="decimal"
+              <Field
                 value={field}
                 onChange={(event) => change(index, event.target.value)}
                 placeholder={kind === "value" ? "5.000" : "100"}

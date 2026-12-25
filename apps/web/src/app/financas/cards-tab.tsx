@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from "react";
 
+import { MoneyInput } from "@/components/number-input";
 import { LoadError } from "@/components/load-error";
 import { FIELD, LABEL, PRIMARY } from "@/components/trade-form";
 import { useResource } from "@/components/use-resource";
@@ -403,8 +404,7 @@ function PayForm({
       </label>
       <label className={LABEL}>
         Valor
-        <input
-          inputMode="decimal"
+        <MoneyInput
           value={values.amount}
           onChange={(e) => setValues({ ...values, amount: e.target.value })}
           className={`${FIELD} w-32`}
