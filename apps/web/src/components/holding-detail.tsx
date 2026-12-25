@@ -15,6 +15,7 @@ import { describeIndexer, GROSS_ESTIMATE, NET_NOTE, TREASURY_LABEL } from "@/lib
 import { formatDate, formatMoney, formatMonthLong, formatPercent } from "@/lib/format";
 
 import { SignedMoney } from "./finance";
+import { HoldingGrowthChart } from "./holding-growth";
 import { ENTRY_LABEL, HoldingEntryForm, HoldingForm } from "./holding-form";
 import { LoadError } from "./load-error";
 import { NetEstimateRow } from "./net-estimate";
@@ -201,6 +202,30 @@ function DetailView({
         <Curve data={data} hidden={hidden} quotes={quotes} />
       )}
 
+      {data.growth && (
+        <HoldingGrowthChart
+          growth={data.growth}
+          currency={holding.currency}
+          hidden={hidden}
+          bond={holding.treasury?.bond}
+        />
+      )}
+
+      {!holding.indexer &&
+        !holding.closed &&
+        holding.currency === "BRL" &&
+        (holding.asset_class === "renda_fixa" || holding.asset_class === "tesouro") && (
+          <div className="bg-mist flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4 text-sm">
+            <p className="max-w-prose">
+              Informe a taxa (por exemplo, 110% do CDI ou IPCA + 6%) para ver quanto deveria valer
+              hoje e no vencimento, num gráfico ao lado do valor real.
+            </p>
+            <button type="button" onClick={onEdit} className={BTN_SECONDARY}>
+              Informar a taxa
+            </button>
+          </div>
+        )}
+
       {data.vs_cdi && <VsCdi comparison={data.vs_cdi} hidden={hidden} />}
 
       {known.length > 0 && (
@@ -384,10 +409,11 @@ function Curve({ data, hidden, quotes }: { data: Detail; hidden: boolean; quotes
   if (premises?.ipca_12m_pct) {
     const until = premises.ipca_until ? formatMonthLong(premises.ipca_until) : "o último mês";
     notes.push(
-      `Premissa do IPCA: ${formatNumberPct(premises.ipca_12m_pct)} ao ano (12 meses até ${until}).`,
+      `Premissa do IPCA: ${formatNumberPct(premises.ipca_12m_pct)} ao ano (12 meses até ${until}; nos meses passados vale o IPCA de cada mês).`,
     );
   }
-  if (holding.indexer) notes.push("Parte do último saldo informado; 252 dias úteis por ano.");
+  if (holding.indexer)
+    notes.push("Aqui a conta parte do último saldo informado; 252 dias úteis por ano.");
   return (
     <section aria-labelledby="curva" className="bg-mist flex flex-col gap-2 rounded-2xl p-4">
       <h3 id="curva" className="font-semibold">

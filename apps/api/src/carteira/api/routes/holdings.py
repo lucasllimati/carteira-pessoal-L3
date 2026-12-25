@@ -267,6 +267,26 @@ class HoldingVsCdiOut(BaseModel):
     twelve_months: ComparisonOut | None  # períodos que terminam nos últimos 365 dias
 
 
+class GrowthPointOut(BaseModel):
+    day: date
+    value: str
+
+
+class RealPointOut(GrowthPointOut):
+    source: Literal["balance", "treasury"]
+    projected: str | None  # a curva no mesmo dia (nula depois do vencimento)
+    gap: str | None  # real menos projetado
+    gap_pct: str | None
+
+
+class GrowthOut(BaseModel):
+    """Curva da taxa combinada desde a aplicação e os valores reais, para comparar."""
+
+    today: date  # depois deste dia, os pontos são projeção
+    points: list[GrowthPointOut]
+    reals: list[RealPointOut]
+
+
 class HoldingDetailOut(BaseModel):
     holding: HoldingOut
     entries: list[EntryOut]
@@ -275,6 +295,7 @@ class HoldingDetailOut(BaseModel):
     vs_cdi: HoldingVsCdiOut | None = None
     # Premissas da projeção (só quando algum indexador as usa).
     premises: PremisesOut | None = None
+    growth: GrowthOut | None = None  # só com indexador
 
 
 class CreatedOut(BaseModel):
@@ -346,6 +367,26 @@ def _with_curve(
             base_date=quote.price.base_date,
         )
     return out
+
+
+def _growth_out(found: curve.Growth | None, today: date) -> GrowthOut | None:
+    if found is None:
+        return None
+    return GrowthOut(
+        today=today,
+        points=[GrowthPointOut(day=day, value=money_out(value)) for day, value in found.points],
+        reals=[
+            RealPointOut(
+                day=real.day,
+                value=money_out(real.value),
+                source="treasury" if real.from_treasury else "balance",
+                projected=None if real.projected is None else money_out(real.projected),
+                gap=None if real.gap is None else money_out(real.gap),
+                gap_pct=pct_out(real.gap_pct),
+            )
+            for real in found.reals
+        ],
+    )
 
 
 def _net_out(found: NetEstimate | None) -> NetOut | None:
@@ -532,12 +573,17 @@ def get_holding(
         ipca,
         today,
         selic_for(rate_repo, selic, today),
+        since_start=True,
     )
+    prices = _prices([view], treasury, quotes=quotes)
     month = YearMonth.from_date(today)
     monthly = [m for m in view.monthly(month) if m.month > month.shift(-_SERIES_MONTHS)]
     return HoldingDetailOut(
-        holding=_with_curve(view, found, _prices([view], treasury, quotes=quotes), today),
+        holding=_with_curve(view, found, prices, today),
         premises=premises_out(found),
+        growth=_growth_out(
+            curve.growth(view, found, today, curve.treasury_quote(view, prices)), today
+        ),
         entries=[
             EntryOut(
                 id=e.id,

@@ -29,12 +29,19 @@
   - **CDI:** nos dias passados, o CDI publicado guardado; no resto, a premissa = média das
     taxas diárias dos últimos 30 dias anualizada. % do CDI incide sobre a taxa do dia.
   - **IPCA:** premissa = IPCA acumulado dos 12 últimos meses publicados (sem os 12 meses,
-    sem projeção); `(1 + IPCA)(1 + taxa)` ao ano.
+    sem projeção); `(1 + IPCA)(1 + taxa)` ao ano. Desde 2026-12-24, nos meses passados vale
+    o IPCA publicado de cada mês, repartido pelos dias úteis (aproximação: o Tesouro corrige
+    do dia 15 ao dia 15); a série é pedida sempre desde 2000, igual para todos.
   - **Selic + taxa** (Tesouro Selic): a Selic diária publicada (série 11 do SGS, guardada
     em `index_rates` com série própria) nos dias passados e a média recente anualizada no
     resto; `(1 + Selic do dia)(1 + taxa)^(1/252)`. A série própria evita supor Selic = CDI.
   - As premissas voltam na resposta e aparecem na tela. Toda projeção é rotulada
     "Estimativa bruta, antes do IR". **Nenhum IR de renda fixa é calculado.**
+- **Real × projetado** (2026-12-24, pedido do dono): no detalhe, uma segunda conta parte da
+  **aplicação**, e não do último saldo, e fica ao lado de cada saldo informado e do preço de
+  resgate do Tesouro. Só compara: patrimônio, reserva e metas seguem pelo saldo informado.
+  Sem vencimento, a curva anda 12 meses. Título com juros semestrais fica acima do real, e a
+  tela avisa.
 - **Tesouro Transparente como provedor de mercado** (`adapters/market_data/tesouro_transparente.py`):
   - o arquivo público é baixado inteiro (o pedido é igual para qualquer pessoa: nada dela
     sai), só com o **opt-in de cotações** (`?quotes=true`) e só se houver título ligado;
