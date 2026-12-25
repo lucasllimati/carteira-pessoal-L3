@@ -60,6 +60,7 @@ MAX_UNIT_PRICE = Decimal(10_000_000)
 RATE_RANGE = (Decimal(-100), Decimal(100))
 FIRST_YEAR = 2002
 MAX_BONDS = 5_000  # títulos distintos (tipo + vencimento); hoje são poucas centenas
+MAX_MONTHLY_POINTS = 100_000  # título x mês; o arquivo de verdade fica em poucos milhares
 _COLUMNS = 8
 _HEADERS = {
     "User-Agent": "Mozilla/5.0 (compatible)",
@@ -108,6 +109,24 @@ def _number(raw: str) -> Decimal | None:
     return value
 
 
+def _check_ranges(price: Decimal | None, rate: Decimal | None) -> None:
+    if price is not None and not Decimal(0) <= price < MAX_UNIT_PRICE:
+        raise InvalidTreasuryFileError("preço")
+    if rate is not None and not RATE_RANGE[0] < rate < RATE_RANGE[1]:
+        raise InvalidTreasuryFileError("taxa")
+
+
+def _keep_month_end(
+    months: dict[YearMonth, tuple[date, Decimal]], base: date, price: Decimal
+) -> bool:
+    """Fica com o dia mais recente do mês; `True` se o mês é novo."""
+    month = YearMonth.from_date(base)
+    known = months.get(month)
+    if known is None or base > known[0]:
+        months[month] = (base, price)
+    return known is None
+
+
 def parse_prices(lines: Iterator[str], today: date) -> Published:
     """O dia mais recente de cada título e o fim de cada mês.
 
@@ -117,6 +136,7 @@ def parse_prices(lines: Iterator[str], today: date) -> Published:
         raise InvalidTreasuryFileError("cabeçalho")
     prices: Prices = {}
     monthly: Monthly = {}
+    points = 0
     latest_allowed = today + timedelta(days=1)
     for count, line in enumerate(lines, start=1):
         if count > MAX_ROWS:
@@ -133,10 +153,7 @@ def parse_prices(lines: Iterator[str], today: date) -> Published:
             raise InvalidTreasuryFileError("data base")
         price = _number(cells[6])
         rate = _number(cells[4])
-        if price is not None and not Decimal(0) <= price < MAX_UNIT_PRICE:
-            raise InvalidTreasuryFileError("preço")
-        if rate is not None and not RATE_RANGE[0] < rate < RATE_RANGE[1]:
-            raise InvalidTreasuryFileError("taxa")
+        _check_ranges(price, rate)
         if bond is None or price is None or price == 0:
             continue
         key = (bond, maturity)
@@ -145,9 +162,9 @@ def parse_prices(lines: Iterator[str], today: date) -> Published:
             prices[key] = TreasuryPrice(bond, maturity, base, price, rate)
             if len(prices) > MAX_BONDS:
                 raise InvalidTreasuryFileError("títulos demais")
-        months = monthly.setdefault(key, {})
-        month = YearMonth.from_date(base)
-        months[month] = max(months.get(month, (base, price)), (base, price))
+        points += _keep_month_end(monthly.setdefault(key, {}), base, price)
+        if points > MAX_MONTHLY_POINTS:
+            raise InvalidTreasuryFileError("meses demais")
     if not prices:
         raise InvalidTreasuryFileError("vazio")
     return Published(prices, monthly)

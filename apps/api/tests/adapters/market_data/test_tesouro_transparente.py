@@ -188,6 +188,12 @@ def test_too_many_rows_are_refused(monkeypatch: pytest.MonkeyPatch) -> None:
         parse_prices(iter(GOLDEN.decode().splitlines()), TODAY)
 
 
+def test_too_many_months_are_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(tt, "MAX_MONTHLY_POINTS", 2)
+    with pytest.raises(InvalidTreasuryFileError, match="meses"):
+        parse_prices(iter(GOLDEN.decode().splitlines()), date(2026, 12, 8))
+
+
 def test_network_error_and_redirect_give_no_prices() -> None:
     def boom(_request: httpx.Request) -> httpx.Response:
         raise httpx.ConnectError("down")
