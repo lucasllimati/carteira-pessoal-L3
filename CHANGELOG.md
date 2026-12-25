@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.139.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.138.0...v1.139.0) (2026-12-25)
+
+
+### Features
+
+* **finance:** cofrinho dos gastos do ano, inflação pessoal e Tendências sem cartões vazios ([62ba05c](https://github.com/lucasllimati/carteira-pessoal-L3/commit/62ba05c87e6ca6dd39aaad2bf3840fba020cf342))
+* **finance:** cofrinho dos gastos do ano, inflação pessoal e Tendências sem cartões vazios ([3fced7e](https://github.com/lucasllimati/carteira-pessoal-L3/commit/3fced7e631fb4ea09812053bdb3bd2fd199b7015))
+
+
+### Bug Fixes
+
+* **finance:** previsão sem cofrinho informado começa em zero ([423a33f](https://github.com/lucasllimati/carteira-pessoal-L3/commit/423a33f3f1f26d8088169756ca6bf9b23ba46351))
+
 ## [1.138.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.137.1...v1.138.0) (2026-12-25)
 
 
