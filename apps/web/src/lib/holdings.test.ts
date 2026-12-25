@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Holding } from "./api";
-import { staleHoldings } from "./holdings";
+import { balanceDates, netToday, staleHoldings } from "./holdings";
 
 function holding(changes: Partial<Holding>): Holding {
   return {
@@ -36,5 +36,44 @@ describe("staleHoldings", () => {
     const closed = holding({ id: "d", closed: true });
 
     expect(staleHoldings([never, old, fresh, closed], today).map((h) => h.id)).toEqual(["a", "b"]);
+  });
+});
+
+describe("balanceDates", () => {
+  it("diz a data, o intervalo e quem entra pelo valor aplicado", () => {
+    const day = (as_of: string | null, closed = false) => holding({ as_of, closed });
+
+    expect(balanceDates([day("2026-12-10")])).toBe("Saldo de 10/12/2026");
+    expect(balanceDates([day("2026-12-10"), day("2026-10-01"), day(null)])).toBe(
+      "Saldos de 01/10/2026 a 10/12/2026; 1 outro pelo valor aplicado",
+    );
+    expect(balanceDates([day(null)])).toBe("Pelo valor aplicado, sem saldo informado");
+    expect(balanceDates([day("2026-12-10", true)])).toBeNull();
+  });
+});
+
+describe("netToday", () => {
+  const projection = (net: string) => ({
+    value_today: "1100.00",
+    at_maturity: null,
+    annual_pct: null,
+    net_today: { iof: "0.00", income_tax: "20.00", net },
+  });
+
+  it("soma só quem tem taxa e tributação, ao lado do saldo dos mesmos", () => {
+    const items = [
+      holding({ projection: projection("1080.00") }),
+      holding({ current_value: "500.00", projection: projection("510.10") }),
+      holding({ current_value: "9999.00" }),
+      holding({ closed: true, projection: projection("1.00") }),
+    ];
+
+    expect(netToday(items)).toEqual({
+      net: "1590.10",
+      informed: "1500.00",
+      covered: 2,
+      total: 3,
+    });
+    expect(netToday([holding({})])).toBeNull();
   });
 });
