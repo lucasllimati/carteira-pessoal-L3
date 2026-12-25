@@ -13,6 +13,7 @@ import {
   TopOpportunitiesCard,
   TopRecommendationsCard,
 } from "@/components/dashboard-cards";
+import { ExemptionCard } from "@/components/exemption-card";
 import { Glossary } from "@/components/glossary";
 import { ColumnChart } from "@/components/charts/column-chart";
 import { CurrencySwitch } from "@/components/currency-switch";
@@ -147,6 +148,7 @@ export function Overview() {
   return (
     <div className="flex flex-col gap-6">
       <DarfAlertCard />
+      <ExemptionCard />
       <IssuesNotice />
       <PortfolioFirstSteps classTargets={data.classes.some((c) => c.target_pct !== null)} />
       {/* Os avisos decidem sozinhos se aparecem; sem nenhum, o recolhido some. */}
