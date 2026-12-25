@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.144.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.143.1...v1.144.0) (2026-12-25)
+
+
+### Features
+
+* **import:** renda fixa apagada não volta ao reenviar o extrato ([7b77b56](https://github.com/lucasllimati/carteira-pessoal-L3/commit/7b77b5625387a600e2ae04e78b5397fd4a1dd812))
+
 ## [1.143.1](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.143.0...v1.143.1) (2026-12-25)
 
 
