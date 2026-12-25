@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from "react";
 
+import { MoneyInput } from "@/components/number-input";
 import { LoadError } from "@/components/load-error";
 import { FIELD, LABEL, PRIMARY } from "@/components/trade-form";
 import { useResource } from "@/components/use-resource";
@@ -322,8 +323,7 @@ function BudgetForm({
     >
       <label className={LABEL}>
         {onlyThisMonth ? `Em ${formatMonthLong(month)} (R$)` : "Por mês (R$)"}
-        <input
-          inputMode="decimal"
+        <MoneyInput
           value={amount}
           aria-invalid={message ? true : undefined}
           aria-describedby={message ? `orc-erro-${categoryId}` : undefined}

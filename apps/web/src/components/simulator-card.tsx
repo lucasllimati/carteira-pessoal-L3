@@ -2,6 +2,7 @@
 
 import { useDeferredValue, useMemo, useState } from "react";
 
+import { MoneyInput, PercentInput } from "@/components/number-input";
 import { ValueChart } from "@/components/charts/value-chart";
 import { FIELD, LABEL } from "@/components/trade-form";
 import { useResource } from "@/components/use-resource";
@@ -193,24 +194,26 @@ export function SimulatorCard({
         ))}
       </fieldset>
       <div className="grid gap-3 sm:grid-cols-5">
-        {(Object.keys(LABELS) as (keyof Fields)[]).map((key) => (
-          <label key={key} className={LABEL}>
-            {key === "target" && mode === "income" ? "Renda por mês (R$)" : LABELS[key]}
-            <input
-              inputMode="decimal"
-              value={fields[key]}
-              aria-invalid={errors[key] ? true : undefined}
-              aria-describedby={errors[key] ? `sim-${key}-erro` : undefined}
-              onChange={(e) => setEdited({ ...edited, [key]: e.target.value })}
-              className={`${FIELD} w-full`}
-            />
-            {errors[key] && (
-              <span id={`sim-${key}-erro`} className="text-loss text-xs">
-                {errors[key]}
-              </span>
-            )}
-          </label>
-        ))}
+        {(Object.keys(LABELS) as (keyof Fields)[]).map((key) => {
+          const Field = key === "yearly" || key === "inflation" ? PercentInput : MoneyInput;
+          return (
+            <label key={key} className={LABEL}>
+              {key === "target" && mode === "income" ? "Renda por mês (R$)" : LABELS[key]}
+              <Field
+                value={fields[key]}
+                aria-invalid={errors[key] ? true : undefined}
+                aria-describedby={errors[key] ? `sim-${key}-erro` : undefined}
+                onChange={(e) => setEdited({ ...edited, [key]: e.target.value })}
+                className={`${FIELD} w-full`}
+              />
+              {errors[key] && (
+                <span id={`sim-${key}-erro`} className="text-loss text-xs">
+                  {errors[key]}
+                </span>
+              )}
+            </label>
+          );
+        })}
       </div>
       {edited.monthly === undefined && contributions.kind !== "loading" && (
         <p className="text-muted text-sm">

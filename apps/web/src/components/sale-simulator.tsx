@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 
+import { MoneyInput, PriceInput, QuantityInput } from "@/components/number-input";
 import * as api from "@/lib/api";
 import type { CurrencySummary, Position, SaleSimulation } from "@/lib/api";
 import type { CurrencyCode } from "@/lib/format";
@@ -120,8 +121,7 @@ export function SaleSimulator({
         </label>
         <label className={LABEL}>
           Quantidade
-          <input
-            inputMode="decimal"
+          <QuantityInput
             value={fields.quantity}
             onChange={(event) => change({ quantity: event.target.value })}
             aria-describedby={error ? "venda-erro" : undefined}
@@ -130,8 +130,7 @@ export function SaleSimulator({
         </label>
         <label className={LABEL}>
           Preço por unidade ({symbol})
-          <input
-            inputMode="decimal"
+          <PriceInput
             value={fields.price}
             onChange={(event) => change({ price: event.target.value })}
             placeholder="0,00"
@@ -141,8 +140,7 @@ export function SaleSimulator({
         </label>
         <label className={LABEL}>
           Custos da venda ({symbol}, opcional)
-          <input
-            inputMode="decimal"
+          <MoneyInput
             value={fields.fees}
             onChange={(event) => change({ fees: event.target.value })}
             placeholder="0,00"

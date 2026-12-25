@@ -2,6 +2,7 @@
 
 import { useId, useState } from "react";
 
+import { MoneyInput } from "@/components/number-input";
 import { Modal } from "@/components/modal";
 import * as api from "@/lib/api";
 import { formatDate, formatMoney, formatMonthLong } from "@/lib/format";
@@ -144,9 +145,8 @@ function PayDarfForm({
       <label htmlFor={`${id}-principal`} className="font-medium">
         Valor principal pago (R$)
       </label>
-      <input
+      <MoneyInput
         id={`${id}-principal`}
-        inputMode="decimal"
         required
         value={principal}
         onChange={(event) => setPrincipal(event.target.value)}
@@ -160,8 +160,7 @@ function PayDarfForm({
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="flex flex-col gap-1 font-medium">
             Multa (R$)
-            <input
-              inputMode="decimal"
+            <MoneyInput
               value={fine}
               onChange={(event) => setFine(event.target.value)}
               className={INPUT}
@@ -169,8 +168,7 @@ function PayDarfForm({
           </label>
           <label className="flex flex-col gap-1 font-medium">
             Juros (R$)
-            <input
-              inputMode="decimal"
+            <MoneyInput
               value={interest}
               onChange={(event) => setInterest(event.target.value)}
               className={INPUT}

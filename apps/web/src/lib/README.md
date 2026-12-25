@@ -159,6 +159,8 @@
 | `classes.test.ts` | Testes Vitest das metas e da ordem das classes no cadastro de investimentos, de `splitHundredths` (soma sempre 100%, empate, peso zero, acima do inteiro seguro) e de `formatHundredths`. Cores das classes sem repetir dentro de uma moeda. |
 | `cnpj.ts` | `formatCnpj`: "11222333000181" → "11.222.333/0001-81" (também com letras); fora do formato, volta como veio. Só exibição: a API valida. |
 | `cnpj.test.ts` | Testes Vitest da pontuação do CNPJ. |
+| `number-mask.ts` | Máscara dos campos numéricos, só com texto: `groupNumber` (milhar), `maskNumber` (centavos completos), `editNumber` (uma tecla ou um texto colado, com a posição do cursor) e `readPasted` (R$, US$, formato americano). |
+| `number-mask.test.ts` | Digitação tecla a tecla, cursor, colagem e o caso ambíguo "2.500". |
 | `forms.ts` | `parseDecimalInput(texto, casas)`: número digitado vira string decimal para a API, sem passar por `number`. Com vírgula vale o padrão brasileiro ("1.234,56"); com um ponto só é decimal ("0.125", "10.5"); "2.500" e "12.345" são ambíguos e são recusados, e o formulário pede a vírgula (`DECIMAL_HINT`); vários pontos sem vírgula são milhar. `todayIso()` para o valor inicial das datas. |
 | `magic.ts` | Número mágico e metas por ativo: nomes e explicação das bases, filtro, ordem (código, mais perto, menor valor), somas do resumo, texto da etapa que vale e `parseSteps` (etapas digitadas → strings em ordem e sem repetir; em meta, "10.000" é dez mil). `levelMeaning` ("compra N cotas por mês"). |
 | `magic.test.ts` | Testes Vitest de `magic.ts`. |

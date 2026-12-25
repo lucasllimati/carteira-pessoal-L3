@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { PercentInput } from "@/components/number-input";
 import { RiskProfilePicker } from "@/components/risk-profile-picker";
 import { FIELD, LABEL } from "@/components/trade-form";
 import {
@@ -89,8 +90,7 @@ export function ConcentrationCard({
           return (
             <label key={field.key} className={LABEL}>
               {field.label}
-              <input
-                inputMode="decimal"
+              <PercentInput
                 value={text(field.key)}
                 placeholder="sem limite"
                 aria-invalid={invalid || undefined}

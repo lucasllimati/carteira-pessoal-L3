@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 
+import { MoneyInput } from "@/components/number-input";
 import { ColumnChart } from "@/components/charts/column-chart";
 import { StatRow } from "@/components/charts/stat-row";
 import { CurrencySwitch } from "@/components/currency-switch";
@@ -531,8 +532,7 @@ function GoalForm({
       <div className="grid gap-4 sm:grid-cols-2">
         <label className={LABEL}>
           Custo de vida por mês
-          <input
-            inputMode="decimal"
+          <MoneyInput
             value={cost}
             onChange={(event) => setCost(event.target.value)}
             placeholder="4.000,00"
