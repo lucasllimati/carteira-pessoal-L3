@@ -427,6 +427,40 @@ def _check_statement_ranges(parsed: ParseResult) -> None:
     check_rights_ranges(parsed.rights)
 
 
+def _same_file_again(  # noqa: PLR0917 - etapa interna de _import_statement
+    repos: Repositories,
+    user_id: uuid.UUID,
+    existing: ImportRow,
+    source: str,
+    parsed: ParseResult,
+    file_keys: "_FileKeys",
+    brokers: int,
+) -> ImportResult:
+    """O mesmo extrato outra vez, sem nada pedido de volta: só completa os direitos de
+    subscrição que uma versão antiga do app não lia."""
+    total = _total_read(parsed)
+    backfilled = _store_rights(repos, user_id, existing.id, parsed.rights)
+    if backfilled:
+        repos.audit.record(
+            user_id,
+            "import.rights_added",
+            f"{existing.file_name}: {plural.count(backfilled, 'movimento')} "
+            "de direitos de subscrição",
+        )
+        found = _rights_backfilled(existing, source, total, parsed, backfilled)
+        return replace(found, notes=(*found.notes, *_broker_notes(brokers)))
+    return _already_imported(
+        existing.id,
+        existing.file_name,
+        source,
+        "statement",
+        total,
+        parsed,
+        file_keys.excluded(repos, user_id),
+        notes=_broker_notes(brokers),
+    )
+
+
 def _import_statement(  # noqa: PLR0917 - etapa interna de import_file
     repos: Repositories,
     user_id: uuid.UUID,
@@ -454,44 +488,17 @@ def _import_statement(  # noqa: PLR0917 - etapa interna de import_file
     brokers = _fill_brokers(repos, user_id, safe_name, parsed.trades, trade_keys)
     file_hash = _file_hash(content, since)
     existing = repo.find_import_by_hash(user_id, file_hash)
-    freed_trades: set[str] = set()
-    freed_income: set[str] = set()
-    freed_events: set[str] = set()
-    if restore_excluded:
-        freed_trades = repo.include_again(user_id, "trade", trade_keys)
-        freed_income = repos.income.include_again(user_id, "income", income_keys)
-        freed_events = repos.events.include_again(user_id, "event", event_keys)
+    freed = file_keys.restore(repos, user_id) if restore_excluded else _FileKeys([], [], [])
     if existing is not None:
-        if not freed_trades and not freed_income and not freed_events:
-            backfilled = _store_rights(repos, user_id, existing.id, parsed.rights)
-            if backfilled:
-                repos.audit.record(
-                    user_id,
-                    "import.rights_added",
-                    f"{existing.file_name}: {plural.count(backfilled, 'movimento')} "
-                    "de direitos de subscrição",
-                )
-                found = _rights_backfilled(existing, source, total, parsed, backfilled)
-                return replace(found, notes=(*found.notes, *_broker_notes(brokers)))
-            return _already_imported(
-                existing.id,
-                existing.file_name,
-                source,
-                "statement",
-                total,
-                parsed,
-                file_keys.excluded(repos, user_id),
-                notes=_broker_notes(brokers),
-            )
+        if not freed.any():
+            return _same_file_again(repos, user_id, existing, source, parsed, file_keys, brokers)
         # Arquivo já importado: só as linhas pedidas de volta são candidatas. Renda fixa e
         # direitos que a pessoa apagou depois não voltam de carona.
         parsed = replace(parsed, fixed_income=[], rights=[])
-    only_trades = None if existing is None else freed_trades
-    only_income = None if existing is None else freed_income
-    only_events = None if existing is None else freed_events
-    trades_in = len(parsed.trades) if only_trades is None else len(only_trades)
-    income_in = len(parsed.income) if only_income is None else len(only_income)
-    events_in = len(parsed.events) if only_events is None else len(only_events)
+    only = None if existing is None else freed
+    trades_in = len(parsed.trades if only is None else only.trades)
+    income_in = len(parsed.income if only is None else only.income)
+    events_in = len(parsed.events if only is None else only.events)
 
     _require_statement_room(repos, user_id, parsed, (trades_in, events_in, income_in))
     row = existing or repo.add_import(
@@ -504,12 +511,18 @@ def _import_statement(  # noqa: PLR0917 - etapa interna de import_file
     )
     mapping = repos.aliases.mapping(user_id)
     income, replaced = _store_income(
-        repos, user_id, row.id, parsed.income, mapping, only=only_income
+        repos, user_id, row.id, parsed.income, mapping, only=None if only is None else only.income
     )
     positions = _store_positions(
-        repos, user_id, row.id, parsed, mapping, only=only_trades, only_events=only_events
+        repos,
+        user_id,
+        row.id,
+        parsed,
+        mapping,
+        only=None if only is None else only.trades,
+        only_events=None if only is None else only.events,
     )
-    refused = _exclude_again(repos, user_id, positions, freed_trades, freed_events)
+    refused = _exclude_again(repos, user_id, positions, freed.trades, freed.events)
     fixed = _store_fixed_income(repos, user_id, row.id, parsed.fixed_income)
     rights = _store_rights(repos, user_id, row.id, parsed.rights)
     inserted = income + positions.trades + positions.events + fixed + rights
@@ -638,6 +651,17 @@ class _FileKeys:
     income: list[str]
     events: list[str]
 
+    def any(self) -> bool:
+        return bool(self.trades or self.income or self.events)
+
+    def restore(self, repos: Repositories, user_id: uuid.UUID) -> "_FileKeys":
+        """Tira da lista de excluídas as linhas deste arquivo e devolve as que saíram dela."""
+        return _FileKeys(
+            sorted(repos.ledger.include_again(user_id, "trade", self.trades)),
+            sorted(repos.income.include_again(user_id, "income", self.income)),
+            sorted(repos.events.include_again(user_id, "event", self.events)),
+        )
+
     def excluded(self, repos: Repositories, user_id: uuid.UUID) -> int:
         """Quantas linhas do arquivo a pessoa excluiu e seguem de fora."""
         return (
@@ -700,11 +724,14 @@ def _store_positions(
     _adopt(repo, user_id, stored, match)
     brokers = _fill_matched(repo, user_id, parsed_trades, stored, match)
 
-    # Ao trazer linhas de volta, a pessoa escolheu cada uma: nada a casar.
-    event_match = (
-        _match_events(repos, user_id, import_id, parsed, parsed_events, saved_events, event_keys)
-        if only_events is None
-        else EventMatch()
+    # Ao trazer linhas de volta, só elas procuram par: o evento que a pessoa lançou à mão
+    # depois de excluir a linha é o mesmo, e entraria duas vezes.
+    unmatched = [
+        key if key is not None or _wanted(wanted, only_events) else wanted
+        for key, wanted in zip(saved_events, event_keys, strict=True)
+    ]
+    event_match = _match_events(
+        repos, user_id, import_id, parsed, parsed_events, unmatched, event_keys
     )
 
     # (entrada de hoje, entrada do arquivo, chave, linha), negociações antes dos eventos.
