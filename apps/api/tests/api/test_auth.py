@@ -19,7 +19,11 @@ def test_register_creates_account_and_logs_in(api: TestClient) -> None:
     assert response.status_code == 201  # type: ignore[attr-defined]
     cookie = api.cookies.get("carteira_session")
     assert cookie
-    assert api.get("/auth/me").json() == {"email": "ana@example.com", "two_factor": False}
+    assert api.get("/auth/me").json() == {
+        "email": "ana@example.com",
+        "two_factor": False,
+        "two_factor_setup_required": False,
+    }
 
 
 def test_session_cookie_is_http_only_and_same_site_lax(api: TestClient) -> None:

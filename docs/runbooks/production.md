@@ -8,6 +8,7 @@ O `pnpm start:all` é o modo de desenvolvimento: recarrega ao editar, mostra `/d
 | API | recarrega ao editar | fixa; religa sozinha se cair (até 5 vezes por serviço) |
 | `/docs` e prévia sem login | ligados | desligados |
 | Cookie da sessão | sem `Secure` no `http` local | sempre `Secure` |
+| Verificação em duas etapas | opcional | obrigatória |
 | Conta nova | primeira livre; depois, `ALLOW_REGISTRATION` | só com convite |
 | Chaves do `.env` | não confere | recusa subir com chave fraca ou senha do banco vazia |
 
@@ -49,6 +50,26 @@ Register-ScheduledTask -TaskName "Carteira - app" -Action $acao -Trigger $quando
 - Havendo migração nova sem backup configurado, ele **para sem migrar**: não há quem responda "sim". Rode à mão.
 - Para desfazer: `Unregister-ScheduledTask -TaskName "Carteira - app"`.
 
+## Papel do banco sem superusuário
+
+Sem isto, a API entra no banco como dono: uma falha nela alcançaria tudo, inclusive arquivos do contêiner. Com isto, ela só lê e grava linhas. Obrigatório antes de publicar.
+
+1. Gere uma senha: `uv run python -c "import secrets;print(secrets.token_urlsafe(32))"`.
+2. No `.env` (você mesmo edita), preencha `POSTGRES_APP_USER=carteira_app` e `POSTGRES_APP_PASSWORD=` com ela.
+3. Reinicie o `pnpm start:prod`: ele cria o papel depois das migrações. À mão: `uv run python -m carteira.admin db-role`.
+
+Para voltar atrás, esvazie as duas linhas e reinicie. Depois de restaurar um backup num banco novo, o `start:prod` recria o papel sozinho.
+
+## Registros
+
+O `pnpm start:prod` grava também em `logs/api.log` (até 5 MB, com 5 cópias antigas; CPF e números longos mascarados). Para ver tentativas de entrar:
+
+```powershell
+Select-String -Path logs\api.log* -Pattern "login (failed|blocked)|second step blocked"
+```
+
+Cada pessoa vê as próprias em Conta, na atividade: "Muitas senhas erradas seguidas no login".
+
 ## Abrir para a família (Cloudflare Tunnel)
 
 ### Antes, confira tudo
@@ -56,7 +77,8 @@ Register-ScheduledTask -TaskName "Carteira - app" -Action $acao -Trigger $quando
 - [ ] `pnpm start:prod` funciona neste computador.
 - [ ] BitLocker ligado, com a chave de recuperação guardada fora do computador.
 - [ ] Backup diário com cópia fora da máquina e um teste de restauração feito ([backup-restore.md](backup-restore.md)).
-- [ ] 2FA (código do aplicativo) ligado na sua conta. Só a passkey não basta: a de `localhost` deixa de valer no passo 3.
+- [ ] Papel do banco sem superusuário criado (acima).
+- [ ] 2FA (código do aplicativo) ligado na sua conta. Em produção ele é obrigatório: quem não o ligou cai numa tela para ligar e não vê mais nada. Só a passkey não basta: a de `localhost` deixa de valer no passo 3.
 - [ ] Firewall do Windows sem regra de entrada para as portas 3000, 8000 e 5432.
 
 ### Passos

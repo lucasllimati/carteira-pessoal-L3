@@ -6,13 +6,16 @@ sessão: devolve `two_factor_required` e um cookie HttpOnly com o desafio (5 min
 """
 
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session, sessionmaker
+from starlette.background import BackgroundTask
 
+from carteira.adapters.persistence.db import transaction
 from carteira.adapters.persistence.passkeys import PasskeyRepository
 from carteira.adapters.persistence.repositories import (
     AuditRepository,
@@ -30,6 +33,7 @@ from carteira.api.deps import (
     app_settings,
     audit,
     client_ip,
+    get_session_factory,
     invites,
     passkeys,
     password_resets,
@@ -80,6 +84,8 @@ class MeOut(AccountOut):
     """Quem está logado. `two_factor` evita que a faixa de segurança chegue depois da tela."""
 
     two_factor: bool
+    # Falta ligar a segunda etapa, e este servidor só abre os dados com ela.
+    two_factor_setup_required: bool
 
 
 class LoginOut(BaseModel):
@@ -93,6 +99,20 @@ class CodeIn(BaseModel):
 
 def _pair_key(email: str, ip: str) -> str:
     return f"login:{email.strip().lower()[:254]}|{ip}"
+
+
+def note_blocked_login(factory: sessionmaker[Session], email: str) -> None:
+    """Avisa a dona da conta, na atividade, de muitas senhas erradas seguidas (R13).
+
+    No máximo um aviso por hora por pessoa, para quem ataca não encher a lista."""
+    with transaction(factory) as session:
+        user = UserRepository(session).get_by_email(email.strip().lower())
+        if user is None:
+            return
+        events = AuditRepository(session)
+        if events.count_since(user.id, "login.blocked", datetime.now(UTC) - timedelta(hours=1)):
+            return
+        events.record(user.id, "login.blocked", "Muitas senhas erradas seguidas no login")
 
 
 def _back_to_password(detail: str) -> JSONResponse:
@@ -161,7 +181,7 @@ def register(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
     return AccountOut(email=email)
 
 
-@router.post("/login", dependencies=[Depends(require_web_client)])
+@router.post("/login", dependencies=[Depends(require_web_client)], response_model=LoginOut)
 def login(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
     body: Credentials,
     request: Request,
@@ -171,14 +191,26 @@ def login(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
     session_repo: Sessions,
     second_repo: TwoFactor,
     ip: ClientIp,
-) -> LoginOut:
+    factory: Annotated[sessionmaker[Session], Depends(get_session_factory)],
+) -> LoginOut | JSONResponse:
     throttle = _throttle(request)
     pair_key = _pair_key(body.email, ip)
     if not throttle.attempt({pair_key: MAX_FAILURES, f"ip:{ip}": MAX_FAILURES_PER_IP}):
-        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, _TOO_MANY)
+        logger.warning("login blocked by rate limit ip=%s", ip)
+        # Depois da resposta: o tempo dela não conta a quem tenta se o e-mail existe.
+        first = throttle.is_full(pair_key, MAX_FAILURES) and throttle.attempt(
+            {f"notice:{pair_key}": 1}
+        )
+        return JSONResponse(
+            {"detail": _TOO_MANY},
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            background=BackgroundTask(note_blocked_login, factory, body.email) if first else None,
+        )
     try:
         email, user_id = auth.authenticate(user_repo, body.email, body.password)
     except auth.InvalidCredentialsError as exc:
+        # Sem o e-mail: quem erra pode ter digitado a senha nesse campo.
+        logger.warning("login failed ip=%s", ip)
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, str(exc)) from None
     except HashingBusyError:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, _BUSY) from None
@@ -219,6 +251,7 @@ def login_second_step(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
     if not challenge:
         return _back_to_password("Entre com a senha de novo.")
     if not _throttle(request).attempt({f"2fa-ip:{ip}": MAX_FAILURES_PER_IP}):
+        logger.warning("second step blocked by rate limit ip=%s", ip)
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, _TOO_MANY)
     try:
         user_id, token, used = second_step.finish_challenge(
@@ -269,12 +302,18 @@ def logout(
 
 
 @router.get("/me")
-def me(user_id: CurrentUserId, user_repo: Users, second_repo: TwoFactor) -> MeOut:
+def me(
+    user_id: CurrentUserId, user_repo: Users, second_repo: TwoFactor, settings: AppSettings
+) -> MeOut:
     user = user_repo.get(user_id)
     if user is None:  # pragma: no cover - sessão aponta para usuário apagado (cascade evita)
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Faça login para continuar.")
-    second = second_repo.get(user_id)
-    return MeOut(email=user.email, two_factor=second is not None and second.enabled_at is not None)
+    enabled = second_step.is_enabled(second_repo, user_id)
+    return MeOut(
+        email=user.email,
+        two_factor=enabled,
+        two_factor_setup_required=settings.two_factor_required and not enabled,
+    )
 
 
 class ResetIn(BaseModel):

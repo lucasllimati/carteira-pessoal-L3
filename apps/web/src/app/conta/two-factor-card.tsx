@@ -43,9 +43,12 @@ export function recoveryLeftText(count: number): string {
 export function TwoFactorCard({
   state,
   reload,
+  onCodesSaved,
 }: {
   state: Resource<api.TwoFactorStatus>;
   reload: () => Promise<void>;
+  /** Na tela que exige a verificação: só segue depois de a pessoa guardar os códigos. */
+  onCodesSaved?: () => void;
 }) {
   const { retry } = usePortfolio();
   const id = useId();
@@ -124,7 +127,10 @@ export function TwoFactorCard({
               <button
                 type="button"
                 className={BTN_SECONDARY}
-                onClick={() => reset({ kind: "idle" }, "Códigos guardados.")}
+                onClick={() => {
+                  reset({ kind: "idle" }, "Códigos guardados.");
+                  onCodesSaved?.();
+                }}
               >
                 Já guardei
               </button>
@@ -180,7 +186,9 @@ export function TwoFactorCard({
                     const { recovery_codes: codes } = await api.enableTwoFactor(code);
                     reset({ kind: "codes", codes }, "Verificação em duas etapas ligada.");
                     await reload();
-                    void retry(); // a moldura relê a conta (faixa "Proteja sua conta")
+                    // A moldura relê a conta (faixa "Proteja sua conta"); com `onCodesSaved`
+                    // isso tiraria os códigos da tela antes da hora.
+                    if (!onCodesSaved) void retry();
                   });
                 }}
               >

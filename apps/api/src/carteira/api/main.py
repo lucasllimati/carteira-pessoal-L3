@@ -19,6 +19,7 @@ from carteira.api.deps import (
     SESSION_COOKIE,
     WEB_CLIENT_HEADER_VALUE,
     PortfolioNotFoundError,
+    SecondStepRequiredError,
     client_ip,
 )
 from carteira.api.middleware import BodySizeLimitMiddleware, HostCookieMiddleware
@@ -134,7 +135,7 @@ def _add_outer_middlewares(app: FastAPI, settings: Settings) -> None:
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings if settings is not None else get_settings()
-    configure_logging(settings.app_log_level)
+    configure_logging(settings.app_log_level, file=settings.app_log_file)
 
     # Documentação interativa só fora de ambientes com dados reais.
     docs_enabled = not settings.is_protected_env
@@ -234,6 +235,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.exception_handler(PortfolioNotFoundError)
     def portfolio_not_found(_request: Request, _exc: PortfolioNotFoundError) -> JSONResponse:
         return _portfolio_not_found()
+
+    @app.exception_handler(SecondStepRequiredError)
+    def second_step_required(_request: Request, _exc: SecondStepRequiredError) -> JSONResponse:
+        # A tela usa o `code` para abrir o passo a passo da verificação.
+        return JSONResponse(
+            status_code=403,
+            content={
+                "detail": "Ligue a verificação em duas etapas para abrir a sua carteira.",
+                "code": "two_factor_setup_required",
+            },
+        )
 
     @app.exception_handler(IntegrityError)
     @app.exception_handler(DataError)
