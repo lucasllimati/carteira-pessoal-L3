@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.126.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.125.0...v1.126.0) (2026-12-25)
+
+
+### Features
+
+* **portfolio:** avisa quando é hora de rebalancear ([f6e8569](https://github.com/lucasllimati/carteira-pessoal-L3/commit/f6e8569ebb4e871ee7b6a156044c05c816714eb0))
+
 ## [1.125.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.124.0...v1.125.0) (2026-12-25)
 
 
