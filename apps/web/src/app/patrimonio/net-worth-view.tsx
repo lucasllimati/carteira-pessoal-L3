@@ -4,6 +4,7 @@ import { useCallback } from "react";
 
 import { Skeleton } from "@/components/card";
 import { InvestInvite } from "@/components/finance";
+import { HealthCard } from "@/components/health-card";
 import { NetWorthCard } from "@/components/net-worth-card";
 import { NetWorthHistoryCard } from "@/components/net-worth-history-card";
 import { usePortfolio } from "@/components/portfolio-provider";
@@ -25,6 +26,7 @@ export function NetWorthView() {
   const loadFinance = useCallback(() => api.getFinanceSummary(currentMonth()), []);
   const finance = useResource(loadFinance);
   const income = useResource(api.getIncome);
+  const loans = useResource(api.listLoans);
   // Um pedido só: a rota tem trava por pessoa, e o mês a mês e a meta usam a mesma série.
   const history = useResource(api.getNetWorthHistory);
 
@@ -42,7 +44,8 @@ export function NetWorthView() {
     (!data && status.kind === "loading") ||
     reserve.state.kind === "loading" ||
     finance.state.kind === "loading" ||
-    income.state.kind === "loading";
+    income.state.kind === "loading" ||
+    loans.state.kind === "loading";
   if (waiting) {
     return (
       <div className="flex flex-col gap-6">
@@ -87,6 +90,21 @@ export function NetWorthView() {
           void Promise.all([reserve.reload(), finance.reload(), income.reload()]);
         }}
         netWorthHistory={history.state.kind === "ready" ? history.state.data : null}
+        hidden={hidden}
+      />
+      <HealthCard
+        input={{
+          finance: financeData,
+          // Sem reserva cadastrada é zero mês; sem carregar, fica fora da nota.
+          reserve:
+            reserve.state.kind === "ready"
+              ? (reserveOf("BRL") ?? { current_value: "0.00", locked_value: "0.00" })
+              : null,
+          loans: loans.state.kind === "ready" ? loans.state.data : null,
+          monthlyIncome:
+            incomeData?.summary.find((s) => s.currency === "BRL")?.monthly_average ?? null,
+          positions: data?.positions.filter((p) => p.currency === "BRL") ?? [],
+        }}
         hidden={hidden}
       />
       <NetWorthHistoryCard
