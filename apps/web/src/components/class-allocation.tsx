@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
+import { MoneyInput, PercentInput } from "@/components/number-input";
 import * as api from "@/lib/api";
 import type { AssetClass, ClassSlice, PlanItem } from "@/lib/api";
 import { buyHref, opensPlan } from "@/lib/buy-link";
@@ -195,8 +196,7 @@ function TargetsForm({
           <label key={assetClass} className={LABEL}>
             {CLASS_LABEL[assetClass]}
             <span className="relative">
-              <input
-                inputMode="decimal"
+              <PercentInput
                 value={values[assetClass] ?? ""}
                 onChange={(event) =>
                   setValues((current) => ({ ...current, [assetClass]: event.target.value }))
@@ -264,8 +264,7 @@ function PlanForm({ currency, hidden }: { currency: CurrencyCode; hidden: boolea
       <div className="flex flex-wrap items-end gap-3">
         <label className={`${LABEL} min-w-40 flex-1`}>
           Quanto vou aportar
-          <input
-            inputMode="decimal"
+          <MoneyInput
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
             placeholder="1.000,00"

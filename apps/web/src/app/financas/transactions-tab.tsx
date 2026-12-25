@@ -2,6 +2,7 @@
 
 import { useCallback, useId, useState } from "react";
 
+import { MoneyInput } from "@/components/number-input";
 import { LoadError } from "@/components/load-error";
 import { Modal } from "@/components/modal";
 import { RevealGate } from "@/components/reveal-gate";
@@ -587,8 +588,7 @@ function TransactionForm({
         </label>
         <label className={LABEL}>
           Valor
-          <input
-            inputMode="decimal"
+          <MoneyInput
             value={values.amount}
             onChange={set("amount")}
             placeholder="49,90"

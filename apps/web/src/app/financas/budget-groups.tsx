@@ -2,6 +2,7 @@
 
 import { useId, useState } from "react";
 
+import { PercentInput } from "@/components/number-input";
 import { LoadError } from "@/components/load-error";
 import { FIELD, LABEL, PRIMARY } from "@/components/trade-form";
 import type { Resource } from "@/components/use-resource";
@@ -345,8 +346,7 @@ function GroupForm({
         </label>
         <label className={LABEL}>
           Parte da receita (%)
-          <input
-            inputMode="decimal"
+          <PercentInput
             value={percent}
             aria-invalid={message?.field === "percent" ? true : undefined}
             aria-describedby={message ? errorId : undefined}

@@ -4,7 +4,7 @@ Gráficos próprios, sem biblioteca, seguindo a skill `dataviz`:
 
 - marcas finas, com ponta arredondada de 4 px na linha de base;
 - grade tracejada discreta;
-- dica no hover e no foco do teclado;
+- dica no hover, no toque e no foco do teclado, sempre pela `chart-tip.tsx`;
 - legenda quando há duas séries;
 - uma `<table>` só para leitor de tela com os mesmos números.
 
@@ -12,6 +12,8 @@ Os números chegam prontos para desenhar (`toChartNumber`), e os textos já vêm
 
 | Arquivo | Para que serve |
 | --- | --- |
+| `chart-tip.tsx` | A caixinha dos gráficos, uma só para todos: título, valor principal em destaque e poucas linhas de contexto (numa pilha, as quatro maiores partes e "e mais N"). Em gráfico largo fica ao lado do ponto, no lado livre; em gráfico estreito vira a faixa embaixo, que sem escolha mostra o ponto mais recente. |
+| `chart-tip.test.tsx` | Lado da caixinha, partes da pilha, faixa sem escolha, valores ocultos e um só Tab nas colunas. |
 | `column-chart.test.tsx` | Teste de render (`renderToStaticMarkup`, sem DOM): com `hidden`, o aviso no lugar das colunas e nenhum valor no HTML; sem `hidden`, as colunas. |
 | `column-chart.tsx` | `ColumnChart`: colunas por mês, com uma série ou duas **divergentes** (`diverging`: a segunda desce abaixo do eixo, na mesma escala, com pelo menos 20% da altura para valores pequenos continuarem visíveis). Teto "redondo" (1, 2, 2,5 ou 5 × 10ⁿ), rótulos do eixo X ancorados no fim (o último mês sempre aparece; em tela estreita, metade deles) e faixa de 4,5 rem à direita para os valores do eixo. Cores por classe de token (`bg-series-1`, `bg-series-2`). Com `stacked`, as séries (quantas vierem) sobem uma em cima da outra (2px de espaço, ponta arredondada só no topo); com `markers`, um traço por coluna marca uma referência na mesma escala (o orçamento na Previsão), descrito por uma série `kind: "mark"` na legenda, na dica e na tabela. `barClass`, `maxLabels` e `valueLabels` (valor sobre colunas escolhidas, com espaço no alto para não cobrir a legenda) para gráficos largos; o teto do eixo fica perto do maior valor (1,2 e 1,5 antes de 2). `extraNames` e `extras` acrescentam linhas à dica, ao rótulo acessível e à tabela sem desenhar nada (líquido do mês, sobra, folga no orçamento, diferença da média). Período sem valores mostra "Nada no período."; com só um dos lados (só vendas, por exemplo), cada lado ainda fica com pelo menos 20% da altura. Com `markers`, o traço de referência de cada coluna leva a cor da série `kind: "mark"` (usado também em Metas por ativo: quantidade × número mágico). Com `hidden` (ocultar valores), no lugar das colunas aparece "Gráfico escondido junto com os valores": a altura contaria os valores. |
 | `stat-row.tsx` | `StatRow`: os números que resumem um gráfico (totais, médias, melhor e pior mês), escritos acima dele; 2 colunas no celular, 4 no computador. As contas ficam em `lib/chart-stats.ts`. Usado em aportes, receitas e gastos, previsão, proventos, reserva, evolução, ganho de capital e rentabilidade. |

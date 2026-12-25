@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { MoneyInput } from "@/components/number-input";
 import { LoadError } from "@/components/load-error";
 import { Modal } from "@/components/modal";
 import { RevealGate } from "@/components/reveal-gate";
@@ -209,9 +210,8 @@ function Card({
             <label className="sr-only" htmlFor={`add-${objective.id}`}>
               Quanto você guardou a mais (R$)
             </label>
-            <input
+            <MoneyInput
               id={`add-${objective.id}`}
-              inputMode="decimal"
               autoFocus
               value={adding}
               onChange={(event) => setAdding(event.target.value)}

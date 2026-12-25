@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 
+import { MoneyInput } from "@/components/number-input";
 import { useConfirm } from "@/components/confirm-dialog";
 
 import { GoalTypes } from "@/components/goal-types";
@@ -196,8 +197,7 @@ function GoalForm({
     >
       <label className={LABEL}>
         Valor (R$)
-        <input
-          inputMode="decimal"
+        <MoneyInput
           value={target}
           onChange={(e) => setTarget(e.target.value)}
           className={`${FIELD} w-40`}

@@ -4,6 +4,8 @@ import { useMemo, useRef, useState } from "react";
 
 import { dayNumber, labelIndexes, nearestDay, pointAt } from "@/lib/analysis";
 
+import { CHART_FIGURE, ChartTip, ChartTipStrip, type Tip } from "./chart-tip";
+
 /**
  * Várias séries em base 100 no mesmo eixo (skill dataviz: um eixo só, legenda sempre,
  * cor fixa por série, linhas finas e a principal mais grossa). O eixo x é de datas; o y
@@ -40,6 +42,8 @@ export function IndexChart({
   series,
   ariaLabel,
   heightClass = "h-64",
+  baseline = 100,
+  formatTick = pctTick,
 }: {
   /** AAAA-MM-DD de cada ponto. */
   dates: string[];
@@ -48,6 +52,9 @@ export function IndexChart({
   series: IndexSeries[];
   ariaLabel: string;
   heightClass?: string;
+  /** Linha de referência do eixo: 100 no índice, 0 em dinheiro (simulador). */
+  baseline?: number;
+  formatTick?: (value: number) => string;
 }) {
   const [active, setActive] = useState<number | null>(null);
   const area = useRef<HTMLDivElement>(null);
@@ -56,8 +63,8 @@ export function IndexChart({
     const days = dates.map(dayNumber);
     const span = days.length > 1 ? days[days.length - 1] - days[0] : 0;
     const all = series.flatMap((s) => s.values.filter((v): v is number => v !== null));
-    const low = Math.min(100, ...all);
-    const high = Math.max(100, ...all);
+    const low = Math.min(baseline, ...all);
+    const high = Math.max(baseline, ...all);
     const range = Math.max(high - low, 1);
     const top = high + range * PAD;
     const bottom = low - range * PAD;
@@ -83,11 +90,15 @@ export function IndexChart({
             .map((_, i) => i)
             .filter((i) => i === last || dates[i + 1].slice(0, 7) !== dates[i].slice(0, 7))
         : dates.map((_, i) => i);
-    // O 100 (0%) sempre; o maior e o menor só quando não encostam nele (rótulos sobrepostos).
+    // A linha de referência sempre; o maior e o menor só quando não encostam nele (rótulos sobrepostos).
     const room = (top - bottom) * 0.12;
-    const ticks = [...(high - 100 > room ? [high] : []), 100, ...(100 - low > room ? [low] : [])];
+    const ticks = [
+      ...(high - baseline > room ? [high] : []),
+      baseline,
+      ...(baseline - low > room ? [low] : []),
+    ];
     return { days, xs, y, paths, labels: labelIndexes(days, MAX_LABELS), rows, ticks };
-  }, [dates, series]);
+  }, [dates, series, baseline]);
 
   if (dates.length === 0) return null;
 
@@ -95,6 +106,13 @@ export function IndexChart({
   const { days, xs, y } = drawing;
   const summary = (i: number) =>
     `${titles[i]}: ${series.map((s) => `${s.name} ${s.texts[i]}`).join(", ")}`;
+  const tipOf = (i: number): Tip => ({
+    title: titles[i],
+    // A série principal vem primeiro: é a linha em destaque da caixinha.
+    rows: [...series]
+      .sort((a, b) => Number(b.main ?? false) - Number(a.main ?? false))
+      .map((s) => ({ name: s.name, value: s.texts[i], color: s.color })),
+  });
   const fromPointer = (clientX: number) => {
     const box = area.current?.getBoundingClientRect();
     if (!box || box.width === 0) return;
@@ -118,7 +136,7 @@ export function IndexChart({
   };
 
   return (
-    <figure aria-label={ariaLabel} className="flex flex-col gap-3">
+    <figure aria-label={ariaLabel} className={CHART_FIGURE}>
       <ul className="text-muted flex flex-wrap gap-x-5 gap-y-1 text-xs" aria-hidden="true">
         {series.map((s) => (
           <li key={s.key} className="flex items-center gap-2">
@@ -135,10 +153,10 @@ export function IndexChart({
           {drawing.ticks.map((value) => (
             <div key={value} className="absolute inset-x-0" style={{ top: `${y(value)}%` }}>
               <div
-                className={`mr-[3.5rem] border-t ${value === 100 ? "border-muted/50" : "border-line border-dashed"}`}
+                className={`mr-[3.5rem] border-t ${value === baseline ? "border-muted/50" : "border-line border-dashed"}`}
               />
               <span className="text-muted absolute right-0 w-[3.25rem] -translate-y-1/2 text-right text-xs tabular-nums">
-                {pctTick(value)}
+                {formatTick(value)}
               </span>
             </div>
           ))}
@@ -201,22 +219,7 @@ export function IndexChart({
             onKeyDown={onKey}
             className="focus-visible:outline-brand absolute inset-0 cursor-crosshair touch-pan-y rounded-md focus-visible:outline-2"
           />
-          {active !== null && (
-            <div
-              aria-hidden="true"
-              className="bg-ink text-bg pointer-events-none absolute -top-2 z-10 min-w-44 -translate-x-1/2 -translate-y-full rounded-lg px-3 py-2 text-xs shadow-lg"
-              style={{ left: `clamp(5.5rem, ${xs[active]}%, calc(100% - 5.5rem))` }}
-            >
-              <p className="font-semibold">{titles[active]}</p>
-              {series.map((s) => (
-                <p key={s.key} className="mt-0.5 flex items-center gap-2 tabular-nums">
-                  <span className="size-2 rounded-sm" style={{ background: s.color }} />
-                  <span className="opacity-80">{s.name}</span>
-                  <span className="ml-auto font-medium">{s.texts[active]}</span>
-                </p>
-              ))}
-            </div>
-          )}
+          {active !== null && <ChartTip tip={tipOf(active)} x={xs[active]} />}
         </div>
       </div>
       <div aria-hidden="true" className="text-muted relative mr-[3.5rem] h-4 text-xs">
@@ -233,6 +236,7 @@ export function IndexChart({
           </span>
         ))}
       </div>
+      <ChartTipStrip tip={tipOf(active ?? last)} />
       <div className="sr-only">
         <table>
           <caption>
