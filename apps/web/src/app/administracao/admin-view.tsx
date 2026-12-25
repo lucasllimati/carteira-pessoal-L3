@@ -22,9 +22,12 @@ const clock = new Intl.DateTimeFormat("pt-BR", { timeStyle: "short" });
 export function AdminView() {
   const { session } = usePortfolio();
   const account = session.kind === "signed-in" ? session.account : null;
-  if (!account?.admin) return <NotForYou />;
-  if (!account.two_factor) return <NeedsTwoFactor />;
-  return <Gate />;
+  return (
+    <>
+      <h1 className="sr-only">Administração</h1>
+      {!account?.admin ? <NotForYou /> : !account.two_factor ? <NeedsTwoFactor /> : <Gate />}
+    </>
+  );
 }
 
 function NotForYou() {
