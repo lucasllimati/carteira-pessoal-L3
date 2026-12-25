@@ -27,6 +27,7 @@
 | `imposto` | `/imposto` | Imposto de renda: apuração mensal com DARF e o que vai para a declaração (IRPF) ([README](imposto/README.md)). |
 | `financas` | `/financas` | Finanças por pessoa: resumo, lançamentos, cartões, contas, importar, orçamento, previsão e regras ([README](financas/README.md)). |
 | `conta` | `/conta` | Conta e privacidade (LGPD): baixar meus dados, ver e desconectar aparelhos e apagar a conta ([README](conta/README.md)). Também **trocar senha**. |
+| `administracao` | `/administracao` | Administração, só para quem cuida do servidor: pessoas, convites, saúde, backup e acessos ([README](administracao/README.md)). |
 | `redefinir-senha` | `/redefinir-senha` | Página pública (fora da moldura e sem sessão) do link de redefinição de senha gerado pelo administrador ([README](redefinir-senha/README.md)). |
 | `glossario` | `/glossario` | Glossário: todos os termos do app em ordem alfabética ([README](glossario/README.md)). |
 | `mais` | `/mais` | Menu do celular para as seções fora da barra inferior ([README](mais/README.md)). |

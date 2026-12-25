@@ -16,6 +16,7 @@ import {
   MoreIcon,
   OverviewIcon,
   PositionsIcon,
+  ShieldIcon,
   TargetIcon,
   TaxIcon,
   WalletIcon,
@@ -67,6 +68,14 @@ export const ACCOUNT: NavItem = {
   href: "/conta",
   label: "Conta e privacidade",
   Icon: AccountIcon,
+};
+
+/** Só no menu de quem administra (`account.admin`); para os outros a tela nem existe. */
+export const ADMIN: NavItem = {
+  href: "/administracao",
+  label: "Administração",
+  hint: "Pessoas, convites, backup e saúde do servidor",
+  Icon: ShieldIcon,
 };
 
 /**

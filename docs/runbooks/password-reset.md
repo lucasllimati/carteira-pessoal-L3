@@ -1,5 +1,7 @@
 # Redefinir a senha de alguém (sem e-mail)
 
+Quem tem a tela **Administração** faz os dois casos por lá: **Esqueceu a senha** e **Perdeu o celular**. Os comandos abaixo valem sempre, e são o único caminho para a conta de quem administra.
+
 Quando uma pessoa da família esquece a senha (ADR 0010). Leva 1 minuto. Nenhum dado se perde: as chaves de cifra não dependem da senha.
 
 ## Passos

@@ -20,6 +20,7 @@ import { EyeIcon, EyeOffIcon, LogoutIcon, PlusIcon } from "./icons";
 import { Modal } from "./modal";
 import {
   ACCOUNT,
+  ADMIN,
   DESTINATIONS,
   GLOSSARY,
   GROUPS,
@@ -135,7 +136,8 @@ function Frame({ account, children }: { account: Account; children: React.ReactN
   const groups = onlySpending ? SPENDING_GROUPS : GROUPS;
   const bar = mobileBar(onlySpending);
   const home = onlySpending ? "/financas" : "/";
-  const current = currentDestination(pathname, DESTINATIONS);
+  const destinations = account.admin ? [...DESTINATIONS, ADMIN] : [...DESTINATIONS];
+  const current = currentDestination(pathname, destinations);
 
   return (
     <DarfAttentionProvider>
@@ -175,6 +177,7 @@ function Frame({ account, children }: { account: Account; children: React.ReactN
           <div className="border-line mt-6 flex flex-col gap-1 border-t pt-4 [@media(max-height:900px)]:mt-2 [@media(max-height:900px)]:gap-0 [@media(max-height:900px)]:pt-2">
             <SideLink item={PORTFOLIOS} pathname={pathname} />
             <SideLink item={GLOSSARY} pathname={pathname} />
+            {account.admin && <SideLink item={ADMIN} pathname={pathname} />}
             <Link
               href={ACCOUNT.href}
               aria-current={isActive(pathname, ACCOUNT.href) ? "page" : undefined}
@@ -213,7 +216,7 @@ function Frame({ account, children }: { account: Account; children: React.ReactN
             </p>
             <div className="flex shrink-0 items-center gap-2">
               <AddButton variant="header" />
-              <GoTo items={[...DESTINATIONS]} />
+              <GoTo items={destinations} />
               <PortfolioSwitcher />
               <button
                 type="button"

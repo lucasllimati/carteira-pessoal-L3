@@ -5,6 +5,8 @@
     uv run python -m carteira.admin invite-list
     uv run python -m carteira.admin invite-revoke <código>
     uv run python -m carteira.admin disable-2fa pessoa@exemplo.com --yes
+    uv run python -m carteira.admin grant-admin pessoa@exemplo.com
+    uv run python -m carteira.admin revoke-admin pessoa@exemplo.com
     uv run python -m carteira.admin db-role
     uv run python -m carteira.admin backup-keygen --out E:/chave-backup.agekey
     uv run python -m carteira.admin backup
@@ -18,6 +20,8 @@
 - `disable-2fa`: desliga a verificação em duas etapas de quem perdeu o celular e os códigos de
   recuperação, encerra as sessões e registra na atividade da pessoa. Confira antes, por voz ou
   pessoalmente, que o pedido é mesmo dela (runbook `password-reset.md`).
+- `grant-admin` e `revoke-admin`: dá ou retira o acesso à tela Administração (ADR 0033). A
+  conta precisa ter a verificação em duas etapas ligada. Não há como fazer isso pela web.
 - `db-role`: cria (ou atualiza) o papel de execução da API no banco, só com leitura e gravação
   de linhas (R5). Usa `POSTGRES_APP_USER` e `POSTGRES_APP_PASSWORD` do `.env`.
 - `invite`: convite de uso único para abrir uma conta, válido por 7 dias. Vale também onde o
@@ -61,6 +65,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from carteira.adapters import postgres_backup
 from carteira.adapters.market_data.yahoo import YahooQuoteProvider
+from carteira.adapters.persistence.administration import AdminRepository
 from carteira.adapters.persistence.db import (
     database_url,
     make_engine,
@@ -69,6 +74,7 @@ from carteira.adapters.persistence.db import (
 )
 from carteira.adapters.persistence.db_role import ensure_app_role
 from carteira.adapters.persistence.key_rotation import KeyRotationRepository
+from carteira.adapters.persistence.passkeys import PasskeyRepository
 from carteira.adapters.persistence.repositories import (
     AuditRepository,
     InviteRepository,
@@ -78,7 +84,7 @@ from carteira.adapters.persistence.repositories import (
     TwoFactorRepository,
     UserRepository,
 )
-from carteira.application import invites, maintenance, passwords
+from carteira.application import administration, invites, maintenance, passwords
 from carteira.application.key_rotation import (
     KeyRotationError,
     RotationResult,
@@ -131,19 +137,28 @@ def disable_two_factor(factory: sessionmaker[Session], email: str) -> None:
         user = UserRepository(session).get_by_email(email.strip().lower())
         if user is None:
             raise ValueError("Nenhuma conta com esse e-mail.")
-        repo = TwoFactorRepository(session)
-        repo.lock_user(user.id)
-        if repo.get(user.id) is None:
-            raise ValueError("Essa conta não tem a verificação em duas etapas.")
-        repo.remove(user.id)
-        repo.remove_challenges_for(user.id)
-        SessionRepository(session).remove_all(user.id)
-        AuditRepository(session).record(
-            user.id,
-            "2fa.disabled_by_admin",
-            "Verificação em duas etapas desligada pelo administrador",
-        )
+        administration.remove_second_step(people_of(session), user.id)
     logger.warning("two factor disabled by admin user_id=%s", user.id)
+
+
+def people_of(session: Session) -> administration.People:
+    return administration.People(
+        admin=AdminRepository(session),
+        users=UserRepository(session),
+        sessions=SessionRepository(session),
+        second=TwoFactorRepository(session),
+        resets=PasswordResetRepository(session),
+        passkeys=PasskeyRepository(session),
+        audit=AuditRepository(session),
+    )
+
+
+def set_administrator(factory: sessionmaker[Session], email: str, *, allowed: bool) -> None:
+    """Dá ou retira o acesso à tela Administração."""
+    change = administration.grant_admin if allowed else administration.revoke_admin
+    with transaction(factory) as session:
+        change(people_of(session), email)
+    logger.warning("administrator access changed allowed=%s", allowed)
 
 
 def issue_invite(
@@ -411,6 +426,18 @@ def _disable_two_factor(args: argparse.Namespace) -> str:
     return "Verificação desligada e sessões encerradas. Peça para ligar de novo ao entrar.\n"
 
 
+def _grant_admin(args: argparse.Namespace) -> str:
+    allowed: bool = args.allowed
+    engine = make_engine(database_url(get_settings()))
+    try:
+        set_administrator(make_session_factory(engine), args.email, allowed=allowed)
+    finally:
+        engine.dispose()
+    if allowed:
+        return "Pronto. Abra o app com essa conta e entre em Administração, no menu.\n"
+    return "Acesso à Administração retirado.\n"
+
+
 def _db_role(args: argparse.Namespace) -> str:
     settings = get_settings()
     if not settings.postgres_app_user:
@@ -605,6 +632,17 @@ def _restore(args: argparse.Namespace) -> str:
     )
 
 
+def _administrator_parsers(
+    commands: "argparse._SubParsersAction[argparse.ArgumentParser]",
+) -> None:
+    grant = commands.add_parser("grant-admin", help="dá acesso à tela Administração")
+    grant.add_argument("email")
+    grant.set_defaults(run=_grant_admin, allowed=True)
+    ungrant = commands.add_parser("revoke-admin", help="retira o acesso à tela Administração")
+    ungrant.add_argument("email")
+    ungrant.set_defaults(run=_grant_admin, allowed=False)
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m carteira.admin")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -616,6 +654,7 @@ def _parser() -> argparse.ArgumentParser:
     second.add_argument("email")
     second.add_argument("--yes", action="store_true", help="confirma que falou com a pessoa")
     second.set_defaults(run=_disable_two_factor)
+    _administrator_parsers(commands)
     role = commands.add_parser("db-role", help="papel de execução da API no banco")
     role.add_argument(
         "--if-configured", action="store_true", help="sem o papel no .env, não faz nada"

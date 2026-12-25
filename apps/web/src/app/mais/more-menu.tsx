@@ -6,7 +6,14 @@ import { AccountIcon } from "@/components/icons";
 import { BudgetMenuBadge } from "@/components/budget-attention";
 import { DarfMenuBadge } from "@/components/darf-attention";
 import { PriceAlertBadge } from "@/components/price-alert-badge";
-import { GLOSSARY, GROUPS, mobileBar, PORTFOLIOS, type NavItem } from "@/components/nav-items";
+import {
+  ADMIN,
+  GLOSSARY,
+  GROUPS,
+  mobileBar,
+  PORTFOLIOS,
+  type NavItem,
+} from "@/components/nav-items";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { useOnlySpending } from "@/lib/menu-mode";
 import { SignOutButton } from "@/components/sign-out-button";
@@ -84,6 +91,11 @@ export function MoreMenu() {
           <li>
             <Row item={GLOSSARY} />
           </li>
+          {session.kind === "signed-in" && session.account.admin && (
+            <li>
+              <Row item={ADMIN} />
+            </li>
+          )}
           <li>
             <Link href="/conta" className={ROW}>
               <AccountIcon className="text-muted size-5" />

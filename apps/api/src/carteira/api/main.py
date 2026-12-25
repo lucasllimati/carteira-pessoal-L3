@@ -18,6 +18,7 @@ from carteira.api.deps import (
     PORTFOLIO_NOT_FOUND_CODE,
     SESSION_COOKIE,
     WEB_CLIENT_HEADER_VALUE,
+    AdminLockedError,
     PortfolioNotFoundError,
     SecondStepRequiredError,
     client_ip,
@@ -26,6 +27,7 @@ from carteira.api.middleware import BodySizeLimitMiddleware, HostCookieMiddlewar
 from carteira.api.rate_limit import MUTATING_METHODS, MutationLimiter
 from carteira.api.routes import (
     account,
+    administration,
     allocation,
     asset_history,
     asset_profiles,
@@ -248,6 +250,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             },
         )
 
+    @app.exception_handler(AdminLockedError)
+    def admin_locked(_request: Request, _exc: AdminLockedError) -> JSONResponse:
+        # A tela usa o `code` para pedir a senha e o código de novo.
+        return JSONResponse(
+            status_code=403,
+            content={
+                "detail": "Confirme a senha e o código para continuar.",
+                "code": "admin_locked",
+            },
+        )
+
     @app.exception_handler(IntegrityError)
     @app.exception_handler(DataError)
     def database_conflict(_request: Request, exc: IntegrityError | DataError) -> JSONResponse:
@@ -307,6 +320,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         finance,
         finance_attachments,
         finance_recurring,
+        administration,
     ):
         app.include_router(module.router)
     # Passkeys: um router na conta e outro no login (ADR 0022).

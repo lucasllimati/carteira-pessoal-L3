@@ -436,6 +436,7 @@ def test_delete_account_keeps_other_users_data(api: TestClient) -> None:
         "email": "bia@example.com",
         "two_factor": False,
         "two_factor_setup_required": False,
+        "admin": False,
     }
     assert len(api.get("/imports").json()) == 1
 
