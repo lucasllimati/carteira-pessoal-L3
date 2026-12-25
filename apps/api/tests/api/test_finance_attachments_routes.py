@@ -182,7 +182,7 @@ def test_the_export_lists_the_receipts_without_their_content(api: TestClient) ->
 
     body = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
 
-    assert body["version"] == 52
+    assert body["version"] == 54
     [listed] = body["finance"]["attachments"]
     when = listed.pop("created_at")
     assert listed == {

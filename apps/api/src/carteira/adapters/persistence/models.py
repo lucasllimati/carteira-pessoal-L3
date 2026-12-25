@@ -1267,6 +1267,37 @@ class FinanceForecastRow(_Timestamps, Base):
     saved_for: Mapped[date | None] = mapped_column(Date)
 
 
+class FinanceLoanRow(_Timestamps, Base):
+    """Dívida ou financiamento (ADR 0034), em reais: o contrato e, se a pessoa informar, o saldo
+    do banco (`balance`) e o dia dele. O nome é cifrado, como o das previsões."""
+
+    __tablename__ = "finance_loans"
+    __table_args__ = (
+        Index(None, "user_id"),
+        CheckConstraint("method IN ('price', 'sac')", name="method_valid"),
+        CheckConstraint("rate_period IN ('month', 'year')", name="rate_period_valid"),
+        CheckConstraint("amount > 0", name="amount_positive"),
+        CheckConstraint("rate_pct BETWEEN 0 AND 1000", name="rate_pct_range"),
+        CheckConstraint("months BETWEEN 1 AND 480", name="months_range"),
+        CheckConstraint(
+            "(balance IS NULL) = (balance_on IS NULL) AND (balance IS NULL OR balance > 0)",
+            name="balance_with_date",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    name: Mapped[bytes] = mapped_column(LargeBinary)
+    method: Mapped[str] = mapped_column(String(10))
+    amount: Mapped[Decimal] = mapped_column(Numeric(20, 2))
+    rate_pct: Mapped[Decimal] = mapped_column(Numeric(10, 6))
+    rate_period: Mapped[str] = mapped_column(String(10))
+    months: Mapped[int] = mapped_column(SmallInteger)
+    first_due: Mapped[date] = mapped_column(Date)
+    balance: Mapped[Decimal | None] = mapped_column(Numeric(20, 2))
+    balance_on: Mapped[date | None] = mapped_column(Date)
+
+
 class FinanceRuleRow(_Timestamps, Base):
     """Regra de categoria: "descrição contém o texto" (cifrado: costuma trazer nomes),
     opcionalmente numa conta e numa faixa de valor absoluto."""
