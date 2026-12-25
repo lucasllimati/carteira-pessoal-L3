@@ -145,7 +145,7 @@ Cada ideia de [`2026-12-24-novas-ideias.md`](2026-12-24-novas-ideias.md) foi con
 | C4 Mapa de calor | pronto | Em Finanças → Tendências: gasto médio por dia da semana e por dia do mês, em até 12 meses fechados | Nada | 13 |
 | C5 Gasto fora do padrão | feito | O aviso parecido dos ativos | Nada | 14 |
 | C6 Ano contra ano | pronto | Em Finanças → Tendências: o mês ou o ano até aqui contra o mesmo período do ano passado, por categoria (os proventos, em Proventos) | Nada | 13 |
-| C7 Pergunta livre | em parte | Filtros em cada tela | Filtros salvos e CSV de Finanças | 14 |
+| C7 Pergunta livre | feito | Filtros em cada tela; em Finanças, ano inteiro, filtros guardados e CSV | Nada | 14 |
 | D1 Calendário do ano | em parte | Agenda de 60 dias, com arquivo | Datas oficiais do ano, com fonte | espera fonte |
 | D2 Lista para o IRPF | feito | Conferência do ano e pacote do contador | Nada | 14 |
 | D3 Relatório para a família | em parte | Visão compartilhada | A página do mês; as metas ficaram fora pelo ADR 0018 | espera a sua decisão |

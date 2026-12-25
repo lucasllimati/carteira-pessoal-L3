@@ -2933,12 +2933,15 @@ export function listFinanceTransactions(filters: {
   account_id?: string;
   category_id?: string;
   uncategorized?: boolean;
+  /** O ano inteiro do mês pedido. */
+  whole_year?: boolean;
 }): Promise<FinanceTransaction[]> {
   const query = new URLSearchParams();
   query.set("month", filters.month);
   if (filters.account_id) query.set("account_id", filters.account_id);
   if (filters.category_id) query.set("category_id", filters.category_id);
   if (filters.uncategorized) query.set("uncategorized", "true");
+  if (filters.whole_year) query.set("whole_year", "true");
   return request<FinanceTransaction[]>(`/finance/transactions?${query.toString()}`);
 }
 export const createFinanceTransaction = (input: FinanceTransactionInput) =>

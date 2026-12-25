@@ -488,16 +488,21 @@ def list_transactions(
     account_id: uuid.UUID | None = None,
     category_id: uuid.UUID | None = None,
     uncategorized: bool = False,
+    whole_year: bool = False,
 ) -> list[TransactionOut]:
-    """Os lançamentos de um mês. A busca por texto é feita no navegador: o texto
-    procurado (às vezes um nome) não vai na URL nem no log de acesso."""
-    # Sempre um mês do calendário aceito: decifra só o período, nunca o histórico inteiro.
+    """Os lançamentos de um mês, ou do ano dele com `whole_year`. A busca por
+    texto é feita no navegador: o texto procurado (às vezes um nome) não vai na URL nem
+    no log de acesso."""
+    # Sempre um mês ou um ano do calendário aceito: nunca decifra o histórico inteiro.
     period = calendar_month(month)
+    start, end = period.first_day(), period.last_day()
+    if whole_year:
+        start, end = date(period.year, 1, 1), date(period.year, 12, 31)
     with finance_errors():
         items = tx_cases.list_transactions(
             fin,
-            start=period.first_day(),
-            end=period.last_day(),
+            start=start,
+            end=end,
             account_id=account_id,
             category_id=category_id,
             uncategorized=uncategorized,
