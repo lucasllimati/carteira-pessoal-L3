@@ -75,15 +75,47 @@ function Gains({ state, hidden }: { state: Resource<PortfolioReturns | null>; hi
     return <p className="text-muted text-sm">Ainda sem rentabilidade para mostrar.</p>;
   }
   return (
-    <dl className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-      <Line label="Este mês" line={summary.month} hidden={hidden} />
-      <Line label="Este ano" line={summary.year} hidden={hidden} />
-      <Line
-        label={summary.total ? `Desde ${formatDate(summary.total.since)}` : "Desde o início"}
-        line={summary.total}
-        hidden={hidden}
-      />
-    </dl>
+    <>
+      <dl className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <Line label="Este mês" line={summary.month} hidden={hidden} />
+        <Line label="Este ano" line={summary.year} hidden={hidden} />
+        <Line
+          label={summary.total ? `Desde ${formatDate(summary.total.since)}` : "Desde o início"}
+          line={summary.total}
+          hidden={hidden}
+        />
+      </dl>
+      <WhyItDiffers />
+    </>
+  );
+}
+
+/** As diferenças entre este ganho e o do topo são as do teste `test_gains_reconcile.py`. */
+export function WhyItDiffers() {
+  return (
+    <details className="text-sm">
+      <summary className="text-brand cursor-pointer font-medium">
+        Por que difere do resultado lá em cima
+      </summary>
+      <ul className="text-muted mt-2 flex max-w-prose list-disc flex-col gap-1 pl-5">
+        <li>
+          O resultado do topo olha só o que você ainda tem, contra o que pagou. Aqui entram também o
+          lucro ou o prejuízo do que você já vendeu e os proventos desses ativos.
+        </li>
+        <li>
+          Aqui a conta começa no fechamento do primeiro dia: o que subiu ou caiu entre a sua
+          primeira compra e aquele fechamento fica de fora.
+        </li>
+        <li>
+          Bonificação com custo declarado aumenta o custo no topo, mas não conta como dinheiro que
+          saiu do seu bolso aqui.
+        </li>
+        <li>
+          Com ativos em dólar, aqui tudo vira reais pelo dólar de cada dia; o topo mostra uma moeda
+          por vez.
+        </li>
+      </ul>
+    </details>
   );
 }
 
