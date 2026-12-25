@@ -9,6 +9,9 @@ name: security
 # público). Os outros jobs são pulados no push.
 on:
   pull_request:
+    # O PR de versão só muda este arquivo e é mesclado em segundos: a execução morria sem rodar
+    # nenhum job e ficava vermelha. PR com qualquer outro arquivo continua verificado.
+    paths-ignore: ["CHANGELOG.md"]
   push:
     branches: [main]
   schedule:

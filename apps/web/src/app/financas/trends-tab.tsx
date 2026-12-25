@@ -3,33 +3,44 @@
 import { useCallback, useState } from "react";
 
 import { LoadError } from "@/components/load-error";
-import { BTN_LINK, CARD, CARD_TITLE, SUBTITLE } from "@/components/ui";
+import { BTN_LINK, BTN_PRIMARY, CARD, CARD_TITLE, SUBTITLE } from "@/components/ui";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import { percentOf, subtractMoney, sumMoney } from "@/lib/decimal";
 import type { FinanceCategory } from "@/lib/finance";
 import { formatDate, formatMoney, formatMonthLong, isNegative, toChartNumber } from "@/lib/format";
 
+import type { TabName } from "./finance-view";
 import { dayAmount, heat } from "./history";
+import { PersonalInflationCard } from "./personal-inflation";
 import { Segmented } from "@/components/segmented";
 
 const WEEKDAYS = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"];
 const SHORT_LIST = 8;
 
 /**
- * Tendências (ideias B6, C4 e C6): se a renda a mais virou gasto, o mês e o ano contra o mesmo
+ * Tendências (ideias B5, B6, C4 e C6): se a renda a mais virou gasto, a inflação pessoal, o mês e o ano contra o mesmo
  * período do ano passado e em que dias o dinheiro sai. Só contas em reais.
  */
 export function TrendsTab({
   month,
   categories,
   hidden,
+  onOpen,
 }: {
   month: string;
   categories: FinanceCategory[];
   hidden: boolean;
+  onOpen: (tab: TabName) => void;
 }) {
-  const load = useCallback(() => api.getFinanceTrends(month), [month]);
+  const load = useCallback(async () => {
+    const [data, inflation] = await Promise.all([
+      api.getFinanceTrends(month),
+      // O cartão da inflação não derruba a aba: sem resposta, ele só não aparece.
+      api.getPersonalInflation().catch(() => undefined),
+    ]);
+    return { ...data, inflation };
+  }, [month]);
   const trends = useResource(load);
   if (trends.state.kind === "loading") {
     return (
@@ -42,12 +53,48 @@ export function TrendsTab({
     return <LoadError message={trends.state.message} onRetry={trends.reload} />;
   }
   const data = trends.state.data;
+  if (nothingToCompare(data, data.inflation)) return <NoTrends onOpen={onOpen} />;
   return (
     <div className="flex flex-col gap-6">
       <LifestyleCard trend={data.lifestyle} hidden={hidden} />
+      {data.inflation !== undefined && (
+        <PersonalInflationCard data={data.inflation} categories={categories} hidden={hidden} />
+      )}
       <YearOverYear month={data.month} year={data.year} categories={categories} hidden={hidden} />
       <RhythmCard rhythm={data.rhythm} hidden={hidden} />
     </div>
+  );
+}
+
+/** Nenhum dos cartões teria número: quatro avisos seguidos de "falta dado" só confundem. */
+export function nothingToCompare(
+  data: api.FinanceTrends,
+  inflation: api.PersonalInflation | null | undefined,
+): boolean {
+  const compared = [data.month, data.year].some((p) => p.rows.some((r) => r.before !== "0.00"));
+  return !data.lifestyle && !data.rhythm && !inflation && !compared;
+}
+
+export function NoTrends({ onOpen }: { onOpen: (tab: TabName) => void }) {
+  return (
+    <section aria-labelledby="fin-no-trends" className={CARD}>
+      <div>
+        <h2 id="fin-no-trends" className={CARD_TITLE}>
+          Ainda não há o que comparar
+        </h2>
+        <p className={SUBTITLE}>
+          Com 3 meses de gastos, você vê em que dias gasta mais. Com o ano passado também, vê se o
+          gasto subiu junto com a renda e com a inflação.
+        </p>
+      </div>
+      <button
+        type="button"
+        onClick={() => onOpen("import")}
+        className={`${BTN_PRIMARY} self-start`}
+      >
+        Importar extratos antigos
+      </button>
+    </section>
   );
 }
 

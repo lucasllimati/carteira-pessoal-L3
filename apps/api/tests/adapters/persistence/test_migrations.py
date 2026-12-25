@@ -579,7 +579,7 @@ def test_downgrade_forgets_the_excluded_fixed_income_and_keeps_the_rest(
         for kind in ("event", "fixed"):
             _exclusion(connection, user_id, main, kind)
 
-    command.downgrade(migrations, "0073")
+    command.downgrade(migrations, "0074")
 
     with engine.connect() as connection:
         kinds = connection.scalars(

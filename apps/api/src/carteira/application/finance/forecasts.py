@@ -91,6 +91,9 @@ class ForecastView:
     start: YearMonth
     every: int | None
     end: YearMonth | None
+    # Cofrinho: o que já está guardado para a ocorrência de `saved_for`.
+    saved: Decimal = Decimal(0)
+    saved_for: YearMonth | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -157,6 +160,8 @@ def _view(fin: Finance, row: FinanceForecastRow) -> ForecastView:
         start=YearMonth.from_date(row.start_month),
         every=row.every_months,
         end=None if row.end_month is None else YearMonth.from_date(row.end_month),
+        saved=row.saved_amount,
+        saved_for=None if row.saved_for is None else YearMonth.from_date(row.saved_for),
     )
 
 
@@ -269,6 +274,19 @@ def _realized(fin: Finance, month: YearMonth, due: list[Occurrence]) -> list[Occ
         )
         for o in due
     ]
+
+
+def realized_in(fin: Finance, month: YearMonth, views: list[ForecastView]) -> set[uuid.UUID]:
+    """As previsões do mês que um gasto já realizou. `views` são todas as da pessoa: duas da
+    mesma categoria disputam o mesmo gasto."""
+    due = [
+        Occurrence(v.id, v.name, v.category_id, v.amount, None)
+        for v in views
+        if occurrences(Recurrence(v.start, v.every, v.end), month, month)
+    ]
+    if not due:
+        return set()
+    return {o.forecast_id for o in _realized(fin, month, due) if o.realized is not None}
 
 
 def _still_due(

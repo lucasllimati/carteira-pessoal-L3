@@ -111,6 +111,7 @@ export const ACTION_LABEL: Record<string, string> = {
   "finance.forecast_created": "Previsão de gasto criada",
   "finance.forecast_updated": "Previsão de gasto editada",
   "finance.forecast_deleted": "Previsão de gasto excluída",
+  "finance.piggy_bank_saved": "Cofrinho atualizado",
   "finance.recurring_created": "Lançamento recorrente criado",
   "finance.recurring_changed": "Lançamento recorrente editado",
   "finance.recurring_deleted": "Lançamento recorrente excluído",
