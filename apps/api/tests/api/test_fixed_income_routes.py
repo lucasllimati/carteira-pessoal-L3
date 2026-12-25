@@ -365,3 +365,69 @@ def test_incoherent_tax_regime_is_refused(api: TestClient, payload: dict[str, ob
     response = api.post("/holdings", json=payload, headers=WEB)
 
     assert response.status_code == 422, response.text
+
+
+COMPARE = {
+    "amount": "10000.00",
+    "until": "2028-11-16",
+    "options": [
+        {"indexer": {"kind": "cdi", "rate": "100"}, "tax_regime": "regressive"},
+        {"indexer": {"kind": "cdi", "rate": "90"}, "tax_regime": "flat"},
+        {"indexer": {"kind": "selic", "rate": "0.1"}, "tax_regime": "regressive"},
+    ],
+}
+
+
+@pytest.mark.fiscal
+def test_compare_gives_the_net_of_each_option_and_saves_nothing(api: TestClient) -> None:
+    """Caso rf-002: CDB, letra isenta e Tesouro Selic no mesmo prazo."""
+    login_as(api, "ana@example.com")
+
+    response = api.post("/market/fixed-income/compare", json=COMPARE, headers=WEB)
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    cdb, letter, treasury = body["results"]
+    assert body["today"] == str(TODAY)
+    assert cdb["cdb_cdi_pct"] == "100.00"
+    assert letter["income_tax"] == "0.00"
+    assert Decimal(letter["cdb_cdi_pct"]) > 100
+    earned = Decimal(cdb["gross"]) - 10000
+    assert cdb["income_tax"] == str((earned * Decimal("0.15")).quantize(CENTS))
+    assert Decimal(cdb["net"]) == Decimal(cdb["gross"]) - Decimal(cdb["income_tax"])
+    assert treasury is not None
+    # Nenhuma opção usa o IPCA: nem é buscado.
+    assert body["premises"]["ipca_12m_pct"] is None
+    assert body["premises"]["selic_annual_pct"] is not None
+    assert api.get("/holdings").json() == []
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        {"until": "2026-11-16"},
+        {"until": "2067-01-01"},
+        {"amount": "0"},
+        {"amount": "10.001"},
+        {"amount": "NaN"},
+        {"amount": "Infinity"},
+        {"amount": "1000000000000.00"},
+        {"options": []},
+        {"options": COMPARE["options"] * 3},  # type: ignore[operator]
+        {"options": [{"indexer": {"kind": "ipca", "rate": "31"}, "tax_regime": "flat"}]},
+        {"options": [{"indexer": {"kind": "cdi", "rate": "90"}, "tax_regime": "exempt"}]},
+    ],
+)
+def test_compare_refuses_bad_input(api: TestClient, extra: dict[str, object]) -> None:
+    login_as(api, "ana@example.com")
+
+    response = api.post("/market/fixed-income/compare", json={**COMPARE, **extra}, headers=WEB)
+
+    assert response.status_code == 422, response.text
+
+
+def test_compare_needs_login_and_the_web_header(api: TestClient) -> None:
+    api.cookies.clear()
+    assert api.post("/market/fixed-income/compare", json=COMPARE, headers=WEB).status_code == 401
+    login_as(api, "caio@example.com")
+    assert api.post("/market/fixed-income/compare", json=COMPARE).status_code == 403

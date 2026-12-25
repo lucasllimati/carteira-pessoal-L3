@@ -97,7 +97,7 @@ Cada ideia de [`2026-12-24-novas-ideias.md`](2026-12-24-novas-ideias.md) foi con
 | A4 Quanto custa a carteira | em parte | Corretagem e taxas somadas em Vendas | Custódia, taxa de administração informada, IOF e o % do patrimônio | 14 |
 | A5 E se eu não tivesse vendido | falta | O resultado de cada venda | O valor de hoje das cotas vendidas e os proventos perdidos | 14 |
 | A6 Escada de vencimentos | pronto | Em Renda fixa: colunas por ano e indexador, e a tabela por faixa de prazo (com o que já venceu) | Nada | 12 |
-| A7 Comparador de renda fixa | falta | IR regressivo e isenção já no cálculo (ADR 0027) | A tela que compara pelo prazo | 12 |
+| A7 Comparador de renda fixa | pronto | Aba "Comparador" em Renda fixa: líquido por opção no mesmo prazo, taxa líquida ao ano e CDB equivalente (caso rf-002) | Nada | 12 |
 | A8 Previdência | falta | Nada | Fonte legal com vigência para o limite e as tabelas | espera fonte |
 | A9 Bola de neve | em parte | Aportes e proventos por ano, lado a lado | Quanto do aporte veio de provento, e a curva | 12 |
 | A10 Carteira de referência | falta | Comparação com índices | Definir a carteira teórica e comparar | 14 |

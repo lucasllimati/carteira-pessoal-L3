@@ -12,6 +12,7 @@ import {
   resetActivePortfolio,
 } from "./active-portfolio";
 import type { HoldingIndexer, HoldingTreasury, TaxRegime } from "./fixed-income";
+import type { CompareInput } from "./fixed-income-compare";
 import type { CurrencyCode } from "./format";
 
 export type Position = {
@@ -3289,6 +3290,27 @@ export const getPtax = () => request<{ rate: string | null; date: string | null 
 
 /** CDI recente anualizado e IPCA de 12 meses (Banco Central): partida do simulador. */
 export const getMarketPremises = () => request<CurvePremises>("/market/premises");
+
+/** Uma opção do comparador de renda fixa (caso rf-002). */
+export type FixedIncomeOutcome = {
+  gross: string;
+  iof: string;
+  income_tax: string;
+  net: string;
+  /** Líquida, ao ano; nula sem dia útil no prazo. */
+  net_annual_pct: string | null;
+  /** % do CDI de um CDB que deixaria o mesmo líquido; nulo sem o CDI. */
+  cdb_cdi_pct: string | null;
+};
+export type FixedIncomeComparison = {
+  today: string;
+  premises: CurvePremises | null;
+  /** Na ordem das opções pedidas; nulo sem o índice da opção. */
+  results: (FixedIncomeOutcome | null)[];
+};
+/** Só calcula: nada é gravado e o valor vai no corpo, nunca na URL. */
+export const compareFixedIncome = (input: CompareInput) =>
+  postJson<FixedIncomeComparison>("/market/fixed-income/compare", input);
 
 // Visão da família (ADR 0018): acesso só de leitura entre contas.
 export type Given = {

@@ -18,6 +18,9 @@
   mesmas contas da marcação na curva), ponto de partida do simulador. Exige login e o
   header anti-CSRF (pode disparar chamada ao Banco Central); não lê nem devolve nada da
   pessoa. Com BENCHMARKS_ENABLED=false, tudo `null`.
+- `POST /market/fixed-income/compare`: quanto sobra, depois do IOF e do IR, de até seis
+  opções de renda fixa no mesmo prazo (`application/fixed_income_compare.py`). O valor e as
+  taxas vêm no corpo (nunca na URL), não são gravados nem saem; mesmas exigências acima.
 """
 
 import datetime as dt
@@ -28,7 +31,7 @@ from decimal import ROUND_HALF_EVEN, Decimal
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from carteira.adapters.market_data.cvm_reports import CvmReportProvider
 from carteira.adapters.persistence.repositories import IndexRateRepository, PriceHistoryRepository
@@ -44,19 +47,29 @@ from carteira.api.deps import (
     get_inflation_provider,
     get_ptax_provider,
     get_rate_provider,
+    get_selic_provider,
     index_rates,
     logged_in_user_id,
     price_history,
     require_web_client,
 )
-from carteira.api.formatting import plain
-from carteira.api.routes.holdings import PremisesOut, premises_out, rates_for
+from carteira.api.formatting import pct_out, plain
+from carteira.api.routes.holdings import (
+    IndexerIn,
+    PremisesOut,
+    premises_out,
+    rates_for,
+    selic_for,
+)
 from carteira.api.routes.portfolio import get_history_provider, yahoo_provider
 from carteira.application import fixed_income as curve
+from carteira.application.fixed_income_compare import Option, Outcome, compare
 from carteira.application.market import IndicatorValue, latest_usd_rate, market_indicators
 from carteira.application.price_history import HISTORY_START, close_on
 from carteira.application.public_history import PublicHistoryProvider, load_history
-from carteira.domain.benchmark import RateProvider
+from carteira.domain.benchmark import RateProvider, SelicProvider
+from carteira.domain.errors import DomainError
+from carteira.domain.fixed_income import Indexer, IndexKind
 from carteira.domain.market import (
     MarketIndicatorProvider,
     PriceHistoryProvider,
@@ -64,6 +77,7 @@ from carteira.domain.market import (
 )
 from carteira.domain.money import Currency
 from carteira.domain.portfolio.fund_report import FundReport, FundReportProvider
+from carteira.domain.tax.fixed_income import TaxRegime
 
 router = APIRouter(prefix="/market", tags=["mercado"])
 _TICKER = re.compile(r"[A-Z0-9][A-Z0-9.\-]{0,11}")
@@ -282,6 +296,98 @@ def premises(
     found = curve.market_premises(rates_for(rate_repo, provider, today), ipca, today)
     return premises_out(found) or PremisesOut(
         cdi_annual_pct=None, cdi_days=0, ipca_12m_pct=None, ipca_until=None
+    )
+
+
+_MAX_COMPARE_DAYS = 366 * 40
+
+
+class CompareOptionIn(BaseModel):
+    indexer: IndexerIn
+    # Sem "exempt": hoje a isenção das letras sai da data da aplicação, em "flat" (rf-002).
+    tax_regime: Literal["regressive", "flat"]
+
+
+class CompareIn(BaseModel):
+    amount: Decimal = Field(gt=0, max_digits=14, decimal_places=2)
+    until: dt.date
+    options: list[CompareOptionIn] = Field(min_length=1, max_length=6)
+
+
+class CompareOut(BaseModel):
+    gross: str
+    iof: str
+    income_tax: str
+    net: str
+    net_annual_pct: str | None
+    cdb_cdi_pct: str | None  # % do CDI de um CDB com o mesmo líquido
+
+
+class ComparisonOut(BaseModel):
+    today: dt.date
+    premises: PremisesOut | None
+    results: list[CompareOut | None]  # na ordem pedida; nulo sem a premissa do indexador
+
+
+def _compared(item: Outcome | None) -> CompareOut | None:
+    if item is None:
+        return None
+    found = item.estimate
+    return CompareOut(
+        gross=str(found.gross),
+        iof=str(found.iof),
+        income_tax=str(found.income_tax),
+        net=str(found.net),
+        net_annual_pct=pct_out(item.net_annual_pct),
+        cdb_cdi_pct=pct_out(item.cdb_cdi_pct),
+    )
+
+
+@router.post(
+    "/fixed-income/compare",
+    dependencies=[Depends(require_web_client), Depends(logged_in_user_id)],
+)
+def compare_fixed_income(
+    *,
+    body: CompareIn,
+    today: Today,
+    rate_repo: Annotated[IndexRateRepository, Depends(index_rates)],
+    provider: Annotated[RateProvider | None, Depends(get_rate_provider)],
+    selic: Annotated[SelicProvider | None, Depends(get_selic_provider)],
+    ipca: Annotated[curve.InflationProvider | None, Depends(get_inflation_provider)],
+) -> ComparisonOut:
+    if not 0 < (body.until - today).days <= _MAX_COMPARE_DAYS:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "Escolha uma data de resgate depois de hoje, em até 40 anos.",
+        )
+    try:
+        options = [
+            Option(
+                Indexer(IndexKind(item.indexer.kind), item.indexer.rate),
+                TaxRegime(item.tax_regime),
+            )
+            for item in body.options
+        ]
+    except DomainError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
+    # O CDI entra sempre (CDB equivalente); IPCA e Selic, só se alguma opção usa.
+    kinds = {option.indexer.kind for option in options}
+    found = curve.market_premises(
+        rates_for(rate_repo, provider, today),
+        ipca if IndexKind.IPCA in kinds else None,
+        today,
+        selic_for(rate_repo, selic, today) if IndexKind.SELIC in kinds else None,
+    )
+    try:
+        results = compare(body.amount, today, body.until, options, found.assumptions)
+    except ArithmeticError:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "O resultado ficou grande demais. Confira o valor, a taxa e a data.",
+        ) from None
+    return ComparisonOut(
+        today=today, premises=premises_out(found), results=[_compared(item) for item in results]
     )
 
 
