@@ -29,9 +29,9 @@ describe("portfolioYield", () => {
 describe("heldIncome", () => {
   it("soma só os proventos dos ativos que a carteira ainda tem", () => {
     const tickers = [
-      { ticker: "ITSA4", last_12_months: "100.00" },
-      { ticker: "PETR4", last_12_months: "50.00" }, // vendido: não entra no DY
-      { ticker: "MXRF11", last_12_months: "20.00" },
+      { ticker: "ITSA4", current_12_months: "100.00" },
+      { ticker: "PETR4", current_12_months: "50.00" }, // vendido: não entra no DY
+      { ticker: "MXRF11", current_12_months: "20.00" },
     ];
     expect(heldIncome(tickers, ["ITSA4", "MXRF11"])).toBe("120.00");
     expect(heldIncome(tickers, [])).toBe("0.00");

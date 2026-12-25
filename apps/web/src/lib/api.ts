@@ -999,6 +999,8 @@ export type IncomeOverview = {
     last_12_months: string;
     total: string;
     /** % dos proventos de 12 meses sobre o custo atual; null sem posição. */
+    /** Os 12 meses fechados pelas cotas de hoje, só o que se repete: base do DY e do YoC. */
+    current_12_months: string;
     yield_on_cost: string | null;
     /** Direitos e recibos agrupados (ADR 0029): quanto cada código pagou desde o início. */
     parts?: CodePart[];

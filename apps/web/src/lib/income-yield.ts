@@ -6,15 +6,15 @@ import { percentOf, subtractMoney, sumMoney, toCents } from "./decimal";
 import type { CurrencyCode } from "./format";
 
 /**
- * Proventos de 12 meses só dos ativos que a carteira tem hoje: o que veio de um ativo já
- * vendido não diz quanto a carteira de hoje rende (revisão 2026-12-14).
+ * Proventos de 12 meses só dos ativos que a carteira tem hoje, pelas cotas de hoje: o que veio
+ * de um ativo já vendido, ou de menos cotas do que agora, não diz quanto a carteira de hoje rende.
  */
 export function heldIncome(
-  tickers: { ticker: string; last_12_months: string }[],
+  tickers: { ticker: string; current_12_months: string }[],
   held: Iterable<string>,
 ): string {
   const keep = new Set(held);
-  return sumMoney(tickers.filter((t) => keep.has(t.ticker)).map((t) => t.last_12_months));
+  return sumMoney(tickers.filter((t) => keep.has(t.ticker)).map((t) => t.current_12_months));
 }
 
 /** Yield on cost da carteira: proventos dos ativos de hoje ÷ o custo deles (`"6.00"` = 6%). */
