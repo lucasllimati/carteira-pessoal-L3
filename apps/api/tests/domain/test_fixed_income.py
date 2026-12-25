@@ -327,14 +327,7 @@ def test_treasury_labels_map_to_known_bonds() -> None:
 
 
 def test_treasury_value_is_redemption_price_times_quantity() -> None:
-    price = TreasuryPrice(
-        bond=TreasuryBond.PREFIXED,
-        maturity=date(2029, 1, 1),
-        base_date=date(2026, 12, 7),
-        redemption_price=Decimal("763.32"),
-        redemption_rate=Decimal("14.07"),
-    )
-    assert treasury_value(price, Decimal("2.37")) == brl("1809.07")
+    assert treasury_value(Decimal("763.32"), Decimal("2.37")) == brl("1809.07")
 
 
 def test_treasury_price_must_be_positive() -> None:
