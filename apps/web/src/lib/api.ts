@@ -3319,6 +3319,20 @@ export type PersonalInflation = {
 export const getPersonalInflation = () =>
   request<PersonalInflation | null>("/finance/personal-inflation");
 
+/** Um gasto do mês muito acima do comum (`usual`) da categoria. */
+export type UnusualSpending = {
+  id: string;
+  posted_on: string;
+  description: string;
+  category_id: string;
+  amount: string;
+  usual: string;
+  tags: string[];
+};
+
+export const listUnusualSpending = (month: string) =>
+  request<UnusualSpending[]>(`/finance/unusual?month=${encodeURIComponent(month)}`);
+
 // --- Dívidas e financiamentos (ADR 0034) ---------------------------------------------
 
 export type Loan = {

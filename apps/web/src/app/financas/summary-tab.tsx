@@ -30,6 +30,7 @@ import type { TabName } from "./finance-view";
 import { FirstSteps } from "./first-steps";
 import { MonthCalendar, SpendingHistory } from "./history";
 import { IncompleteMonths } from "./incomplete-months";
+import { UnusualSpending } from "./unusual-spending";
 import { useWorkHours, WorkHoursOption } from "./work-hours";
 import { BTN_SECONDARY, CARD } from "@/components/ui";
 
@@ -103,6 +104,8 @@ export function SummaryTab({
           onEntries={() => onOpen("transactions")}
         />
       )}
+
+      <UnusualSpending month={month} categories={categories} hidden={hidden} />
 
       <CardCreditsNote credits={data.card_credits} hidden={hidden} />
 

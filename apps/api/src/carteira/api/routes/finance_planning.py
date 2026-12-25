@@ -1,9 +1,10 @@
-"""Planejar os gastos em Finanças: cofrinho dos gastos do ano e inflação pessoal.
+"""Planejar e conferir os gastos em Finanças: cofrinho, inflação pessoal e fora do padrão.
 
 - `GET /finance/piggy-banks`: quanto guardar por mês para cada previsão que não é mensal.
 - `PUT /finance/piggy-banks/{forecast_id}`: quanto já está guardado para a próxima vez.
 - `GET /finance/personal-inflation`: gasto dos últimos 12 meses contra os 12 anteriores e o
   IPCA; `null` sem gasto em cada um dos 24 meses.
+- `GET /finance/unusual?month=AAAA-MM`: os gastos do mês muito acima do comum da categoria.
 
 Previsão de outra pessoa = 404. Anti-CSRF no roteador inteiro.
 """
@@ -12,12 +13,13 @@ import uuid
 from decimal import Decimal
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Depends, Query, Response, status
 from pydantic import BaseModel, Field
 
 from carteira.api.deps import Today, get_inflation_provider, require_web_client
 from carteira.api.routes.finance import Fin, calendar_month, finance_errors, finance_id
 from carteira.application.finance import planning as cases
+from carteira.application.finance.unusual import unusual_spending
 from carteira.application.fixed_income import InflationProvider
 
 router = APIRouter(prefix="/finance", tags=["finanças"], dependencies=[Depends(require_web_client)])
@@ -123,3 +125,34 @@ def personal_inflation(
             for c in found.categories
         ],
     )
+
+
+class UnusualSpendingOut(BaseModel):
+    id: uuid.UUID
+    posted_on: str
+    description: str
+    category_id: uuid.UUID
+    amount: str  # positivo
+    usual: str  # o valor do meio dos gastos anteriores da categoria
+    tags: list[str]
+
+
+@router.get("/unusual")
+def unusual(
+    fin: Fin, month: Annotated[str, Query(pattern=r"^\d{4}-\d{2}$")]
+) -> list[UnusualSpendingOut]:
+    with finance_errors():
+        found = unusual_spending(fin, calendar_month(month))
+    return [
+        UnusualSpendingOut(
+            id=item.transaction.id,
+            posted_on=str(item.transaction.posted_on),
+            description=item.transaction.description,
+            category_id=item.transaction.category_id,
+            amount=f"{-item.transaction.amount.amount:.2f}",
+            usual=f"{item.usual:.2f}",
+            tags=list(item.transaction.tags),
+        )
+        for item in found
+        if item.transaction.category_id is not None
+    ]
