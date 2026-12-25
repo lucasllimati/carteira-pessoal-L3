@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.137.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.136.0...v1.137.0) (2026-12-25)
+
+
+### Features
+
+* **web:** passo a passo do imposto, agenda por tipo, cadastro em lote e modo só gastos ([3f9af0d](https://github.com/lucasllimati/carteira-pessoal-L3/commit/3f9af0db242868315accfb2b7295810f54d7b419))
+
 ## [1.136.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.135.0...v1.136.0) (2026-12-25)
 
 
