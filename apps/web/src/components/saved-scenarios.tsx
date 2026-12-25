@@ -133,7 +133,7 @@ export function SavedScenarios({
       {rows.length > 0 && (
         <>
           <div
-            className="overflow-x-auto"
+            className="relative overflow-x-auto"
             tabIndex={0}
             role="region"
             aria-label="Comparação dos cenários"
@@ -144,6 +144,9 @@ export function SavedScenarios({
                 <tr>
                   <th scope="col" className="py-2 text-left font-medium">
                     Cenário
+                  </th>
+                  <th scope="col" className="py-2 pl-3 text-left font-medium">
+                    <span className="sr-only">Ações</span>
                   </th>
                   {[
                     "Aporte por mês",
@@ -156,9 +159,6 @@ export function SavedScenarios({
                       {title}
                     </th>
                   ))}
-                  <th scope="col" className="py-2 pl-3 text-right font-medium">
-                    <span className="sr-only">Ações</span>
-                  </th>
                 </tr>
               </thead>
               <tbody className="divide-line divide-y">
@@ -167,8 +167,7 @@ export function SavedScenarios({
                     <th scope="row" className="max-w-48 py-2 text-left font-medium break-words">
                       {item.name}
                     </th>
-                    <Cells summary={summary} />
-                    <td className="py-1 pl-3 text-right whitespace-nowrap">
+                    <td className="py-1 pl-3 text-left whitespace-nowrap">
                       <button
                         type="button"
                         className={`${BTN_LINK} min-h-11 px-2 sm:min-h-8`}
@@ -205,6 +204,7 @@ export function SavedScenarios({
                         {deleting === item.id ? "Apagar mesmo?" : "Apagar"}
                       </button>
                     </td>
+                    <Cells summary={summary} />
                   </tr>
                 ))}
               </tbody>

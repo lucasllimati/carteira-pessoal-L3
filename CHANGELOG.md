@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.125.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.124.0...v1.125.0) (2026-12-25)
+
+
+### Features
+
+* **security:** exige duas etapas e isola o banco antes de abrir na internet ([ab56521](https://github.com/lucasllimati/carteira-pessoal-L3/commit/ab5652127ac51ed0bcb6e0685d66bfbb3792c2d1))
+* **security:** exige duas etapas e isola o banco antes de abrir na internet ([a84949f](https://github.com/lucasllimati/carteira-pessoal-L3/commit/a84949fa29db40496e37dce19d0d11c387d46a5a))
+
 ## [1.124.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.123.0...v1.124.0) (2026-12-25)
 
 

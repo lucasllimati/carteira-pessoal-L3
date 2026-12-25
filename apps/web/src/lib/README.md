@@ -158,6 +158,8 @@
 | `market.ts` | `formatIndicator`: indicador do mercado com a unidade e as casas do tipo (moeda até 4, índice em pontos, commodity 2, cripto sem casas). `changeSuffix`: "hoje" quando a cotação é do dia em Brasília; senão, a data do último pregão ("em 14/11"). |
 | `market.test.ts` | Testes Vitest de `formatIndicator`. |
 | `alerts.ts` | `portfolioAlerts`: o que pede ação na visão geral, só na moeda escolhida (metas por classe, metas dos ativos, metas dos ativos que não somam 100%, custo a informar, acima do teto, lista abaixo do teto sem os ativos que já estão na carteira). `belowCeiling(positions)`: ativos no preço teto ou abaixo dele (o selo do menu). |
+| `rebalance-reminder.ts` | Lembrete de rebalancear: classes longe da meta (`offTarget`), revisão vencida (`reviewDue`) e os campos (`reminderInput`). |
+| `rebalance-reminder.test.ts` | Distância para cima e para baixo, limite exato, moeda, dia da revisão, avisos e campos. |
 | `alerts.test.ts` | Testes Vitest de `portfolioAlerts`. |
 | `advisor.ts` | `advisorSummary` (resumo da carteira de uma moeda para o assessor, em português; **sem valores** por padrão: percentuais, metas, preço teto e cotações, com a distância ao PM e o resultado de cada ativo em faixas (`percentBand`), porque o número exato com a cotação daria o PM; com `withValues`, também quantidades, preço médio, valores, proventos e notas; sempre diz se as cotações estavam ligadas e quantos ativos ficaram sem cotação), `advisorFileName` (data local) e `downloadAdvisorSummary` (baixa `resumo-carteira-AAAA-MM-DD.json`). |
 | `advisor.test.ts` | Testes Vitest do resumo do assessor (sem valores não tem nenhuma chave de dinheiro, quantidade, nota nem percentual exato por ativo; faixas; completo; nome com a data local). |

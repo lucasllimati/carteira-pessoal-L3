@@ -25,6 +25,7 @@ from carteira.adapters.persistence.repositories import (
     IncomeRepository,
     LedgerRepository,
     LendingRepository,
+    RebalanceRepository,
     ReserveRepository,
     SessionRepository,
     SubscriptionRightsRepository,
@@ -107,6 +108,7 @@ EXPORT_FORMAT: Final = "carteira-export"
 # v47: + `corporate_events[].typed_quantity`: o que a pessoa tinha lançado antes de o extrato
 #      confirmar o evento.
 # v48: + `sessions[].last_seen_at` e `sessions[].device`.
+# v50: + lembrete de rebalancear (`rebalance_reminder`); a v49 está reservada a outra mudança.
 # v51: + `simulator_scenarios` (cenários guardados do simulador: nome e premissas).
 EXPORT_VERSION: Final = 51
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
@@ -146,6 +148,7 @@ class AccountData:
     watchlist: WatchlistRepository
     tax: TaxRepository
     concentration: ConcentrationRepository
+    rebalance: RebalanceRepository
     two_factor: TwoFactorRepository
     portfolios: PortfolioRepository
     profiles: AssetProfileRepository
@@ -415,6 +418,17 @@ def _limits_export(data: AccountData, user_id: uuid.UUID) -> dict[str, JsonValue
     }
 
 
+def _rebalance_export(data: AccountData, user_id: uuid.UUID) -> dict[str, JsonValue]:
+    found = data.rebalance.get(user_id)
+    return {
+        "distance_points": (
+            _plain(found.distance_points) if found.distance_points is not None else None
+        ),
+        "every_months": found.every_months,
+        "reviewed_on": found.reviewed_on.isoformat() if found.reviewed_on else None,
+    }
+
+
 def _holdings_export(data: AccountData, user_id: uuid.UUID) -> dict[str, JsonValue]:
     return {
         "corporate_events": [
@@ -578,6 +592,7 @@ def _holdings_export(data: AccountData, user_id: uuid.UUID) -> dict[str, JsonVal
             {"pool": row.pool, "amount": str(row.amount)} for row in data.tax.list_rows(user_id)
         ],
         "concentration_limits": _limits_export(data, user_id),
+        "rebalance_reminder": _rebalance_export(data, user_id),
         "darf_payments": [
             {
                 "month": row.period.strftime("%Y-%m"),

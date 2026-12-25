@@ -1674,6 +1674,32 @@ class ConcentrationLimitRow(_Timestamps, Base):
     class_pct: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
 
 
+class RebalanceReminderRow(_Timestamps, Base):
+    """Lembrete de rebalancear: distância da meta da classe, em pontos percentuais, e de
+    quantos em quantos meses revisar, contados da última revisão. Campo vazio = sem aviso."""
+
+    __tablename__ = "rebalance_reminders"
+    __table_args__ = (
+        CheckConstraint(
+            "distance_points IS NULL OR distance_points BETWEEN 1 AND 50",
+            name="distance_points_range",
+        ),
+        CheckConstraint(
+            "every_months IS NULL OR every_months BETWEEN 1 AND 24", name="every_months_range"
+        ),
+        CheckConstraint(
+            "every_months IS NULL OR reviewed_on IS NOT NULL", name="interval_has_start"
+        ),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    distance_points: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
+    every_months: Mapped[int | None] = mapped_column(SmallInteger)
+    reviewed_on: Mapped[date | None] = mapped_column(Date)
+
+
 class TaxOpeningLossRow(_Timestamps, Base):
     """Prejuízo a compensar de antes do primeiro lançamento, por grupo de compensação
     (operações comuns ou FII), informado pela pessoa. O saldo dos meses seguintes é

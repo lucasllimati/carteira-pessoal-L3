@@ -6,10 +6,12 @@ import { useDarfAttention } from "@/components/darf-attention";
 import { LoadError } from "@/components/load-error";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { useResource } from "@/components/use-resource";
+import { getRebalanceReminder } from "@/lib/api";
 import type { AgendaGroup, AgendaItem } from "@/lib/agenda";
 import { buildAgenda, groupAgenda, isIncoming } from "@/lib/agenda";
 import { formatDate, formatMoney } from "@/lib/format";
 import { todayIso } from "@/lib/forms";
+import { reviewDue } from "@/lib/rebalance-reminder";
 
 import { CalendarFile } from "./calendar-file";
 import { loadAgenda, type AgendaData } from "./load";
@@ -41,6 +43,7 @@ function Content({ data, reload }: { data: AgendaData; reload: () => Promise<voi
   const { hidden } = usePortfolio();
   // O imposto já é calculado ao abrir o app: pedir de novo disputaria o mesmo cálculo.
   const darf = useDarfAttention();
+  const reminder = useResource(getRebalanceReminder).state;
   const today = todayIso();
   const agenda = buildAgenda(
     { ...data, darfs: darf ? [...darf.past, ...darf.upcoming] : [] },
@@ -101,6 +104,17 @@ function Content({ data, reload }: { data: AgendaData; reload: () => Promise<voi
           ))
         )}
       </section>
+
+      {reminder.kind === "ready" && reminder.data.next_on && (
+        <p className="bg-surface rounded-2xl p-5 text-sm">
+          {reviewDue(reminder.data, today)
+            ? `Era para revisar a carteira em ${formatDate(reminder.data.next_on)}.`
+            : `Próxima revisão da carteira: ${formatDate(reminder.data.next_on)}.`}{" "}
+          <Link href="/analise/risco#rebalancear" className="text-brand font-medium underline">
+            Ver o lembrete
+          </Link>
+        </p>
+      )}
 
       {data.planned.length > 0 && (
         <section aria-labelledby="agenda-previstos" className={CARD}>

@@ -1,7 +1,7 @@
 """saved simulator scenarios: a name and the premises the person typed
 
 Revision ID: 0072
-Revises: 0068
+Revises: 0071
 Create Date: 2026-12-25 02:00:00
 
 Only the premises are stored, never the result: the screen computes it again. `inputs` is a
@@ -15,7 +15,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision: str = "0072"
-down_revision: str | None = "0068"
+down_revision: str | None = "0071"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

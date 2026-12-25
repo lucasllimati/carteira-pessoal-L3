@@ -43,6 +43,8 @@ erDiagram
     users ||--o{ tax_opening_losses : "informa"
     users ||--o{ darf_payments : "paga"
     users ||--o| concentration_limits : "define"
+    users ||--o| rebalance_reminders : "define"
+    users ||--o{ simulator_scenarios : "guarda"
     users ||--o| user_totp : "protege"
     users ||--o{ user_recovery_codes : "guarda"
     users ||--o{ login_challenges : "abre"
@@ -165,7 +167,7 @@ Carteiras de uma pessoa (desde a 0010, ADR 0009). Os dados de investimento são 
 - **Tetos:** os limites de itens (50 mil lançamentos, 50 mil proventos, 10 mil eventos, 500 investimentos, 50 mil movimentos) valem para a pessoa, somando as carteiras.
 - **Reserva:** só investimentos da principal podem ser da reserva de emergência (a API recusa noutra carteira).
 - **Por carteira:** `imports`, `trades`, `income_events`, `income_auto_dismissals`, `issue_confirmations`, `income_announcements`, `corporate_events`, `holdings`, `holding_entries`, `subscription_rights`, `allocation_targets`, `user_asset_settings`, `asset_goals`, `contribution_plans`, `brokerage_notes`, `brokerage_note_fees`, `lending_settlements`, `import_exclusions` e `portfolio_shares` têm `portfolio_id` com FK composta `(user_id, portfolio_id) → portfolios(user_id, id)` em cascata: apagar a carteira apaga tudo dela, e uma linha nunca aponta para a carteira de outra pessoa.
-- **Por pessoa:** `note_titles`, `jcp_approvals`, `concentration_limits`, `user_asset_classes`, `user_asset_profiles`, `ticker_aliases`, `asset_groups`, `watchlist_items`, `reserve_goals`, `tax_opening_losses`, `darf_payments`, `financial_goals`, `objectives`, as tabelas de Finanças, `audit_events`, sessões e 2FA.
+- **Por pessoa:** `note_titles`, `jcp_approvals`, `concentration_limits`, `rebalance_reminders`, `simulator_scenarios`, `user_asset_classes`, `user_asset_profiles`, `ticker_aliases`, `asset_groups`, `watchlist_items`, `reserve_goals`, `tax_opening_losses`, `darf_payments`, `financial_goals`, `objectives`, as tabelas de Finanças, `audit_events`, sessões e 2FA.
 - **LGPD:** exportação v8 lista as carteiras e marca cada linha com `portfolio_id`; apagar a conta apaga as carteiras (cascade).
 
 ## `imports`
@@ -815,6 +817,36 @@ Limite de concentração da pessoa (% da carteira acima do qual um ativo ou uma 
 
 - **Escrita:** `PUT /allocation/limits` (header anti-CSRF; auditoria `allocation.limits_set` sem valores); `GET /allocation/limits` lê só a linha de quem está logado
 - **LGPD:** exportação v28 (`concentration_limits`); apagar a conta apaga (cascade)
+
+## `rebalance_reminders`
+
+Lembrete de rebalancear, desde a 0071: a distância da meta da classe e o intervalo que disparam o aviso na Visão geral, no Resumo da semana e na Agenda. Uma linha por pessoa; vale para a carteira em uso.
+
+| Coluna | Tipo | Nulo | PII | Descrição |
+| --- | --- | --- | --- | --- |
+| user_id | UUID | não | P3 | Dono (PK, FK, cascade) |
+| distance_points | NUMERIC(5,2) | sim | P3 | Pontos percentuais entre o peso e a meta da classe, de 1 a 50 (check); vazio = sem aviso |
+| every_months | SMALLINT | sim | P3 | De quantos em quantos meses revisar, de 1 a 24 (check); vazio = sem aviso |
+| reviewed_on | DATE | sim | P3 | Última revisão; obrigatória com intervalo (check). Começa no dia em que o aviso é ligado |
+| created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
+
+- **Escrita:** `PUT /allocation/rebalance` e `POST /allocation/rebalance/reviewed` (header anti-CSRF; auditoria sem valores); `GET /allocation/rebalance` lê só a linha de quem está logado
+- **LGPD:** exportação v50 (`rebalance_reminder`); apagar a conta apaga (cascade)
+
+## `simulator_scenarios`
+
+Cenários guardados do simulador, desde a 0072: um nome e as premissas digitadas. O resultado nunca é gravado; a tela calcula de novo. Por pessoa, até 20 (limite da aplicação).
+
+| Coluna | Tipo | Nulo | PII | Descrição |
+| --- | --- | --- | --- | --- |
+| id | UUID | não | P3 | Identificador |
+| user_id | UUID | não | P3 | Dono (FK, cascade; indexado) |
+| name | VARCHAR(60) | não | P2 | Nome dado pela pessoa; a API recusa número de conta, agência ou CPF |
+| inputs | JSONB | não | P2 | Premissas validadas por esquema fechado (valores e taxas como texto exato, sem float) |
+| created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
+
+- **Escrita:** `POST /simulator-scenarios`, `PUT` e `DELETE /simulator-scenarios/{id}` (header anti-CSRF; auditoria `scenario.saved` e `scenario.deleted` sem nome nem valores); cenário de outra pessoa = 404
+- **LGPD:** exportação v51 (`simulator_scenarios`); apagar a conta apaga (cascade)
 
 ## `darf_payments`
 

@@ -52,6 +52,8 @@ export const ACTION_LABEL: Record<string, string> = {
   "targets.tickers_updated": "Metas por ativo atualizadas",
   "allocation.limits_set": "Limites de concentração atualizados",
   "allocation.region_set": "Meta Brasil × exterior atualizada",
+  "allocation.rebalance_set": "Lembrete de rebalancear alterado",
+  "allocation.rebalance_reviewed": "Carteira marcada como revisada",
   "contribution_plan.updated": "Plano de aporte atualizado",
   "goal.set": "Meta salva",
   "goal.deleted": "Meta apagada",

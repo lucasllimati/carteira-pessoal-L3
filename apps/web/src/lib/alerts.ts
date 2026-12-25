@@ -5,10 +5,19 @@
  */
 import { isStaleQuote } from "./stale-quotes";
 import { compareDecimal } from "./analysis";
-import type { AssetClass, ClassSlice, Position, TickerTarget, WatchItem } from "./api";
+import type {
+  AssetClass,
+  ClassSlice,
+  Position,
+  RebalanceReminder,
+  TickerTarget,
+  WatchItem,
+} from "./api";
 import { concentration, NO_LIMITS, type Limits } from "./concentration";
 import type { CurrencyCode } from "./format";
+import { todayIso } from "./forms";
 import { tickerTargetsSum } from "./rebalance";
+import { offTarget, reviewDue } from "./rebalance-reminder";
 
 export type AlertKind =
   | "class_targets"
@@ -17,7 +26,9 @@ export type AlertKind =
   | "cost_pending"
   | "above_ceiling"
   | "watch_below_ceiling"
-  | "concentration";
+  | "concentration"
+  | "off_target"
+  | "rebalance_due";
 
 export type Alert = { kind: AlertKind; count: number };
 
@@ -29,6 +40,8 @@ export function portfolioAlerts({
   watch = [],
   tickerTargets = [],
   limits = NO_LIMITS,
+  reminder = null,
+  today = todayIso(),
   currency,
 }: {
   positions: Position[];
@@ -36,6 +49,9 @@ export function portfolioAlerts({
   watch?: WatchItem[];
   tickerTargets?: TickerTarget[];
   limits?: Limits;
+  /** Lembrete de rebalancear; nulo enquanto carrega ou sem lembrete. */
+  reminder?: RebalanceReminder | null;
+  today?: string;
   currency: CurrencyCode;
 }): Alert[] {
   const positions = all.filter((p) => p.currency === currency);
@@ -56,6 +72,9 @@ export function portfolioAlerts({
   const over = concentration(positions, classes, currency, limits);
   const concentrated = over.assets.length + over.classes.length;
   if (concentrated > 0) alerts.push({ kind: "concentration", count: concentrated });
+  const far = offTarget(classes, currency, reminder?.distance_points ?? null).length;
+  if (far > 0) alerts.push({ kind: "off_target", count: far });
+  if (reviewDue(reminder, today)) alerts.push({ kind: "rebalance_due", count: 1 });
   const pending = positions.filter((p) => p.cost_pending).length;
   if (pending > 0) alerts.push({ kind: "cost_pending", count: pending });
   const above = positions.filter(
@@ -80,11 +99,11 @@ export function portfolioAlerts({
  * teto que a pessoa definiu ou abaixo dele (o teto é o alerta dela). Mesma regra das
  * oportunidades da Análise. Cotação parada não conta: o preço pode não ser mais esse.
  */
-export function belowCeiling(positions: Position[], todayIso: string): Position[] {
+export function belowCeiling(positions: Position[], today: string): Position[] {
   return positions.filter(
     (p) =>
       p.ceiling_gap_pct !== null &&
       !isNegative(p.ceiling_gap_pct) &&
-      !isStaleQuote(p.quote_as_of, todayIso),
+      !isStaleQuote(p.quote_as_of, today),
   );
 }
