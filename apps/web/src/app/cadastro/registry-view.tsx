@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { CurrencySwitch } from "@/components/currency-switch";
-import { EmptyPortfolio } from "@/components/finance";
+import { EmptyScreen } from "@/components/finance";
 import { LoadError } from "@/components/load-error";
 import { Modal } from "@/components/modal";
 import { usePortfolio } from "@/components/portfolio-provider";
@@ -21,6 +21,13 @@ import { Pulse } from "@/components/card";
  * e o editor num modal. O rascunho fica aqui para sobreviver a fechar e reabrir o editor,
  * e o navegador pergunta antes de sair da página com alteração não salva.
  */
+const EMPTY = (
+  <EmptyScreen title="O cadastro começa pelos ativos">
+    Aqui você confere setor, segmento, gestora e CNPJ de cada ativo da carteira. Eles entram quando
+    você importa o extrato da B3 ou lança uma compra.
+  </EmptyScreen>
+);
+
 export function RegistryView() {
   const { data, hidden, offline, status } = usePortfolio();
   const profiles = useAssetProfiles();
@@ -45,14 +52,17 @@ export function RegistryView() {
     return status.kind === "loading" ? (
       <Pulse label="Carregando o cadastro…" className="bg-surface h-72 rounded-2xl" />
     ) : (
-      <EmptyPortfolio />
+      <div className="flex flex-col gap-6">
+        <h1 className="sr-only">Cadastro dos ativos</h1>
+        {EMPTY}
+      </div>
     );
   }
   if (data.positions.length === 0) {
     return (
       <div className="flex flex-col gap-6">
         <h1 className="sr-only">Cadastro dos ativos</h1>
-        <EmptyPortfolio />
+        {EMPTY}
       </div>
     );
   }

@@ -8,7 +8,7 @@ import { Card, CardHeader, Skeleton } from "@/components/card";
 import { CurrencySwitch } from "@/components/currency-switch";
 import { DarfAlertCard } from "@/components/darf-attention";
 import { AlertsCard, TopOpportunitiesCard } from "@/components/dashboard-cards";
-import { EmptyPortfolio } from "@/components/finance";
+import { EmptyScreen } from "@/components/finance";
 import { LoadError } from "@/components/load-error";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { QuotesInvite } from "@/components/quotes-invite";
@@ -46,14 +46,20 @@ export function WeekView() {
     return status.kind === "loading" ? (
       <Skeleton label="Carregando o resumo da semana…" className="h-96" />
     ) : (
-      <EmptyPortfolio />
+      <EmptyScreen title="A sua semana aparece aqui">
+        Quanto a carteira ganhou em 7 dias, os proventos que caíram e o que pede atenção. Comece
+        importando o extrato da B3 ou lançando uma compra.
+      </EmptyScreen>
     );
   }
   if (data.positions.length === 0 && data.realized.length === 0) {
     return (
       <div className="flex flex-col gap-6">
         <h1 className="sr-only">Resumo da semana</h1>
-        <EmptyPortfolio />
+        <EmptyScreen title="A sua semana aparece aqui">
+          Quanto a carteira ganhou em 7 dias, os proventos que caíram e o que pede atenção. Comece
+          importando o extrato da B3 ou lançando uma compra.
+        </EmptyScreen>
         <NextDaysCard hidden={hidden} />
       </div>
     );

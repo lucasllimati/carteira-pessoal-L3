@@ -5,7 +5,7 @@ import { useState } from "react";
 import { CeilingForm } from "@/components/ceiling-form";
 import { ClassAllocation } from "@/components/class-allocation";
 import { CurrencySwitch } from "@/components/currency-switch";
-import { EmptyPortfolio, SignedMoney } from "@/components/finance";
+import { EmptyScreen, SignedMoney } from "@/components/finance";
 import { Modal } from "@/components/modal";
 import { PendingCostNote } from "@/components/pending-cost-note";
 import { SaleSimulator } from "@/components/sale-simulator";
@@ -32,6 +32,7 @@ import { ClassBoxes } from "./class-boxes";
 import { IssuesCard } from "./issues-card";
 import { RightsSection } from "./rights-section";
 import { SalesSection } from "./sales-section";
+import { UnsoldCard } from "./unsold-card";
 import { BTN_SECONDARY } from "@/components/ui";
 import { Segmented } from "@/components/segmented";
 
@@ -54,7 +55,15 @@ export function PositionsView() {
   if (!data && offline) return <PortfolioUnavailable />;
   if (!data && status.kind === "loading") return <PositionsSkeleton />;
   if (!data || (data.positions.length === 0 && data.realized.length === 0)) {
-    return <EmptyPortfolio />;
+    return (
+      <div className="flex flex-col gap-6">
+        <h1 className="sr-only">Posições</h1>
+        <EmptyScreen title="Suas posições aparecem aqui">
+          Cada ativo da bolsa com quantidade, preço médio, valor, proventos e quanto pesa na
+          carteira. Envie o extrato da B3 ou lance a primeira compra.
+        </EmptyScreen>
+      </div>
+    );
   }
 
   const currencies = [...new Set(data.positions.map((p) => p.currency))];
@@ -112,14 +121,14 @@ export function PositionsView() {
                 </Chip>
               ))}
             </div>
-            <div className="ml-auto flex flex-wrap items-center gap-2">
+            <div className="flex w-full flex-wrap items-center gap-2 sm:ml-auto sm:w-auto">
               <input
                 type="search"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder="Código ou nome"
                 aria-label="Buscar código ou nome"
-                className={`${FIELD} w-40`}
+                className={`${FIELD} min-w-40 flex-1 sm:w-40 sm:flex-none`}
               />
               {view === "balance" && (
                 <select
@@ -237,6 +246,7 @@ export function PositionsView() {
         hidden={hidden}
       />
       <SalesSection sales={data.realized} costs={data.trading_costs} hidden={hidden} />
+      {data.realized.some((sale) => !sale.day_trade) && <UnsoldCard hidden={hidden} />}
       <RightsSection key={activePortfolio?.id} hidden={hidden} />
       <p className="text-muted max-w-prose text-xs">
         Preço médio inclui os custos informados. Variação considera só a cotação; Rentabilidade soma

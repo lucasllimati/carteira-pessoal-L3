@@ -14,12 +14,12 @@ describe("whenFree", () => {
     expect(read).toHaveBeenCalledTimes(2);
   });
 
-  it("desiste depois de quatro tentativas, e na hora com outro erro", async () => {
+  it("desiste depois de seis tentativas, e na hora com outro erro", async () => {
     const busy = vi.fn().mockRejectedValue(new ApiError("ocupado", null, 429));
     const broken = vi.fn().mockRejectedValue(new ApiError("data inválida", null, 422));
 
     await expect(whenFree(busy, 0)).rejects.toThrow("ocupado");
     await expect(whenFree(broken, 0)).rejects.toThrow("data inválida");
-    expect([busy.mock.calls.length, broken.mock.calls.length]).toEqual([4, 1]);
+    expect([busy.mock.calls.length, broken.mock.calls.length]).toEqual([6, 1]);
   });
 });

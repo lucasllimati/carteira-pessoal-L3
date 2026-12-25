@@ -13,10 +13,12 @@ import { compareDecimal } from "@/lib/analysis";
 import { CLASS_LABEL } from "@/lib/classes";
 import { formatDate, formatMoney, formatQuantity } from "@/lib/format";
 import { monthTitle } from "@/lib/tax";
+import { whenFree } from "@/lib/when-free";
 
 import { AccountantPackage } from "./accountant-package";
 import { AssetsCard } from "./asset-sheet";
 import { CheckTag, CostGapNotice } from "./cost-gap-notice";
+import { IrpfChecklistCard } from "./irpf-checklist-card";
 import { HighIncomeNote } from "./high-income-note";
 import { CARD } from "@/components/ui";
 
@@ -25,9 +27,17 @@ const money = (value: string, hidden: boolean) => formatMoney(value, "BRL", hidd
 const typed = (value: string) => value.replace(".", ",");
 
 /** O que vai para a declaração do ano: Bens e Direitos, rendimentos e renda variável. */
-export function AnnualTaxPanel({ hidden }: { hidden: boolean }) {
+export function AnnualTaxPanel({
+  hidden,
+  onTab,
+}: {
+  hidden: boolean;
+  /** Abre outra aba do Imposto (a lista do que falta aponta para elas). */
+  onTab: (tab: "monthly" | "foreign") => void;
+}) {
   const [year, setYear] = useState<number | null>(null);
-  const load = useCallback(() => api.getIrpf(year), [year]);
+  // Aberta direto pelo link, a apuração do mês ainda roda: espera a vez.
+  const load = useCallback(() => whenFree(() => api.getIrpf(year)), [year]);
   const irpf = useResource(load);
 
   if (irpf.state.kind === "loading") {
@@ -84,6 +94,7 @@ export function AnnualTaxPanel({ hidden }: { hidden: boolean }) {
         </p>
       )}
       <CostGapNotice gaps={data.cost_gaps} year={data.year} />
+      <IrpfChecklistCard irpf={data} onTab={onTab} />
       <AssetsCard data={data} hidden={hidden} />
       {data.pending.length > 0 && (
         <PendingCard pending={data.pending} year={data.year} hidden={hidden} />

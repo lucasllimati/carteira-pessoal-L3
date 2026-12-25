@@ -103,6 +103,12 @@ function SideLink({ item, pathname }: { item: NavItem; pathname: string }) {
 
 const PUBLIC_PATHS = new Set(["/redefinir-senha"]);
 
+/** Telas fora do menu: sem isto, o cabeçalho diria só "Carteira". */
+const OTHER_TITLES: Record<string, string> = {
+  "/ativo": "Ativo",
+  "/administracao": "Administração",
+};
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { session } = usePortfolio();
@@ -212,7 +218,7 @@ function Frame({ account, children }: { account: Account; children: React.ReactN
               <BrandMark className="size-8" />
             </Link>
             <p className="font-display min-w-0 flex-1 truncate text-lg font-semibold sm:text-xl lg:text-2xl">
-              {current?.label ?? "Carteira"}
+              {current?.label ?? OTHER_TITLES[pathname] ?? "Carteira"}
             </p>
             <div className="flex shrink-0 items-center gap-2">
               <AddButton variant="header" />

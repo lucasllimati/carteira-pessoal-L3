@@ -5,7 +5,7 @@
  */
 import { ApiError } from "./api";
 
-const ATTEMPTS = 4;
+const ATTEMPTS = 6;
 const WAIT_MS = 500;
 
 const isBusy = (error: unknown) =>

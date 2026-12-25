@@ -49,4 +49,24 @@ describe("chance de bater a meta", () => {
     const plan = { ...PLAN, monthly: "0.00", withdraw: "2000.00", withdrawFrom: 1 };
     expect(chanceOf(plan, "5", "10", "1")).toMatchObject({ pct: 0, high: 0 });
   });
+
+  it("a faixa de cada ano começa no que a pessoa tem e se abre com o tempo", () => {
+    const { years, low, middle, high } = chanceOf(PLAN, "10", "15", "1");
+    const width = years.map((year) => year.high - year.low);
+
+    expect(years.map((year) => year.month)).toEqual([...Array(11).keys()].map((n) => n * 12));
+    expect(years[0]).toEqual({ month: 0, low: 10000, middle: 10000, high: 10000 });
+    expect(years[10]).toEqual({ month: 120, low, middle, high });
+    expect(width[10]).toBeGreaterThan(width[5]);
+    expect(width[5]).toBeGreaterThan(width[1]);
+  });
+
+  it("sem oscilação, cada ano da faixa bate com o simulador", () => {
+    const { points } = runPlan(PLAN, "10");
+    const { years } = chanceOf(PLAN, "10", "0", "1");
+
+    for (const { month, middle } of years) {
+      expect(middle / Number(points[month].real)).toBeCloseTo(1, 3);
+    }
+  });
 });

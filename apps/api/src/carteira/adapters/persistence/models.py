@@ -343,6 +343,10 @@ class AssetProfileRow(_Timestamps, Base):
         CheckConstraint(
             "region IS NULL OR region IN ('nacional', 'internacional')", name="region_valid"
         ),
+        CheckConstraint(
+            "annual_fee_pct IS NULL OR (annual_fee_pct >= 0 AND annual_fee_pct <= 20)",
+            name="annual_fee_range",
+        ),
     )
 
     user_id: Mapped[uuid.UUID] = mapped_column(
@@ -362,6 +366,8 @@ class AssetProfileRow(_Timestamps, Base):
     # Anotação livre da tela do ativo (por que comprou, o que acompanhar). Texto simples,
     # como a nota da watchlist: o servidor recusa número de conta, cartão e CPF.
     notes: Mapped[str | None] = mapped_column(String(1000))
+    # Taxa de administração ao ano (%), do regulamento do fundo, digitada (ideia A4).
+    annual_fee_pct: Mapped[Decimal | None] = mapped_column(Numeric(7, 4))
 
 
 class TickerAliasRow(_Timestamps, Base):
@@ -1297,6 +1303,39 @@ class FinanceLoanRow(_Timestamps, Base):
     first_due: Mapped[date] = mapped_column(Date)
     balance: Mapped[Decimal | None] = mapped_column(Numeric(20, 2))
     balance_on: Mapped[date | None] = mapped_column(Date)
+
+
+class FinanceRewardRow(_Timestamps, Base):
+    """Programa de pontos, milhas ou cashback: o saldo, o que vence e, num ano, quanto o cartão
+    devolveu em reais e quanto custou de anuidade. Tudo digitado; o nome é cifrado."""
+
+    __tablename__ = "finance_rewards"
+    __table_args__ = (
+        Index(None, "user_id"),
+        CheckConstraint("kind IN ('points', 'miles', 'cashback')", name="kind_valid"),
+        CheckConstraint("balance >= 0", name="balance_not_negative"),
+        CheckConstraint(
+            "(expiring IS NULL) = (expires_on IS NULL)"
+            " AND (expiring IS NULL OR (expiring > 0 AND expiring <= balance))",
+            name="expiring_with_date",
+        ),
+        CheckConstraint(
+            "(result_year IS NULL) = (returned IS NULL) AND (returned IS NULL) = (fee IS NULL)"
+            " AND (returned IS NULL OR (returned >= 0 AND fee >= 0))",
+            name="result_complete",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    name: Mapped[bytes] = mapped_column(LargeBinary)
+    kind: Mapped[str] = mapped_column(String(10))
+    balance: Mapped[Decimal] = mapped_column(Numeric(20, 2))
+    expiring: Mapped[Decimal | None] = mapped_column(Numeric(20, 2))
+    expires_on: Mapped[date | None] = mapped_column(Date)
+    result_year: Mapped[int | None] = mapped_column(SmallInteger)
+    returned: Mapped[Decimal | None] = mapped_column(Numeric(20, 2))
+    fee: Mapped[Decimal | None] = mapped_column(Numeric(20, 2))
 
 
 class FinanceRuleRow(_Timestamps, Base):

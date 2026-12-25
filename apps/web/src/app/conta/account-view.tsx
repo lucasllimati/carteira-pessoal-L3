@@ -5,6 +5,7 @@ import { useId, useRef, useState } from "react";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { LoadError } from "@/components/load-error";
 import { PasswordInput } from "@/components/password-input";
+import { ShowMore } from "@/components/show-more";
 import { useResource } from "@/components/use-resource";
 import { DELETE_CONFIRMATION, deleteConfirmationReady } from "@/lib/account";
 import { activityDetail, activityLabel } from "@/lib/activity-labels";
@@ -153,6 +154,7 @@ function ExportCard({ askCode }: { askCode: boolean }) {
 /** Quem está com a conta aberta: desconecta um aparelho da lista ou todos os outros. */
 function SessionsCard({ askCode }: { askCode: boolean }) {
   const { state, reload } = useResource(api.getSessions);
+  const [shown, setShown] = useState(FIRST_SHOWN);
   const { outcome, run } = useAction();
   const id = useId();
   // null = todos os outros; senão, só o aparelho escolhido na lista.
@@ -196,7 +198,7 @@ function SessionsCard({ askCode }: { askCode: boolean }) {
       {state.kind === "error" && <LoadError message={state.message} onRetry={reload} />}
       {state.kind === "ready" && (
         <ul className="divide-line flex flex-col divide-y" aria-label="Aparelhos conectados">
-          {state.data.map((session) => (
+          {state.data.slice(0, shown).map((session) => (
             <li key={session.id} className="flex items-center justify-between gap-3 py-3">
               <div className="min-w-0">
                 <p className="text-sm font-medium">
@@ -223,6 +225,12 @@ function SessionsCard({ askCode }: { askCode: boolean }) {
             </li>
           ))}
         </ul>
+      )}
+      {state.kind === "ready" && state.data.length > shown && (
+        <ShowMore
+          remaining={state.data.length - shown}
+          onClick={() => setShown(state.data.length)}
+        />
       )}
       <form onSubmit={submit} className="flex flex-col gap-3 sm:max-w-sm">
         <p id={`${id}-target`} className="text-sm">
@@ -435,41 +443,48 @@ export function AccountView() {
   // Com o 2FA ligado, sair dos outros dispositivos e apagar a conta pedem também o código.
   const askCode = twoFactor.state.kind === "ready" && twoFactor.state.data.enabled;
   return (
-    <div className="flex max-w-2xl flex-col gap-5">
+    <div className="flex max-w-2xl flex-col gap-5 xl:max-w-none">
       <div className="flex flex-col gap-1">
         <h1 className="sr-only">Conta e privacidade</h1>
         {session.kind === "signed-in" && (
           <p className="text-muted">Conectado como {session.account.email}</p>
         )}
-        <p className="text-muted text-sm">
+        <p className="text-muted max-w-2xl text-sm">
           Seus dados ficam no servidor da sua família e não são vendidos nem compartilhados. Quem
           cuida do app guarda a chave de criptografia e, tecnicamente, consegue abrir os dados;
           outra pessoa da família só vê a sua carteira se você permitir.
         </p>
       </div>
-      {/* Segurança primeiro: é o que protege a conta quando o endereço está na internet. */}
-      <div id="seguranca" className="flex scroll-mt-20 flex-col gap-5">
-        <TwoFactorCard state={twoFactor.state} reload={twoFactor.reload} />
-        <PasskeysCard askCode={askCode} />
+      {/* No computador largo, duas colunas: uma só deixava metade da tela vazia. */}
+      <div className="flex flex-col gap-5 xl:block xl:columns-2 xl:gap-6 xl:[&>*]:mb-6 xl:[&>*]:break-inside-avoid">
+        {/* Segurança primeiro: é o que protege a conta quando o endereço está na internet. */}
+        <div id="seguranca" className="flex scroll-mt-20 flex-col gap-5">
+          <TwoFactorCard state={twoFactor.state} reload={twoFactor.reload} />
+          <PasskeysCard askCode={askCode} />
+        </div>
+        <PrivacyCard />
+        <InstallCard />
+        <ThemePicker />
+        <StartScreenPicker />
+        <ActivityCard />
+        <ExportCard askCode={askCode} />
+        <PasswordCard askCode={askCode} />
+        <SessionsCard askCode={askCode} />
+        <DeleteCard askCode={askCode} />
       </div>
-      <PrivacyCard />
-      <InstallCard />
-      <ThemePicker />
-      <StartScreenPicker />
-      <ActivityCard />
-      <ExportCard askCode={askCode} />
-      <PasswordCard askCode={askCode} />
-      <SessionsCard askCode={askCode} />
-      <DeleteCard askCode={askCode} />
     </div>
   );
 }
+
+/** Listas longas de Conta começam curtas; "Mostrar mais" traz o resto. */
+const FIRST_SHOWN = 5;
 
 const activityTime = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });
 
 /** O que mudou na conta (auditoria): útil quando a família divide o computador. */
 function ActivityCard() {
   const { state, reload } = useResource(api.getActivity);
+  const [shown, setShown] = useState(FIRST_SHOWN);
   return (
     <Card>
       <h2 className="font-display text-lg font-semibold">Atividade recente</h2>
@@ -487,7 +502,7 @@ function ActivityCard() {
           <p className="text-muted text-sm">Nada ainda.</p>
         ) : (
           <ol className="divide-line -my-1 divide-y text-sm">
-            {state.data.slice(0, 12).map((item) => (
+            {state.data.slice(0, shown).map((item) => (
               <li key={item.id} className="flex flex-wrap justify-between gap-x-4 gap-y-0.5 py-2.5">
                 <span>
                   <span className="font-medium">{activityLabel(item.action)}</span>
@@ -502,6 +517,12 @@ function ActivityCard() {
             ))}
           </ol>
         ))}
+      {state.kind === "ready" && state.data.length > shown && (
+        <ShowMore
+          remaining={state.data.length - shown}
+          onClick={() => setShown(state.data.length)}
+        />
+      )}
     </Card>
   );
 }

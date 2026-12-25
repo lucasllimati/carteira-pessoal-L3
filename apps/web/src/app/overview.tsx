@@ -59,6 +59,7 @@ import {
   toChartNumber,
 } from "@/lib/format";
 import { count } from "@/lib/plural";
+import { whenFree } from "@/lib/when-free";
 import { IssuesNotice } from "@/components/issues-notice";
 import { PendingCostNote } from "@/components/pending-cost-note";
 import { AssetName } from "@/components/asset-name";
@@ -81,7 +82,10 @@ export function Overview() {
   // Uma busca só da rentabilidade: "Quanto a bolsa rendeu" e a frase-resumo do topo.
   const anyDollars = data?.summary.some((s) => s.currency === "USD") ?? false;
   const loadReturns = useCallback(
-    () => (quotes ? api.getReturns("BRL", true, null, anyDollars) : Promise.resolve(null)),
+    () =>
+      quotes
+        ? whenFree(() => api.getReturns("BRL", true, null, anyDollars))
+        : Promise.resolve(null),
     [quotes, anyDollars],
   );
   const returns = useResource(loadReturns);
@@ -204,6 +208,9 @@ export function Overview() {
               <ReturnsSnapshot returns={returns.state} />
             </Slot>
           )}
+          <Slot className="order-3 xl:order-none">
+            <IncomeCard currency={currency} hidden={hidden} income={income} />
+          </Slot>
         </div>
         <div className="contents xl:col-span-4 xl:flex xl:flex-col xl:gap-6">
           <Slot className="order-2 xl:order-none">
@@ -244,9 +251,6 @@ export function Overview() {
             <NextDaysCard hidden={hidden} />
           </Slot>
         </div>
-        <Slot className="order-3 xl:order-none xl:col-span-12">
-          <IncomeCard currency={currency} hidden={hidden} income={income} />
-        </Slot>
       </div>
     </div>
   );

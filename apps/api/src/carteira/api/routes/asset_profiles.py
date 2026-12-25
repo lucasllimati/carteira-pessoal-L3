@@ -4,6 +4,7 @@
   segmento, gestora e região (efetiva e se é automática).
 - `PUT /assets/{ticker}/profile` / `DELETE`: grava ou apaga o cadastro (404 se o ativo
   não está na carteira; 422 se o texto tem caractere de controle ou é longo demais).
+- `PUT /assets/{ticker}/fee`: só a taxa de administração ao ano (nula apaga).
 - `GET /assets/groups`, `PUT`/`DELETE /assets/groups/{ticker}`: códigos agrupados nos
   totais de proventos (ADR 0029), automáticos e à mão; da pessoa, em todas as carteiras.
 - `POST /assets/profiles/suggest`: preenche o que está vazio (ADR 0012) pela lista fixa,
@@ -15,6 +16,7 @@ Sempre do usuário da sessão, com o header anti-CSRF.
 import threading
 import uuid
 from dataclasses import dataclass
+from decimal import Decimal
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
@@ -52,6 +54,7 @@ from carteira.api.deps import (
     require_web_client,
     resolve_portfolio,
 )
+from carteira.api.formatting import plain
 from carteira.api.report_gate import ReportBusyError, ReportGate, get_profile_suggest_gate
 from carteira.application import asset_groups as group_cases
 from carteira.application import asset_profiles as cases
@@ -98,10 +101,15 @@ class ProfileOut(BaseModel):
     cnpj: str | None = None  # 14 posições, sem pontuação
     legal_name: str | None = None
     notes: str | None = None  # anotação livre da tela do ativo
+    annual_fee_pct: str | None = None  # taxa de administração ao ano, digitada
 
 
 class NotesIn(BaseModel):
     notes: str | None = Field(default=None, max_length=cases.MAX_NOTES * 2)
+
+
+class FeeIn(BaseModel):
+    annual_fee_pct: Decimal | None = Field(ge=0, le=cases.MAX_ANNUAL_FEE, decimal_places=4)
 
 
 class ProfileIn(BaseModel):
@@ -158,6 +166,7 @@ def _out(view: cases.ProfileView) -> ProfileOut:
         cnpj=view.cnpj,
         legal_name=view.legal_name,
         notes=view.notes,
+        annual_fee_pct=None if view.annual_fee_pct is None else plain(view.annual_fee_pct),
     )
 
 
@@ -239,6 +248,26 @@ def save_notes(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
     """Só a anotação do ativo (vazia apaga); o resto do cadastro não muda."""
     try:
         code = cases.save_notes(repo, profile_repo, audit_repo, user_id, ticker, body.notes)
+    except AssetNotFoundError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from None
+    except DomainError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
+    return _out(cases.profile_of(repo, asset_repo, profile_repo, user_id, code))
+
+
+@router.put("/assets/{ticker}/fee")
+def save_fee(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
+    ticker: str,
+    body: FeeIn,
+    user_id: CurrentUserId,
+    repo: Ledger,
+    asset_repo: Assets,
+    profile_repo: Profiles,
+    audit_repo: Audit,
+) -> ProfileOut:
+    """Só a taxa de administração ao ano; o resto do cadastro não muda."""
+    try:
+        code = cases.save_fee(repo, profile_repo, audit_repo, user_id, ticker, body.annual_fee_pct)
     except AssetNotFoundError as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from None
     except DomainError as exc:
