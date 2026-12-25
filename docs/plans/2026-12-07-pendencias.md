@@ -96,7 +96,7 @@ Cada ideia de [`2026-12-24-novas-ideias.md`](2026-12-24-novas-ideias.md) foi con
 | A3 Prejuízo que pode ser usado | falta | O prejuízo a compensar por categoria | A lista das posições no negativo e o efeito no IR; `tax-validator` | 14 |
 | A4 Quanto custa a carteira | em parte | Corretagem e taxas somadas em Vendas | Custódia, taxa de administração informada, IOF e o % do patrimônio | 14 |
 | A5 E se eu não tivesse vendido | falta | O resultado de cada venda | O valor de hoje das cotas vendidas e os proventos perdidos | 14 |
-| A6 Escada de vencimentos | em parte | Tabela por faixa de prazo em Renda fixa | Barras por ano e por indexador | 12 |
+| A6 Escada de vencimentos | pronto | Em Renda fixa: colunas por ano e indexador, e a tabela por faixa de prazo (com o que já venceu) | Nada | 12 |
 | A7 Comparador de renda fixa | falta | IR regressivo e isenção já no cálculo (ADR 0027) | A tela que compara pelo prazo | 12 |
 | A8 Previdência | falta | Nada | Fonte legal com vigência para o limite e as tabelas | espera fonte |
 | A9 Bola de neve | em parte | Aportes e proventos por ano, lado a lado | Quanto do aporte veio de provento, e a curva | 12 |

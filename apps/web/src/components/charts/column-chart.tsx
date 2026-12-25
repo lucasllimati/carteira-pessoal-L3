@@ -57,6 +57,7 @@ export function ColumnChart({
   maxLabels = MAX_LABELS,
   valueLabels,
   extraNames = [],
+  columnName = "Mês",
   hidden = false,
 }: {
   columns: ChartColumn[];
@@ -76,6 +77,8 @@ export function ColumnChart({
   valueLabels?: (string | null)[];
   /** Nomes das linhas a mais da dica e da tabela (ex.: "Saldo do mês"). */
   extraNames?: string[];
+  /** O que é cada coluna, no cabeçalho da tabela para leitor de tela. */
+  columnName?: string;
   /** "Ocultar valores": a altura das colunas contaria os valores, então nem o desenho aparece. */
   hidden?: boolean;
 }) {
@@ -283,7 +286,7 @@ export function ColumnChart({
           <caption>{ariaLabel}</caption>
           <thead>
             <tr>
-              <th scope="col">Mês</th>
+              <th scope="col">{columnName}</th>
               {series.map((s, i) => (
                 <th key={i} scope="col">
                   {s.name}
