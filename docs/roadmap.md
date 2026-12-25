@@ -8,7 +8,7 @@ Os códigos D, T, R e O são da [revisão de 2026-12-23](plans/2026-12-23-revisa
 
 | Item | O que muda |
 | --- | --- |
-| D19 e O7 Amortização | Evento novo no ledger; separado, por mudar a base dos cálculos |
+| D19 e O7 Amortização | Evento novo no ledger; espera a decisão do dono na [dúvida 35](fiscal/duvidas.md) |
 
 ## P2: telas
 
