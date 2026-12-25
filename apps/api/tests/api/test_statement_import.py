@@ -577,18 +577,16 @@ def test_one_of_two_equal_deposits_can_be_excluded(api: TestClient) -> None:
 
 def test_excluded_fixed_income_is_remembered_per_person(api: TestClient) -> None:
     login_as(api, "ana@example.com")
-    statement = movimentacao(deposit("02/01/2026", 500))
+    statement = movimentacao(deposit("02/01/2026", 500), deposit("05/05/2026", 50, "LCI X"))
     send(api, statement)
-    [holding] = api.get("/holdings").json()
-    login_as(api, "bia@example.com")
-    assert api.delete(f"/holdings/{holding['id']}", headers=WEB).status_code == 404
-    login_as(api, "ana@example.com")
-    api.delete(f"/holdings/{holding['id']}", headers=WEB)
+    [cdb, lci] = sorted(api.get("/holdings").json(), key=lambda h: h["name"])
+    assert api.delete(f"/holdings/{cdb['id']}", headers=WEB).status_code == 204
     login_as(api, "bia@example.com")
 
+    assert api.delete(f"/holdings/{lci['id']}", headers=WEB).status_code == 404
     result = send(api, statement)
 
-    assert (result["inserted"], result["excluded"]) == (1, 0)
+    assert (result["inserted"], result["excluded"]) == (2, 0)
 
 
 def test_a_typed_entry_equal_to_the_line_does_not_come_back_either(api: TestClient) -> None:
