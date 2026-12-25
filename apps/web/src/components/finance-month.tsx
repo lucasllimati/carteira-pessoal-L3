@@ -80,7 +80,11 @@ export function MonthNumbers({
               <Tile
                 compact={compact}
                 label={summary.month === currentMonth() ? "Sobrou até hoje" : "Sobrou no mês"}
-                hint={compact ? undefined : savedText(result, position.currency, hidden)}
+                hint={
+                  compact
+                    ? undefined
+                    : savedText(result, position.currency, hidden, summary.month === currentMonth())
+                }
               >
                 <SignedMoney
                   amount={result.net}
@@ -237,15 +241,17 @@ export function FlowChart({
 
 /**
  * "entrou R$ X · saiu R$ Y · guardou Z%" (a taxa de poupança do mês). Sem receita, sem
- * taxa; gastou mais do que entrou, "gastou Z% a mais do que entrou".
+ * taxa; gastou mais do que entrou, "gastou Z% a mais do que entrou". Com o mês em curso
+ * também não há taxa: ela só vale com o mês fechado.
  */
 function savedText(
   result: { income: string; expense: string; net: string },
   currency: CurrencyCode,
   hidden: boolean,
+  running: boolean,
 ): string {
   const base = `entrou ${formatMoney(result.income, currency, hidden)} · saiu ${formatMoney(result.expense, currency, hidden)}`;
-  const rate = savingsRate([{ month: "", currency, ...result }]);
+  const rate = running ? null : savingsRate([{ month: "", currency, ...result }]);
   if (rate === null) return base;
   return rate.startsWith("-")
     ? `${base} · gastou ${formatRate(rate.slice(1), hidden)} a mais do que entrou`

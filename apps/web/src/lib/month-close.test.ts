@@ -58,6 +58,7 @@ describe("monthClose", () => {
       invested: "10500.00",
       income: "74.80",
       estimated: "0.00",
+      partial: false,
       before: { earned: "5000.00", spent: "5200.00", income: "22.00" },
       incomeByTicker: [
         { ticker: "TAEE11", amount: "52.80" },
@@ -173,6 +174,37 @@ describe("monthClose estimates and comparison", () => {
     expect(close.estimated).toBe("10.00");
     expect(close.before).toBeNull();
   });
+
+  const running = (today: string) =>
+    monthClose({
+      month: "2026-12",
+      today,
+      history: [],
+      contribution: { done: "300.00", stocks: "300.00", holdings: "0.00" },
+      income: [],
+      trend: [
+        { month: "2026-11", currency: "BRL", income: "5000.00", expense: "3000.00" },
+        { month: "2026-12", currency: "BRL", income: "5000.00", expense: "1000.00" },
+      ],
+    });
+
+  it("does not compare a month still running nor give it a savings rate", () => {
+    const close = running("2026-12-10");
+
+    expect(close.leftover).toBe("4000.00");
+    expect(close.before).toBeNull();
+    expect(close.savingsRate).toBeNull();
+    expect(close.investedOfLeftover).toBeNull();
+    expect(monthSentences(close, (value) => value)[0]).toBe(
+      "Entrou 5000.00 e saiu 1000.00: sobrou 4000.00.",
+    );
+  });
+
+  it("still treats the last day of the month as running, and closes it the day after", () => {
+    expect(running("2026-12-31").savingsRate).toBeNull();
+    expect(running("2027-01-01").savingsRate).toBe("80.0");
+    expect(running("2027-01-01").before?.spent).toBe("3000.00");
+  });
 });
 
 describe("categoryChanges", () => {
@@ -204,6 +236,7 @@ describe("monthSentences", () => {
     invested: "10500.00",
     income: "50.00",
     estimated: "10.00",
+    partial: false,
     before: { earned: "5000.00", spent: "3000.00", income: "40.00" },
     incomeByTicker: [],
     earned: "5000.00",

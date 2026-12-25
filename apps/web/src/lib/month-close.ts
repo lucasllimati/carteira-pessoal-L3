@@ -38,16 +38,18 @@ export type MonthClose = {
   income: string;
   /** Parte de `income` que é só estimativa. */
   estimated: string;
-  /** O mês anterior em Finanças e proventos; `null` sem a série dele. */
+  /** O mês ainda corre: os números vão até hoje, sem comparação nem taxa. */
+  partial: boolean;
+  /** O mês anterior em Finanças e proventos; `null` sem a série dele ou com o mês em curso. */
   before: { earned: string; spent: string; income: string } | null;
   incomeByTicker: { ticker: string; amount: string }[];
   /** Finanças: `null` sem a série do mês. */
   earned: string | null;
   spent: string | null;
   leftover: string | null;
-  /** % do que entrou que sobrou. */
+  /** % do que entrou que sobrou; `null` com o mês em curso. */
   savingsRate: string | null;
-  /** % da sobra que virou aporte. */
+  /** % da sobra que virou aporte; `null` com o mês em curso. */
   investedOfLeftover: string | null;
 };
 
@@ -74,6 +76,8 @@ export function monthClose(input: {
   const bought = flow?.bought ?? "0.00";
   const sold = flow?.sold ?? "0.00";
   const { contribution } = input;
+  // Mês parcial contra mês cheio engana (o aluguel ainda não saiu, o salário já entrou).
+  const partial = input.month >= input.today.slice(0, 7);
   const received = (month: string) =>
     input.income.filter(
       (e) =>
@@ -99,24 +103,30 @@ export function monthClose(input: {
     invested: flow?.invested ?? null,
     income: sumMoney(paid.map((e) => e.amount)),
     estimated: sumMoney(paid.filter((e) => e.source === "auto").map((e) => e.amount)),
-    before: last
-      ? {
-          earned: last.income,
-          spent: last.expense,
-          income: sumMoney(received(previous).map((e) => e.amount)),
-        }
-      : null,
+    partial,
+    before:
+      last && !partial
+        ? {
+            earned: last.income,
+            spent: last.expense,
+            income: sumMoney(received(previous).map((e) => e.amount)),
+          }
+        : null,
     incomeByTicker,
     earned: finance?.income ?? null,
     spent: finance?.expense ?? null,
     leftover,
     savingsRate:
-      finance && !ZERO.test(finance.income) && leftover !== null
+      !partial && finance && !ZERO.test(finance.income) && leftover !== null
         ? percentOf(leftover, finance.income)
         : null,
     // Só quando sobrou e entrou dinheiro nos investimentos: se saiu mais do que entrou, não há "%".
     investedOfLeftover:
-      positiveLeftover && leftover !== null && contribution && isPositive(contribution.done)
+      !partial &&
+      positiveLeftover &&
+      leftover !== null &&
+      contribution &&
+      isPositive(contribution.done)
         ? percentOf(contribution.done, leftover)
         : null,
   };
