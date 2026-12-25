@@ -83,7 +83,7 @@ export function saleTaxNotes(sale: SaleSimulation): string[] {
       notes.push(`${sold}, acima do ${limit}: não há isenção.`);
     } else if (tax.is_stock && tax.exempt) {
       notes.push(
-        `${sold}, dentro do ${limit}: o lucro é isento${sale.day_trade ? ", menos o de day trade" : ""}.`,
+        `${sold}, dentro do ${limit}: o lucro é isento${sale.day_trade ? ", menos o de day trade" : ""}. Depois dela, ainda cabem ${brl(subtractMoney(tax.stock_exemption_limit, tax.stock_sales_after))}.`,
       );
     }
     if (toCents(tax.extra_tax) < ZERO && toCents(sale.profit) < ZERO) {

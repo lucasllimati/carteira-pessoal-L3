@@ -10,9 +10,10 @@ import { SignedMoney, SignedPercent } from "@/components/finance";
 import { LoadError } from "@/components/load-error";
 import { Modal } from "@/components/modal";
 import { usePortfolio } from "@/components/portfolio-provider";
+import { SaleSimulator } from "@/components/sale-simulator";
 import { RevealGate } from "@/components/reveal-gate";
 import { TradeForm } from "@/components/trade-form";
-import { BTN_LINK, CARD, CARD_TITLE, SUBTITLE } from "@/components/ui";
+import { BTN_LINK, BTN_SECONDARY, CARD, CARD_TITLE, SUBTITLE } from "@/components/ui";
 import { type Resource, useResource } from "@/components/use-resource";
 import { ReturnsCard } from "@/components/returns-card";
 import { EvolutionCard } from "@/components/value-evolution-card";
@@ -91,6 +92,7 @@ function AssetPage({ code }: { code: string }) {
   const [focus, setFocus] = useState<{ id: string; seq: number } | null>(null);
   // Sobe a cada edição do histórico: o card de quantidade e a tabela releem as linhas, juntos.
   const [version, setVersion] = useState(0);
+  const [selling, setSelling] = useState(false);
   // Uma leitura só para o cadastro (corretora) e o histórico: a edição de uma linha nunca
   // abre com a corretora de antes da troca em lote.
   const trades = useResource(api.listTrades);
@@ -137,6 +139,15 @@ function AssetPage({ code }: { code: string }) {
             <span className="bg-mist rounded-full px-3 py-1 text-sm">
               {CLASS_LABEL[position.asset_class]}
             </span>
+          )}
+          {position && (
+            <button
+              type="button"
+              onClick={() => setSelling(true)}
+              className={`${BTN_SECONDARY} sm:ml-auto`}
+            >
+              E se eu vender?
+            </button>
           )}
         </div>
       </header>
@@ -232,6 +243,16 @@ function AssetPage({ code }: { code: string }) {
         trades={trades}
         onChanged={changed}
       />
+      {position && data && (
+        <Modal open={selling} onClose={() => setSelling(false)} title={`E se eu vender ${code}?`}>
+          <SaleSimulator
+            positions={[position]}
+            summary={data.summary}
+            currency={position.currency}
+            hidden={hidden}
+          />
+        </Modal>
+      )}
     </div>
   );
 }

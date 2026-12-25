@@ -94,6 +94,10 @@ describe("saleTaxNotes", () => {
     );
   });
 
+  it("says how much still fits in the exemption after the sale", () => {
+    expect(notes(sale({ stock_sales_after: "12500.00" }))).toContain("ainda cabem R$ 7.500,00");
+  });
+
   it("warns that the earlier sales of the month lose the exemption", () => {
     const text = notes(
       sale({
