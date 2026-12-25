@@ -4,16 +4,6 @@ A lista única do que falta, na ordem de execução. Conferida em 2026-12-25. O 
 
 Os códigos D, T, R e O são da [revisão de 2026-12-23](plans/2026-12-23-revisao-geral.md); A, B e C, das [novas ideias](plans/2026-12-24-novas-ideias.md). Ao entregar um item, tire a linha daqui no mesmo PR.
 
-## P0: segurança antes de abrir na internet
-
-| Item | O que muda |
-| --- | --- |
-| 2FA obrigatório | Fora do uso local, a conta só abre os dados depois de ligar a verificação em duas etapas |
-| R5 Papel do banco | A API deixa de usar o superusuário; migração e execução com papéis separados |
-| R7 Contêiner | Imagem por digest, `no-new-privileges`, `cap_drop`, limite de memória e `HEALTHCHECK` |
-| R13 Registros | Arquivo com rotação e aviso de falhas de login em sequência |
-| C1 Perdeu o celular do 2FA | Comando do administrador para recuperar o acesso |
-
 ## P1: números
 
 | Item | O que muda |

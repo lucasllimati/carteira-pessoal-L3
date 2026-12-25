@@ -25,6 +25,14 @@ updates:
     groups:
       actions: { patterns: ["*"] }
 
+  # Banco (docker-compose.yml): novos digests da 16. Trocar de versão exige migrar os dados.
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule: { interval: monthly }
+    ignore:
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
+
   # Imagens da API: só novos digests/patches. Trocar a versão do Python é decisão
   # de projeto (requires-python, uv.lock, CI e ADR), não atualização automática:
   # a tentativa automática 3.12 -> 3.15 (PR #3) gerava uma imagem quebrada.

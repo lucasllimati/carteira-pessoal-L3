@@ -41,6 +41,8 @@ class Settings(BaseSettings):
 
     app_env: AppEnv = AppEnv.LOCAL
     app_log_level: str = "INFO"
+    # Arquivo de registro com rotação (R13). Vazio, os registros só saem no terminal.
+    app_log_file: str = ""
     app_timezone: str = "America/Sao_Paulo"
 
     postgres_host: str = "127.0.0.1"
@@ -48,6 +50,11 @@ class Settings(BaseSettings):
     postgres_db: str = "carteira"
     postgres_user: str = "carteira"
     postgres_password: SecretStr = Field(default=SecretStr(""))
+
+    # Papel de execução (R5): só lê e grava linhas, sem criar nem apagar tabelas. Vazio, a API
+    # usa o dono do banco. Crie com `python -m carteira.admin db-role` (production.md).
+    postgres_app_user: str = ""
+    postgres_app_password: SecretStr = Field(default=SecretStr(""))
 
     app_master_key: SecretStr = Field(default=SecretStr(""))
     app_session_secret: SecretStr = Field(default=SecretStr(""))
@@ -60,6 +67,10 @@ class Settings(BaseSettings):
     # Cadastro de novas contas (fora de staging/prod). Sem a flag, só a primeira conta
     # pode ser criada; depois, contas novas exigem ALLOW_REGISTRATION=true.
     allow_registration: bool = False
+
+    # Exige a verificação em duas etapas antes de abrir qualquer dado. Sem valor, vale para
+    # staging e prod; no uso local fica a critério da pessoa.
+    require_two_factor: bool | None = None
 
     # Atrás do Cloudflare Tunnel todo pedido chega do próprio computador; com a flag ligada,
     # o limite de tentativas usa o `CF-Connecting-IP`, mas só se a conexão for do loopback
@@ -126,6 +137,21 @@ class Settings(BaseSettings):
     def is_protected_env(self) -> bool:
         """Ambientes com dados reais: exigem segredos fortes e escondem /docs."""
         return self.app_env in PROTECTED_ENVS
+
+    @property
+    def two_factor_required(self) -> bool:
+        if self.require_two_factor is None:
+            return self.is_protected_env
+        return self.require_two_factor
+
+    @model_validator(mode="after")
+    def _valid_app_role(self) -> Self:
+        user = self.postgres_app_user
+        if bool(user) != bool(self.postgres_app_password.get_secret_value()):
+            raise ValueError("POSTGRES_APP_USER and POSTGRES_APP_PASSWORD go together")
+        if user and user == self.postgres_user:
+            raise ValueError("POSTGRES_APP_USER must differ from POSTGRES_USER")
+        return self
 
     @model_validator(mode="after")
     def _valid_hash_key(self) -> Self:

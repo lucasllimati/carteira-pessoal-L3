@@ -70,7 +70,9 @@ def test_production_overrides_the_environment_only_when_asked() -> None:
     assert dev.environment({"APP_ENV": "local", "A": "1"}, prod=True) == {
         "APP_ENV": "prod",
         "A": "1",
+        "APP_LOG_FILE": str(dev.ROOT / "logs" / "api.log"),
     }
+    assert dev.environment({"APP_LOG_FILE": "x"}, prod=True)["APP_LOG_FILE"] == "x"
     assert dev.environment({"A": "1"}, prod=False) == {"A": "1"}
 
 

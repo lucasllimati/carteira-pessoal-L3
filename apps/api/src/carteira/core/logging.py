@@ -3,6 +3,8 @@
 import logging
 import re
 import sys
+from logging.handlers import RotatingFileHandler
+from pathlib import Path
 from typing import TextIO, override
 
 _PII_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
@@ -13,6 +15,8 @@ _PII_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
 
 # O uvicorn instala handlers próprios e não propaga para a raiz.
 UVICORN_LOGGERS = ("uvicorn", "uvicorn.error", "uvicorn.access")
+LOG_FILE_BYTES = 5 * 1024 * 1024
+LOG_FILE_COPIES = 5
 LOG_FORMAT = "%(asctime)s %(levelname)s %(name)s %(message)s"
 
 
@@ -49,17 +53,34 @@ class DropQueryFilter(logging.Filter):
         return True
 
 
-def configure_logging(level: str = "INFO", stream: TextIO | None = None) -> None:
-    handler = logging.StreamHandler(stream if stream is not None else sys.stderr)
-    handler.setFormatter(RedactingFormatter(LOG_FORMAT))
+def _file_handler(file: str) -> logging.Handler:
+    """Arquivo com rotação: no máximo 30 MB no total, sem crescer para sempre."""
+    path = Path(file)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return RotatingFileHandler(
+        path, maxBytes=LOG_FILE_BYTES, backupCount=LOG_FILE_COPIES, encoding="utf-8", delay=True
+    )
+
+
+def configure_logging(level: str = "INFO", stream: TextIO | None = None, *, file: str = "") -> None:
+    handlers: list[logging.Handler] = [
+        logging.StreamHandler(stream if stream is not None else sys.stderr)
+    ]
+    if file:
+        handlers.append(_file_handler(file))
+    for handler in handlers:
+        handler.setFormatter(RedactingFormatter(LOG_FORMAT))
 
     root = logging.getLogger()
-    root.handlers = [handler]
+    for old in root.handlers:
+        if isinstance(old, RotatingFileHandler):
+            old.close()
+    root.handlers = list(handlers)
     root.setLevel(level)
 
     for name in UVICORN_LOGGERS:
         uvicorn_logger = logging.getLogger(name)
-        uvicorn_logger.handlers = [handler]
+        uvicorn_logger.handlers = list(handlers)
         uvicorn_logger.propagate = False
     logging.getLogger("uvicorn.access").filters = [DropQueryFilter()]
     # O httpx escreve em INFO o endereço de cada consulta, com os ativos da pessoa.
