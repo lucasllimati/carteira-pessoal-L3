@@ -126,6 +126,8 @@
 | `csv.ts` | `csvCell`: célula de CSV segura para o Excel (fórmula neutralizada, aspas). |
 | `transaction-filters.ts` | Filtros dos lançamentos: busca sem acento, filtros guardados, somas por moeda e o CSV. |
 | `transaction-filters.test.ts` | Testes Vitest da busca, dos guardados, das somas e do CSV sem fórmula. |
+| `rewards.ts` | Cashback, pontos e milhas: saldo na unidade, validade em palavras e o resultado do ano. |
+| `rewards.test.ts` | Testes Vitest das unidades, da validade e do ano. |
 | `profile-csv.test.ts` | Testes Vitest da planilha: exportar, ler de volta, colunas ausentes, erros por linha, sem a coluna do código. |
 | `profile-table.ts` | Tabela do cadastro: `profileRows` (posições da moeda e da classe filtrada com valor, % sobre o filtro, setor, segmento, gestora, administrador, região e o que falta: setor e segmento em todo ativo, gestora e administrador só em fundos; busca, "só o que falta" e ordem por valor, código ou o que mais falta). `missingFields` exportada (o editor e a busca automática usam a mesma regra); `administered` na linha. |
 | `profile-table.test.ts` | Testes Vitest da tabela: ordem e %, gestora só em fundo, filtros, ordens, ativo sem cadastro, % sobre a classe filtrada. O que falta por classe (ETF do exterior sem administrador; ação, BDR, stock e cripto só setor e segmento). |

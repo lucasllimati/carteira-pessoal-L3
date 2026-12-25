@@ -36,7 +36,8 @@ export function SavedFilters({
     setSaved(next);
   }
 
-  const canSave = hasFilter(current) && saved.length < MAX_SAVED;
+  const same = saved.some((item) => JSON.stringify(item.filters) === JSON.stringify(current));
+  const canSave = hasFilter(current) && !same && saved.length < MAX_SAVED;
   if (saved.length === 0 && !canSave) return null;
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">

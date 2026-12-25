@@ -15,6 +15,7 @@ import { count, pick } from "@/lib/plural";
 import { whenFree } from "@/lib/when-free";
 
 import type { TabName } from "./finance-view";
+import { RewardsCard } from "./rewards-card";
 import { CARD } from "@/components/ui";
 
 /**
@@ -41,16 +42,19 @@ export function CardsTab({
 
   if (!card) {
     return (
-      <section className={`${CARD} items-start`}>
-        <h2 className="font-display text-lg font-semibold">Nenhum cartão ainda</h2>
-        <p className="text-muted max-w-prose text-sm">
-          Cadastre o cartão em Contas, com os dias de fechamento e vencimento. Depois importe a
-          fatura (o arquivo OFX ou CSV que o banco oferece) ou lance as compras à mão.
-        </p>
-        <button type="button" onClick={() => onOpen("accounts")} className={PRIMARY}>
-          Cadastrar cartão
-        </button>
-      </section>
+      <div className="flex flex-col gap-4">
+        <section className={`${CARD} items-start`}>
+          <h2 className="font-display text-lg font-semibold">Nenhum cartão ainda</h2>
+          <p className="text-muted max-w-prose text-sm">
+            Cadastre o cartão em Contas, com os dias de fechamento e vencimento. Depois importe a
+            fatura (o arquivo OFX ou CSV que o banco oferece) ou lance as compras à mão.
+          </p>
+          <button type="button" onClick={() => onOpen("accounts")} className={PRIMARY}>
+            Cadastrar cartão
+          </button>
+        </section>
+        <RewardsCard hidden={hidden} />
+      </div>
     );
   }
 
@@ -77,6 +81,7 @@ export function CardsTab({
         onChanged={onChanged}
         onOpen={onOpen}
       />
+      <RewardsCard hidden={hidden} />
     </div>
   );
 }

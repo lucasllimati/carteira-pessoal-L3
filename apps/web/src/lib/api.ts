@@ -3452,6 +3452,30 @@ export const listInstallments = (id: string) =>
 export const simulateLoan = (id: string, extra: string) =>
   postJson<LoanSimulation>(`${loanUrl(id)}/simulate`, { extra });
 
+// --- Cashback, pontos e milhas (Finanças) --------------------------------------------
+
+export type Reward = {
+  id: string;
+  name: string;
+  kind: "points" | "miles" | "cashback";
+  /** Pontos e milhas inteiros ("12000.00"); cashback em reais. */
+  balance: string;
+  expiring: string | null;
+  expires_on: string | null;
+  result_year: number | null;
+  returned: string | null;
+  fee: string | null;
+};
+export type RewardInput = Omit<Reward, "id">;
+
+const rewardUrl = (id: string) => `/finance/rewards/${encodeURIComponent(id)}`;
+
+export const listRewards = () => request<Reward[]>("/finance/rewards");
+export const createReward = (body: RewardInput) => postJson<Reward>("/finance/rewards", body);
+export const updateReward = (id: string, body: RewardInput) =>
+  jsonRequest<Reward>(rewardUrl(id), "PUT", body);
+export const deleteReward = (id: string) => request<void>(rewardUrl(id), { method: "DELETE" });
+
 // --- Lançamentos recorrentes (Finanças) ----------------------------------------------
 
 /** O modelo que se repete; `amount` com sinal (saída negativa). Nada se lança sozinho. */

@@ -41,6 +41,7 @@ from carteira.adapters.persistence.models import (
     FinanceLoanRow,
     FinanceRecurringMonthRow,
     FinanceRecurringRow,
+    FinanceRewardRow,
     FinanceRuleRow,
     FinanceTransactionRow,
 )
@@ -405,6 +406,34 @@ class FinanceRepository:
         return row
 
     def delete_loan(self, row: FinanceLoanRow) -> None:
+        self._session.delete(row)
+        self._session.flush()
+
+    # --- Cashback, pontos e milhas -------------------------------------------------
+
+    def rewards(self, user_id: uuid.UUID) -> Sequence[FinanceRewardRow]:
+        return self._session.scalars(
+            select(FinanceRewardRow)
+            .where(FinanceRewardRow.user_id == user_id)
+            .order_by(FinanceRewardRow.created_at, FinanceRewardRow.id)
+        ).all()
+
+    def count_rewards(self, user_id: uuid.UUID) -> int:
+        return self._count(FinanceRewardRow, user_id)
+
+    def reward(self, user_id: uuid.UUID, reward_id: uuid.UUID) -> FinanceRewardRow | None:
+        return self._session.scalar(
+            select(FinanceRewardRow).where(
+                FinanceRewardRow.user_id == user_id, FinanceRewardRow.id == reward_id
+            )
+        )
+
+    def add_reward(self, row: FinanceRewardRow) -> FinanceRewardRow:
+        self._session.add(row)
+        self._session.flush()
+        return row
+
+    def delete_reward(self, row: FinanceRewardRow) -> None:
         self._session.delete(row)
         self._session.flush()
 
@@ -1094,6 +1123,7 @@ class FinanceRepository:
         | type[FinanceBudgetGroupRow]
         | type[FinanceForecastRow]
         | type[FinanceLoanRow]
+        | type[FinanceRewardRow]
         | type[FinanceRecurringRow],
         user_id: uuid.UUID,
     ) -> int:

@@ -113,7 +113,8 @@ EXPORT_FORMAT: Final = "carteira-export"
 # v52: + cofrinho nas previsões de Finanças (`forecasts[].saved` e `saved_for`).
 # v54: + `loans` em Finanças (dívidas: o contrato); a v53 está reservada a outra mudança.
 # v55: + taxa de administração ao ano por ativo (`asset_profiles[].annual_fee_pct`).
-EXPORT_VERSION: Final = 55
+# v56: + `rewards` em Finanças (cashback, pontos e milhas).
+EXPORT_VERSION: Final = 56
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 

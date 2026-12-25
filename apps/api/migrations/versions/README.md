@@ -80,3 +80,4 @@ Ao criar uma migração, adicione a linha aqui e atualize `docs/architecture/mod
 | `20261225_0074_piggy_banks.py` | `0074` | `finance_forecasts.saved_amount` e `saved_for` (cofrinho: o que já está guardado e para o gasto de qual mês). |
 | `20261225_0076_loans.py` | `0076` | `finance_loans`: dívidas e financiamentos (contrato e saldo informado; nome cifrado), ADR 0034. A 0075 é de outra mudança em andamento. |
 | `20261225_0077_asset_annual_fee.py` | `0077` | `user_asset_profiles.annual_fee_pct`: taxa de administração ao ano que a pessoa informou para o ativo (0 a 20%). |
+| `20261225_0078_rewards.py` | `0078` | `finance_rewards`: cashback, pontos e milhas (saldo, o que vence e o resultado do ano; nome cifrado). |

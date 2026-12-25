@@ -106,7 +106,7 @@ A ordem única: os seus pedidos (N1 a N7) e o que falta das [novas ideias](2026-
 | 11 | P2 Importar a partir de uma data | Escolher a data de corte ao enviar o arquivo e ver o que ficou de fora | neste PR |
 | 12 | Ideias pequenas de investimentos | A1, A2, A6, A7, A9 e A11 | pronto |
 | 13 | Ideias pequenas de gastos | B1, B4, B6, B8, B9, C4 e C6 | pronto |
-| 14 | Ideias maiores | A3, A4, A5, A10, B2, B3, B5, B7, B10, C1, C2, C3, C5, C7, D2 e D4 | na fila |
+| 14 | Ideias maiores | A3, A4, A5, A10, B2, B3, B5, B7, B10, C1, C2, C3, C5, C7, D2 e D4 | pronto |
 | 15 | Renda fixa apagada fica apagada | Lembrar o aporte ou resgate importado que a pessoa apagou, como já acontece com compras, proventos e eventos: hoje ele volta se um extrato sobreposto for enviado (achado da revisão do P2) | na fila |
 | 16 | Real × projetado na renda fixa (A12, pedido do dono) | No detalhe de cada investimento com a taxa cadastrada, o gráfico da curva desde a aplicação, com as taxas de cada época, ao lado dos saldos informados e do preço do Tesouro | neste PR |
 | 17 | Histórico de preços do Tesouro no gráfico | Hoje entra só o preço mais recente do título; o arquivo público tem todos os dias desde 2002 e daria a linha do valor de mercado desde a compra | na fila |
@@ -135,7 +135,7 @@ Cada ideia de [`2026-12-24-novas-ideias.md`](2026-12-24-novas-ideias.md) foi con
 | B4 Assinatura mais cara ou repetida | pronto | Em Finanças → Resumo: "Cobranças para conferir" e a soma de tarifas e IOF do ano | Nada | 13 |
 | B5 Inflação pessoal | feito | Gasto por categoria e o IPCA de 12 meses | Nada | 14 |
 | B6 Estilo de vida | pronto | Em Finanças → Tendências: renda e gasto contra os mesmos meses do ano anterior, com quanto do aumento virou gasto | Nada | 13 |
-| B7 Cashback e milhas | falta | Nada | Modelo e tela | 14 |
+| B7 Cashback e milhas | feito | Cartão "Cashback, pontos e milhas" em Finanças → Cartões | Nada | 14 |
 | B8 Preço em horas de trabalho | pronto | Em Finanças → Resumo, "Gastos do mês": a opção, desligada por padrão, mostra o tempo de trabalho de cada categoria | Nada | 13 |
 | B9 Desafios do mês | pronto | Em Finanças → Orçamento: gastar menos do que o costume numa categoria; resultado no Fechamento | Nada | 13 |
 | B10 Para onde vai a sobra | feito | Sobra, reserva, metas e plano de aporte em telas separadas | Nada | 14 |

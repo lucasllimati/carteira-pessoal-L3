@@ -37,6 +37,9 @@ Por pessoa (não pela carteira de investimentos em uso). Contas e categorias sã
 | `loan-form.tsx` | Cadastro do contrato e, se quiser, o saldo que o banco mostra. |
 | `loan-details.tsx` | Simulação de adiantar (acabar antes, parcela menor, comparação com um investimento) e a tabela de parcelas. |
 | `loans-tab.test.tsx` | Testes de marcação: situação, vazio, oculto, terminada e a simulação. |
+| `rewards-card.tsx` | Cashback, pontos e milhas, no fim da aba Cartões: saldo, o que vence (aviso a 60 dias) e o que voltou no ano contra a anuidade. |
+| `rewards-card.test.tsx` | Testes da linha do programa: números, oculto e sem validade. |
+| `reward-form.tsx` | Cadastro do programa. |
 | `trends-tab.test.tsx` | Testes de marcação: quanto do aumento virou gasto, diferenças em palavras, pouco histórico e valores ocultos (sem dinheiro, porcentagem, tom nem leitura). |
 | `personal-inflation.tsx` | "Sua inflação": quanto o gasto mudou em 12 meses, contra o IPCA, no total e nas 6 categorias que mais mudaram. |
 | `personal-inflation.test.tsx` | Testes da frase, da tabela, do oculto e de pouco histórico. |
