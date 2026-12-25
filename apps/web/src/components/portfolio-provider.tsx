@@ -18,6 +18,7 @@ import {
 } from "@/lib/active-portfolio";
 import { hideOnOpen, markIdleSignOut } from "@/lib/privacy-prefs";
 import { forgetOpened } from "@/lib/start-screen";
+import { MIX_KEY } from "@/lib/reference-mix";
 import * as api from "@/lib/api";
 import type { Account, ImportResult, ImportSummary, Portfolio } from "@/lib/api";
 import { signWithPasskey } from "@/lib/passkeys";
@@ -92,6 +93,15 @@ function readFlag(key: string): boolean {
   }
 }
 
+/** Escolha guardada neste navegador que não pode passar para outra pessoa. */
+function forget(key: string): void {
+  try {
+    window.localStorage.removeItem(key);
+  } catch {
+    // armazenamento bloqueado: nada a limpar
+  }
+}
+
 function writeFlag(key: string, value: boolean): void {
   try {
     window.localStorage.setItem(key, value ? "1" : "0");
@@ -136,6 +146,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
     quotesRef.current = false;
     setQuotesState(false);
     writeFlag(QUOTES_KEY, false);
+    forget(MIX_KEY);
     // A carteira escolhida também é da pessoa: quem entrar depois começa pela principal.
     setActivePortfolio(null);
     setActiveId(null);

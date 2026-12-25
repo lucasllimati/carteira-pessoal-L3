@@ -45,6 +45,8 @@
 | `trade-periods.ts` | Períodos de Compras e vendas: `flowsIn` e `flowColumns` (aportes por mês ou, acima de dois anos, por ano) e `inTradePeriod`/`tradeYears` (filtro do extrato). |
 | `trade-periods.test.ts` | Cortes de período, soma por ano, filtro do extrato e anos. |
 | `returns.test.ts` | Testes Vitest do começo do período (inclusive 29 de fevereiro), do índice em % e da grade ano × mês. |
+| `reference-mix.ts` | Carteira de referência: mistura de índices com os pesos da pessoa (`blend`, base 100, sem rebalancear) e a leitura dos pesos guardados no navegador. |
+| `reference-mix.test.ts` | Testes Vitest da mistura, do dia sem dado, dos pesos recusados e do texto. |
 | `treemap.ts` | `squarify`: mapa de blocos "squarified" (Bruls, Huizing e van Wijk): área proporcional ao valor, retângulos o mais quadrados possível, só para desenhar. |
 | `treemap.test.ts` | Testes Vitest do mapa de blocos: área proporcional dentro da caixa, retângulos perto de quadrados, item sem valor, item único e cobertura da caixa sem sobreposição. |
 | `pace.ts` | Ritmo real: `goalArrival(série, meta, mês atual)` (pelo crescimento médio do patrimônio nos 12 meses **fechados**, sem o mês em curso, o mês em que a meta chega; o que falta sai da mesma série, com a bolsa pelo custo, e volta em `missing`; já batida pela série = mês atual; `null` sem crescimento ou além de 50 anos). `arrivalText`: a frase da meta a partir desse resultado. Centavos em `BigInt`. Um mês só: "no último mês fechado". |
