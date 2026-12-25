@@ -9,7 +9,9 @@ import type { CurrencyCode } from "@/lib/format";
 import { formatMoney, formatQuantity, formatShare } from "@/lib/format";
 import { saleInput, saleTaxNotes, weightAfterSale } from "@/lib/sale";
 
+import { useStockExemption } from "./darf-attention";
 import { SignedMoney } from "./finance";
+import { usePortfolio } from "./portfolio-provider";
 import { toField } from "./trade-form";
 import { BTN_PRIMARY, FIELD, KPI_2, KPI_LABEL, LABEL, NOTICE } from "./ui";
 
@@ -51,6 +53,8 @@ export function SaleSimulator({
   const [result, setResult] = useState<SaleSimulation | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const exemption = useStockExemption();
+  const { activePortfolio } = usePortfolio();
   // Mudou um campo com um pedido no ar: a resposta antiga não vale mais.
   const latest = useRef(0);
 
@@ -94,31 +98,45 @@ export function SaleSimulator({
     }
   }
 
+  // A isenção é só de ações em reais, e o imposto do app só da carteira principal.
+  const room =
+    position.asset_class === "acoes" && position.currency === "BRL" && activePortfolio?.is_main
+      ? exemption
+      : null;
   const symbol = position.currency === "BRL" ? "R$" : "US$";
   return (
     <div className="flex flex-col gap-5">
       <p className="text-muted text-sm">
         Veja quanto sobra antes de decidir. Nada é lançado nem salvo.
       </p>
+      {room && (
+        <p className="text-sm">
+          {room.exceeded
+            ? "As vendas de ações deste mês já passaram do limite de isenção."
+            : `Ainda cabem ${formatMoney(room.remaining, "BRL")} em vendas de ações com o lucro isento neste mês.`}
+        </p>
+      )}
       <form onSubmit={simulate} className="grid gap-4 sm:grid-cols-2" noValidate>
-        <label className={LABEL}>
-          Ativo
-          <select
-            value={position.ticker}
-            onChange={(event) => {
-              const chosen = options.find((item) => item.ticker === event.target.value)!;
-              setTicker(chosen.ticker);
-              change(startFields(chosen));
-            }}
-            className={FIELD}
-          >
-            {options.map((item) => (
-              <option key={item.ticker} value={item.ticker}>
-                {item.ticker}
-              </option>
-            ))}
-          </select>
-        </label>
+        {options.length > 1 && (
+          <label className={LABEL}>
+            Ativo
+            <select
+              value={position.ticker}
+              onChange={(event) => {
+                const chosen = options.find((item) => item.ticker === event.target.value)!;
+                setTicker(chosen.ticker);
+                change(startFields(chosen));
+              }}
+              className={FIELD}
+            >
+              {options.map((item) => (
+                <option key={item.ticker} value={item.ticker}>
+                  {item.ticker}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <label className={LABEL}>
           Quantidade
           <QuantityInput
