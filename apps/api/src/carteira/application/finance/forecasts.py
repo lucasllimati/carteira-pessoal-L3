@@ -91,8 +91,9 @@ class ForecastView:
     start: YearMonth
     every: int | None
     end: YearMonth | None
-    saved: Decimal  # cofrinho: o que já está guardado para a ocorrência de `saved_for`
-    saved_for: YearMonth | None
+    # Cofrinho: o que já está guardado para a ocorrência de `saved_for`.
+    saved: Decimal = Decimal(0)
+    saved_for: YearMonth | None = None
 
 
 @dataclass(frozen=True, slots=True)
