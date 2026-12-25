@@ -20,6 +20,7 @@ import {
 } from "@/lib/fixed-income-compare";
 import { formatDate, formatMoney, formatShare } from "@/lib/format";
 import { todayIso } from "@/lib/forms";
+import { MoneyInput, PercentInput } from "@/components/number-input";
 import { usePortfolio } from "@/components/portfolio-provider";
 import {
   BTN_PRIMARY,
@@ -41,7 +42,7 @@ type Answer = { rows: CompareRow[]; input: CompareInput; comparison: FixedIncome
 export function ComparatorView() {
   const { hidden, retry } = usePortfolio();
   const today = todayIso();
-  const [amount, setAmount] = useState("10.000,00");
+  const [amount, setAmount] = useState("10000");
   const [until, setUntil] = useState(() => addMonths(today, 24));
   const [rows, setRows] = useState<CompareRow[]>(START_ROWS);
   const [answer, setAnswer] = useState<Answer | null>(null);
@@ -114,8 +115,7 @@ export function ComparatorView() {
           <div className="grid gap-4 sm:grid-cols-2">
             <label className={LABEL}>
               Valor a aplicar (R$)
-              <input
-                inputMode="decimal"
+              <MoneyInput
                 value={amount}
                 onChange={(event) => {
                   changed();
@@ -259,8 +259,7 @@ function OptionFields({
       </label>
       <label className={LABEL}>
         Taxa (%)
-        <input
-          inputMode="decimal"
+        <PercentInput
           value={row.rate}
           placeholder={RATE_EXAMPLE[row.kind]}
           onChange={(event) => onChange({ rate: event.target.value })}
