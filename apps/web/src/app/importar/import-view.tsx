@@ -16,7 +16,14 @@ import { SheetDownload } from "@/components/sheet-download";
 
 import { NoteImport } from "./note-import";
 import { SheetReview } from "./sheet-review";
-import { BTN_PRIMARY, BTN_SECONDARY, FIELD_BASE, LABEL, ROW_ACTION } from "@/components/ui";
+import {
+  BTN_LINK,
+  BTN_PRIMARY,
+  BTN_SECONDARY,
+  FIELD_BASE,
+  LABEL,
+  ROW_ACTION,
+} from "@/components/ui";
 
 const SOURCE_LABEL = {
   template_csv: "modelo CSV",
@@ -97,6 +104,16 @@ export function ImportView() {
           </p>
         )}
 
+        {/* No celular o passo a passo fica no fim da página: o atalho leva até ele. */}
+        <p className="flex flex-wrap items-center gap-x-5 text-sm lg:hidden">
+          <a href="#como-obter" className={BTN_LINK}>
+            Como baixar o arquivo da B3
+          </a>
+          <Link href="/lancamentos?novo=1" className={BTN_LINK}>
+            Lançar à mão, sem arquivo
+          </Link>
+        </p>
+
         <div className="bg-surface flex flex-wrap items-end gap-x-4 gap-y-3 rounded-2xl p-4 text-sm">
           <label className={LABEL}>
             Importar só a partir de (opcional)
@@ -141,7 +158,10 @@ export function ImportView() {
           <span className="bg-mist text-brand grid size-12 place-items-center rounded-full">
             <ImportIcon className="size-6" />
           </span>
-          <span className="text-base font-semibold">Arraste o arquivo ou clique para escolher</span>
+          <span className="text-base font-semibold">
+            <span className="pointer-coarse:hidden">Arraste o arquivo ou clique para escolher</span>
+            <span className="hidden pointer-coarse:inline">Toque para escolher o arquivo</span>
+          </span>
           <span className="text-muted text-sm">
             Excel da B3 (Negociação ou Movimentação), modelo CSV ou a planilha da carteira, até 2 MB
           </span>
@@ -236,7 +256,7 @@ export function ImportView() {
             data com. Proventos estimados, eventos e renda fixa não vão nessa planilha.
           </p>
         </section>
-        <section className="bg-surface rounded-2xl p-5 sm:p-6">
+        <section id="como-obter" className="bg-surface scroll-mt-20 rounded-2xl p-5 sm:p-6">
           <h2 className="font-display text-lg font-semibold">Excel da B3</h2>
           <ol className="text-muted mt-2 list-decimal space-y-1.5 pl-5">
             <li>

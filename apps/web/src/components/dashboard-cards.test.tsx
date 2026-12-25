@@ -106,7 +106,7 @@ describe("TopRecommendationsCard", () => {
       />,
     );
 
-    expect(html).toContain("Defina as metas");
+    expect(html).toContain("Defina o peso-alvo");
     expect(html).not.toContain("Não é recomendação de compra");
   });
 });

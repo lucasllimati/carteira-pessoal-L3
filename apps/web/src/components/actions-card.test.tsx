@@ -24,7 +24,7 @@ describe("ActionsCard", () => {
     const html = render([{ kind: "class_targets", count: 1 }]);
 
     expect(html).toMatch(/aria-pressed="true"[^>]*>A fazer<span[^>]*>1</);
-    expect(html).toContain("Definir metas");
+    expect(html).toContain("Definir pesos-alvo");
     expect(html.match(/<h2/g)).toHaveLength(1);
   });
 

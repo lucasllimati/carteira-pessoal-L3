@@ -361,3 +361,30 @@ summary::before {
 details[open] > summary::before {
   transform: translateY(-0.15rem) rotate(45deg);
 }
+
+/*
+ * Tabela que rola de lado (T11): a primeira coluna fica parada, para saber de quem é a linha, e
+ * uma sombra na borda aparece só enquanto há mais colunas daquele lado.
+ */
+.overflow-x-auto:has(> table) {
+  background:
+    linear-gradient(to left, var(--surface) 30%, transparent) right / 2.5rem 100% no-repeat local,
+    linear-gradient(to left, color-mix(in srgb, var(--ink) 22%, transparent), transparent) right /
+      0.9rem 100% no-repeat scroll,
+    var(--surface);
+}
+@media screen {
+  .overflow-x-auto > table :is(th, td):first-child:not([colspan]) {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: var(--surface);
+  }
+}
+/* Abas que rolam de lado: a borda direita esmaece no celular para mostrar que há mais. */
+@media (max-width: 39.99rem) {
+  .tabs-strip {
+    mask-image: linear-gradient(to right, black calc(100% - 2rem), transparent);
+    padding-right: 2rem;
+  }
+}

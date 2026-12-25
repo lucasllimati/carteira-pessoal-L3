@@ -215,9 +215,9 @@ describe("buyHint", () => {
 
   it("diz o motivo de cada resposta", () => {
     const reason = (p: Position, classes: ClassSlice[] = []) => buyHint(p, classes, limits).reason;
-    expect(reason(position("A"))).toBe("sem meta");
-    expect(reason(position("A", missing))).toBe("abaixo da meta");
-    expect(reason(position("A", { ...missing, target_gap: "-1.00" }))).toBe("já está na meta");
+    expect(reason(position("A"))).toBe("sem peso-alvo");
+    expect(reason(position("A", missing))).toBe("abaixo do peso-alvo");
+    expect(reason(position("A", { ...missing, target_gap: "-1.00" }))).toBe("já está no peso-alvo");
     expect(reason(position("A", { ...missing, ceiling_gap_pct: "-2.00" }))).toBe(
       "acima do preço teto",
     );
@@ -226,7 +226,7 @@ describe("buyHint", () => {
     );
     expect(
       reason(position("A", missing), [slice({ target_pct: "5.00", target_gap: "-1.00" })]),
-    ).toBe("a classe já está na meta");
+    ).toBe("a classe já está no peso-alvo");
   });
 
   it("concorda com Comprar para rebalancear em todos os casos", () => {

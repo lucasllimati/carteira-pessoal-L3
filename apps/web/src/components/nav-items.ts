@@ -39,7 +39,7 @@ export const OVERVIEW: NavItem = { href: "/", label: "Visão geral", Icon: Overv
 export const POSITIONS: NavItem = {
   href: "/carteira",
   label: "Posições",
-  hint: "Ativos, metas por ativo e cadastro",
+  hint: "Ativos, número mágico e cadastro",
   also: ["/metas", "/cadastro"],
   Icon: PositionsIcon,
 };
@@ -154,7 +154,7 @@ export const GROUPS: { label: string | null; items: NavItem[] }[] = [
 export const SECTIONS: readonly (readonly Tab[])[] = [
   [
     { href: "/carteira", label: "Ativos" },
-    { href: "/metas", label: "Metas por ativo" },
+    { href: "/metas", label: "Número mágico" },
     { href: "/cadastro", label: "Cadastro dos ativos" },
   ],
   [

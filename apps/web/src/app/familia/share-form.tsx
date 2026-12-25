@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { useConfirm } from "@/components/confirm-dialog";
 import { PasswordInput } from "@/components/password-input";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { FIELD, LABEL, PRIMARY } from "@/components/trade-form";
@@ -12,6 +13,7 @@ import { CARD } from "@/components/ui";
 /** Dar acesso: qual carteira, para qual conta, com ou sem cotações, e a senha de novo. */
 export function ShareForm({ onShared }: { onShared: () => Promise<void> }) {
   const { portfolios } = usePortfolio();
+  const confirm = useConfirm();
   const twoFactor = useResource(api.getTwoFactor);
   const askCode = twoFactor.state.kind === "ready" && twoFactor.state.data.enabled;
   const [chosen, setChosen] = useState("");
@@ -31,6 +33,11 @@ export function ShareForm({ onShared }: { onShared: () => Promise<void> }) {
       setMessage({ ok: false, text: "Informe o e-mail da pessoa e a sua senha." });
       return;
     }
+    const sure = await confirm(
+      `${email.trim()} vai poder ver a carteira “${portfolio.name}”${finance ? " e os totais de Finanças" : ""}. Confira o e-mail: um erro de digitação dá acesso a outra pessoa.`,
+      { title: "O e-mail está certo?", confirmLabel: "Está certo, compartilhar" },
+    );
+    if (!sure) return;
     setBusy(true);
     setMessage(null);
     try {

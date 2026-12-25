@@ -74,7 +74,7 @@ export type BuyHint = { kind: "yes" | "no" | "none"; reason: string };
  * rebalancear" (`buyRecommendations`), aqui com o motivo. Não é recomendação de compra.
  */
 export function buyHint(p: Position, classes: readonly ClassSlice[], limits: Limits): BuyHint {
-  if (p.target_gap === null) return { kind: "none", reason: "sem meta" };
+  if (p.target_gap === null) return { kind: "none", reason: "sem peso-alvo" };
   const slice = classes.find((c) => c.currency === p.currency && c.asset_class === p.asset_class);
   if (
     slice &&
@@ -82,16 +82,16 @@ export function buyHint(p: Position, classes: readonly ClassSlice[], limits: Lim
     slice.target_gap !== null &&
     compareDecimal(slice.target_gap, "0") <= 0
   ) {
-    return { kind: "no", reason: "a classe já está na meta" };
+    return { kind: "no", reason: "a classe já está no peso-alvo" };
   }
-  if (compareDecimal(p.target_gap, "0") <= 0) return { kind: "no", reason: "já está na meta" };
+  if (compareDecimal(p.target_gap, "0") <= 0) return { kind: "no", reason: "já está no peso-alvo" };
   if (p.ceiling_gap_pct !== null && isNegative(p.ceiling_gap_pct)) {
     return { kind: "no", reason: "acima do preço teto" };
   }
   if (passesAssetLimit(p.weight_pct, limits)) {
     return { kind: "no", reason: "passou do seu limite por ativo" };
   }
-  return { kind: "yes", reason: "abaixo da meta" };
+  return { kind: "yes", reason: "abaixo do peso-alvo" };
 }
 
 // --- Colunas e ordem --------------------------------------------------------------------
@@ -131,7 +131,7 @@ export const COLUMN_LABEL: Record<ColumnKey, string> = {
   income: "Proventos",
   class_weight: "% na classe",
   weight: "% na carteira",
-  target: "Meta",
+  target: "Peso-alvo",
   buy: "Comprar?",
   broker: "Corretora",
 };
@@ -142,8 +142,8 @@ export const COLUMN_HINT: Partial<Record<ColumnKey, string>> = {
   total_return: "A variação somada aos proventos recebidos, sobre o que você investiu",
   class_weight: "Parte do ativo no valor dos ativos da classe",
   weight: "Parte do ativo na carteira inteira desta moeda, com a renda fixa e sem a reserva",
-  target: "A meta do ativo dentro da classe",
-  buy: "Pelas suas metas, preço teto e limite por ativo",
+  target: "O peso-alvo do ativo dentro da classe",
+  buy: "Pelo seu peso-alvo, preço teto e limite por ativo",
   broker: "Onde você comprou e ainda tem saldo, pelos lançamentos",
 };
 

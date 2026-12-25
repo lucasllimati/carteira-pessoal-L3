@@ -152,21 +152,21 @@ export function PositionsView() {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 {targetsSum !== null && targetsSum !== 10000 ? (
                   <p className="bg-warn-bg text-warn-ink rounded-2xl px-3 py-2 text-sm">
-                    As metas dos ativos de {CLASS_LABEL[selected]} somam{" "}
+                    Os pesos-alvo dos ativos de {CLASS_LABEL[selected]} somam{" "}
                     {formatHundredths(targetsSum)}% (um ativo mudou de classe?). Até você ajustar,
-                    cada meta vale na proporção da soma.
+                    cada um vale na proporção da soma.
                   </p>
                 ) : (
                   <span />
                 )}
                 <button type="button" onClick={() => setTargetsFor(selected)} className={SECONDARY}>
-                  {targetsSum !== null ? "Ajustar" : "Definir"} metas dos ativos de{" "}
+                  {targetsSum !== null ? "Ajustar" : "Definir"} o peso-alvo dos ativos de{" "}
                   {CLASS_LABEL[selected]}
                 </button>
               </div>
             ) : (
               <p className="text-muted text-sm">
-                Escolha uma classe acima para definir as metas dos ativos dela.
+                Escolha uma classe acima para definir o peso-alvo dos ativos dela.
               </p>
             ))}
 
@@ -239,7 +239,7 @@ export function PositionsView() {
       <RightsSection key={activePortfolio?.id} hidden={hidden} />
       <p className="text-muted max-w-prose text-xs">
         Preço médio inclui os custos informados. Variação considera só a cotação; Rentabilidade soma
-        os proventos recebidos do ativo em todo o histórico. Preço teto e metas por ativo são seus
+        os proventos recebidos do ativo em todo o histórico. Preço teto e peso-alvo são seus
         critérios: o plano de aporte usa os dois. A classe de cada ativo é sugerida pelo código;
         troque se não estiver certa. Valores de apoio: confira com um contador antes de declarar.
       </p>
@@ -263,7 +263,7 @@ export function PositionsView() {
       <Modal
         open={targetsFor !== null}
         onClose={() => setTargetsFor(null)}
-        title={targetsFor ? `Metas dos ativos em ${CLASS_LABEL[targetsFor]}` : "Metas"}
+        title={targetsFor ? `Peso-alvo dos ativos em ${CLASS_LABEL[targetsFor]}` : "Peso-alvo"}
       >
         {targetsFor && (
           <TickerTargetsForm

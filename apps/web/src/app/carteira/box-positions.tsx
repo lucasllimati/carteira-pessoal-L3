@@ -413,7 +413,7 @@ function PositionCard({ row, days, showMarket, hidden, onPrice, bookValues }: Ce
           <Pair label={COLUMN_LABEL.class_weight}>
             {formatShare(p.class_weight_pct, hidden)}
             {p.target_pct !== null && (
-              <span className="text-muted"> · meta {formatShare(p.target_pct, hidden)}</span>
+              <span className="text-muted"> · alvo {formatShare(p.target_pct, hidden)}</span>
             )}
           </Pair>
           <Pair label={COLUMN_LABEL.buy}>

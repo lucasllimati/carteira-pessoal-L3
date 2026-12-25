@@ -16,7 +16,7 @@ export function SectionTabs({ pathname }: { pathname: string }) {
   return (
     <nav
       aria-label="Telas desta seção"
-      className="border-line mb-6 flex gap-1 overflow-x-auto border-b print:hidden"
+      className="border-line tabs-strip mb-6 flex gap-1 overflow-x-auto border-b print:hidden"
     >
       {tabs.map((tab) => {
         const active = tab.href === pathname;
