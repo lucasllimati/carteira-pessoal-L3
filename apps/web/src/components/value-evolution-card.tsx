@@ -8,6 +8,7 @@ import { ValueChart } from "@/components/charts/value-chart";
 import { SignedMoney } from "@/components/finance";
 import { LoadError } from "@/components/load-error";
 import { useResource } from "@/components/use-resource";
+import { IncomeSnowball } from "@/components/income-snowball";
 import { YearByYearTable } from "@/components/year-by-year-table";
 import * as api from "@/lib/api";
 import { lastMonths, monthEnds } from "@/lib/analysis";
@@ -298,6 +299,14 @@ export function EvolutionCard({
           currency={currency}
           hidden={hidden}
           reportLink={currency === "BRL" && assetClass === null}
+        />
+      )}
+      {/* Compras, vendas e proventos não dependem das cotações. */}
+      {yearTable && state.kind === "ready" && view === "value" && (
+        <IncomeSnowball
+          rows={yearByYear(state.data.points, todayIso())}
+          currency={currency}
+          hidden={hidden}
         />
       )}
     </section>

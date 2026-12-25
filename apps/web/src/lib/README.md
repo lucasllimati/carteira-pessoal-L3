@@ -72,6 +72,8 @@
 | `annual-report.test.ts` | Testes do relatório anual: ponte do ano e ganho com os proventos, somas só do ano e em reais, ano em curso sem provento futuro, primeiro ano do zero, ano sem série e a lista de anos. |
 | `year-by-year.ts` | `yearByYear`: linhas da tabela "Ano a ano" a partir da série de valor (último ponto de cada ano): início + dinheiro novo + resultado (preço + vendas) = fim, proventos do ano (pelo acumulado da série) e ganho = valorização + proventos; o primeiro ano começa do zero. Dinheiro em centavos. |
 | `year-by-year.test.ts` | Testes do "Ano a ano": ponte de cada ano, primeiro ano do zero, ano de hoje até hoje e série vazia. |
+| `income-snowball.ts` | `incomeSnowball`: quanto do dinheiro novo de cada ano os proventos do mesmo ano cobriram (até 100%, sem levar a sobra), a partir de `yearByYear`. |
+| `income-snowball.test.ts` | Divisão por ano, teto de 100%, ano com mais vendas do que compras e carteira sem proventos. |
 | `income-auto.ts` | `AutoSyncResult` e `syncMessage` (resumo da busca de proventos na B3: criados, atualizados, removidos, já existentes, sem posição na data com, data com por vir e códigos que falharam). Conta os proventos do extrato que ganharam a data com (`dated`). |
 | `income-auto.test.ts` | Testes Vitest do resumo (plural, nada novo, mudanças, o que ficou de fora, falhas). |
 | `income-check.ts` | `CHECK_STATUS_LABEL` e `checkSummary` (resumo da conferência com o Yahoo, sem valores: diferenças, ativos conferidos, os que falharam e os de fora). `CHECK_PERIODS`, `missingItems` e `fixableItems` (o que o app pode acertar) e `historyMessage` (o que foi gravado). `paidOnExDate`: o estimado que ficou na data-ex por falta do dia do pagamento. |
