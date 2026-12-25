@@ -8,10 +8,69 @@ permissions:
   contents: write
   pull-requests: write
 
+# Um por vez. Com vários merges seguidos, só o último da fila roda e junta tudo numa versão.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
   release-please:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
         with:
           release-type: simple
+
+      # O PR de release só muda o CHANGELOG.md, e o código dele já passou no CI do PR de origem.
+      # Qualquer coisa fora disso fica aberta para uma pessoa olhar.
+      - name: mescla o PR de release
+        id: merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BRANCH: release-please--branches--main
+        run: |
+          set -euo pipefail
+          pr=$(gh pr list --head "$BRANCH" --base main --state open \
+            --json number,author,isCrossRepository,headRefOid,files \
+            --jq '[.[] | select(.author.login == "app/github-actions" and (.isCrossRepository | not))][0] // empty')
+          if [ -z "$pr" ]; then echo "Nenhum PR de release aberto."; exit 0; fi
+
+          number=$(jq -r .number <<<"$pr")
+          head=$(jq -r .headRefOid <<<"$pr")
+          if [ "$(jq -c '[.files[].path]' <<<"$pr")" != '["CHANGELOG.md"]' ]; then
+            echo "::warning::O PR de release #$number muda mais do que o CHANGELOG.md: confira e mescle à mão."
+            exit 0
+          fi
+
+          # O GitHub calcula se há conflito depois de abrir o PR: espera a resposta.
+          state=UNKNOWN
+          for _ in 1 2 3 4 5 6 7 8 9 10; do
+            state=$(gh pr view "$number" --json mergeable --jq .mergeable)
+            [ "$state" = "UNKNOWN" ] || break
+            sleep 3
+          done
+          if [ "$state" != "MERGEABLE" ]; then
+            echo "::warning::O PR de release #$number não pode ser mesclado agora ($state)."
+            exit 0
+          fi
+
+          # Outro merge entrou no meio: ele ficaria antes da tag e fora do changelog. A execução
+          # dele, que já está na fila, atualiza o PR e mescla.
+          if [ "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" != "$GITHUB_SHA" ]; then
+            echo "A main andou; a próxima execução cuida do PR #$number."
+            exit 0
+          fi
+
+          gh pr merge "$number" --merge --match-head-commit "$head"
+          echo "merged=true" >> "$GITHUB_OUTPUT"
+
+      # O merge feito com o GITHUB_TOKEN não dispara este fluxo de novo: a tag e a release
+      # precisam sair aqui.
+      - name: cria a tag e a release
+        if: steps.merge.outputs.merged == 'true'
+        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        with:
+          release-type: simple
+          skip-github-pull-request: true
