@@ -29,4 +29,4 @@ O Python precisa de `playwright` e `pytest` (o do sistema, por exemplo; o Chrome
 
 ## Por que fora da CI
 
-Estes testes precisam do ambiente de QA inteiro: Postgres com as migrações, a API, o build de produção da web apontando para ela e um Chrome. A CI roda só testes que sobem sozinhos (a API com testcontainers, a web com Vitest); montar tudo isso a cada push custaria minutos e traria instabilidade sem pegar nada que os testes de rota e de tela já não peguem. Por isso eles rodam na máquina, antes do PR que mexe em entrar, importar, carteira ou imposto (decisão registrada também em `docs/fluxos.md`).
+Estes testes precisam do ambiente de QA inteiro: Postgres com as migrações, a API, o build de produção da web apontando para ela e um Chrome. A CI roda só testes que sobem sozinhos (a API com testcontainers, a web com Vitest); montar tudo isso a cada push custaria minutos e traria instabilidade sem pegar nada que os testes de rota e de tela já não peguem. Por isso eles rodam na máquina, antes do PR que mexe em entrar, importar, carteira ou imposto (decisão registrada também em `docs/fluxos/README.md`).

@@ -64,7 +64,7 @@ A carteira fica salva na sua conta: recarregar a página ou voltar outro dia man
 
 ## Estrutura
 
-Cada pasta tem um README explicando seus arquivos. Visão ponta a ponta em **[docs/fluxos.md](docs/fluxos.md)**.
+Cada pasta tem um README explicando seus arquivos. Comece por **[docs/CONTEXTO-RAPIDO.md](docs/CONTEXTO-RAPIDO.md)**; os fluxos, por área, estão em [docs/fluxos/](docs/fluxos/README.md).
 
 | Pasta | Conteúdo |
 | --- | --- |
