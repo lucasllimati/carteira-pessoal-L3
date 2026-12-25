@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.127.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.126.0...v1.127.0) (2026-12-25)
+
+
+### Features
+
+* **finance:** mostra quanto dá para gastar por dia e o gasto em horas de trabalho ([6292dac](https://github.com/lucasllimati/carteira-pessoal-L3/commit/6292dac1a8b80c19d2a942279d33f279a1ee3ed5))
+
+## [1.126.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.125.0...v1.126.0) (2026-12-25)
+
+
+### Features
+
+* **portfolio:** avisa quando é hora de rebalancear ([f6e8569](https://github.com/lucasllimati/carteira-pessoal-L3/commit/f6e8569ebb4e871ee7b6a156044c05c816714eb0))
+
 ## [1.125.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.124.0...v1.125.0) (2026-12-25)
 
 

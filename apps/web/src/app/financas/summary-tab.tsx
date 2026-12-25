@@ -20,12 +20,16 @@ import {
   type FinanceCategory,
 } from "@/lib/finance";
 import { formatDate, formatMoney, type CurrencyCode } from "@/lib/format";
+import { activeMonths, averageIncome, closedMonths } from "@/lib/insights";
+import { workTime } from "@/lib/work-hours";
 
 import { financeStory } from "@/lib/screen-stories";
 
+import { DailyAllowanceCard } from "./daily-allowance";
 import type { TabName } from "./finance-view";
 import { FirstSteps } from "./first-steps";
 import { MonthCalendar, SpendingHistory } from "./history";
+import { useWorkHours, WorkHoursOption } from "./work-hours";
 import { BTN_SECONDARY, CARD } from "@/components/ui";
 
 export function SummaryTab({
@@ -43,6 +47,7 @@ export function SummaryTab({
 }) {
   const load = useCallback(() => api.getFinanceSummary(month), [month]);
   const summary = useResource(load);
+  const [hours, setHours] = useWorkHours();
 
   if (summary.state.kind === "loading") {
     return (
@@ -71,6 +76,8 @@ export function SummaryTab({
     );
   }
   const currencies = [...new Set(active.map((a) => a.currency))] as CurrencyCode[];
+  const closed = closedMonths(data.closed, "BRL", month);
+  const income = averageIncome(closed);
 
   return (
     <div className="flex flex-col gap-6">
@@ -86,6 +93,15 @@ export function SummaryTab({
       <section aria-label="O mês em números">
         <MonthNumbers summary={data} hidden={hidden} />
       </section>
+
+      {month === currentMonth() && currencies.includes("BRL") && (
+        <DailyAllowanceCard
+          summary={data}
+          categories={categories}
+          hidden={hidden}
+          onEntries={() => onOpen("transactions")}
+        />
+      )}
 
       <CardCreditsNote credits={data.card_credits} hidden={hidden} />
 
@@ -162,6 +178,23 @@ export function SummaryTab({
             uncategorized={uncategorizedShare(
               categoryBars(data.totals, categories, "expense", currency),
             )}
+            time={
+              currency === "BRL" && income !== null && hours !== null
+                ? (value) => workTime(value, income, hours)
+                : undefined
+            }
+            footer={
+              currency === "BRL" &&
+              income !== null && (
+                <WorkHoursOption
+                  hours={hours}
+                  income={income}
+                  months={activeMonths(closed)}
+                  hidden={hidden}
+                  onChange={setHours}
+                />
+              )
+            }
           />
           <Bars
             title={currencies.length > 1 ? `Receitas do mês (${currency})` : "Receitas do mês"}
@@ -187,6 +220,8 @@ function Bars({
   empty,
   owed = null,
   uncategorized = null,
+  time,
+  footer,
 }: {
   title: string;
   bars: CategoryBar[];
@@ -197,6 +232,9 @@ function Bars({
   owed?: string | null;
   /** % dos gastos sem categoria (só nos gastos; null = tudo classificado). */
   uncategorized?: number | null;
+  /** O valor em horas de trabalho (ideia B8), quando a pessoa liga. */
+  time?: (value: string) => string | null;
+  footer?: React.ReactNode;
 }) {
   return (
     <section className={CARD}>
@@ -222,7 +260,12 @@ function Bars({
                     · {bar.count} lançamento{bar.count === 1 ? "" : "s"}
                   </span>
                 </span>
-                <span className="tabular-nums">{formatMoney(bar.total, currency, hidden)}</span>
+                <span className="shrink-0 text-right tabular-nums">
+                  {formatMoney(bar.total, currency, hidden)}
+                  {!hidden && time?.(bar.total) && (
+                    <span className="text-muted block text-xs">{time(bar.total)} de trabalho</span>
+                  )}
+                </span>
               </div>
               <div className="bg-mist h-2 overflow-hidden rounded-full" aria-hidden="true">
                 <div
@@ -249,6 +292,7 @@ function Bars({
           (&quot;Para terceiros (a receber)&quot;). Não é gasto seu.
         </p>
       )}
+      {bars.length > 0 && footer}
     </section>
   );
 }
