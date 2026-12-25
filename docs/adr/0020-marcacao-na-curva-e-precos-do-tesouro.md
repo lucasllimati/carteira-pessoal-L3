@@ -41,7 +41,9 @@
   **aplicação**, e não do último saldo, e fica ao lado de cada saldo informado e do preço de
   resgate do Tesouro. Só compara: patrimônio, reserva e metas seguem pelo saldo informado.
   Sem vencimento, a curva anda 12 meses. Título com juros semestrais fica acima do real, e a
-  tela avisa.
+  tela avisa. Desde 2026-12-25, com título ligado e o opt-in, entra também a linha do preço
+  de resgate no **fim de cada mês** (do mesmo download, em memória: nenhuma tabela nem pedido
+  novo). Ela começa na última compra ou resgate, porque a quantidade informada é a de hoje.
 - **Tesouro Transparente como provedor de mercado** (`adapters/market_data/tesouro_transparente.py`):
   - o arquivo público é baixado inteiro (o pedido é igual para qualquer pessoa: nada dela
     sai), só com o **opt-in de cotações** (`?quotes=true`) e só se houver título ligado;

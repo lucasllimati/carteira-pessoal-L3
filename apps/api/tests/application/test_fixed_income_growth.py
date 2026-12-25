@@ -223,6 +223,42 @@ def test_the_treasury_price_enters_as_the_last_real_value() -> None:
     assert [(r.day.year, r.from_treasury) for r in found.reals] == [(2024, False), (2026, True)]
 
 
+def quoted(*history: tuple[date, str]) -> TreasuryQuote:
+    price = TreasuryPrice(
+        TreasuryBond.PREFIXED, MATURITY, date(2026, 11, 13), Decimal("800"), Decimal(14)
+    )
+    return TreasuryQuote(brl("1600"), price, tuple((day, brl(value)) for day, value in history))
+
+
+def test_the_treasury_history_starts_at_the_last_purchase() -> None:
+    """Antes dela a quantidade era outra: multiplicar pela de hoje inventaria um valor."""
+    more = date(2026, 9, 10)
+    holding = view((START, DEPOSIT, "1000"), (more, DEPOSIT, "500"))
+    before, first, last = date(2026, 8, 31), date(2026, 9, 30), date(2026, 10, 30)
+
+    found = growth(
+        holding,
+        NO_PREMISES,
+        TODAY,
+        quoted((before, "1400"), (first, "1500"), (last, "1550"), (date(2026, 12, 1), "9")),
+    )
+
+    assert found is not None
+    assert [(r.day, r.value.amount) for r in found.market] == [(first, 1500), (last, 1550)]
+    values = dict(found.points)
+    assert all(r.projected is not None and r.from_treasury for r in found.market)
+    assert first not in values  # a curva segue nos dias dela
+
+
+def test_one_month_of_history_is_not_a_line() -> None:
+    found = growth(
+        view((START, DEPOSIT, "1000")), NO_PREMISES, TODAY, quoted((date(2026, 10, 30), "1550"))
+    )
+
+    assert found is not None
+    assert found.market == []
+
+
 def test_after_the_maturity_the_curve_stops_and_there_is_no_comparison() -> None:
     end = date(2025, 1, 2)
     found = growth(

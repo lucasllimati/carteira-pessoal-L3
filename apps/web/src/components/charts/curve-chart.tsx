@@ -8,7 +8,8 @@ import { CHART_FIGURE, ChartTip, ChartTipStrip, type Tip } from "./chart-tip";
 
 /**
  * Uma curva calculada (linha `--series-1`, tracejada depois de hoje) com os valores reais
- * conhecidos em bolinhas (`--series-2`). O eixo x é de datas e o y não começa no zero, para
+ * conhecidos em bolinhas (`--series-2`) e, se houver, o preço de mercado numa linha da
+ * mesma cor (também é um valor real). O eixo x é de datas e o y não começa no zero, para
  * a diferença entre os dois aparecer. Um alvo só, com papel de slider, como no `ValueChart`:
  * a dica mostra a curva e, no dia que tem, o real e a diferença. Números prontos para
  * desenhar e textos já formatados (ou ocultos) vêm de quem chama.
@@ -22,6 +23,8 @@ export type CurveChartPoint = {
   curve: number | null;
   curveText: string;
   real?: { value: number; text: string; gapText: string };
+  /** Preço de mercado no dia, ligado aos outros por uma linha. */
+  market?: { value: number; text: string };
 };
 
 const MAX_LABELS = 4;
@@ -39,7 +42,7 @@ export function CurveChart({
   /** Depois deste dia, a linha é tracejada. */
   today: string;
   ariaLabel: string;
-  names: { curve: string; real: string; gap: string };
+  names: { curve: string; real: string; gap: string; market: string };
   formatTick: (value: number) => string;
 }) {
   const [active, setActive] = useState<number | null>(null);
@@ -52,6 +55,7 @@ export function CurveChart({
     const values = points.flatMap((p) => [
       ...(p.curve === null ? [] : [p.curve]),
       ...(p.real ? [p.real.value] : []),
+      ...(p.market ? [p.market.value] : []),
     ]);
     const high = Math.max(...values, 0);
     const low = Math.min(...values, high);
@@ -59,9 +63,12 @@ export function CurveChart({
     const floor = Math.max(low - room, 0);
     const ceiling = high + room;
     const y = (value: number) => 100 - ((value - floor) / (ceiling - floor)) * 100;
-    const path = (keep: (key: string) => boolean) =>
+    const line = (valueOf: (p: CurveChartPoint) => number | null) =>
       points
-        .flatMap((p, i) => (p.curve !== null && keep(p.key) ? [`${x(days[i])},${y(p.curve)}`] : []))
+        .flatMap((p, i) => {
+          const value = valueOf(p);
+          return value === null ? [] : [`${x(days[i])},${y(value)}`];
+        })
         .map((at, i) => `${i === 0 ? "M" : "L"}${at}`)
         .join(" ");
     return {
@@ -69,8 +76,9 @@ export function CurveChart({
       xs: days.map(x),
       y,
       ticks: [high, (high + low) / 2, low],
-      past: path((key) => key <= today),
-      future: path((key) => key >= today),
+      past: line((p) => (p.key <= today ? p.curve : null)),
+      future: line((p) => (p.key >= today ? p.curve : null)),
+      market: line((p) => p.market?.value ?? null),
       now: x(dayNumber(today)),
       labels: labelIndexes(days, MAX_LABELS),
     };
@@ -86,14 +94,19 @@ export function CurveChart({
     0,
   );
   const current = active === null ? null : points[active];
+  const hasMarket = points.some((p) => p.market);
   const summary = (p: CurveChartPoint) =>
     `${p.title}: ${names.curve} ${p.curveText}` +
+    (p.market ? `, ${names.market} ${p.market.text}` : "") +
     (p.real ? `, ${names.real} ${p.real.text}, ${names.gap} ${p.real.gapText}` : "");
 
   const tipOf = (p: CurveChartPoint): Tip => ({
     title: p.title,
     rows: [
       { name: names.curve, value: p.curveText, colorClass: "bg-series-1", line: true },
+      ...(p.market
+        ? [{ name: names.market, value: p.market.text, colorClass: "bg-series-2", line: true }]
+        : []),
       ...(p.real
         ? [
             { name: names.real, value: p.real.text, colorClass: "bg-series-2" },
@@ -136,6 +149,12 @@ export function CurveChart({
           <li className="flex items-center gap-2">
             <span className="border-series-1 w-4 border-t-2 border-dashed" />
             Daqui para a frente
+          </li>
+        )}
+        {hasMarket && (
+          <li className="flex items-center gap-2">
+            <span className="bg-series-2 h-0.5 w-4 rounded-full" />
+            {names.market}
           </li>
         )}
         {points.some((p) => p.real) && (
@@ -182,6 +201,16 @@ export function CurveChart({
                 vectorEffect="non-scaling-stroke"
               />
             ))}
+            {hasMarket && (
+              <path
+                d={drawing.market}
+                fill="none"
+                className="stroke-series-2"
+                strokeWidth={2}
+                strokeLinejoin="round"
+                vectorEffect="non-scaling-stroke"
+              />
+            )}
           </svg>
           {points.map(
             (point, index) =>
@@ -254,6 +283,7 @@ export function CurveChart({
             <tr>
               <th scope="col">Data</th>
               <th scope="col">{names.curve}</th>
+              {hasMarket && <th scope="col">{names.market}</th>}
               <th scope="col">{names.real}</th>
               <th scope="col">{names.gap}</th>
             </tr>
@@ -263,6 +293,7 @@ export function CurveChart({
               <tr key={point.key}>
                 <th scope="row">{point.title}</th>
                 <td>{point.curveText}</td>
+                {hasMarket && <td>{point.market?.text ?? ""}</td>}
                 <td>{point.real?.text ?? ""}</td>
                 <td>{point.real?.gapText ?? ""}</td>
               </tr>

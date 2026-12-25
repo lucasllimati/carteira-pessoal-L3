@@ -372,10 +372,10 @@ class TreasuryPrice:
 type TreasuryKey = tuple[TreasuryBond, date]
 
 
-def treasury_value(price: TreasuryPrice, quantity: Decimal) -> Money:
-    """Valor de hoje = PU de resgate x quantidade, em centavos (HALF_EVEN)."""
+def treasury_value(unit_price: Decimal, quantity: Decimal) -> Money:
+    """Valor = PU de resgate x quantidade, em centavos (HALF_EVEN)."""
     with localcontext(DOMAIN_DECIMAL_CONTEXT):
-        amount = (price.redemption_price * quantity).quantize(_CENTS, rounding=ROUND_HALF_EVEN)
+        amount = (unit_price * quantity).quantize(_CENTS, rounding=ROUND_HALF_EVEN)
     return Money(amount, Currency.BRL)
 
 
@@ -383,3 +383,8 @@ class TreasuryPriceProvider(Protocol):
     """Preços do dia mais recente publicado, por título; vazio quando não deu para buscar."""
 
     def prices(self) -> Mapping[TreasuryKey, TreasuryPrice]: ...
+
+    def history(self, key: TreasuryKey) -> Sequence[tuple[date, Decimal]]:
+        """PU de resgate no último dia publicado de cada mês, em ordem; só o que `prices`
+        já trouxe (não busca nada)."""
+        ...

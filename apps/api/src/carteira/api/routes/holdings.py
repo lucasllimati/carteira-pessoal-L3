@@ -285,6 +285,8 @@ class GrowthOut(BaseModel):
     today: date  # depois deste dia, os pontos são projeção
     points: list[GrowthPointOut]
     reals: list[RealPointOut]
+    # Preço de resgate do Tesouro no fim de cada mês (só com o opt-in e título ligado).
+    market: list[RealPointOut]
 
 
 class HoldingDetailOut(BaseModel):
@@ -369,23 +371,25 @@ def _with_curve(
     return out
 
 
+def _real_out(real: curve.Real) -> RealPointOut:
+    return RealPointOut(
+        day=real.day,
+        value=money_out(real.value),
+        source="treasury" if real.from_treasury else "balance",
+        projected=None if real.projected is None else money_out(real.projected),
+        gap=None if real.gap is None else money_out(real.gap),
+        gap_pct=pct_out(real.gap_pct),
+    )
+
+
 def _growth_out(found: curve.Growth | None, today: date) -> GrowthOut | None:
     if found is None:
         return None
     return GrowthOut(
         today=today,
         points=[GrowthPointOut(day=day, value=money_out(value)) for day, value in found.points],
-        reals=[
-            RealPointOut(
-                day=real.day,
-                value=money_out(real.value),
-                source="treasury" if real.from_treasury else "balance",
-                projected=None if real.projected is None else money_out(real.projected),
-                gap=None if real.gap is None else money_out(real.gap),
-                gap_pct=pct_out(real.gap_pct),
-            )
-            for real in found.reals
-        ],
+        reals=[_real_out(real) for real in found.reals],
+        market=[_real_out(real) for real in found.market],
     )
 
 
@@ -582,7 +586,8 @@ def get_holding(
         holding=_with_curve(view, found, prices, today),
         premises=premises_out(found),
         growth=_growth_out(
-            curve.growth(view, found, today, curve.treasury_quote(view, prices)), today
+            curve.growth(view, found, today, curve.treasury_quote(view, prices, treasury.history)),
+            today,
         ),
         entries=[
             EntryOut(
