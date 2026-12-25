@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
-import { DonutChart, sliceColor } from "@/components/charts/donut-chart";
+import { EmptyState } from "@/components/card";
 import { LoadError } from "@/components/load-error";
 import { useAssetProfiles } from "@/components/use-asset-profiles";
 import type { AssetClass, ClassSlice, Holding, Position, TickerTarget } from "@/lib/api";
@@ -12,27 +12,26 @@ import {
   DIMENSIONS,
   distribution,
   distributionBasis,
-  type Dimension,
   profileMap,
+  saysSomething,
+  type Dimension,
 } from "@/lib/distribution";
 import type { CurrencyCode } from "@/lib/format";
-import { formatMoney } from "@/lib/format";
-import { EmptyState } from "@/components/card";
 import { targetView } from "@/lib/target-compare";
 
-import { DistributionCompare } from "./distribution-compare";
+import { CHIP, DistributionPanel } from "./distribution-panel";
 
-const CHIP =
-  "border-line hover:border-muted focus-visible:outline-brand aria-pressed:bg-accent aria-pressed:text-on-accent aria-pressed:border-accent rounded-full border px-3 py-1.5 focus-visible:outline-2";
-const OTHER_KEY = "__outros__";
+/** Visões que não dependem do cadastro dos ativos: aparecem sem esperar por ele. */
+const WITHOUT_PROFILE: Dimension[] = ["classe", "corretora", "ativo"];
 
 /**
- * Distribuição da carteira (plano 2026-11-28-asset-distribution): rosca e lista do valor
- * atual da moeda escolhida (a mercado; sem cotação, pelo custo), por tipo, ativo, setor, segmento, gestora, administrador
- * ou região, filtrável por classe (ex.: só FIIs por ativo). A lista traz todas as
- * partes; a rosca junta a cauda em "Outros". O cadastro (setor, segmento, gestora) fica
- * em Posições → Cadastro dos ativos. Ao abrir, a gestora e o administrador dos FIIs vêm sozinhos dos dados
- * abertos da CVM (nada sai do computador); a B3 só no clique.
+ * Distribuição da carteira (plano 2026-11-28-asset-distribution): um gráfico por visão (tipo,
+ * corretora, ativo, setor, segmento, região, gestora e administrador), lado a lado, com o valor
+ * atual da moeda escolhida (a mercado; sem cotação, pelo custo). O filtro de classe vale para
+ * todos (ex.: só FIIs), e a visão que não diz nada some (gestora só com ações). O cadastro
+ * (setor, segmento, gestora) fica em Posições → Cadastro dos ativos. Ao abrir, a gestora e o
+ * administrador dos FIIs vêm sozinhos dos dados abertos da CVM (nada sai do computador); a B3
+ * só no clique.
  */
 export function DistributionCard({
   positions,
@@ -52,12 +51,7 @@ export function DistributionCard({
   hidden: boolean;
 }) {
   const profiles = useAssetProfiles();
-  const [dimension, setDimension] = useState<Dimension>("classe");
   const [assetClass, setAssetClass] = useState<AssetClass | null>(null);
-  const [compare, setCompare] = useState(false);
-  const [hovered, setHovered] = useState<string | null>(null);
-  const [pinned, setPinned] = useState<string | null>(null);
-  const active = hovered ?? pinned;
 
   const byTicker = useMemo(
     () => (profiles.state.kind === "ready" ? profileMap(profiles.state.data) : {}),
@@ -73,57 +67,46 @@ export function DistributionCard({
     return [...present];
   }, [positions, holdings, currency]);
   const chosenClass = assetClass && classes.includes(assetClass) ? assetClass : null;
-  const result = useMemo(
+  const panels = useMemo(
     () =>
-      distribution({
-        currency,
-        dimension,
-        positions,
-        holdings,
-        profiles: byTicker,
-        assetClass: chosenClass,
+      DIMENSIONS.map(({ id, label }) => {
+        const result = distribution({
+          currency,
+          dimension: id,
+          positions,
+          holdings,
+          profiles: byTicker,
+          assetClass: chosenClass,
+        });
+        const target = targetView({
+          dimension: id,
+          chosenClass,
+          classes,
+          currency,
+          positions,
+          holdings,
+          classSlices,
+          tickerTargets,
+          parts: result.parts,
+        });
+        return { id, label, result, target };
       }),
-    [currency, dimension, positions, holdings, byTicker, chosenClass],
+    [currency, positions, holdings, byTicker, chosenClass, classes, classSlices, tickerTargets],
   );
-  const target = useMemo(
-    () =>
-      targetView({
-        dimension,
-        chosenClass,
-        classes,
-        currency,
-        positions,
-        holdings,
-        classSlices,
-        tickerTargets,
-        parts: result.parts,
-      }),
-    [
-      dimension,
-      chosenClass,
-      classes,
-      currency,
-      positions,
-      holdings,
-      classSlices,
-      tickerTargets,
-      result.parts,
-    ],
+  const { result: whole } = panels[0];
+  const profilesReady = profiles.state.kind === "ready";
+  const shown = panels.filter(
+    ({ id, result }) =>
+      (profilesReady || WITHOUT_PROFILE.includes(id)) &&
+      saysSomething(result.parts) &&
+      // Com uma classe escolhida, "Tipo" seria sempre 100% dela.
+      !(id === "classe" && chosenClass !== null),
   );
-  const comparing = compare && target.ready;
-  const needsProfiles = dimension !== "classe" && dimension !== "ativo";
-  const waiting = needsProfiles && profiles.state.kind === "loading";
-  const dimensionLabel = DIMENSIONS.find((d) => d.id === dimension)?.label ?? "";
-  const shownCount = result.parts.filter((part) => !part.folded).length;
-  const reset = () => {
-    setHovered(null);
-    setPinned(null);
-  };
 
   return (
     <section
       aria-labelledby="distribuicao"
-      className="bg-surface @container min-w-0 rounded-2xl p-5 sm:p-6"
+      className="bg-surface @container/grade min-w-0 rounded-2xl p-5 sm:p-6"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h2 id="distribuicao" className="font-display text-lg font-semibold">
@@ -137,172 +120,59 @@ export function DistributionCard({
         </Link>
       </div>
       <p className="text-muted mt-1 text-sm">
-        {distributionBasis(result)} Renda fixa e outros entram pelo saldo informado, e a reserva
-        fica de fora.
+        {distributionBasis(whole)} Renda fixa e outros entram pelo saldo informado, e a reserva fica
+        de fora.
       </p>
-      <div className="mt-4 flex flex-col gap-2">
+      {classes.length > 1 && (
         <div
           role="group"
-          aria-label="Agrupar por"
-          className="flex flex-wrap gap-2 text-sm font-medium"
+          aria-label="Classe, em todos os gráficos"
+          className="mt-4 flex flex-wrap items-center gap-2 text-sm"
         >
-          {DIMENSIONS.map((option) => (
+          <span className="text-muted mr-1">Classe</span>
+          {[null, ...classes].map((option) => (
             <button
-              key={option.id}
+              key={option ?? "todas"}
               type="button"
-              aria-pressed={dimension === option.id}
-              onClick={() => {
-                setDimension(option.id);
-                reset();
-              }}
+              aria-pressed={chosenClass === option}
+              onClick={() => setAssetClass(option)}
               className={CHIP}
             >
-              {option.label}
+              {option ? CLASS_LABEL[option] : "Todas"}
             </button>
           ))}
         </div>
-        {classes.length > 1 && (
-          <div
-            role="group"
-            aria-label="Classe"
-            className="flex flex-wrap items-center gap-2 text-sm"
-          >
-            <span className="text-muted mr-1">Classe</span>
-            {[null, ...classes].map((option) => (
-              <button
-                key={option ?? "todas"}
-                type="button"
-                aria-pressed={chosenClass === option}
-                onClick={() => {
-                  setAssetClass(option);
-                  reset();
-                }}
-                className={CHIP}
-              >
-                {option ? CLASS_LABEL[option] : "Todas"}
-              </button>
-            ))}
-          </div>
-        )}
-        {target.ready && (
-          <div role="group" aria-label="Meta" className="flex flex-wrap items-center gap-2 text-sm">
-            <button
-              type="button"
-              aria-pressed={compare}
-              onClick={() => {
-                setCompare(!compare);
-                reset();
-              }}
-              className={CHIP}
-            >
-              Comparar com a meta
-            </button>
-          </div>
-        )}
-        {!target.ready && target.hint && <p className="text-muted text-sm">{target.hint}</p>}
-      </div>
-
-      {profiles.state.kind === "error" && needsProfiles && (
-        <LoadError message={profiles.state.message} onRetry={profiles.reload} className="mt-4" />
       )}
-      {waiting ? (
-        <div
-          role="status"
-          aria-busy="true"
-          className="mt-5 grid items-center gap-6 @xl:grid-cols-[16rem_minmax(0,1fr)]"
-        >
-          <span className="bg-mist mx-auto block aspect-square w-full max-w-[16rem] animate-pulse rounded-full" />
-          <span className="sr-only">Carregando o cadastro dos ativos…</span>
-        </div>
-      ) : comparing && target.ready && result.parts.length > 0 ? (
-        <DistributionCompare
-          comparison={target.comparison}
-          currency={currency}
-          hidden={hidden}
-          subject={dimension === "ativo" ? "ativo" : "tipo"}
-          valueLabel={result.quoted > 0 ? "Valor atual" : "Total"}
-          notes={target.notes}
-        />
-      ) : result.parts.length === 0 ? (
+
+      {whole.parts.length === 0 ? (
         <div className="mt-6">
           <EmptyState action={{ label: "Lançar uma compra", href: "/lancamentos" }}>
             Nada investido nesta moeda ainda.
           </EmptyState>
         </div>
       ) : (
-        <div className="mt-5 grid items-start gap-6 @xl:grid-cols-[16rem_minmax(0,1fr)]">
-          <div className="@xl:sticky @xl:top-4">
-            <DonutChart
-              slices={result.slices.map((slice, index) => ({
-                key: slice.key,
-                label: slice.label,
-                percent: slice.percent,
-                text: formatMoney(slice.amount, currency, hidden),
-                color: sliceColor(index, Boolean(slice.other)),
-              }))}
-              totalLabel={result.quoted > 0 ? "Valor atual" : "Total"}
-              totalText={formatMoney(result.total, currency, hidden)}
-              active={active}
-              onActive={setHovered}
-              ariaLabel={`Distribuição por ${dimensionLabel.toLowerCase()}: ${result.parts
-                .map((s) => `${s.label} ${s.percent.toLocaleString("pt-BR")}%`)
-                .join(", ")}`}
+        <div className="mt-5 grid items-start gap-4 @4xl/grade:grid-cols-2">
+          {shown.map(({ id, label, result, target }) => (
+            <DistributionPanel
+              // Outra classe ou moeda: partes diferentes, então o destaque e a lista recomeçam.
+              key={`${id}-${chosenClass ?? "todas"}-${currency}`}
+              dimension={id}
+              title={label}
+              result={result}
+              target={target}
+              currency={currency}
+              hidden={hidden}
             />
-          </div>
-          <ol className="relative flex max-h-[28rem] flex-col gap-1 overflow-y-auto pr-1">
-            {result.parts.map((part, index) => {
-              const sliceKey = part.folded ? OTHER_KEY : part.key;
-              const highlighted = active === part.key || (part.folded && active === OTHER_KEY);
-              return (
-                <li key={part.key}>
-                  <button
-                    type="button"
-                    aria-pressed={pinned === sliceKey}
-                    onClick={() => setPinned(pinned === sliceKey ? null : sliceKey)}
-                    onMouseEnter={() => setHovered(sliceKey)}
-                    onMouseLeave={() => setHovered(null)}
-                    onFocus={() => setHovered(sliceKey)}
-                    onBlur={() => setHovered(null)}
-                    className={`focus-visible:outline-brand grid w-full grid-cols-[0.75rem_minmax(0,1fr)_auto_3.5rem] items-center gap-3 rounded-lg px-2 py-1.5 text-left text-sm focus-visible:outline-2 ${highlighted ? "bg-mist" : ""}`}
-                  >
-                    <span
-                      aria-hidden="true"
-                      className="size-3 rounded-sm"
-                      style={{ background: sliceColor(index, part.folded) }}
-                    />
-                    <span className="min-w-0 truncate font-medium">
-                      {part.label}
-                      {part.folded && <span className="sr-only"> (junto em Outros na rosca)</span>}
-                    </span>
-                    <span className="tabular-nums">
-                      {formatMoney(part.amount, currency, hidden)}
-                    </span>
-                    <span className="text-muted text-right tabular-nums">
-                      {part.percent.toLocaleString("pt-BR", { minimumFractionDigits: 1 })}%
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ol>
+          ))}
+          {profiles.state.kind === "loading" && (
+            <div role="status" className="bg-mist h-64 animate-pulse rounded-xl">
+              <span className="sr-only">Carregando o cadastro dos ativos…</span>
+            </div>
+          )}
         </div>
       )}
-      {!comparing && result.parts.length > shownCount && (
-        <p className="text-muted mt-2 text-xs">
-          Na rosca, a partir da {shownCount + 1}ª parte tudo fica em &quot;Outros&quot; (cinza); a
-          lista mostra cada uma.
-        </p>
-      )}
-      {needsProfiles && !waiting && result.parts.some((part) => part.label.startsWith("Sem ")) && (
-        <p className="text-muted mt-4 text-sm">
-          Tem ativo sem {dimensionLabel.toLowerCase()} no cadastro.{" "}
-          <Link
-            href="/cadastro"
-            className="text-brand focus-visible:outline-brand rounded-sm font-semibold hover:underline focus-visible:outline-2"
-          >
-            Completar o cadastro
-          </Link>
-        </p>
+      {profiles.state.kind === "error" && (
+        <LoadError message={profiles.state.message} onRetry={profiles.reload} className="mt-4" />
       )}
       {currency !== "BRL" && (
         <p className="text-muted mt-4 text-xs">

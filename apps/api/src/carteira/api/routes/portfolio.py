@@ -71,6 +71,11 @@ TEMPLATE_CSV = "\n".join(
 router = APIRouter(prefix="/portfolio", tags=["portfolio"])
 
 
+class BrokerPartOut(BaseModel):
+    broker: str | None
+    pct: str
+
+
 class PositionOut(BaseModel):
     ticker: str
     # Nome público ("Itaúsa"), que vem com a cotação; sem cotação, nulo.
@@ -92,6 +97,8 @@ class PositionOut(BaseModel):
     asset_class: str
     # Corretoras em que o ativo está, pelas negociações que a informam.
     brokers: list[str] = []
+    # Quanto do ativo está em cada uma, em % (`broker` nulo = sem corretora informada).
+    broker_split: list[BrokerPartOut] = []
     cost_pending: bool = False
     # Proventos recebidos do ativo (todo o histórico) e resultado com eles.
     income_received: str = "0.00"
@@ -389,7 +396,7 @@ def _build_response(
                 weights[item.position.ticker],
                 classes[item.position.ticker].value,
                 extras[item.position.ticker],
-                result.brokers.get(item.position.ticker, ()),
+                result,
             )
             for item in valued
         ],
@@ -448,7 +455,7 @@ def _position_out(
     weight: Decimal,
     asset_class: str,
     extra: PositionMetrics,
-    brokers: Sequence[str],
+    result: PortfolioPreview,
 ) -> PositionOut:
     position, quote = item.position, item.quote
     return PositionOut(
@@ -470,7 +477,11 @@ def _position_out(
         quote_as_of=None if quote is None else quote.as_of,
         weight_pct=_optional_pct(weight) or "0.00",
         asset_class=asset_class,
-        brokers=list(brokers),
+        brokers=list(result.brokers.get(position.ticker, ())),
+        broker_split=[
+            BrokerPartOut(broker=broker, pct=f"{pct:.4f}")
+            for broker, pct in result.broker_split.get(position.ticker, ())
+        ],
         cost_pending=position.cost_pending,
         income_received=_amount(extra.income),
         total_return=_optional_amount(extra.total_return),

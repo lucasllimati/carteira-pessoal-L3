@@ -189,6 +189,24 @@ def test_the_same_broker_in_many_trades_at_once(api: TestClient) -> None:
     assert saved[ids[0]]["edited_at"] is None  # não é correção do negócio
 
 
+def test_the_portfolio_says_how_much_is_in_each_broker(api: TestClient) -> None:
+    sign_up(api, "ana@example.com")
+    create(api, quantity="60", institution="XP")
+    create(api, quantity="30", institution="Inter")
+    create(api, quantity="10")
+
+    [position] = api.get("/portfolio", headers=WEB).json()["positions"]
+
+    assert position["brokers"] == ["Inter", "XP"]
+    assert position["broker_split"] == [
+        {"broker": "XP", "pct": "60.0000"},
+        {"broker": "Inter", "pct": "30.0000"},
+        {"broker": None, "pct": "10.0000"},
+    ]
+    sign_up(api, "bia@example.com")
+    assert api.get("/portfolio", headers=WEB).json()["positions"] == []
+
+
 def test_a_trade_of_another_person_undoes_the_whole_batch(api: TestClient) -> None:
     sign_up(api, "ana@example.com")
     theirs = create(api, institution="XP")

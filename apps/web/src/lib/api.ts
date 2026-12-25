@@ -37,6 +37,8 @@ export type Position = {
   asset_class: AssetClass;
   /** Corretoras em que o ativo está, pelas negociações que a informam. */
   brokers?: string[];
+  /** Quanto do ativo está em cada corretora, em % (`broker` nulo = não informada). */
+  broker_split?: { broker: string | null; pct: string }[];
   /** Bonificação ou subscrição sem custo informado: o preço médio está incompleto. */
   cost_pending: boolean;
   /** Proventos recebidos do ativo (todo o histórico). */
