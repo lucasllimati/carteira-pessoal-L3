@@ -2632,6 +2632,8 @@ export type AssetProfile = {
   legal_name: string | null;
   /** Anotações livres da pessoa sobre o ativo (até 1000 caracteres). */
   notes?: string | null;
+  /** Taxa de administração ao ano (%), digitada pela pessoa. */
+  annual_fee_pct?: string | null;
 };
 export type AssetProfileInput = {
   sector: string | null;
@@ -2665,6 +2667,13 @@ export const saveAssetNotes = (ticker: string, notes: string) =>
   request<AssetProfile>(`/assets/${encodeURIComponent(ticker)}/notes`, {
     method: "PUT",
     body: JSON.stringify({ notes }),
+    headers: { "Content-Type": "application/json" },
+  });
+/** Só a taxa de administração ao ano; `null` apaga. */
+export const saveAssetFee = (ticker: string, annualFeePct: string | null) =>
+  request<AssetProfile>(`/assets/${encodeURIComponent(ticker)}/fee`, {
+    method: "PUT",
+    body: JSON.stringify({ annual_fee_pct: annualFeePct }),
     headers: { "Content-Type": "application/json" },
   });
 export const saveAssetProfile = (ticker: string, input: AssetProfileInput) =>

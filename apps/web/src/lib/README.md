@@ -67,6 +67,8 @@
 | `saved-scenarios.ts` | Cenário guardado: dos campos do simulador para a API (`toInputs`), de volta (`toFields`) e o resumo para comparar (`summarize`). |
 | `saved-scenarios.test.ts` | Ida e volta sem perder nada, campos vazios e o resumo, inclusive sem o CDI. |
 | `chance.ts` | Chance de bater a meta e a faixa provável de cada ano (Monte Carlo com semente fixa); estimativa em `number`, nunca um saldo. |
+| `portfolio-cost.ts` | Quanto custa a carteira por ano: negociações do ano mais a taxa de administração informada, por moeda e em % do valor de hoje. |
+| `portfolio-cost.test.ts` | Testes Vitest da soma, das moedas separadas e de quem entra na lista. |
 | `chance.test.ts` | Sem oscilação dá o mesmo que o motor; com oscilação, a faixa abre; resultado repetível. |
 | `ceiling.ts` | Preço teto pelo método Bazin com a taxa escolhida: `ceilingFor` (conta exata, meio para o par) e `shortBasis` (aviso com menos de 12 meses de ativo). |
 | `ceiling.test.ts` | Mesma conta da API, arredondamento, taxas inválidas e o aviso de poucos meses. |

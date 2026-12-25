@@ -343,6 +343,10 @@ class AssetProfileRow(_Timestamps, Base):
         CheckConstraint(
             "region IS NULL OR region IN ('nacional', 'internacional')", name="region_valid"
         ),
+        CheckConstraint(
+            "annual_fee_pct IS NULL OR (annual_fee_pct >= 0 AND annual_fee_pct <= 20)",
+            name="annual_fee_range",
+        ),
     )
 
     user_id: Mapped[uuid.UUID] = mapped_column(
@@ -362,6 +366,8 @@ class AssetProfileRow(_Timestamps, Base):
     # Anotação livre da tela do ativo (por que comprou, o que acompanhar). Texto simples,
     # como a nota da watchlist: o servidor recusa número de conta, cartão e CPF.
     notes: Mapped[str | None] = mapped_column(String(1000))
+    # Taxa de administração ao ano (%), do regulamento do fundo, digitada (ideia A4).
+    annual_fee_pct: Mapped[Decimal | None] = mapped_column(Numeric(7, 4))
 
 
 class TickerAliasRow(_Timestamps, Base):
