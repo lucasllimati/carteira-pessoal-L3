@@ -328,7 +328,7 @@ def test_the_export_carries_the_forecasts(api: TestClient) -> None:
 
     body = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
 
-    assert body["version"] == 50
+    assert body["version"] == 51
     assert body["finance"]["forecasts"] == [
         {
             "name": "IPVA",

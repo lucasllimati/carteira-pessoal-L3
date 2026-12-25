@@ -875,6 +875,41 @@ export type GoalKind = "net_worth" | "passive_income";
 export type Goal = { kind: GoalKind; target: string; target_month: string | null };
 
 /** Objetivo com nome e prazo, em reais. */
+/** As premissas de um cenário guardado do simulador (números em texto exato, com ponto). */
+export type ScenarioInputs = {
+  goal: "amount" | "income";
+  start: string;
+  monthly: string;
+  target: string;
+  years: number;
+  rate_kind: "yearly" | "cdi" | "ipca";
+  low: string;
+  base: string;
+  high: string;
+  inflation: string;
+  raise_pct: string;
+  fee: string;
+  tax: "none" | "letters" | "regressive" | "shares";
+  withdraw: string;
+  withdraw_year: number | null;
+  keep_investing: boolean;
+  volatility: string;
+  one_offs: { kind: "in" | "out"; year: number; amount: string }[];
+};
+export type SavedScenario = { id: string; name: string; inputs: ScenarioInputs };
+
+export const listScenarios = () => request<SavedScenario[]>("/simulator-scenarios");
+export const createScenario = (name: string, inputs: ScenarioInputs) =>
+  postJson<{ id: string }>("/simulator-scenarios", { name, inputs });
+export const updateScenario = (id: string, name: string, inputs: ScenarioInputs) =>
+  request<void>(`/simulator-scenarios/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    body: JSON.stringify({ name, inputs }),
+    headers: { "Content-Type": "application/json" },
+  });
+export const deleteScenario = (id: string) =>
+  request<void>(`/simulator-scenarios/${encodeURIComponent(id)}`, { method: "DELETE" });
+
 export type Objective = {
   id: string;
   name: string;

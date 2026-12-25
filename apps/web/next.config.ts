@@ -69,6 +69,7 @@ const nextConfig: NextConfig = {
         "reserve",
         "goals",
         "objectives",
+        "simulator-scenarios",
         "net-worth",
         "contribution-plan",
         "corporate-events",

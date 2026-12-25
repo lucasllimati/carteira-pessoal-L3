@@ -8,7 +8,6 @@ Os códigos D, T, R e O são da [revisão de 2026-12-23](plans/2026-12-23-revisa
 
 | Item | O que muda |
 | --- | --- |
-| Salvar cenário no simulador | Guardar e comparar cenários com nome, na API (nunca em `localStorage`) |
 | D9 Mês em curso | Sem comparar mês parcial com mês cheio, nem dar taxa de poupança definitiva |
 | D10 Patrimônio | Linha da reserva na ponte e aviso de que o dólar fica fora do histórico |
 | D11 Renda fixa | "Saldo de DD/MM" no total e valor líquido pela curva |
