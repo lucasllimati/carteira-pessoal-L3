@@ -103,3 +103,16 @@ def test_webauthn_accepts_https_origins_of_the_rp_domain() -> None:
 def test_webauthn_rejects_inconsistent_configuration(rp_id: str, origins: str) -> None:
     with pytest.raises(ValidationError):
         make_settings(webauthn_rp_id=rp_id, webauthn_origins=origins)
+
+
+def test_second_step_is_required_outside_local_and_can_be_forced() -> None:
+    assert make_settings().two_factor_required is True
+    assert make_settings(app_env=AppEnv.LOCAL).two_factor_required is False
+    forced = make_settings(app_env=AppEnv.LOCAL).model_copy(update={"require_two_factor": True})
+    assert forced.two_factor_required is True
+
+
+@pytest.mark.parametrize("extra", [{"postgres_app_user": "app"}, {"postgres_app_password": "x"}])
+def test_the_app_role_needs_user_and_password(extra: dict[str, str]) -> None:
+    with pytest.raises(ValidationError, match="go together"):
+        Settings(_env_file=None, **extra)  # type: ignore[arg-type]

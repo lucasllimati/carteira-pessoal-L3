@@ -48,6 +48,10 @@ class LoginThrottle:
                 self._hits.popitem(last=False)
             return True
 
+    def is_full(self, key: str, limit: int) -> bool:
+        with self._lock:
+            return len(self._recent(key, time.monotonic())) >= limit
+
     def reset(self, key: str) -> None:
         with self._lock:
             self._hits.pop(key, None)

@@ -21,6 +21,7 @@ uploads/
 !apps/api/tests/fixtures/**/*.csv
 !apps/api/tests/fixtures/**/*.xlsx
 backups/
+logs/
 *.dump
 # Chave privada dos backups (age): nunca no repositório.
 *.agekey
