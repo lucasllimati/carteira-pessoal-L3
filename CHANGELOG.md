@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.153.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.152.0...v1.153.0) (2026-12-26)
+
+
+### Features
+
+* ganho além do CDI e da inflação e renda real dos proventos ([db0f765](https://github.com/lucasllimati/carteira-pessoal-L3/commit/db0f76583f404ac1631c785de47c082d9b93c3e1))
+
 ## [1.152.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.151.0...v1.152.0) (2026-12-26)
 
 
