@@ -286,7 +286,7 @@ export function classBoxes({
       {
         assetClass: value,
         name: classNameOf(of),
-        color: classColor(of),
+        color: classColor(of, custom),
         rows: mine.map((position) => ({
           position,
           trend: trends.get(position.ticker) ?? null,

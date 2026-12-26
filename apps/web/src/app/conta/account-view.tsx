@@ -1,5 +1,6 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { useId, useRef, useState } from "react";
 
 import { usePortfolio } from "@/components/portfolio-provider";
@@ -12,6 +13,7 @@ import { activityDetail, activityLabel } from "@/lib/activity-labels";
 import * as api from "@/lib/api";
 import { deviceName, lastUse, revokedMessage, signedInAt } from "@/lib/devices";
 import { saveFile } from "@/lib/save-file";
+import { moveTab } from "@/lib/tabs";
 import { MIN_PASSWORD_LENGTH, newPasswordError } from "@/lib/credentials";
 
 import { StartScreenPicker } from "@/components/start-screen";
@@ -440,6 +442,15 @@ function DeleteCard({ askCode }: { askCode: boolean }) {
 export function AccountView() {
   const { session } = usePortfolio();
   const twoFactor = useResource(api.getTwoFactor);
+  const asked = useSearchParams().get("aba");
+  const [tab, setTab] = useState<AccountTab>(
+    () => TABS.find((option) => option.value === asked)?.value ?? "seguranca",
+  );
+  const show = (next: AccountTab) => {
+    setTab(next);
+    // Recarregar ou guardar o endereço volta para a mesma aba.
+    window.history.replaceState(null, "", `/conta?aba=${next}`);
+  };
   // Com o 2FA ligado, sair dos outros dispositivos e apagar a conta pedem também o código.
   const askCode = twoFactor.state.kind === "ready" && twoFactor.state.data.enabled;
   return (
@@ -455,23 +466,93 @@ export function AccountView() {
           outra pessoa da família só vê a sua carteira se você permitir.
         </p>
       </div>
-      {/* No computador largo, duas colunas: uma só deixava metade da tela vazia. */}
-      <div className="flex flex-col gap-5 xl:block xl:columns-2 xl:gap-6 xl:[&>*]:mb-6 xl:[&>*]:break-inside-avoid">
-        {/* Segurança primeiro: é o que protege a conta quando o endereço está na internet. */}
-        <div id="seguranca" className="flex scroll-mt-20 flex-col gap-5">
-          <TwoFactorCard state={twoFactor.state} reload={twoFactor.reload} />
-          <PasskeysCard askCode={askCode} />
-        </div>
-        <PrivacyCard />
-        <InstallCard />
-        <ThemePicker />
-        <StartScreenPicker />
-        <ActivityCard />
-        <ExportCard askCode={askCode} />
+      <div
+        role="tablist"
+        aria-label="Parte da conta"
+        className="bg-mist flex w-fit max-w-full overflow-x-auto rounded-full p-1 text-sm font-medium"
+      >
+        {TABS.map((option) => (
+          <button
+            key={option.value}
+            type="button"
+            role="tab"
+            id={`conta-aba-${option.value}`}
+            aria-controls={`conta-${option.value}`}
+            aria-selected={tab === option.value}
+            tabIndex={tab === option.value ? 0 : -1}
+            onKeyDown={(event) => {
+              const next = moveTab(
+                TABS.map((t) => t.value),
+                tab,
+                event.key,
+              );
+              if (next === null) return;
+              event.preventDefault();
+              show(next);
+              document.getElementById(`conta-aba-${next}`)?.focus();
+            }}
+            onClick={() => show(option.value)}
+            className={`focus-visible:outline-brand shrink-0 rounded-full px-4 py-1.5 focus-visible:outline-2 focus-visible:outline-offset-2 ${
+              tab === option.value ? "bg-accent text-on-accent" : "text-muted hover:text-ink"
+            }`}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+      {/* As três ficam montadas: trocar de aba não apaga o que foi digitado. */}
+      <Panel value="seguranca" tab={tab}>
+        <TwoFactorCard state={twoFactor.state} reload={twoFactor.reload} />
+        <PasskeysCard askCode={askCode} />
         <PasswordCard askCode={askCode} />
         <SessionsCard askCode={askCode} />
+        <ActivityCard />
+      </Panel>
+      <Panel value="aparelho" tab={tab}>
+        <ThemePicker />
+        <StartScreenPicker />
+        <PrivacyCard />
+        <InstallCard />
+      </Panel>
+      <Panel value="dados" tab={tab}>
+        <ExportCard askCode={askCode} />
         <DeleteCard askCode={askCode} />
-      </div>
+      </Panel>
+    </div>
+  );
+}
+
+type AccountTab = "seguranca" | "aparelho" | "dados";
+/** Segurança primeiro: é o que protege a conta, e para onde os avisos do app apontam. */
+const TABS: { value: AccountTab; label: string }[] = [
+  { value: "seguranca", label: "Segurança" },
+  { value: "aparelho", label: "Este aparelho" },
+  { value: "dados", label: "Meus dados" },
+];
+
+/** No computador largo, duas colunas: uma só deixava metade da tela vazia. */
+function Panel({
+  value,
+  tab,
+  children,
+}: {
+  value: AccountTab;
+  tab: AccountTab;
+  children: React.ReactNode;
+}) {
+  return (
+    <div
+      role="tabpanel"
+      id={`conta-${value}`}
+      aria-labelledby={`conta-aba-${value}`}
+      hidden={tab !== value}
+      className={
+        tab === value
+          ? "flex flex-col gap-5 xl:block xl:columns-2 xl:gap-6 xl:[&>*]:mb-6 xl:[&>*]:break-inside-avoid"
+          : "hidden"
+      }
+    >
+      {children}
     </div>
   );
 }

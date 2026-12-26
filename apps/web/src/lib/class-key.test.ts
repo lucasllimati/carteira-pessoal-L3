@@ -23,6 +23,14 @@ describe("classKey", () => {
     expect(classColor(of)).not.toBe(CLASS_COLOR.etfs_exterior);
   });
 
+  it("duas criadas com a mesma base têm tons diferentes, iguais em toda tela", () => {
+    const other: CustomClass = { ...BONDS, id: "c2", name: "Ouro no exterior" };
+    const colorOf = ({ id, name }: CustomClass, all: CustomClass[]) =>
+      classColor({ asset_class: "etfs_exterior", custom_class: { id, name } }, all);
+    expect(colorOf(BONDS, [BONDS, other])).not.toBe(colorOf(other, [BONDS, other]));
+    expect(colorOf(other, [other, BONDS])).toBe(colorOf(other, [BONDS, other]));
+  });
+
   it("a fixa usa o nome de sempre", () => {
     expect(classKey({ asset_class: "acoes", custom_class: null })).toBe("acoes");
     expect(classNameOf({ asset_class: "acoes" })).toBe("Ações");

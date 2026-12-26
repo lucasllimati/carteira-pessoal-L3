@@ -48,7 +48,7 @@ function NeedsTwoFactor() {
         title="Ligue a verificação em duas etapas"
         subtitle="A Administração só abre em contas protegidas por senha e código."
       />
-      <Link href="/conta#seguranca" className={`${BTN_PRIMARY} self-start`}>
+      <Link href="/conta?aba=seguranca" className={`${BTN_PRIMARY} self-start`}>
         Ligar agora
       </Link>
     </Card>

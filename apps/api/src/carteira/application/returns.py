@@ -19,6 +19,7 @@ Em dólar, só o S&P 500 compara; os demais valem para o real.
 
 import uuid
 from collections.abc import Mapping, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal, localcontext
@@ -156,21 +157,45 @@ def cdi_and_ipca(
     if currency is not Currency.BRL:
         return {}, {}
     start = _window_start(today)
-    monthly = ipca.monthly_ipca(start, today) if ipca is not None else {}
-    return benchmark.cdi_rates(rates, cdi, start, today, today), monthly
+    with ThreadPoolExecutor(max_workers=1) as aside:
+        monthly = aside.submit(_monthly_ipca, ipca, start, today)
+        return benchmark.cdi_rates(rates, cdi, start, today, today), monthly.result()
+
+
+def _monthly_ipca(
+    ipca: InflationProvider | None, start: date, today: date
+) -> dict[YearMonth, Decimal]:
+    return {} if ipca is None else ipca.monthly_ipca(start, today)
+
+
+def _usd_sell(ptax: UsdRateProvider | None, start: date, today: date) -> dict[date, Decimal]:
+    return {} if ptax is None else dict(ptax.usd_sell(start, today))
+
+
+@dataclass(frozen=True, slots=True)
+class _Rates:
+    cdi: dict[date, Decimal]
+    selic: dict[date, Decimal]
+    ipca: dict[YearMonth, Decimal]
+    ptax: dict[date, Decimal]
 
 
 def _benchmark_rates(
-    benchmarks: Benchmarks, currency: Currency, today: date
-) -> tuple[dict[date, Decimal], dict[date, Decimal], dict[YearMonth, Decimal]]:
-    """CDI, Selic e IPCA pedidos antes de montar a série (que grava no cache de preços): a
-    janela é fixa e só depende de hoje."""
+    benchmarks: Benchmarks, currency: Currency, today: date, *, dollars: bool
+) -> _Rates:
+    """CDI, Selic, IPCA e, com `dollars`, a PTAX, pedidos antes de montar a série (que grava
+    no cache de preços): a janela é fixa e só depende de hoje, então o Banco Central não vê
+    quando a pessoa começou a investir. IPCA e PTAX não usam o banco de dados e vão ao mesmo
+    tempo; CDI e Selic gravam o que falta, um de cada vez, na sessão de quem pediu."""
     if currency is not Currency.BRL:
-        return {}, {}, {}
+        return _Rates({}, {}, {}, {})
     start = _window_start(today)
-    cdi, ipca = cdi_and_ipca(benchmarks.rates, benchmarks.cdi, benchmarks.ipca, currency, today)
-    selic = benchmark.selic_rates(benchmarks.rates, benchmarks.selic, start, today, today)
-    return cdi, selic, ipca
+    with ThreadPoolExecutor(max_workers=2) as aside:
+        ipca = aside.submit(_monthly_ipca, benchmarks.ipca, start, today)
+        ptax = aside.submit(_usd_sell, benchmarks.ptax if dollars else None, start, today)
+        cdi = benchmark.cdi_rates(benchmarks.rates, benchmarks.cdi, start, today, today)
+        selic = benchmark.selic_rates(benchmarks.rates, benchmarks.selic, start, today, today)
+        return _Rates(cdi, selic, ipca.result(), ptax.result())
 
 
 def _index_years(days: list[date], values: list[Decimal | None]) -> dict[int, Decimal]:
@@ -294,7 +319,7 @@ def _of_class(
 
 def _series(
     sources: value_history_cases.Sources,
-    benchmarks: Benchmarks,
+    ptax: Mapping[date, Decimal],
     user_id: uuid.UUID,
     entries: list[LedgerEntry],
     *,
@@ -324,13 +349,6 @@ def _series(
 
     if not combined:
         return one(currency)
-    # Antes das séries (que gravam no cache de preços), numa janela fixa: o Banco Central
-    # não vê quando a pessoa começou a investir no exterior.
-    ptax = (
-        dict(benchmarks.ptax.usd_sell(_window_start(today), today))
-        if benchmarks.ptax is not None
-        else {}
-    )
     (brl_points, brl_flows), (usd_points, usd_flows) = one(Currency.BRL), one(Currency.USD)
     return in_reais(brl_points, usd_points, brl_flows, usd_flows, ptax)
 
@@ -355,16 +373,17 @@ def load_returns(
     totais e queda); a tabela de meses fica com o histórico inteiro. `combined` (só em
     reais): a carteira inteira, com o dólar pela PTAX de cada dia (ADR 0019). `holdings`:
     marcos dos investimentos acompanhados pelo valor, na moeda da série, somados à bolsa."""
-    rates, selic_daily, monthly = _benchmark_rates(benchmarks, currency, today)
     entries = sources.ledger.list_ledger(user_id)
     if combined and currency is Currency.BRL:
         abroad = _of_class(sources, user_id, entries, Currency.USD, asset_class)
         combined = _in_dollars([entry for entry in entries if entry.ticker in abroad])
     else:
         combined = False
+    known = _benchmark_rates(benchmarks, currency, today, dollars=combined)
+    rates, selic_daily, monthly = known.cdi, known.selic, known.ipca
     series = _series(
         sources,
-        benchmarks,
+        known.ptax,
         user_id,
         entries,
         currency=currency,

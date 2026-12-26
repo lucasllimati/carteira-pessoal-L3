@@ -38,7 +38,7 @@ describe("tela Administração", () => {
 
   it("sem a verificação em duas etapas, leva a ligar", () => {
     account = { email: "ana@example.com", admin: true, two_factor: false };
-    expect(renderToStaticMarkup(<AdminView />)).toContain('href="/conta#seguranca"');
+    expect(renderToStaticMarkup(<AdminView />)).toContain('href="/conta?aba=seguranca"');
   });
 
   it("oferece só o que serve para a pessoa", () => {

@@ -1,11 +1,15 @@
 """CDI do Banco Central com transporte HTTP simulado (sem rede)."""
 
 import json
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from decimal import Decimal
 
 import httpx
+import pytest
 
+from carteira.adapters.market_data import bcb
 from carteira.adapters.market_data.bcb import (
     BcbCdiProvider,
     BcbIpcaProvider,
@@ -155,7 +159,8 @@ def test_a_long_range_stops_at_the_total_deadline_without_remembering_the_rest()
     assert 0 < len(seen) < 6  # 26 anos seriam 6 blocos
 
 
-def test_the_most_recent_chunk_is_asked_first() -> None:
+def test_the_most_recent_chunk_is_asked_first(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(bcb, "_POOL", ThreadPoolExecutor(max_workers=1))
     seen: list[httpx.Request] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -167,6 +172,19 @@ def test_the_most_recent_chunk_is_asked_first() -> None:
     cdi.daily_cdi(date(2010, 1, 4), date(2026, 1, 9))
 
     assert seen[0].url.params["dataFinal"] == "09/01/2026"
+
+
+def test_chunks_are_asked_at_the_same_time() -> None:
+    together = threading.Barrier(3, timeout=5)  # só abre com os 3 pedidos em andamento
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        together.wait()
+        start = request.url.params["dataInicial"]
+        return ok([{"data": start, "valor": "0.05"}])
+
+    cdi = BcbCdiProvider(httpx.Client(transport=httpx.MockTransport(handler)))
+
+    assert len(cdi.daily_cdi(date(2015, 1, 1), date(2026, 1, 1))) == 3
 
 
 def test_ipca_dated_on_the_first_of_the_month_of_a_mid_month_start_is_kept() -> None:
