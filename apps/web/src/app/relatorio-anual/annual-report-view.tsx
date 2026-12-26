@@ -7,6 +7,8 @@ import { SignedMoney } from "@/components/finance";
 import { LoadError } from "@/components/load-error";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { useResource } from "@/components/use-resource";
+import { TableDownload } from "@/components/table-download";
+import { ANNUAL_COLUMNS, annualLines } from "@/lib/screen-tables";
 import * as api from "@/lib/api";
 import { whenFree } from "@/lib/when-free";
 import { annualReport, reportYears, type AnnualReport } from "@/lib/annual-report";
@@ -180,6 +182,15 @@ function Report({
   const { start, end, returns } = report;
   return (
     <>
+      <div className="-mb-3 flex justify-end print:hidden">
+        <TableDownload
+          hidden={hidden}
+          screen={`relatorio-${report.year}`}
+          what={`o relatório de ${report.year}`}
+          columns={ANNUAL_COLUMNS}
+          rows={annualLines(report, className !== null)}
+        />
+      </div>
       {report.partial && (
         <p className="bg-mist rounded-2xl p-3 text-sm">
           {report.year} ainda não acabou: os números vão só até hoje.

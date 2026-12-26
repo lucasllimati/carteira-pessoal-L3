@@ -18,21 +18,16 @@ Pedido do dono em 2026-12-26: atualizar roadmap, pendências e ideias, e deixar 
 - **G3:** gastos fixos e variáveis, em Finanças, Tendências.
 - **G4:** contas que os proventos já pagam, em Proventos.
 - **T1:** filtro por classe no relatório anual, no resumo da semana e na revisão do trimestre.
+- **T2:** "Baixar planilha" em Posições, Proventos, Compras e vendas, Renda fixa, FIIs, Rentabilidade, Imposto e Relatório anual, com os filtros da tela.
 - **T3:** celular com Posições mais compacta, filtros de Proventos recolhidos e Cadastro em cartões.
 - **T4:** textos dos pesos em Posições.
 - **T5:** Conta em abas; a primeira rentabilidade do dia caiu de uns 28 s para uns 4 s.
 
 ## Investimentos
 
-| # | Ideia | O que mostra | Esf. |
-| --- | --- | --- | --- |
-| F8 | **P/L e P/VP das ações** | Lucro e patrimônio por ação dos balanços na CVM | G |
-
-## Relatórios e telas
-
-| # | Ideia | O que mostra | Esf. |
-| --- | --- | --- | --- |
-| T2 | **Exportar a tela** | Baixar em planilha o que cada tela mostra, com os filtros usados | M |
+| #   | Ideia                    | O que mostra                                    | Esf. |
+| --- | ------------------------ | ----------------------------------------------- | ---- |
+| F8  | **P/L e P/VP das ações** | Lucro e patrimônio por ação dos balanços na CVM | G    |
 
 ## Cuidados
 
