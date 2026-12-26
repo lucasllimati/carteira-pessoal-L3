@@ -474,14 +474,14 @@ function YearSection({
               {y}
             </button>
           ))}
-          <TableDownload
-            hidden={hidden}
-            screen={`imposto-${year}`}
-            what={`os meses de ${year}`}
-            columns={TAX_COLUMNS}
-            rows={mine}
-          />
         </div>
+        <TableDownload
+          hidden={hidden}
+          screen={`imposto-${year}`}
+          what={`os meses de ${year}`}
+          columns={TAX_COLUMNS}
+          rows={mine}
+        />
       </div>
       <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi label="Vendas de ações no ano" value={money(summary.stockSales, hidden)} />

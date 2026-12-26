@@ -501,7 +501,8 @@ function ReserveHero({
               <>
                 {" "}
                 · cobre {hidden ? "••" : MONTHS.format(Number(overview.months_covered))} de{" "}
-                {goal.months} meses de custo
+                {goal.months} meses pelo custo que você definiu (
+                {formatMoney(goal.monthly_cost, currency, hidden)} por mês)
               </>
             )}
           </p>

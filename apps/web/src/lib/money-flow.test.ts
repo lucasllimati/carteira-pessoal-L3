@@ -31,6 +31,16 @@ describe("moneyFlow", () => {
     expect([flow.kept.label, flow.kept.total]).toEqual(["Ficou na conta", "150.00"]);
   });
 
+  it("sem nenhuma categoria, o total é só Gastos", () => {
+    const flow = moneyFlow({
+      income: "100.00",
+      expense: "90.00",
+      categories: [category("none", "90.00")],
+      invested: null,
+    });
+    expect(flow.spent.map((p) => [p.label, p.total])).toEqual([["Gastos", "90.00"]]);
+  });
+
   it("diz quando o aporte saiu do que já existia e ignora resgate", () => {
     const base = { income: "100.00", expense: "90.00", categories: [] };
     expect(moneyFlow({ ...base, invested: "50.00" }).kept).toMatchObject({

@@ -34,6 +34,16 @@ As 32 telas em 1366 e 390 px, com a carteira de demonstração (55 ativos). Feit
 - **Próximos 7 dias:** DARF vencido em outro ano mostra o ano.
 - **Finanças:** as médias dizem quantos meses fechados existem de verdade.
 - **Acompanhar:** P/L e P/VP de cada ativo da B3, para avaliar antes de comprar.
+- **Relatório anual:** a página não salta mais enquanto carrega.
+- **Reserva:** a meta diz qual custo por mês ela usa, para não confundir com o gasto real.
+- **Ajustes pequenos:** "Gastos" no Fechamento quando nada tem categoria; "Baixar planilha" separado dos anos no Imposto.
+
+Ideias para o dono escolher:
+
+1. **Aviso de P/VP:** avisar quando um ativo da lista Acompanhar ficar abaixo do P/VP que você definir.
+2. **Posições resumida no celular:** uma linha por ativo, com botão para voltar à lista completa. Com 55 ativos, a tela ainda tem uns 15 mil pixels.
+3. **Índice na tela do ativo:** atalhos no topo para gráfico, proventos, compras e balanço, porque a tela é longa.
+4. **Filtros de Oportunidades numa linha só no celular:** hoje ocupam três.
 
 ## Cuidados
 

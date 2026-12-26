@@ -131,17 +131,23 @@ function AssetPage({ code }: { code: string }) {
             Voltar para Posições
           </Link>
           {nav?.previous && (
-            <Link href={`/ativo?codigo=${encodeURIComponent(nav.previous)}`} className={BTN_LINK}>
-              <span aria-hidden="true">‹ </span>
+            <Link
+              href={`/ativo?codigo=${encodeURIComponent(nav.previous)}`}
+              className={`${BTN_LINK} gap-1`}
+            >
+              <span aria-hidden="true">‹</span>
               <span className="sr-only">Ativo anterior: </span>
               {nav.previous}
             </Link>
           )}
           {nav?.next && (
-            <Link href={`/ativo?codigo=${encodeURIComponent(nav.next)}`} className={BTN_LINK}>
+            <Link
+              href={`/ativo?codigo=${encodeURIComponent(nav.next)}`}
+              className={`${BTN_LINK} gap-1`}
+            >
               <span className="sr-only">Próximo ativo: </span>
               {nav.next}
-              <span aria-hidden="true"> ›</span>
+              <span aria-hidden="true">›</span>
             </Link>
           )}
         </nav>
