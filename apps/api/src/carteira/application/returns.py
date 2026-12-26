@@ -1,4 +1,4 @@
-"""Rentabilidade da carteira contra CDI, IPCA e Ibovespa (ADR 0015).
+"""Rentabilidade da carteira contra CDI, Selic, IPCA e índices da bolsa (ADR 0015).
 
 Parte da série de valor (`value_history`, recalculada do ledger) e dos fluxos do
 ledger; os índices vêm dos caches e provedores de sempre:
@@ -7,7 +7,8 @@ ledger; os índices vêm dos caches e provedores de sempre:
 - IPCA: provedor mensal (cache em memória), quando ligado;
 - Ibovespa: `price_history` (`^BVSP`), só com o opt-in de cotações.
 
-- Dólar (`BRL=X`) e S&P 500 (`^GSPC`): mesmo cache e opt-in do Ibovespa.
+- Dólar (`BRL=X`), S&P 500 (`^GSPC`) e IFIX (`^IFIX`, da B3): mesmo cache e opt-in do Ibovespa;
+- Selic: como o CDI, com a série diária do Banco Central.
 
 Em dólar, só o S&P 500 compara; os demais valem para o real.
 
@@ -27,7 +28,7 @@ from carteira.adapters.persistence.repositories import IndexRateRepository
 from carteira.application import benchmark
 from carteira.application import value_history as value_history_cases
 from carteira.application.price_history import closes_for
-from carteira.domain.benchmark import RateProvider
+from carteira.domain.benchmark import RateProvider, SelicProvider
 from carteira.domain.calendar import YearMonth
 from carteira.domain.holdings import HoldingMark
 from carteira.domain.ledger import CorporateEvent, LedgerEntry, Trade
@@ -54,6 +55,7 @@ from carteira.domain.portfolio.returns import (
 from carteira.domain.portfolio.value_history import ValuePoint
 
 IBOVESPA = "^BVSP"
+IFIX = "^IFIX"  # fundos imobiliários, pela B3 (ADR 0037)
 DOLLAR = "BRL=X"  # reais por dólar
 SP500 = "^GSPC"
 
@@ -68,6 +70,7 @@ class Benchmarks:
     cdi: RateProvider | None
     ipca: InflationProvider | None
     ptax: UsdRateProvider | None = None
+    selic: SelicProvider | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -80,6 +83,8 @@ class ReturnsPoint:
     ibovespa: Decimal | None
     dollar: Decimal | None
     sp500: Decimal | None
+    selic: Decimal | None = None
+    ifix: Decimal | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -111,6 +116,8 @@ class ReturnsYear:
     ibovespa: Decimal | None = None
     dollar: Decimal | None = None
     sp500: Decimal | None = None
+    selic: Decimal | None = None
+    ifix: Decimal | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -138,15 +145,16 @@ def _window_start(today: date) -> date:
 
 def _benchmark_rates(
     benchmarks: Benchmarks, currency: Currency, today: date
-) -> tuple[dict[date, Decimal], dict[YearMonth, Decimal]]:
-    """CDI e IPCA pedidos antes de montar a série (que grava no cache de preços): a
+) -> tuple[dict[date, Decimal], dict[date, Decimal], dict[YearMonth, Decimal]]:
+    """CDI, Selic e IPCA pedidos antes de montar a série (que grava no cache de preços): a
     janela é fixa e só depende de hoje."""
     if currency is not Currency.BRL:
-        return {}, {}
+        return {}, {}, {}
     start = _window_start(today)
     ipca = benchmarks.ipca.monthly_ipca(start, today) if benchmarks.ipca is not None else {}
     cdi = benchmark.cdi_rates(benchmarks.rates, benchmarks.cdi, start, today, today)
-    return cdi, ipca
+    selic = benchmark.selic_rates(benchmarks.rates, benchmarks.selic, start, today, today)
+    return cdi, selic, ipca
 
 
 def _index_years(days: list[date], values: list[Decimal | None]) -> dict[int, Decimal]:
@@ -211,8 +219,8 @@ def _period_gain(points: list[ValuePoint], flows: dict[date, Flows]) -> Gain:
 def _market_closes(
     sources: value_history_cases.Sources, currency: Currency, days: Sequence[date], today: date
 ) -> dict[str, dict[date, Decimal]]:
-    """Fechamentos dos índices na moeda da série: Ibovespa e dólar só em reais, S&P 500
-    nas duas (em reais, convertido pelo dólar do dia).
+    """Fechamentos dos índices na moeda da série: Ibovespa, IFIX e dólar só em reais,
+    S&P 500 nas duas (em reais, convertido pelo dólar do dia).
 
     Sem cotações ligadas, nada é pedido. Os símbolos são fixos: nada da pessoa sai."""
     if sources.history is None:
@@ -220,7 +228,7 @@ def _market_closes(
     in_reais = currency is Currency.BRL
     wanted: dict[str, tuple[Currency, date | None]] = {SP500: (Currency.USD, None)}
     if in_reais:
-        wanted |= {IBOVESPA: (Currency.BRL, None), DOLLAR: (Currency.BRL, None)}
+        wanted |= dict.fromkeys((IBOVESPA, IFIX, DOLLAR), (Currency.BRL, None))
     closes = closes_for(sources.prices, sources.history, wanted, days, today)
     sp500 = closes.get(SP500, {})
     if not in_reais:
@@ -228,15 +236,19 @@ def _market_closes(
     rates = closes.get(DOLLAR, {})
     return {
         "ibovespa": closes.get(IBOVESPA, {}),
+        "ifix": closes.get(IFIX, {}),
         "dollar": rates,
         "sp500": converted_closes(sp500, rates),
     }
 
 
+_MARKETS = ("ibovespa", "dollar", "sp500", "ifix")
+
+
 def _market_indexes(
     closes: Mapping[str, Mapping[date, Decimal]], days: Sequence[date]
 ) -> dict[str, list[Decimal | None]]:
-    return {key: close_index(days, closes.get(key, {})) for key in ("ibovespa", "dollar", "sp500")}
+    return {key: close_index(days, closes.get(key, {})) for key in _MARKETS}
 
 
 def _in_dollars(entries: list[LedgerEntry]) -> bool:
@@ -304,7 +316,7 @@ def load_returns(
     totais e queda); a tabela de meses fica com o histórico inteiro. `combined` (só em
     reais): a carteira inteira, com o dólar pela PTAX de cada dia (ADR 0019). `holdings`:
     marcos dos investimentos acompanhados pelo valor, na moeda da série, somados à bolsa."""
-    rates, monthly = _benchmark_rates(benchmarks, currency, today)
+    rates, selic_daily, monthly = _benchmark_rates(benchmarks, currency, today)
     entries = sources.ledger.list_ledger(user_id)
     combined = combined and currency is Currency.BRL and _in_dollars(entries)
     series = _series(
@@ -332,14 +344,16 @@ def load_returns(
         return Returns([], [], [], Decimal(0), {})
     days = [p.day for p in portfolio]
     cdi = rate_index(days, rates) if rates else [None] * len(days)
+    selic = rate_index(days, selic_daily) if selic_daily else [None] * len(days)
     ipca = monthly_index(days, monthly) if monthly else [None] * len(days)
     every_day = [p.day for p in whole]
     # Uma leitura só, com todos os dias: o período escolhido é parte deles.
     closes = _market_closes(sources, currency, every_day, today)
     markets = _market_indexes(closes, days)
-    ibovespa, dollar, sp500 = (markets[key] for key in ("ibovespa", "dollar", "sp500"))
+    ibovespa, dollar, sp500, ifix = (markets[key] for key in _MARKETS)
     indexes: dict[str, list[Decimal | None]] = {
         "ipca": monthly_index(every_day, monthly) if monthly else [None] * len(every_day),
+        "selic": rate_index(every_day, selic_daily) if selic_daily else [None] * len(every_day),
         **_market_indexes(closes, every_day),
     }
     months, years = _months_and_years(whole, rates, (points, flows), indexes)
@@ -347,7 +361,16 @@ def load_returns(
     return Returns(
         points=[
             ReturnsPoint(
-                p.day, p.index, p.drawdown, cdi[i], ipca[i], ibovespa[i], dollar[i], sp500[i]
+                p.day,
+                p.index,
+                p.drawdown,
+                cdi[i],
+                ipca[i],
+                ibovespa[i],
+                dollar[i],
+                sp500[i],
+                selic=selic[i],
+                ifix=ifix[i],
             )
             for i, p in enumerate(portfolio)
         ],
@@ -361,6 +384,8 @@ def load_returns(
             "ibovespa": period_pct(ibovespa),
             "dollar": period_pct(dollar),
             "sp500": period_pct(sp500),
+            "selic": period_pct(selic),
+            "ifix": period_pct(ifix),
         },
         combined=combined,
         period_gain=_period_gain(in_period, flows),

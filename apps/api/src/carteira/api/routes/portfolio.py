@@ -26,6 +26,7 @@ from fastapi import (
 from pydantic import BaseModel
 
 from carteira.adapters.connectors.template_csv.parser import TEMPLATE_HEADER
+from carteira.adapters.market_data.b3_index import IndexHistoryProvider
 from carteira.adapters.market_data.yahoo import YahooQuoteProvider
 from carteira.api.custom_class_out import (
     CustomClassOut,
@@ -219,9 +220,15 @@ def get_quote_provider() -> QuoteProvider:
     return yahoo_provider()
 
 
+@lru_cache(maxsize=1)
+def _history_provider() -> IndexHistoryProvider:
+    return IndexHistoryProvider(yahoo_provider())
+
+
 def get_history_provider() -> PriceHistoryProvider:
-    """Provedor padrão de fechamentos diários (o mesmo Yahoo; substituível nos testes)."""
-    return yahoo_provider()
+    """Fechamentos diários: o IFIX pela B3 (ADR 0037), o resto pelo Yahoo; substituível nos
+    testes."""
+    return _history_provider()
 
 
 def _summary(
