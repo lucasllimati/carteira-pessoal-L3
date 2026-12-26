@@ -9,6 +9,7 @@ const CARDS = [
   ["evolucao-valor", "Evolução"],
   ["dados-do-fundo", "Informe do fundo"],
   ["balanco", "Balanço"],
+  ["ganho-dolar", "Dólar"],
   ["quantidade-ativo", "Quantidade"],
   ["rentabilidade", "Rentabilidade"],
   ["proventos-ativo", "Proventos"],

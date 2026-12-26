@@ -413,3 +413,36 @@ def foreign_holdings(
             )
         )
     return tuple(held)
+
+
+@dataclass(frozen=True, slots=True)
+class DollarCost:
+    """O que está aplicado num ativo do exterior hoje, em dólar e em reais."""
+
+    ticker: str
+    cost: Both
+    cost_pending: bool
+
+
+def dollar_costs(
+    entries: Sequence[LedgerEntry], sell: Mapping[date, Decimal], today: date
+) -> tuple[DollarCost, ...]:
+    """Cada posição aberta pelo custo médio, com cada compra pela PTAX de venda do dia: a
+    divisão dos dois é o dólar médio das compras. Informativo, não é apuração de imposto."""
+    _require_usd(entries, [])
+    until = [entry for entry in entries if _entry_day(entry) <= today]
+    resolver = _Resolver(sell)
+    converted = [_to_brl(entry, resolver) for entry in until]
+    if resolver.missing:
+        raise MissingRateError(resolver.missing)
+    [usd] = positions_at(until, [today], abroad=True)
+    [brl] = positions_at(converted, [today], abroad=True)
+    return tuple(
+        DollarCost(
+            ticker=ticker,
+            cost=Both(_usd(held.total_cost.amount), _brl(brl[ticker].total_cost.amount)),
+            cost_pending=held.cost_pending,
+        )
+        for ticker, held in sorted(usd.items())
+        if held.quantity > 0 and ticker in brl
+    )

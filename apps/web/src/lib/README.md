@@ -269,6 +269,14 @@
 | `last-visit.test.ts` | Primeira visita, mesmo dia, data estragada, o que entra na lista e valores ocultos. |
 | `market-drop.ts` | Queda da bolsa com variação do dólar (`marketDrop`): o que sobra, a perda e a alta para voltar; renda fixa fora. |
 | `market-drop.test.ts` | Queda só na bolsa, dólar para cima e para baixo, sem cotação e fora da faixa. |
+| `dollar-gain.ts` | Ganho do preço × ganho do dólar (`dollarGains`, `dollarGainTotal`): o dólar ganha sobre o aplicado, o preço vale pelo dólar de hoje; as partes somam o total. |
+| `dollar-gain.test.ts` | As partes somando o total, queda nos dois e ativo sem cotação ou custo. |
+| `company-history.ts` | `companyYears`: lucro, patrimônio, retorno e variação da empresa por ano, com o prejuízo dito em palavras. |
+| `company-history.test.ts` | Variação, prejuízo e ano que falta. |
+| `compare-assets.ts` | Dois ativos lado a lado: `comparePair` (o par da URL ou os dois maiores da mesma classe) e `compareLines` (as linhas da tabela). |
+| `compare-assets.test.ts` | Linhas com e sem dado, valores ocultos e a escolha do par. |
+| `lending-worth.ts` | "Vale a pena alugar?" (`lendingWorth`): líquido de 12 meses, taxas, parte do que a pessoa tem e reembolsos, por ação. |
+| `lending-worth.test.ts` | Período, quem pegou emprestado fora da conta, reembolsos e posição sem cotação. |
 | `income-origin.ts` | Rendimento normal e de subscrição na análise (ADR 0029): `originSummary` (o período em normal e subscrição, com a participação e os códigos de subscrição que pagaram; `null` sem subscrição), `codeChoices` (os códigos para filtrar: a família do ativo escolhido, o principal primeiro, só onde o grupo tem mais de um) e `hasSubscriptionCodes`. As contas vêm da API. |
 | `income-origin.test.ts` | Testes Vitest: a família de códigos, sem opção onde há um código só, o resumo sem subscrição e só com recibo. |
 | `income-filters.test.ts` | Testes Vitest dos períodos prontos, da consulta e do `toggle`. |

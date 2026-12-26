@@ -15,6 +15,7 @@ import { RevealGate } from "@/components/reveal-gate";
 import { TradeForm } from "@/components/trade-form";
 import { BTN_LINK, BTN_SECONDARY, CARD, CARD_TITLE, SUBTITLE } from "@/components/ui";
 import { type Resource, useResource } from "@/components/use-resource";
+import { DollarGainCard } from "@/components/dollar-gain-card";
 import { ReturnsCard } from "@/components/returns-card";
 import { EvolutionCard } from "@/components/value-evolution-card";
 import { Pulse } from "@/components/card";
@@ -167,6 +168,14 @@ function AssetPage({ code }: { code: string }) {
               E se eu vender?
             </button>
           )}
+          {position && (
+            <Link
+              href={`/analise/comparar?a=${encodeURIComponent(code)}`}
+              className={BTN_SECONDARY}
+            >
+              Comparar
+            </Link>
+          )}
         </div>
       </header>
 
@@ -207,6 +216,8 @@ function AssetPage({ code }: { code: string }) {
       {position?.asset_class === "acoes" && (
         <CompanyReportCard ticker={code} price={position.market_price} />
       )}
+
+      {position && <DollarGainCard positions={[position]} hidden={hidden} />}
 
       <PositionHistoryCard ticker={code} hidden={hidden} version={version} />
 

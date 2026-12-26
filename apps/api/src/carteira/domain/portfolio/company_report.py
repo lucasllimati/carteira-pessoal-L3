@@ -40,6 +40,22 @@ class CompanyReport:
     profit: Decimal | None  # lucro de 12 meses por ação; negativo no prejuízo
 
 
+@dataclass(frozen=True, slots=True)
+class CompanyYear:
+    """Um exercício da empresa inteira, em reais. Não é por ação: desdobramento e emissão
+    mudam a quantidade, e os anos deixariam de ser comparáveis."""
+
+    year: int
+    equity: Decimal  # dos sócios da empresa, sem os minoritários
+    profit: Decimal  # dos sócios; negativo no prejuízo
+
+
+class CompanyHistoryProvider(Protocol):
+    def histories(self) -> Mapping[str, tuple[CompanyYear, ...]]:
+        """Código de 4 letras → exercícios, do mais antigo ao mais novo; vazio sem a CVM."""
+        ...
+
+
 class CompanyReportProvider(Protocol):
     def reports(self) -> Mapping[str, CompanyReport]:
         """Código de 4 letras → balanço mais recente; vazio quando a CVM não respondeu."""

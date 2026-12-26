@@ -18,6 +18,7 @@
   fechados e o atual), pelos mesmos arquivos; com as cotações, o fechamento de cada mês.
 - `GET /market/fund-averages`: a média histórica do P/VP e a mudança do valor patrimonial em 12
   meses de vários FIIs (até 60 códigos), as mesmas contas de `fund-history`, para o painel.
+- `GET /market/company-history`: lucro e patrimônio da empresa inteira em cinco exercícios (CVM).
 - `GET /market/company-reports`: patrimônio e lucro de 12 meses por ação (ou por unit) das empresas,
   pelos balanços da CVM (`adapters/market_data/cvm_balances.py`), até 100 códigos. Arquivos
   inteiros, uma vez por dia: nenhum código sai do computador.
@@ -87,7 +88,11 @@ from carteira.domain.market import (
     UsdRateProvider,
 )
 from carteira.domain.money import Currency
-from carteira.domain.portfolio.company_report import CompanyReportProvider, shares_in
+from carteira.domain.portfolio.company_report import (
+    CompanyHistoryProvider,
+    CompanyReportProvider,
+    shares_in,
+)
 from carteira.domain.portfolio.fund_report import (
     FundReport,
     FundReportProvider,
@@ -513,7 +518,7 @@ _SHARE_CODE = re.compile(r"([A-Z][A-Z0-9]{3})[0-9]{1,2}")
 _PER_SHARE = Decimal("0.0001")
 
 
-def get_company_report_provider() -> CompanyReportProvider:
+def get_company_report_provider() -> CvmBalanceProvider:
     """Um por processo: o índice da CVM vale por um dia."""
     global _BALANCES  # noqa: PLW0603 - índice baixado reaproveitado
     with _BALANCES_LOCK:
@@ -552,6 +557,42 @@ def company_reports(
             )
         )
     return CompanyReportsOut(items=items)
+
+
+class CompanyYearOut(BaseModel):
+    year: int
+    equity: str  # patrimônio dos sócios, em reais
+    profit: str  # lucro dos sócios no exercício; negativo no prejuízo
+
+
+class CompanyHistoryOut(BaseModel):
+    ticker: str
+    years: list[CompanyYearOut]  # do mais antigo ao mais novo; vazio sem balanço
+
+
+@router.get(
+    "/company-history", dependencies=[Depends(require_web_client), Depends(logged_in_user_id)]
+)
+def company_history(
+    provider: Annotated[CompanyHistoryProvider, Depends(get_company_report_provider)],
+    ticker: Annotated[str, Query(max_length=12)],
+) -> CompanyHistoryOut:
+    """Lucro e patrimônio da empresa nos últimos cinco exercícios (CVM)."""
+    histories = provider.histories()
+    if not histories:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "Os dados da CVM não estão disponíveis agora. Tente de novo mais tarde.",
+        )
+    code = ticker.strip().upper()
+    known = _SHARE_CODE.fullmatch(code) is not None
+    return CompanyHistoryOut(
+        ticker=code,
+        years=[
+            CompanyYearOut(year=y.year, equity=plain(y.equity), profit=plain(y.profit))
+            for y in (histories.get(code[:4], ()) if known else ())
+        ],
+    )
 
 
 class FundMonthOut(BaseModel):
