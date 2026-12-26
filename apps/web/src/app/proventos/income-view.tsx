@@ -2,6 +2,8 @@
 
 import { useMoneyView } from "@/components/use-money-view";
 import { MoneyFilter } from "@/components/currency-switch";
+import { TableDownload } from "@/components/table-download";
+import { INCOME_COLUMNS } from "@/lib/screen-tables";
 import { incomeInReais, portfolioInReais } from "@/lib/in-reais";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -470,9 +472,18 @@ function IncomeDashboard({
           </section>
 
           <section aria-labelledby="extrato-proventos" className="flex flex-col gap-3">
-            <h2 id="extrato-proventos" className="font-display text-xl font-semibold">
-              Extrato de proventos
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 id="extrato-proventos" className="font-display text-xl font-semibold">
+                Extrato de proventos
+              </h2>
+              <TableDownload
+                hidden={hidden}
+                screen="proventos"
+                what="os proventos"
+                columns={INCOME_COLUMNS}
+                rows={events}
+              />
+            </div>
             <p className="text-muted -mt-2 text-sm">
               Quando há valor por cota, o total muda sozinho se você corrigir as compras.
             </p>

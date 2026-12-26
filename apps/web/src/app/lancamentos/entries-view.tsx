@@ -2,6 +2,8 @@
 
 import { useMoneyView } from "@/components/use-money-view";
 import { MoneyFilter } from "@/components/currency-switch";
+import { TableDownload } from "@/components/table-download";
+import { TRADE_COLUMNS } from "@/lib/screen-tables";
 import { flowsInReais } from "@/lib/in-reais";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -435,6 +437,13 @@ function Statement({
               Definir corretora
             </button>
           )}
+          <TableDownload
+            hidden={hidden}
+            screen="compras-e-vendas"
+            what="as compras e vendas da lista"
+            columns={TRADE_COLUMNS}
+            rows={visible}
+          />
         </div>
       </div>
       {visible.length === 0 && (

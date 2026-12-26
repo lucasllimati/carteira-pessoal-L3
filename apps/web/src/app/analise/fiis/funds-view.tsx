@@ -13,6 +13,8 @@ import { ReturnsCard } from "@/components/returns-card";
 import { PortfolioUnavailable } from "@/components/service-status";
 import { CARD, CARD_TITLE, SUBTITLE } from "@/components/ui";
 import { useResource } from "@/components/use-resource";
+import { TableDownload } from "@/components/table-download";
+import { FUND_TABLE_COLUMNS } from "@/lib/screen-tables";
 import * as api from "@/lib/api";
 import type { Position } from "@/lib/api";
 import { formatMoney, formatPercent, formatShare, toChartNumber } from "@/lib/format";
@@ -89,13 +91,24 @@ function FundsCard({
   );
   return (
     <section aria-labelledby="painel-fiis" className={`${CARD} min-w-0`}>
-      <div>
-        <h2 id="painel-fiis" className={CARD_TITLE}>
-          Lado a lado
-        </h2>
-        <p className={SUBTITLE}>
-          Ordene pela coluna que quiser. Não é recomendação de compra ou venda.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 id="painel-fiis" className={CARD_TITLE}>
+            Lado a lado
+          </h2>
+          <p className={SUBTITLE}>
+            Ordene pela coluna que quiser. Não é recomendação de compra ou venda.
+          </p>
+        </div>
+        {reports.state.kind === "ready" && averages.state.kind !== "loading" && (
+          <TableDownload
+            hidden={hidden}
+            screen="fiis"
+            what="os fundos"
+            columns={FUND_TABLE_COLUMNS}
+            rows={rows}
+          />
+        )}
       </div>
       {reports.state.kind === "loading" ? (
         <Pulse label="Lendo os informes da CVM…" className="bg-mist h-48 rounded-xl" />

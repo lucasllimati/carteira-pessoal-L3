@@ -13,6 +13,8 @@ import { SignedMoney } from "@/components/finance";
 import { Modal } from "@/components/modal";
 import { Story } from "@/components/story";
 import { FIELD, LABEL, PRIMARY } from "@/components/trade-form";
+import { TableDownload } from "@/components/table-download";
+import { TAX_COLUMNS } from "@/lib/screen-tables";
 import * as api from "@/lib/api";
 import type { DarfPayment, MonthlyTax, TaxLosses, TaxMonth } from "@/lib/api";
 import { compareDecimal } from "@/lib/analysis";
@@ -472,6 +474,13 @@ function YearSection({
               {y}
             </button>
           ))}
+          <TableDownload
+            hidden={hidden}
+            screen={`imposto-${year}`}
+            what={`os meses de ${year}`}
+            columns={TAX_COLUMNS}
+            rows={mine}
+          />
         </div>
       </div>
       <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">

@@ -8,6 +8,8 @@ import { HowItWorks } from "@/components/how-it-works";
 import { LoadError } from "@/components/load-error";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { useResource } from "@/components/use-resource";
+import { TableDownload } from "@/components/table-download";
+import { RETURN_COLUMNS } from "@/lib/screen-tables";
 import * as api from "@/lib/api";
 import { type Classed, classKey, classNameOf } from "@/lib/class-key";
 import { returnStats } from "@/lib/chart-stats";
@@ -431,6 +433,15 @@ function ReturnsBody({
         hidden={hidden}
       />
       <MonthTable rows={monthGrid(data.months, data.years)} hidden={hidden} />
+      <div>
+        <TableDownload
+          hidden={hidden}
+          screen="rentabilidade"
+          what="a rentabilidade de cada mês"
+          columns={RETURN_COLUMNS}
+          rows={data.months}
+        />
+      </div>
     </>
   );
 }

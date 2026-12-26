@@ -37,6 +37,7 @@ DOWNLOAD_TIMEOUT_SECONDS = 60.0
 TOTAL_DEADLINE_SECONDS = 120.0
 INDEX_SECONDS = 86_400.0
 FAILURE_SECONDS = 3_600.0
+FIRST_WAIT_SECONDS = 30.0  # sem índice nenhum, quem chega espera o download em andamento
 _MAX_INT_DIGITS = 9
 _FII_ISIN = re.compile(r"BR([A-Z]{4})CTF[A-Z0-9]{2}[0-9]")
 # Pontuação fora; letras ficam (CNPJ alfanumérico, IN RFB 2.229/2024).
@@ -193,8 +194,10 @@ class DailyIndex[V]:
     def current(self) -> Mapping[str, V]:
         if self._fresh():
             return self._index
-        if not self._lock.acquire(blocking=False):
-            return self._index  # outra busca está baixando: serve o anterior, sem fila
+        # Outra busca está baixando: serve o anterior, sem fila. Sem nenhum ainda, espera por
+        # ela: duas partes da mesma tela pedem juntas, e a segunda diria "indisponível".
+        if not self._lock.acquire(timeout=0 if self._index else FIRST_WAIT_SECONDS):
+            return self._index
         try:
             if self._fresh():
                 return self._index

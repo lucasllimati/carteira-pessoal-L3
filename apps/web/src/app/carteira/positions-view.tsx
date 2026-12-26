@@ -2,6 +2,8 @@
 
 import { useMoneyView } from "@/components/use-money-view";
 import { MoneyFilter } from "@/components/currency-switch";
+import { TableDownload } from "@/components/table-download";
+import { POSITION_COLUMNS } from "@/lib/screen-tables";
 import { portfolioInReais } from "@/lib/in-reais";
 import { useState } from "react";
 
@@ -118,6 +120,13 @@ export function PositionsView() {
               <button type="button" onClick={() => setSelling(true)} className={SECONDARY}>
                 E se eu vender?
               </button>
+              <TableDownload
+                hidden={hidden}
+                screen="posicoes"
+                what="as posições"
+                columns={POSITION_COLUMNS}
+                rows={rows}
+              />
             </div>
           </div>
 

@@ -14,6 +14,8 @@ import { StaleBalances } from "@/components/stale-balances";
 import { Story } from "@/components/story";
 import { PRIMARY } from "@/components/trade-form";
 import { useResource } from "@/components/use-resource";
+import { TableDownload } from "@/components/table-download";
+import { HOLDING_COLUMNS } from "@/lib/screen-tables";
 import * as api from "@/lib/api";
 import type { Holding } from "@/lib/api";
 import { type Classed, classKey, classNameOf } from "@/lib/class-key";
@@ -90,6 +92,15 @@ export function HoldingsView() {
           <>
             <Story text={fixedIncomeStory(holdings.state.data, todayIso(), hidden)} />
             <StaleBalances holdings={holdings.state.data} onOpen={setSelected} />
+            <div className="flex justify-end">
+              <TableDownload
+                hidden={hidden}
+                screen="renda-fixa"
+                what="os investimentos"
+                columns={HOLDING_COLUMNS}
+                rows={holdings.state.data}
+              />
+            </div>
             <HoldingsList holdings={holdings.state.data} hidden={hidden} onOpen={setSelected} />
             <MaturityCard holdings={holdings.state.data} hidden={hidden} />
             <FgcCard holdings={holdings.state.data} hidden={hidden} />
