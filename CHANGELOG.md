@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.163.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.162.0...v1.163.0) (2026-12-26)
+
+
+### Features
+
+* ganho do dólar, comparar ativos, lucro em 5 anos e aluguel por ação ([8d81ce3](https://github.com/lucasllimati/carteira-pessoal-L3/commit/8d81ce3e48838e4c018b699777e90f6246b76316))
+
 ## [1.162.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.161.0...v1.162.0) (2026-12-26)
 
 
