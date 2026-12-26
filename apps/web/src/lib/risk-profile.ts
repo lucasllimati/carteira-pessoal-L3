@@ -8,7 +8,8 @@
  * conservador aceita mais em uma só classe do que o moderado.
  */
 import { compareDecimal } from "./analysis";
-import type { AssetClass, ClassSlice } from "./api";
+import type { ClassSlice } from "./api";
+import { type ClassKey, classKey, classNameOf } from "./class-key";
 import type { Limits } from "./concentration";
 import type { CurrencyCode } from "./format";
 
@@ -56,11 +57,11 @@ export function targetsAboveLimit(
   classes: ClassSlice[],
   currency: CurrencyCode,
   limit: string | null,
-): { key: AssetClass; target: string }[] {
+): { key: ClassKey; name: string; target: string }[] {
   if (limit === null) return [];
   return classes.flatMap((c) =>
     c.currency === currency && c.target_pct !== null && compareDecimal(c.target_pct, limit) > 0
-      ? [{ key: c.asset_class, target: c.target_pct }]
+      ? [{ key: classKey(c), name: classNameOf(c), target: c.target_pct }]
       : [],
   );
 }

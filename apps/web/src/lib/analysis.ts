@@ -4,6 +4,7 @@
  * forma exata (`compareDecimal`, com `BigInt`), nunca com `number`.
  */
 import type { ClassSlice, Position, ValuePoint, WatchItem } from "./api";
+import { classKey } from "./class-key";
 import type { Limits } from "./concentration";
 import type { CurrencyCode } from "./format";
 
@@ -206,7 +207,10 @@ export type Recommendation = {
 type Candidate = Recommendation & { overLimit: boolean };
 
 /** A meta da classe, como `GET /portfolio` devolve em `classes`. */
-export type ClassGap = Pick<ClassSlice, "currency" | "asset_class" | "target_pct" | "target_gap">;
+export type ClassGap = Pick<
+  ClassSlice,
+  "currency" | "asset_class" | "custom_class" | "target_pct" | "target_gap"
+>;
 
 /**
  * Quem está abaixo da meta na classe e não passou do teto, pelo que falta em R$. Segue a
@@ -252,10 +256,10 @@ function candidates(
         (c) =>
           c.target_pct !== null && c.target_gap !== null && compareDecimal(c.target_gap, "0") <= 0,
       )
-      .map((c) => `${c.currency}:${c.asset_class}`),
+      .map((c) => `${c.currency}:${classKey(c)}`),
   );
   const rows = positions.flatMap((p) => {
-    if (full.has(`${p.currency}:${p.asset_class}`)) return [];
+    if (full.has(`${p.currency}:${classKey(p)}`)) return [];
     if (p.target_gap === null || compareDecimal(p.target_gap, "0") <= 0) return [];
     if (p.ceiling_gap_pct !== null && isNegative(p.ceiling_gap_pct)) return [];
     return [

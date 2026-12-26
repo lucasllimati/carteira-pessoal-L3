@@ -70,6 +70,7 @@ from carteira.core.config import Settings
 from carteira.domain.calendar import YearMonth
 from carteira.domain.errors import DomainError
 from carteira.domain.market import QuoteProvider
+from carteira.domain.portfolio.custom_classes import PersonClasses
 from carteira.domain.sharing import MAX_FINANCE_MONTHS
 
 
@@ -361,7 +362,8 @@ def _build_view(
         state,
         quotes=quotes,
         provider=provider,
-        class_overrides=AssetRepository(db).classes(owner),
+        # Só a classe-base: os nomes das classes criadas pelo dono não saem daqui.
+        classes=PersonClasses(overrides=AssetRepository(db).classes(owner)),
         holdings=list_holdings(HoldingRepository(db, access.portfolio_id), owner),
         metrics=MetricsInput(
             income_events=events, today=today, groups=income_groups(groups, owner, codes)

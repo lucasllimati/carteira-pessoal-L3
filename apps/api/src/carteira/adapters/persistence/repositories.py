@@ -45,6 +45,8 @@ from carteira.adapters.persistence.models import (
     ConcentrationLimitRow,
     ContributionPlanRow,
     CorporateEventRow,
+    CustomClassRow,
+    CustomClassTargetRow,
     DarfPaymentRow,
     FinanceAccountRow,
     FinancialGoalRow,
@@ -384,6 +386,7 @@ _ScopedTable = (
     type[ImportRow]
     | type[TradeRow]
     | type[AllocationTargetRow]
+    | type[CustomClassTargetRow]
     | type[AssetSettingsRow]
     | type[AssetGoalRow]
     | type[ContributionPlanRow]
@@ -1746,6 +1749,10 @@ class TickerAliasRepository:
                 target_class=case(
                     (keep_target, AssetSettingsRow.target_class), else_=source.target_class
                 ),
+                target_custom_class_id=case(
+                    (keep_target, AssetSettingsRow.target_custom_class_id),
+                    else_=source.target_custom_class_id,
+                ),
                 target_pct=case(
                     (keep_target, AssetSettingsRow.target_pct), else_=source.target_pct
                 ),
@@ -1944,16 +1951,109 @@ class AssetRepository:
         )
         return {row.ticker: row.asset_class for row in rows}
 
-    def set_class(self, user_id: uuid.UUID, ticker: str, asset_class: str) -> None:
+    def set_class(
+        self,
+        user_id: uuid.UUID,
+        ticker: str,
+        asset_class: str,
+        custom_class_id: uuid.UUID | None = None,
+    ) -> None:
+        """Grava a classe-base e, se houver, a classe criada pela pessoa (sem ela, limpa)."""
+        values = {"asset_class": asset_class, "custom_class_id": custom_class_id}
         statement = (
             insert(AssetClassRow)
-            .values(user_id=user_id, ticker=ticker, asset_class=asset_class)
+            .values(user_id=user_id, ticker=ticker, **values)
             .on_conflict_do_update(
                 index_elements=["user_id", "ticker"],
-                set_={"asset_class": asset_class, "updated_at": func.now()},
+                set_={**values, "updated_at": func.now()},
             )
         )
         self._session.execute(statement)
+
+    def assigned_custom(self, user_id: uuid.UUID) -> dict[str, uuid.UUID]:
+        """Os ativos que estão numa classe criada pela pessoa."""
+        rows = self._session.execute(
+            select(AssetClassRow.ticker, AssetClassRow.custom_class_id).where(
+                AssetClassRow.user_id == user_id, AssetClassRow.custom_class_id.is_not(None)
+            )
+        )
+        return {row.ticker: row.custom_class_id for row in rows}
+
+    def custom_rows(self, user_id: uuid.UUID) -> Sequence[CustomClassRow]:
+        return self._session.scalars(
+            select(CustomClassRow)
+            .where(CustomClassRow.user_id == user_id)
+            .order_by(CustomClassRow.currency, CustomClassRow.name, CustomClassRow.id)
+        ).all()
+
+    def add_custom(
+        self, user_id: uuid.UUID, *, name: str, currency: str, base_class: str
+    ) -> CustomClassRow:
+        row = CustomClassRow(user_id=user_id, name=name, currency=currency, base_class=base_class)
+        self._session.add(row)
+        self._session.flush()
+        return row
+
+    def rename_custom(self, user_id: uuid.UUID, class_id: uuid.UUID, name: str) -> None:
+        self._session.execute(
+            update(CustomClassRow)
+            .where(CustomClassRow.user_id == user_id, CustomClassRow.id == class_id)
+            .values(name=name, updated_at=func.now())
+        )
+
+    def delete_custom(self, user_id: uuid.UUID, class_id: uuid.UUID) -> None:
+        """Apaga a classe criada, em todas as carteiras da pessoa. Ativos e investimentos
+        ficam na classe-base (o banco limpa a ligação); a meta da classe soma na da base,
+        para cada carteira continuar em 100%; as metas por ativo dela saem."""
+        moved = (
+            select(
+                CustomClassTargetRow.user_id,
+                CustomClassTargetRow.portfolio_id,
+                CustomClassRow.currency,
+                CustomClassRow.base_class,
+                CustomClassTargetRow.target_pct,
+            )
+            .join(CustomClassRow, CustomClassRow.id == CustomClassTargetRow.custom_class_id)
+            .where(
+                CustomClassTargetRow.user_id == user_id,
+                CustomClassRow.user_id == user_id,
+                CustomClassRow.id == class_id,
+            )
+        )
+        merged = insert(AllocationTargetRow).from_select(
+            ["user_id", "portfolio_id", "currency", "asset_class", "target_pct"], moved
+        )
+        self._session.execute(
+            merged.on_conflict_do_update(
+                index_elements=["portfolio_id", "currency", "asset_class"],
+                set_={
+                    "target_pct": AllocationTargetRow.target_pct + merged.excluded.target_pct,
+                    "updated_at": func.now(),
+                },
+            )
+        )
+        of_class = (
+            AssetSettingsRow.user_id == user_id,
+            AssetSettingsRow.target_custom_class_id == class_id,
+        )
+        self._session.execute(
+            delete(AssetSettingsRow).where(*of_class, AssetSettingsRow.ceiling_price.is_(None))
+        )
+        self._session.execute(
+            update(AssetSettingsRow)
+            .where(*of_class)
+            .values(
+                target_class=None,
+                target_custom_class_id=None,
+                target_pct=None,
+                updated_at=func.now(),
+            )
+        )
+        self._session.execute(
+            delete(CustomClassRow).where(
+                CustomClassRow.user_id == user_id, CustomClassRow.id == class_id
+            )
+        )
 
     def clear_class(self, user_id: uuid.UUID, ticker: str) -> None:
         self._session.execute(
@@ -2021,12 +2121,15 @@ class AssetSettingsRepository(_PortfolioScoped):
         currency: str,
         asset_class: str,
         targets: Mapping[str, Decimal],
+        custom_class_id: uuid.UUID | None = None,
     ) -> None:
-        """Troca as metas por ativo de uma classe (dentro da transação da requisição)."""
+        """Troca as metas por ativo de uma classe (dentro da transação da requisição). A
+        classe-base e as criadas a partir dela não se misturam."""
         of_class = (
             self._owned(AssetSettingsRow, user_id),
             AssetSettingsRow.currency == currency,
             AssetSettingsRow.target_class == asset_class,
+            AssetSettingsRow.target_custom_class_id.is_not_distinct_from(custom_class_id),
         )
         self._session.execute(
             delete(AssetSettingsRow).where(*of_class, AssetSettingsRow.ceiling_price.is_(None))
@@ -2034,7 +2137,12 @@ class AssetSettingsRepository(_PortfolioScoped):
         self._session.execute(
             update(AssetSettingsRow)
             .where(*of_class)
-            .values(target_class=None, target_pct=None, updated_at=func.now())
+            .values(
+                target_class=None,
+                target_custom_class_id=None,
+                target_pct=None,
+                updated_at=func.now(),
+            )
         )
         for ticker, target in targets.items():
             statement = (
@@ -2045,6 +2153,7 @@ class AssetSettingsRepository(_PortfolioScoped):
                     ticker=ticker,
                     currency=currency,
                     target_class=asset_class,
+                    target_custom_class_id=custom_class_id,
                     target_pct=target,
                 )
                 .on_conflict_do_update(
@@ -2052,6 +2161,7 @@ class AssetSettingsRepository(_PortfolioScoped):
                     set_={
                         "currency": currency,
                         "target_class": asset_class,
+                        "target_custom_class_id": custom_class_id,
                         "target_pct": target,
                         "updated_at": func.now(),
                     },
@@ -2218,10 +2328,43 @@ class AllocationRepository(_PortfolioScoped):
             result.setdefault(currency, {})[asset_class] = target
         return result
 
+    def custom_target_rows(self, user_id: uuid.UUID) -> Sequence[CustomClassTargetRow]:
+        """Metas das classes criadas pela pessoa."""
+        return self._session.scalars(
+            select(CustomClassTargetRow)
+            .where(self._owned(CustomClassTargetRow, user_id))
+            .order_by(CustomClassTargetRow.portfolio_id, CustomClassTargetRow.custom_class_id)
+        ).all()
+
     def replace_targets(
-        self, user_id: uuid.UUID, currency: str, targets: Mapping[str, Decimal]
+        self,
+        user_id: uuid.UUID,
+        currency: str,
+        targets: Mapping[str, Decimal],
+        custom: Mapping[uuid.UUID, Decimal] | None = None,
     ) -> None:
-        """Troca todas as metas de uma moeda (dentro da transação da requisição)."""
+        """Troca todas as metas de uma moeda, das classes fixas e das criadas pela pessoa
+        (dentro da transação da requisição)."""
+        self._session.execute(
+            delete(CustomClassTargetRow).where(
+                self._owned(CustomClassTargetRow, user_id),
+                CustomClassTargetRow.custom_class_id.in_(
+                    select(CustomClassRow.id).where(
+                        CustomClassRow.user_id == user_id, CustomClassRow.currency == currency
+                    )
+                ),
+            )
+        )
+        self._session.add_all(
+            CustomClassTargetRow(
+                user_id=user_id,
+                portfolio_id=self._target,
+                custom_class_id=class_id,
+                target_pct=target,
+            )
+            for class_id, target in (custom or {}).items()
+        )
+        self._session.flush()
         self._session.execute(
             delete(AllocationTargetRow).where(
                 self._owned(AllocationTargetRow, user_id),
@@ -3138,6 +3281,7 @@ class HoldingRepository(_PortfolioScoped):
         treasury_bond: str | None = None,
         treasury_quantity: Decimal | None = None,
         tax_regime: str | None = None,
+        custom_class_id: uuid.UUID | None = None,
     ) -> HoldingRow:
         row = HoldingRow(
             user_id=user_id,
@@ -3155,6 +3299,7 @@ class HoldingRepository(_PortfolioScoped):
             treasury_bond=treasury_bond,
             treasury_quantity=treasury_quantity,
             tax_regime=tax_regime,
+            custom_class_id=custom_class_id,
         )
         self._session.add(row)
         self._session.flush()

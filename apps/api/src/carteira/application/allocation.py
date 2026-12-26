@@ -3,6 +3,8 @@
 - A classe de cada ativo é a escolhida pela pessoa (tabela `assets`) ou, sem escolha,
   a sugestão do domínio. Uma escolha que não combina com a moeda do ativo é ignorada.
 - Metas valem por moeda (reais e dólares são patrimônios separados, sem câmbio).
+- Uma classe criada pela pessoa (ADR 0035) conta separada da classe-base nos pesos, nas
+  metas e no plano: `ClassKey` é a classe fixa ou a criada.
 - O plano de aporte usa o valor atual estimado (mercado quando há cotação, senão custo).
 - Investimentos acompanhados pelo valor (renda fixa, cripto, conta...) entram nas
   classes e no plano pelo valor atual (`extra`); os da reserva de emergência, não.
@@ -42,6 +44,13 @@ from carteira.domain.portfolio.classes import (
     require_class_for_currency,
     suggest_asset_class,
 )
+from carteira.domain.portfolio.custom_classes import (
+    ClassKey,
+    CustomClass,
+    PersonClasses,
+    base_of,
+    class_order,
+)
 from carteira.domain.portfolio.rebalance import (
     plan_contribution,
     split_by_weights,
@@ -68,7 +77,7 @@ CLASS_LABEL = {
 }
 CURRENCY_LABEL = {Currency.BRL: "reais", Currency.USD: "dólares"}
 
-type Targets = dict[Currency, dict[AssetClass, Decimal]]
+type Targets = dict[Currency, dict[ClassKey, Decimal]]
 
 
 class AssetNotFoundError(DomainError):
@@ -82,7 +91,7 @@ class MissingTargetsError(DomainError):
 @dataclass(frozen=True, slots=True)
 class ClassSlice:
     currency: Currency
-    asset_class: AssetClass
+    asset_class: ClassKey
     current_value: Money
     total_cost: Money
     weight_pct: Decimal
@@ -97,7 +106,7 @@ class ClassValue:
     """Valor de algo fora das posições (investimento acompanhado pelo valor)."""
 
     currency: Currency
-    asset_class: AssetClass
+    asset_class: ClassKey
     current_value: Money
     total_cost: Money
 
@@ -114,7 +123,7 @@ class TickerPlanItem:
 
 @dataclass(frozen=True, slots=True)
 class PlanItem:
-    asset_class: AssetClass
+    asset_class: ClassKey
     amount: Money
     current_value: Money
     target_pct: Decimal
@@ -132,7 +141,7 @@ class PlanItem:
 class TickerSplit:
     """Metas por ativo da moeda do aporte, preços teto e cotações para o 2º nível."""
 
-    targets: Mapping[AssetClass, Mapping[str, Decimal]]
+    targets: Mapping[ClassKey, Mapping[str, Decimal]]
     ceilings: Mapping[str, Money]
     quotes: Mapping[str, Quote]
     quotes_requested: bool = False
@@ -161,26 +170,68 @@ def resolve_classes(
     return resolved
 
 
-def parse_targets(raw: Mapping[str, Mapping[str, Decimal]]) -> Targets:
+def class_label(key: ClassKey) -> str:
+    return key.name if isinstance(key, CustomClass) else CLASS_LABEL[key]
+
+
+def audit_label(key: ClassKey) -> str:
+    """Para a auditoria: da classe criada, só a base (o nome é texto da pessoa)."""
+    label = CLASS_LABEL[base_of(key)]
+    return f"{label} (classe criada)" if isinstance(key, CustomClass) else label
+
+
+def load_classes(asset_repo: AssetRepository, user_id: uuid.UUID) -> PersonClasses:
+    return PersonClasses(
+        overrides=asset_repo.classes(user_id),
+        custom={
+            row.id: CustomClass(
+                row.id, row.name, Currency(row.currency), AssetClass(row.base_class)
+            )
+            for row in asset_repo.custom_rows(user_id)
+        },
+        assigned=asset_repo.assigned_custom(user_id),
+    )
+
+
+def resolve_keys(
+    holdings: Iterable[tuple[str, Currency]], classes: PersonClasses
+) -> dict[str, ClassKey]:
+    """A classe que vale em pesos e metas: a criada pela pessoa ou, sem ela, a de sempre."""
+    pairs = list(holdings)
+    base = resolve_classes(pairs, classes.overrides)
     return {
-        Currency(currency): {AssetClass(name): value for name, value in values.items()}
-        for currency, values in raw.items()
+        ticker: classes.custom_of(ticker, currency) or base[ticker] for ticker, currency in pairs
     }
+
+
+def load_targets(
+    allocation_repo: AllocationRepository, user_id: uuid.UUID, classes: PersonClasses
+) -> Targets:
+    result: Targets = {
+        Currency(currency): {AssetClass(name): value for name, value in values.items()}
+        for currency, values in allocation_repo.targets(user_id).items()
+    }
+    for row in allocation_repo.custom_target_rows(user_id):
+        found = classes.custom.get(row.custom_class_id)
+        if found is None:  # criada por outra aba entre as duas leituras
+            continue
+        result.setdefault(found.currency, {})[found] = row.target_pct
+    return result
 
 
 def class_breakdown(
     valued: Iterable[ValuedPosition],
-    classes: Mapping[str, AssetClass],
+    classes: Mapping[str, ClassKey],
     targets: Targets,
     extra: Iterable[ClassValue] = (),
 ) -> list[ClassSlice]:
-    current: dict[tuple[Currency, AssetClass], Money] = {}
-    costs: dict[tuple[Currency, AssetClass], Money] = {}
-    counts: dict[tuple[Currency, AssetClass], int] = {}
+    current: dict[tuple[Currency, ClassKey], Money] = {}
+    costs: dict[tuple[Currency, ClassKey], Money] = {}
+    counts: dict[tuple[Currency, ClassKey], int] = {}
     totals: dict[Currency, Money] = {}
     for item in valued:
         currency = item.position.total_cost.currency
-        key = (currency, classes[item.position.ticker])
+        key: tuple[Currency, ClassKey] = (currency, classes[item.position.ticker])
         zero = Money.zero(currency)
         current[key] = current.get(key, zero) + item.current_value
         costs[key] = costs.get(key, zero) + item.position.total_cost
@@ -198,7 +249,7 @@ def class_breakdown(
             current.setdefault((currency, asset_class), Money.zero(currency))
     slices: list[ClassSlice] = []
     with localcontext(DOMAIN_DECIMAL_CONTEXT):
-        for currency, asset_class in sorted(current, key=_display_order):
+        for currency, asset_class in sorted(current, key=lambda key: class_order(*key)):
             total = totals.get(currency, Money.zero(currency)).amount
             value = current[(currency, asset_class)]
             target = targets.get(currency, {}).get(asset_class)
@@ -219,15 +270,10 @@ def class_breakdown(
     return slices
 
 
-def _display_order(key: tuple[Currency, AssetClass]) -> tuple[str, int]:
-    currency, asset_class = key
-    return (currency.value, classes_for(currency).index(asset_class))
-
-
 def contribution_plan(  # noqa: PLR0917 - carteira, metas e o 2º nível opcional
     valued: Iterable[ValuedPosition],
-    classes: Mapping[str, AssetClass],
-    targets: Mapping[AssetClass, Decimal],
+    classes: Mapping[str, ClassKey],
+    targets: Mapping[ClassKey, Decimal],
     contribution: Money,
     extra: Iterable[ClassValue] = (),
     split: TickerSplit | None = None,
@@ -237,7 +283,7 @@ def contribution_plan(  # noqa: PLR0917 - carteira, metas e o 2º nível opciona
     currency = contribution.currency
     mine = [item for item in valued if item.position.total_cost.currency == currency]
     others = [item for item in extra if item.currency == currency]
-    current: dict[AssetClass, Money] = {}
+    current: dict[ClassKey, Money] = {}
     for item in mine:
         asset_class = classes[item.position.ticker]
         current[asset_class] = current.get(asset_class, Money.zero(currency)) + item.current_value
@@ -274,10 +320,10 @@ def contribution_plan(  # noqa: PLR0917 - carteira, metas e o 2º nível opciona
 
 
 def _split_class(  # noqa: PLR0917 - a classe, a carteira e quem já passou do limite
-    asset_class: AssetClass,
+    asset_class: ClassKey,
     amount: Money,
     valued: Sequence[ValuedPosition],
-    classes: Mapping[str, AssetClass],
+    classes: Mapping[str, ClassKey],
     split: TickerSplit,
     heavy: Collection[str],
 ) -> _ClassSplit:
@@ -358,6 +404,7 @@ def set_asset_class(
     *,
     ticker: str,
     asset_class: AssetClass,
+    custom_class_id: uuid.UUID | None = None,
 ) -> None:
     code = normalize_ticker(ticker)
     ledger_repo.lock_user(user_id)  # sem corrida com uma troca de código (ADR 0013)
@@ -365,8 +412,11 @@ def set_asset_class(
     if currency is None:
         raise AssetNotFoundError("Ativo não encontrado na sua carteira.")
     require_class_for_currency(asset_class, currency)
-    asset_repo.set_class(user_id, code, asset_class.value)
-    audit.record(user_id, "asset.class_changed", f"{code}: {CLASS_LABEL[asset_class]}")
+    chosen: ClassKey = asset_class
+    if custom_class_id is not None:
+        chosen = load_classes(asset_repo, user_id).require(custom_class_id, asset_class, currency)
+    asset_repo.set_class(user_id, code, asset_class.value, custom_class_id)
+    audit.record(user_id, "asset.class_changed", f"{code}: {audit_label(chosen)}")
 
 
 def reset_asset_class(
@@ -387,18 +437,27 @@ def reset_asset_class(
 def set_targets(  # noqa: PLR0917 - repositórios + dados da mudança
     ledger_repo: LedgerRepository,
     allocation_repo: AllocationRepository,
+    asset_repo: AssetRepository,
     audit: AuditRepository,
     user_id: uuid.UUID,
     currency: Currency,
     targets: Mapping[AssetClass, Decimal],
+    custom: Mapping[uuid.UUID, Decimal] | None = None,
 ) -> None:
-    """Troca as metas da moeda; metas vazias apagam as metas da moeda."""
-    if targets:
+    """Troca as metas da moeda; metas vazias apagam as metas da moeda. `custom` são as das
+    classes criadas pela pessoa: somam 100% junto com as fixas."""
+    ledger_repo.lock_user(user_id)  # dois envios ao mesmo tempo não colidem na PK
+    everything: dict[ClassKey, Decimal] = {key: value for key, value in targets.items()}  # noqa: C416 - `dict()` não aceita chave de tipo mais largo
+    if custom:
+        classes = load_classes(asset_repo, user_id)
+        for class_id, value in custom.items():
+            found = classes.mine(class_id)
+            everything[classes.require(class_id, found.base, currency)] = value
+    if everything:
         for asset_class in targets:
             require_class_for_currency(asset_class, currency)
-        validate_targets(targets)
-    ledger_repo.lock_user(user_id)  # dois envios ao mesmo tempo não colidem na PK
+        validate_targets(everything)
     allocation_repo.replace_targets(
-        user_id, currency.value, {c.value: value for c, value in targets.items()}
+        user_id, currency.value, {c.value: value for c, value in targets.items()}, custom
     )
     audit.record(user_id, "targets.updated", f"Metas em {CURRENCY_LABEL[currency]}")

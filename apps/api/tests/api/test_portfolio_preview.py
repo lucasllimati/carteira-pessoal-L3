@@ -58,6 +58,7 @@ def test_preview_returns_positions_and_realized_sales_as_decimal_strings() -> No
             "quote_as_of": None,
             "weight_pct": "100.00",
             "asset_class": "acoes",
+            "custom_class": None,
             "brokers": [],
             "broker_split": [],
             "cost_pending": False,

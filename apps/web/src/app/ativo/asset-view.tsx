@@ -22,7 +22,7 @@ import * as api from "@/lib/api";
 import type { Position, Sale, TradeItem } from "@/lib/api";
 import { neighbours, readAssetCode, soldSummary } from "@/lib/asset-page";
 import { editKind, editNoun } from "@/lib/asset-history";
-import { CLASS_LABEL } from "@/lib/classes";
+import { classNameOf } from "@/lib/class-key";
 import { hasPublicHistory } from "@/lib/public-history";
 import { count } from "@/lib/plural";
 import {
@@ -148,9 +148,7 @@ function AssetPage({ code }: { code: string }) {
           <h1 className="font-display text-3xl font-semibold">{code}</h1>
           {position && <AssetName ticker={code} name={position.name} />}
           {position && (
-            <span className="bg-mist rounded-full px-3 py-1 text-sm">
-              {CLASS_LABEL[position.asset_class]}
-            </span>
+            <span className="bg-mist rounded-full px-3 py-1 text-sm">{classNameOf(position)}</span>
           )}
           {position && (
             <button
@@ -233,10 +231,10 @@ function AssetPage({ code }: { code: string }) {
           </p>
         </div>
         {position && (
-          <label className="flex flex-wrap items-center gap-2 text-sm font-medium">
-            Classe
+          <div className="flex flex-wrap items-center gap-2 text-sm font-medium">
+            <span aria-hidden="true">Classe</span>
             <ClassSelect position={position} />
-          </label>
+          </div>
         )}
         <AssetProfileForm
           ticker={code}

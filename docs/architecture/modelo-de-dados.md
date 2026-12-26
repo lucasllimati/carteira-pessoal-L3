@@ -36,6 +36,9 @@ erDiagram
     users ||--o{ income_events : "recebe"
     imports |o--o{ income_events : "originou"
     users ||--o{ user_asset_classes : "classifica"
+    users ||--o{ user_custom_classes : "cria"
+    user_custom_classes ||--o{ custom_class_targets : "tem meta"
+    portfolios ||--o{ custom_class_targets : "define"
     users ||--o{ allocation_targets : "define"
     users ||--o{ user_asset_settings : "define"
     users ||--o{ asset_goals : "define"
@@ -166,8 +169,8 @@ Carteiras de uma pessoa (desde a 0010, ADR 0009). Os dados de investimento são 
 - **Importação da mesma carteira (desde a 0012):** `trades`, `income_events`, `corporate_events` e `holding_entries` apontam para a importação por `(portfolio_id, import_id) → imports (portfolio_id, id)` (`uq_imports__portfolio_id_id`); desfazer uma importação nunca apaga linha de outra carteira. Em `trades` é `ON DELETE SET NULL (import_id)`: só a importação é anulada, a carteira fica.
 - **Tetos:** os limites de itens (50 mil lançamentos, 50 mil proventos, 10 mil eventos, 500 investimentos, 50 mil movimentos) valem para a pessoa, somando as carteiras.
 - **Reserva:** só investimentos da principal podem ser da reserva de emergência (a API recusa noutra carteira).
-- **Por carteira:** `imports`, `trades`, `income_events`, `income_auto_dismissals`, `issue_confirmations`, `income_announcements`, `corporate_events`, `holdings`, `holding_entries`, `subscription_rights`, `allocation_targets`, `user_asset_settings`, `asset_goals`, `contribution_plans`, `brokerage_notes`, `brokerage_note_fees`, `lending_settlements`, `import_exclusions` e `portfolio_shares` têm `portfolio_id` com FK composta `(user_id, portfolio_id) → portfolios(user_id, id)` em cascata: apagar a carteira apaga tudo dela, e uma linha nunca aponta para a carteira de outra pessoa.
-- **Por pessoa:** `note_titles`, `jcp_approvals`, `concentration_limits`, `rebalance_reminders`, `simulator_scenarios`, `user_asset_classes`, `user_asset_profiles`, `ticker_aliases`, `asset_groups`, `watchlist_items`, `reserve_goals`, `tax_opening_losses`, `darf_payments`, `financial_goals`, `objectives`, as tabelas de Finanças, `audit_events`, sessões e 2FA.
+- **Por carteira:** `imports`, `trades`, `income_events`, `income_auto_dismissals`, `issue_confirmations`, `income_announcements`, `corporate_events`, `holdings`, `holding_entries`, `subscription_rights`, `allocation_targets`, `custom_class_targets`, `user_asset_settings`, `asset_goals`, `contribution_plans`, `brokerage_notes`, `brokerage_note_fees`, `lending_settlements`, `import_exclusions` e `portfolio_shares` têm `portfolio_id` com FK composta `(user_id, portfolio_id) → portfolios(user_id, id)` em cascata: apagar a carteira apaga tudo dela, e uma linha nunca aponta para a carteira de outra pessoa.
+- **Por pessoa:** `note_titles`, `jcp_approvals`, `concentration_limits`, `rebalance_reminders`, `simulator_scenarios`, `user_asset_classes`, `user_custom_classes`, `user_asset_profiles`, `ticker_aliases`, `asset_groups`, `watchlist_items`, `reserve_goals`, `tax_opening_losses`, `darf_payments`, `financial_goals`, `objectives`, as tabelas de Finanças, `audit_events`, sessões e 2FA.
 - **LGPD:** exportação v8 lista as carteiras e marca cada linha com `portfolio_id`; apagar a conta apaga as carteiras (cascade).
 
 ## `imports`
@@ -457,7 +460,33 @@ Classe escolhida pela pessoa para um ativo (preferência do usuário; o cadastro
 | --- | --- | --- | --- | --- |
 | user_id | UUID | não | P3 | Dono (PK, FK, cascade) |
 | ticker | VARCHAR(12) | não | P3 | Código do ativo (PK) |
-| asset_class | VARCHAR(24) | não | P3 | `acoes`, `fiis`, `etfs`, `bdrs`, `stocks`, `etfs_exterior`, `reits`, `renda_fixa`, `tesouro`, `fundos`, `cripto`, `caixa` ou `outros` (check; desde a 0003) |
+| asset_class | VARCHAR(24) | não | P3 | `acoes`, `fiis`, `etfs`, `bdrs`, `stocks`, `etfs_exterior`, `reits`, `renda_fixa`, `tesouro`, `fundos`, `cripto`, `caixa` ou `outros` (check; desde a 0003). Com classe criada, é a base dela |
+| custom_class_id | UUID | sim | P3 | Classe criada pela pessoa (FK composta com `user_id`; apagar a classe limpa só esta coluna; desde a 0081) |
+
+## `user_custom_classes`
+
+Classe criada pela pessoa ([ADR 0035](../adr/0035-classes-criadas-pela-pessoa.md); desde a 0081). Separa pesos, metas e gráficos; imposto e proventos seguem `base_class`. Até 20 por pessoa (validado na aplicação).
+
+| Coluna | Tipo | Nulo | PII | Descrição |
+| --- | --- | --- | --- | --- |
+| id | UUID | não | P3 | Identificador |
+| user_id | UUID | não | P3 | Dono (FK, cascade) |
+| name | VARCHAR(40) | não | P3 | Nome livre, único por pessoa e moeda; recusa CPF ou conta |
+| currency | VARCHAR(3) | não | P3 | `BRL` ou `USD` (check); não muda |
+| base_class | VARCHAR(24) | não | P3 | Classe que manda no imposto (check, mesma lista de `user_asset_classes`); não muda |
+| created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
+
+## `custom_class_targets`
+
+Meta de uma classe criada, em cada carteira (desde a 0081). Soma 100% junto com `allocation_targets` da mesma moeda.
+
+| Coluna | Tipo | Nulo | PII | Descrição |
+| --- | --- | --- | --- | --- |
+| user_id | UUID | não | P3 | Dono (FK, cascade) |
+| portfolio_id | UUID | não | P3 | Carteira (PK; FK composta com `user_id`, cascade) |
+| custom_class_id | UUID | não | P3 | Classe criada (PK; FK composta com `user_id`, cascade) |
+| target_pct | NUMERIC(5,2) | não | P2 | Meta em %, entre 0 e 100 (check) |
+| created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
 
 ## `allocation_targets`
 
@@ -729,6 +758,7 @@ Preço teto e meta dentro da classe que a pessoa definiu para um ativo (desde a 
 | currency | VARCHAR(3) | não | P3 | Moeda do ativo quando a linha foi gravada; o teto vale nela (check `BRL`/`USD`) |
 | ceiling_price | NUMERIC(20,8) | sim | P2 | Preço teto por cota/ação; > 0 (check). Sugestão Bazin nunca é gravada sozinha |
 | target_class | VARCHAR(24) | sim | P3 | Classe a que a meta pertence (check, mesma lista de `user_asset_classes`). Se a classe do ativo mudar, a meta deixa de valer |
+| target_custom_class_id | UUID | sim | P3 | Classe criada a que a meta pertence (FK composta com `user_id`; exige `target_class`, a base dela; desde a 0081) |
 | target_pct | NUMERIC(5,2) | sim | P2 | Meta do ativo em % da classe, entre 0 e 100 (check); as metas de uma classe e moeda somam 100% (validado na aplicação) |
 | created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
 
@@ -968,6 +998,7 @@ Investimento acompanhado pelo valor (renda fixa, Tesouro, fundos, cripto, saldo 
 | portfolio_id | UUID | não | P3 | Carteira (FK composta com `user_id`, cascade; desde a 0010) |
 | name | VARCHAR(80) | não | P2 | Nome dado pela pessoa (ou o produto da B3). A tela pede para não colocar número de conta |
 | asset_class | VARCHAR(24) | não | P3 | Mesma lista de `user_asset_classes` (check) |
+| custom_class_id | UUID | sim | P3 | Classe criada pela pessoa (FK composta com `user_id`; desde a 0081) |
 | currency | VARCHAR(3) | não | P3 | `BRL` ou `USD` (check); não muda depois de criado |
 | institution | VARCHAR(80) | sim | P2 | Banco ou corretora, texto livre |
 | is_emergency_reserve | BOOLEAN | não | P2 | Faz parte da reserva de emergência (fica fora do patrimônio, das classes e do plano) |

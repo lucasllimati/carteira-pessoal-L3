@@ -18,16 +18,19 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response, 
 from pydantic import BaseModel, Field
 
 from carteira.adapters.persistence.repositories import (
+    AssetRepository,
     AuditRepository,
     HoldingRepository,
     IndexRateRepository,
     LedgerRepository,
 )
+from carteira.api.custom_class_out import CustomClassRef, custom_ref
 from carteira.api.deps import (
     CurrentPortfolio,
     CurrentUserId,
     MainPortfolio,
     Today,
+    assets,
     audit,
     get_inflation_provider,
     get_rate_provider,
@@ -42,6 +45,7 @@ from carteira.api.formatting import money_out, pct_out
 from carteira.application import benchmark
 from carteira.application import fixed_income as curve
 from carteira.application import holdings as cases
+from carteira.application.allocation import load_classes
 from carteira.domain.benchmark import Comparison, RateProvider, SelicProvider
 from carteira.domain.calendar import YearMonth
 from carteira.domain.errors import DomainError
@@ -56,12 +60,14 @@ from carteira.domain.fixed_income import (
 from carteira.domain.holdings import HoldingEntry, HoldingEntryKind, MonthYield
 from carteira.domain.money import Currency, Money
 from carteira.domain.portfolio.classes import AssetClass
+from carteira.domain.portfolio.custom_classes import ClassNotFoundError, PersonClasses
 from carteira.domain.tax.fixed_income import NetEstimate, TaxRegime
 
 router = APIRouter(prefix="/holdings", tags=["renda fixa e outros"])
 Holdings = Annotated[HoldingRepository, Depends(holdings)]
 Ledger = Annotated[LedgerRepository, Depends(ledger)]
 Audit = Annotated[AuditRepository, Depends(audit)]
+Assets = Annotated[AssetRepository, Depends(assets)]
 IndexRates = Annotated[IndexRateRepository, Depends(index_rates)]
 Rates = Annotated[RateProvider | None, Depends(get_rate_provider)]
 Selic = Annotated[SelicProvider | None, Depends(get_selic_provider)]
@@ -134,6 +140,9 @@ class HoldingIn(BaseModel):
     treasury: TreasuryIn | None = None
     tax_regime: Literal["regressive", "exempt", "flat"] | None = None
     first_entry: FirstEntryIn | None = None
+    # Classe criada pela pessoa (ADR 0035); `asset_class` é a base dela. Fora do pedido, a
+    # edição mantém a que estava; nula, tira.
+    custom_class_id: uuid.UUID | None = None
 
     def to_draft(self) -> cases.HoldingDraft:
         return cases.HoldingDraft(
@@ -155,6 +164,8 @@ class HoldingIn(BaseModel):
                 else (TreasuryBond(self.treasury.bond), self.treasury.quantity)
             ),
             tax_regime=None if self.tax_regime is None else TaxRegime(self.tax_regime),
+            custom_class_id=self.custom_class_id,
+            keep_custom_class="custom_class_id" not in self.model_fields_set,
         )
 
 
@@ -214,6 +225,7 @@ class HoldingOut(BaseModel):
     id: uuid.UUID
     name: str
     asset_class: str
+    custom_class: CustomClassRef | None = None
     currency: str
     institution: str | None
     is_emergency_reserve: bool
@@ -310,6 +322,7 @@ def holding_out(view: cases.HoldingView) -> HoldingOut:
         id=view.id,
         name=view.name,
         asset_class=view.asset_class.value,
+        custom_class=custom_ref(view.custom_class),
         currency=view.currency.value,
         institution=view.institution,
         is_emergency_reserve=view.is_emergency_reserve,
@@ -492,11 +505,25 @@ def _reserve_only_in_main(body: "HoldingIn", portfolio_id: object, main_id: obje
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, _RESERVE_ONLY_IN_MAIN)
 
 
+def _classes(
+    body: "HoldingIn",
+    user_id: uuid.UUID,
+    ledger_repo: LedgerRepository,
+    asset_repo: AssetRepository,
+) -> PersonClasses | None:
+    """As classes da pessoa, lidas com a trava: apagar a classe não corre com a gravação."""
+    if body.custom_class_id is None:
+        return None
+    ledger_repo.lock_user(user_id)
+    return load_classes(asset_repo, user_id)
+
+
 @router.get("")
 def list_holdings(
     *,
     user_id: CurrentUserId,
     repo: Holdings,
+    asset_repo: Assets,
     today: Today,
     rate_repo: IndexRates,
     provider: Rates,
@@ -509,7 +536,7 @@ def list_holdings(
 ) -> list[HoldingOut]:
     if quotes:
         require_web_client(x_carteira_client, sec_fetch_site)
-    views = cases.list_holdings(repo, user_id)
+    views = cases.list_holdings(repo, user_id, load_classes(asset_repo, user_id))
     found = curve.premises(
         views,
         rates_for(rate_repo, provider, today),
@@ -527,6 +554,7 @@ def create_holding(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
     user_id: CurrentUserId,
     repo: Holdings,
     ledger_repo: Ledger,
+    asset_repo: Assets,
     audit_repo: Audit,
     portfolio_id: CurrentPortfolio,
     main_id: MainPortfolio,
@@ -543,7 +571,12 @@ def create_holding(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
                 Money(body.first_entry.amount, draft.currency),
             )
         )
-        holding_id = cases.create_holding(repo, ledger_repo, audit_repo, user_id, draft, first)
+        classes = _classes(body, user_id, ledger_repo, asset_repo)
+        holding_id = cases.create_holding(
+            repo, ledger_repo, audit_repo, user_id, draft, first, classes
+        )
+    except ClassNotFoundError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from None
     except DomainError as exc:
         raise _unprocessable(exc) from None
     return CreatedOut(id=holding_id)
@@ -555,6 +588,7 @@ def get_holding(
     holding_id: str,
     user_id: CurrentUserId,
     repo: Holdings,
+    asset_repo: Assets,
     today: Today,
     rate_repo: IndexRates,
     provider: Rates,
@@ -568,7 +602,9 @@ def get_holding(
     if quotes:
         require_web_client(x_carteira_client, sec_fetch_site)
     try:
-        view = cases.get_holding(repo, user_id, _parse_id(holding_id))
+        view = cases.get_holding(
+            repo, user_id, _parse_id(holding_id), load_classes(asset_repo, user_id)
+        )
     except cases.HoldingNotFoundError:
         raise HTTPException(status.HTTP_404_NOT_FOUND, _NOT_FOUND) from None
     found = curve.premises(
@@ -620,6 +656,7 @@ def update_holding(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
     user_id: CurrentUserId,
     repo: Holdings,
     ledger_repo: Ledger,
+    asset_repo: Assets,
     audit_repo: Audit,
     portfolio_id: CurrentPortfolio,
     main_id: MainPortfolio,
@@ -627,10 +664,18 @@ def update_holding(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
     _reserve_only_in_main(body, portfolio_id, main_id)
     try:
         cases.update_holding(
-            repo, ledger_repo, audit_repo, user_id, _parse_id(holding_id), body.to_draft()
+            repo,
+            ledger_repo,
+            audit_repo,
+            user_id,
+            _parse_id(holding_id),
+            body.to_draft(),
+            _classes(body, user_id, ledger_repo, asset_repo),
         )
     except cases.HoldingNotFoundError:
         raise HTTPException(status.HTTP_404_NOT_FOUND, _NOT_FOUND) from None
+    except ClassNotFoundError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from None
     except DomainError as exc:
         raise _unprocessable(exc) from None
     return Response(status_code=status.HTTP_204_NO_CONTENT)

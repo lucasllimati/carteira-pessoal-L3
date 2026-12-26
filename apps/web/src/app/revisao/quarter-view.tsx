@@ -8,7 +8,6 @@ import { usePortfolio } from "@/components/portfolio-provider";
 import { BTN_SECONDARY, CARD, CARD_TITLE } from "@/components/ui";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
-import { CLASS_LABEL } from "@/lib/classes";
 import { percentOf, toCents } from "@/lib/decimal";
 import { currentMonth } from "@/lib/finance";
 import { formatMoney, formatPercent, formatShare } from "@/lib/format";
@@ -281,7 +280,7 @@ function TargetsStep(state: StepState) {
         <ul className="flex flex-col gap-1">
           {away.map((item) => (
             <li key={`${item.currency}-${item.assetClass}`}>
-              <strong>{CLASS_LABEL[item.assetClass]}</strong>
+              <strong>{item.name}</strong>
               {item.currency === "USD" && " (em dólar)"}: {formatShare(item.weight, hidden)}, com
               meta de {formatShare(item.target, hidden)}
             </li>

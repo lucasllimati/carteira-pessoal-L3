@@ -5,8 +5,8 @@
  * por pessoa e moeda (a chave leva um resumo do e-mail, nunca o e-mail).
  */
 import { compareDecimal, passesAssetLimit } from "./analysis";
-import type { AssetClass, AssetPriceTrend, ClassSlice, Holding, Position } from "./api";
-import { CLASSES_BY_CURRENCY } from "./classes";
+import type { AssetPriceTrend, ClassSlice, CustomClass, Holding, Position } from "./api";
+import { type ClassKey, classColor, classKey, classNameOf, classOptions } from "./class-key";
 import type { Limits } from "./concentration";
 import { percentOf, subtractMoney, sumMoney } from "./decimal";
 import { type CurrencyCode, isNegative } from "./format";
@@ -17,7 +17,10 @@ import { positionValue } from "./weights";
 export type BoxRow = { position: Position; trend: AssetPriceTrend | null; buy: BuyHint };
 
 export type ClassBox = {
-  assetClass: AssetClass;
+  /** A classe fixa ou o id da criada pela pessoa. */
+  assetClass: ClassKey;
+  name: string;
+  color: string;
   rows: BoxRow[];
   /** Investimentos acompanhados pelo valor (renda fixa, fundos, conta), sem a reserva. */
   holdings: Holding[];
@@ -75,7 +78,7 @@ export type BuyHint = { kind: "yes" | "no" | "none"; reason: string };
  */
 export function buyHint(p: Position, classes: readonly ClassSlice[], limits: Limits): BuyHint {
   if (p.target_gap === null) return { kind: "none", reason: "sem peso-alvo" };
-  const slice = classes.find((c) => c.currency === p.currency && c.asset_class === p.asset_class);
+  const slice = classes.find((c) => c.currency === p.currency && classKey(c) === classKey(p));
   if (
     slice &&
     slice.target_pct !== null &&
@@ -237,38 +240,46 @@ export function classBoxes({
   classes = [],
   limits,
   trends,
+  custom = [],
 }: {
   /** Já filtradas pela moeda, classe e busca. */
   positions: Position[];
   holdings: Holding[];
   currency: CurrencyCode;
   netWorth: string | null;
-  order: AssetClass[];
-  assetClass?: AssetClass | null;
+  order: ClassKey[];
+  assetClass?: ClassKey | null;
   search?: string;
   classes?: readonly ClassSlice[];
   limits: Limits;
   trends: ReadonlyMap<string, AssetPriceTrend>;
+  /** Classes criadas pela pessoa. */
+  custom?: readonly CustomClass[];
 }): ClassBox[] {
+  const known = new Map(classOptions(currency, custom).map((c) => [classKey(c), c]));
   const others = holdings.filter(
     (h) =>
       h.currency === currency &&
       !h.is_emergency_reserve &&
       !h.closed &&
-      (assetClass === null || h.asset_class === assetClass) &&
+      (assetClass === null || classKey(h) === assetClass) &&
       matchesSearch(search, h.name, h.institution),
   );
-  return sortedClasses(currency, order).flatMap((value) => {
-    const mine = positions.filter((p) => p.asset_class === value);
+  return sortedClasses(currency, order, custom).flatMap((value) => {
+    const of = known.get(value);
+    if (!of) return [];
+    const mine = positions.filter((p) => classKey(p) === value);
     const held = others
-      .filter((h) => h.asset_class === value)
+      .filter((h) => classKey(h) === value)
       .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
     if (mine.length === 0 && held.length === 0) return [];
-    const slice = classes.find((c) => c.currency === currency && c.asset_class === value);
+    const slice = classes.find((c) => c.currency === currency && classKey(c) === value);
     const total = sumMoney([...mine.map(positionValue), ...held.map((h) => h.current_value)]);
     return [
       {
         assetClass: value,
+        name: classNameOf(of),
+        color: classColor(of),
         rows: mine.map((position) => ({
           position,
           trend: trends.get(position.ticker) ?? null,
@@ -295,18 +306,22 @@ export function investedIn(holding: Pick<Holding, "deposits" | "withdrawals">): 
 // --- Ordem das caixas -------------------------------------------------------------------
 
 /** Todas as classes da moeda: as da ordem guardada primeiro, depois as que faltam nela. */
-export function sortedClasses(currency: CurrencyCode, order: readonly AssetClass[]): AssetClass[] {
-  const known = CLASSES_BY_CURRENCY[currency];
+export function sortedClasses(
+  currency: CurrencyCode,
+  order: readonly ClassKey[],
+  custom: readonly CustomClass[] = [],
+): ClassKey[] {
+  const known = classOptions(currency, custom).map(classKey);
   const first = [...new Set(order)].filter((value) => known.includes(value));
   return [...first, ...known.filter((value) => !first.includes(value))];
 }
 
 /** Põe `moved` no lugar de `target` (as que estão no meio andam uma casa). */
 export function moveClass(
-  order: readonly AssetClass[],
-  moved: AssetClass,
-  target: AssetClass,
-): AssetClass[] {
+  order: readonly ClassKey[],
+  moved: ClassKey,
+  target: ClassKey,
+): ClassKey[] {
   const from = order.indexOf(moved);
   const to = order.indexOf(target);
   if (from < 0 || to < 0 || from === to) return [...order];
@@ -318,17 +333,21 @@ export function moveClass(
 const orderKey = (email: string, currency: CurrencyCode) =>
   `carteira:class-order:${ownerTag(email)}:${currency}`;
 
-export function loadClassOrder(email: string, currency: CurrencyCode): AssetClass[] {
+export function loadClassOrder(
+  email: string,
+  currency: CurrencyCode,
+  custom: readonly CustomClass[] = [],
+): ClassKey[] {
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(orderKey(email, currency)) ?? "[]");
     // Só as classes que existem: o que está no navegador nunca vira uma caixa desconhecida.
-    return Array.isArray(saved) ? sortedClasses(currency, saved as AssetClass[]) : [];
+    return Array.isArray(saved) ? sortedClasses(currency, saved as ClassKey[], custom) : [];
   } catch {
     return [];
   }
 }
 
-export function saveClassOrder(email: string, currency: CurrencyCode, order: AssetClass[]): void {
+export function saveClassOrder(email: string, currency: CurrencyCode, order: ClassKey[]): void {
   try {
     localStorage.setItem(orderKey(email, currency), JSON.stringify(order));
   } catch {
@@ -342,11 +361,17 @@ const closedKey = (email: string, currency: CurrencyCode) =>
   `carteira:class-closed:${ownerTag(email)}:${currency}`;
 
 /** As classes que a pessoa recolheu; o que não é uma classe da moeda é ignorado. */
-export function loadClosedClasses(email: string, currency: CurrencyCode): AssetClass[] {
+export function loadClosedClasses(
+  email: string,
+  currency: CurrencyCode,
+  custom: readonly CustomClass[] = [],
+): ClassKey[] {
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(closedKey(email, currency)) ?? "[]");
     return Array.isArray(saved)
-      ? CLASSES_BY_CURRENCY[currency].filter((c) => saved.includes(c))
+      ? classOptions(currency, custom)
+          .map(classKey)
+          .filter((c) => saved.includes(c))
       : [];
   } catch {
     return [];
@@ -356,7 +381,7 @@ export function loadClosedClasses(email: string, currency: CurrencyCode): AssetC
 export function saveClosedClasses(
   email: string,
   currency: CurrencyCode,
-  closed: readonly AssetClass[],
+  closed: readonly ClassKey[],
 ): void {
   try {
     localStorage.setItem(closedKey(email, currency), JSON.stringify(closed));

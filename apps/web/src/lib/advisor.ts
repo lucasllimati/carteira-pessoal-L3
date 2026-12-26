@@ -11,6 +11,7 @@
  */
 import { compareDecimal } from "./analysis";
 import type { Portfolio, WatchItem } from "./api";
+import { type Classed, classNameOf } from "./class-key";
 import { CLASS_LABEL } from "./classes";
 import type { CurrencyCode } from "./format";
 
@@ -36,6 +37,18 @@ export function advisorSummary(
   { withValues }: { withValues: boolean },
 ) {
   const summary = portfolio.summary.find((s) => s.currency === currency);
+  const created = [
+    ...new Set(
+      [...(portfolio.custom_classes ?? []), ...portfolio.classes.map((c) => c.custom_class)].map(
+        (c) => c?.id,
+      ),
+    ),
+  ].filter((id) => id !== undefined);
+  // O nome da classe criada é texto da pessoa: sem valores, sai só a classe-base e um número.
+  const className = (of: Classed) =>
+    withValues || !of.custom_class
+      ? classNameOf(of)
+      : `${CLASS_LABEL[of.asset_class]} (classe criada ${created.indexOf(of.custom_class.id) + 1})`;
   const owned = new Set(portfolio.positions.map((p) => p.ticker));
   return {
     gerado_em: generatedAt,
@@ -57,7 +70,7 @@ export function advisorSummary(
     classes: portfolio.classes
       .filter((c) => c.currency === currency)
       .map((c) => ({
-        classe: CLASS_LABEL[c.asset_class],
+        classe: className(c),
         pct: c.weight_pct,
         meta: c.target_pct,
         ...(withValues && { valor: c.current_value, falta: c.target_gap }),
@@ -66,7 +79,7 @@ export function advisorSummary(
       .filter((p) => p.currency === currency)
       .map((p) => ({
         codigo: p.ticker,
-        classe: CLASS_LABEL[p.asset_class],
+        classe: className(p),
         pct_carteira: p.weight_pct,
         pct_classe: p.class_weight_pct,
         meta_na_classe: p.target_pct,

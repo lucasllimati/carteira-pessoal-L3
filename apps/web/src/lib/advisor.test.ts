@@ -204,3 +204,25 @@ describe("advisorFileName", () => {
     expect(advisorFileName(new Date(2026, 10, 19, 23, 30))).toBe("resumo-carteira-2026-11-19.json");
   });
 });
+
+describe("classe criada pela pessoa", () => {
+  const gold = { id: "c1", name: "Herança sintética" };
+  const mine = {
+    ...portfolio,
+    custom_classes: [{ ...gold, currency: "BRL", base_class: "acoes" }],
+    classes: portfolio.classes.map((c) => ({ ...c, custom_class: gold })),
+    positions: portfolio.positions.map((p) => ({ ...p, custom_class: gold })),
+  } as Portfolio;
+  const build = (withValues: boolean) =>
+    advisorSummary(mine, [], "BRL", "2026-12-25", { withValues });
+
+  it("sem valores, o nome digitado não sai", () => {
+    expect(build(false).classes[0].classe).toBe("Ações (classe criada 1)");
+    expect(build(false).posicoes[0].classe).toBe("Ações (classe criada 1)");
+    expect(JSON.stringify(build(false))).not.toContain(gold.name);
+  });
+
+  it("no completo, vai com o nome", () => {
+    expect(build(true).classes[0].classe).toBe(gold.name);
+  });
+});

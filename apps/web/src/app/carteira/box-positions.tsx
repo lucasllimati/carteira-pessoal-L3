@@ -21,7 +21,6 @@ import {
   sortRows,
   trendChange,
 } from "@/lib/class-boxes";
-import { CLASS_LABEL } from "@/lib/classes";
 import type { CurrencyCode } from "@/lib/format";
 import { formatMoney, formatQuantity, formatShare } from "@/lib/format";
 import { formatPriceToBook, priceToBook, priceToBookNote } from "@/lib/fund-report";
@@ -73,7 +72,7 @@ export function BoxPositions({
   const [sort, setSort] = useState<BoxSort>(DEFAULT_SORT);
   const columns = COLUMNS.filter((key) => showMarket || !QUOTE_COLUMNS.has(key));
   const rows = sortRows(box.rows, sort, days);
-  const name = CLASS_LABEL[box.assetClass];
+  const { name } = box;
   return (
     <>
       <div className="flex flex-col gap-2 px-4 pb-4 md:hidden">

@@ -2,13 +2,15 @@
  * Lembrete de rebalancear: as classes longe da meta, pela distância que a pessoa escolheu, e a
  * data da próxima revisão (`/allocation/rebalance`). Só avisa; não diz o que comprar ou vender.
  */
-import type { AssetClass, ClassSlice, RebalanceReminder } from "./api";
+import type { ClassSlice, RebalanceReminder } from "./api";
+import { type ClassKey, classKey, classNameOf } from "./class-key";
 import { fromCents, subtractMoney, toCents } from "./decimal";
 import type { CurrencyCode } from "./format";
 import { parseDecimalInput } from "./forms";
 
 export type OffTarget = {
-  assetClass: AssetClass;
+  assetClass: ClassKey;
+  name: string;
   weight: string;
   target: string;
   /** Peso menos meta, em pontos percentuais (negativo: abaixo da meta). */
@@ -31,7 +33,8 @@ export function offTarget(
     .flatMap((c) =>
       c.currency === currency && c.target_pct !== null
         ? {
-            assetClass: c.asset_class,
+            assetClass: classKey(c),
+            name: classNameOf(c),
             weight: c.weight_pct,
             target: c.target_pct,
             gap: subtractMoney(c.weight_pct, c.target_pct),

@@ -2,8 +2,9 @@
 
 import { TreemapChart, type TreemapGroup } from "@/components/charts/treemap-chart";
 import { SignedMoney } from "@/components/finance";
-import type { AssetClass, CurrencySummary, Position } from "@/lib/api";
-import { CLASS_COLOR, CLASS_LABEL } from "@/lib/classes";
+import type { AssetClass, CurrencySummary, CustomClass, Position } from "@/lib/api";
+import { classColor, classKey, classNameOf, classOptions } from "@/lib/class-key";
+import { CLASS_LABEL } from "@/lib/classes";
 import {
   formatMoney,
   formatShare,
@@ -27,29 +28,32 @@ export function PortfolioComposition({
   summary,
   currency,
   hidden,
+  custom = [],
 }: {
   positions: Position[];
   summary: CurrencySummary;
+  /** Classes criadas pela pessoa: cada uma é um grupo. */
+  custom?: CustomClass[];
   currency: CurrencyCode;
   hidden: boolean;
 }) {
   const open = positions.filter((p) => toChartNumber(p.market_value ?? p.total_cost) > 0);
-  const groups: TreemapGroup[] = CLASS_ORDER.filter((c) =>
-    open.some((p) => p.asset_class === c),
-  ).map((c) => ({
-    key: c,
-    label: CLASS_LABEL[c],
-    color: CLASS_COLOR[c],
-    items: open
-      .filter((p) => p.asset_class === c)
-      .map((p) => ({
-        key: p.ticker,
-        label: p.ticker,
-        value: toChartNumber(p.market_value ?? p.total_cost),
-        valueText: formatMoney(p.market_value ?? p.total_cost, currency, hidden),
-        shareText: formatShare(p.weight_pct, hidden),
-      })),
-  }));
+  const groups: TreemapGroup[] = classOptions(currency, custom, CLASS_ORDER)
+    .filter((c) => open.some((p) => classKey(p) === classKey(c)))
+    .map((c) => ({
+      key: classKey(c),
+      label: classNameOf(c),
+      color: classColor(c),
+      items: open
+        .filter((p) => classKey(p) === classKey(c))
+        .map((p) => ({
+          key: p.ticker,
+          label: p.ticker,
+          value: toChartNumber(p.market_value ?? p.total_cost),
+          valueText: formatMoney(p.market_value ?? p.total_cost, currency, hidden),
+          shareText: formatShare(p.weight_pct, hidden),
+        })),
+    }));
 
   return (
     <section

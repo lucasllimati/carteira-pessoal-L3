@@ -3,14 +3,14 @@
  * API de forma exata (`compareDecimal`), nunca com `number`.
  */
 import { compareDecimal } from "./analysis";
-import type { AssetClass, Position } from "./api";
-import { CLASSES_BY_CURRENCY } from "./classes";
+import type { CustomClass, Position } from "./api";
+import { type ClassKey, type Classed, classKey, classOptions } from "./class-key";
 import { sumMoney } from "./decimal";
 import type { CurrencyCode } from "./format";
 
 export type PositionFilter = {
   currency: CurrencyCode;
-  assetClass: AssetClass | null;
+  assetClass: ClassKey | null;
   search: string;
 };
 
@@ -27,7 +27,7 @@ export function filterPositions(positions: Position[], filter: PositionFilter): 
   return positions.filter(
     (p) =>
       p.currency === filter.currency &&
-      (filter.assetClass === null || p.asset_class === filter.assetClass) &&
+      (filter.assetClass === null || classKey(p) === filter.assetClass) &&
       matchesSearch(filter.search, p.ticker, p.name),
   );
 }
@@ -36,12 +36,13 @@ export function filterPositions(positions: Position[], filter: PositionFilter): 
 export function classCounts(
   positions: Position[],
   currency: CurrencyCode,
-): { assetClass: AssetClass; count: number }[] {
-  return CLASSES_BY_CURRENCY[currency].flatMap((assetClass) => {
+  custom: readonly CustomClass[] = [],
+): { of: Classed; count: number }[] {
+  return classOptions(currency, custom).flatMap((of) => {
     const count = positions.filter(
-      (p) => p.currency === currency && p.asset_class === assetClass,
+      (p) => p.currency === currency && classKey(p) === classKey(of),
     ).length;
-    return count > 0 ? [{ assetClass, count }] : [];
+    return count > 0 ? [{ of, count }] : [];
   });
 }
 

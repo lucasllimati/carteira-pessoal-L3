@@ -314,6 +314,50 @@ _INCOME_ORIGINS = "('manual', 'import', 'auto')"
 _CURRENCIES = "('BRL', 'USD')"
 
 
+class CustomClassRow(_Timestamps, Base):
+    """Classe criada pela pessoa (ADR 0035): nome livre, moeda e a classe-base, que manda no
+    imposto. Por pessoa; vale em todas as carteiras."""
+
+    __tablename__ = "user_custom_classes"
+    __table_args__ = (
+        # Alvo das FKs compostas: ativo, investimento e meta só apontam para classe da pessoa.
+        UniqueConstraint("user_id", "id"),
+        UniqueConstraint("user_id", "currency", "name"),
+        CheckConstraint(f"base_class IN {_ASSET_CLASSES}", name="base_class_valid"),
+        CheckConstraint(f"currency IN {_CURRENCIES}", name="currency_valid"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(40))
+    currency: Mapped[str] = mapped_column(String(3))
+    base_class: Mapped[str] = mapped_column(String(24))
+
+
+class CustomClassTargetRow(_Timestamps, Base):
+    """Meta (%) de uma classe criada pela pessoa, por carteira. Soma 100% junto com as metas
+    das classes fixas (`allocation_targets`) da mesma moeda."""
+
+    __tablename__ = "custom_class_targets"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["user_id", "portfolio_id"], ["portfolios.user_id", "portfolios.id"], ondelete="CASCADE"
+        ),
+        ForeignKeyConstraint(
+            ["user_id", "custom_class_id"],
+            ["user_custom_classes.user_id", "user_custom_classes.id"],
+            ondelete="CASCADE",
+        ),
+        Index(None, "user_id", "portfolio_id"),
+        CheckConstraint("target_pct >= 0 AND target_pct <= 100", name="target_pct_range"),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    portfolio_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    custom_class_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    target_pct: Mapped[Decimal] = mapped_column(Numeric(5, 2))
+
+
 class AssetClassRow(_Timestamps, Base):
     """Classe escolhida pela pessoa para um ativo (sem linha = vale a sugestão).
 
@@ -323,6 +367,11 @@ class AssetClassRow(_Timestamps, Base):
 
     __tablename__ = "user_asset_classes"
     __table_args__ = (
+        ForeignKeyConstraint(
+            ["user_id", "custom_class_id"],
+            ["user_custom_classes.user_id", "user_custom_classes.id"],
+            ondelete="SET NULL (custom_class_id)",
+        ),
         CheckConstraint(f"asset_class IN {_ASSET_CLASSES}", name="asset_class_valid"),
     )
 
@@ -331,6 +380,8 @@ class AssetClassRow(_Timestamps, Base):
     )
     ticker: Mapped[str] = mapped_column(String(12), primary_key=True)
     asset_class: Mapped[str] = mapped_column(String(24))
+    # Classe criada pela pessoa; `asset_class` guarda a base dela.
+    custom_class_id: Mapped[uuid.UUID | None] = mapped_column()
 
 
 class AssetProfileRow(_Timestamps, Base):
@@ -433,6 +484,11 @@ class AssetSettingsRow(_Timestamps, Base):
     __tablename__ = "user_asset_settings"
     __table_args__ = (
         ForeignKeyConstraint(
+            ["user_id", "target_custom_class_id"],
+            ["user_custom_classes.user_id", "user_custom_classes.id"],
+            ondelete="SET NULL (target_custom_class_id)",
+        ),
+        ForeignKeyConstraint(
             ["user_id", "portfolio_id"], ["portfolios.user_id", "portfolios.id"], ondelete="CASCADE"
         ),
         Index(None, "user_id", "portfolio_id"),
@@ -448,6 +504,10 @@ class AssetSettingsRow(_Timestamps, Base):
             name="target_pct_range",
         ),
         CheckConstraint("(target_class IS NULL) = (target_pct IS NULL)", name="target_complete"),
+        CheckConstraint(
+            "target_custom_class_id IS NULL OR target_class IS NOT NULL",
+            name="target_custom_has_base",
+        ),
         CheckConstraint("ceiling_price IS NOT NULL OR target_pct IS NOT NULL", name="not_empty"),
     )
 
@@ -458,6 +518,7 @@ class AssetSettingsRow(_Timestamps, Base):
     currency: Mapped[str] = mapped_column(String(3))
     ceiling_price: Mapped[Decimal | None] = mapped_column(Numeric(20, 8))
     target_class: Mapped[str | None] = mapped_column(String(24))
+    target_custom_class_id: Mapped[uuid.UUID | None] = mapped_column()
     target_pct: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
 
 
@@ -1454,6 +1515,11 @@ class HoldingRow(_Timestamps, Base):
 
     __tablename__ = "holdings"
     __table_args__ = (
+        ForeignKeyConstraint(
+            ["user_id", "custom_class_id"],
+            ["user_custom_classes.user_id", "user_custom_classes.id"],
+            ondelete="SET NULL (custom_class_id)",
+        ),
         Index(None, "user_id", "portfolio_id"),
         UniqueConstraint("portfolio_id", "source_ref"),
         ForeignKeyConstraint(
@@ -1513,6 +1579,8 @@ class HoldingRow(_Timestamps, Base):
     treasury_quantity: Mapped[Decimal | None] = mapped_column(Numeric(28, 10))
     # Tributação (regressive, exempt, flat) para o líquido estimado na curva (caso rf-001).
     tax_regime: Mapped[str | None] = mapped_column(String(16))
+    # Classe criada pela pessoa; `asset_class` guarda a base dela.
+    custom_class_id: Mapped[uuid.UUID | None] = mapped_column()
     source_ref: Mapped[str | None] = mapped_column(String(64))
 
 

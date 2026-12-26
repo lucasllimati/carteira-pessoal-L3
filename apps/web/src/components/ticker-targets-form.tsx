@@ -4,8 +4,9 @@ import { useReducer, useRef, useState } from "react";
 
 import { PercentInput } from "@/components/number-input";
 import * as api from "@/lib/api";
-import type { AssetClass, Position, TickerTarget } from "@/lib/api";
-import { CLASS_LABEL, targetsError, targetsPayload } from "@/lib/classes";
+import type { AssetClass, CustomClassRef, Position, TickerTarget } from "@/lib/api";
+import { classKey, classNameOf } from "@/lib/class-key";
+import { targetsError, targetsPayload } from "@/lib/classes";
 import type { CurrencyCode } from "@/lib/format";
 import { autoDistribute, tickerTargetRows } from "@/lib/rebalance";
 import type { DistributionMode } from "@/lib/rebalance";
@@ -19,18 +20,23 @@ import { BTN_LINK, BTN_SECONDARY } from "./ui";
 export function TickerTargetsForm({
   currency,
   assetClass,
+  customClass = null,
   positions,
   targets,
   onSaved,
 }: {
   currency: CurrencyCode;
   assetClass: AssetClass;
+  /** Classe criada pela pessoa (`assetClass` é a base dela). */
+  customClass?: CustomClassRef | null;
   positions: Position[];
   targets: TickerTarget[];
   onSaved: () => void;
 }) {
   const { refresh } = usePortfolio();
-  const [rows] = useState(() => tickerTargetRows(positions, targets, currency, assetClass));
+  const of = { asset_class: assetClass, custom_class: customClass };
+  const key = classKey(of);
+  const [rows] = useState(() => tickerTargetRows(positions, targets, currency, key));
   // Campos, o que havia antes da distribuição (para "Desfazer") e o aviso dela.
   const [{ values, before, note }, dispatch] = useReducer(targetFieldsReducer, rows, startFields);
   const [error, setError] = useState<string | null>(null);
@@ -40,11 +46,11 @@ export function TickerTargetsForm({
   const empty = Object.values(values).every((text) => text.trim() === "");
   const hadTargets = rows.some((row) => row.value !== "");
   // "Pelo valor atual" só existe quando alguma posição da classe tem valor para ponderar.
-  const byWeight = autoDistribute(rows, positions, currency, assetClass, "weight");
+  const byWeight = autoDistribute(rows, positions, currency, key, "weight");
 
   function distribute(mode: DistributionMode) {
     const result =
-      mode === "weight" ? byWeight : autoDistribute(rows, positions, currency, assetClass, mode);
+      mode === "weight" ? byWeight : autoDistribute(rows, positions, currency, key, mode);
     if (!result) return;
     dispatch({ type: "distribute", mode, result });
     setError(null);
@@ -62,7 +68,7 @@ export function TickerTargetsForm({
     setBusy(true);
     setError(null);
     try {
-      await api.setTickerTargets(currency, assetClass, targetsPayload(values));
+      await api.setTickerTargets(currency, assetClass, targetsPayload(values), customClass?.id);
       await refresh();
       onSaved();
     } catch (err) {
@@ -75,8 +81,8 @@ export function TickerTargetsForm({
   return (
     <form onSubmit={(event) => void save(event)} className="flex flex-col gap-4" noValidate>
       <p className="text-muted text-sm">
-        Quanto de {CLASS_LABEL[assetClass]} você quer em cada ativo, em %. A soma precisa dar 100%.
-        Ativo sem meta conta como 0%: o plano de aporte não coloca dinheiro nele.
+        Quanto de {classNameOf(of)} você quer em cada ativo, em %. A soma precisa dar 100%. Ativo
+        sem meta conta como 0%: o plano de aporte não coloca dinheiro nele.
       </p>
       {rows.length > 0 && (
         <div role="group" aria-labelledby="auto-distribute" className="flex flex-col gap-2">

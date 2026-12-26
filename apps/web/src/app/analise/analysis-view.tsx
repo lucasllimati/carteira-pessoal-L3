@@ -262,6 +262,7 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
               summary={summary}
               currency={currency}
               hidden={hidden}
+              custom={data?.custom_classes}
             />
           )}
           {!scope.nothingFound && (

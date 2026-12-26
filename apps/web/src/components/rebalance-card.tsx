@@ -4,7 +4,6 @@ import { useState } from "react";
 
 import * as api from "@/lib/api";
 import type { ClassSlice, RebalanceReminder } from "@/lib/api";
-import { CLASS_LABEL } from "@/lib/classes";
 import type { CurrencyCode } from "@/lib/format";
 import { formatDate, formatShare } from "@/lib/format";
 import { todayIso } from "@/lib/forms";
@@ -205,7 +204,7 @@ export function ReminderStatus({
           <ul className="divide-line divide-y">
             {far.map((row) => (
               <li key={row.assetClass} className="flex flex-wrap justify-between gap-3 py-2">
-                <span className="font-semibold">{CLASS_LABEL[row.assetClass]}</span>
+                <span className="font-semibold">{row.name}</span>
                 <span className="tabular-nums">
                   {formatShare(row.weight)}{" "}
                   <span className="text-muted">

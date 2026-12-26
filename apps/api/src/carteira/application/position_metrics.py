@@ -31,7 +31,7 @@ from carteira.domain.finance.cards import add_months
 from carteira.domain.income import RECURRING_INCOME, IncomeEvent, income_by_ticker
 from carteira.domain.ledger import LedgerEntry
 from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT, Currency, Money
-from carteira.domain.portfolio.classes import AssetClass
+from carteira.domain.portfolio.custom_classes import ClassKey
 from carteira.domain.portfolio.metrics import (
     bazin_ceiling,
     ceiling_gap_pct,
@@ -96,14 +96,14 @@ def months_held(
 
 def position_metrics(
     valued: Iterable[ValuedPosition],
-    classes: Mapping[str, AssetClass],
+    classes: Mapping[str, ClassKey],
     extra: MetricsInput,
 ) -> dict[str, PositionMetrics]:
     items = list(valued)
     paid = extra.received()
     income = income_by_ticker(grouped(paid, extra.groups or {}))
     recurring = _recurring_by_ticker(paid)
-    class_totals: dict[tuple[Currency, AssetClass], Money] = {}
+    class_totals: dict[tuple[Currency, ClassKey], Money] = {}
     for item in items:
         key = (item.position.total_cost.currency, classes[item.position.ticker])
         class_totals[key] = class_totals.get(key, Money.zero(key[0])) + item.current_value

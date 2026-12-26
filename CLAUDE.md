@@ -80,7 +80,7 @@ Cada pasta tem README com o papel de cada arquivo: leia o da pasta antes de mexe
 
 - Regras por tipo de arquivo: `.claude/rules/` (carregadas automaticamente pelo caminho).
 - Comece por `docs/CONTEXTO-RAPIDO.md`. Fluxos por área: `docs/fluxos/`. Configuração do Claude: `.claude/README.md`.
-- Decisões: `docs/adr/` (0001–0032; índice em `docs/adr/README.md`). Roadmap: `docs/roadmap.md`; o que depende do dono: `docs/plans/2026-12-07-pendencias.md`.
+- Decisões: `docs/adr/` (0001–0035; índice em `docs/adr/README.md`). Roadmap: `docs/roadmap.md`; o que depende do dono: `docs/plans/2026-12-07-pendencias.md`.
 - Mapa funcionalidade → arquivos: skill `project-map`. Modelo de dados: `docs/architecture/modelo-de-dados.md`.
 - Fiscal: `docs/fiscal/` + skill `tax-rules`. Segurança: `docs/security/threat-model.md`.
 - Glossário PT-BR ↔ código: `docs/domain/glossario.md`.

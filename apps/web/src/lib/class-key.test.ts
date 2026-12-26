@@ -1,0 +1,51 @@
+import { describe, expect, it } from "vitest";
+
+import type { CustomClass } from "./api";
+import { CLASS_IDEAS, classColor, classKey, classNameOf, classOptions } from "./class-key";
+import { CLASS_COLOR, CLASSES_BY_CURRENCY } from "./classes";
+
+const BONDS: CustomClass = {
+  id: "c1",
+  name: "Renda fixa no exterior",
+  currency: "USD",
+  base_class: "etfs_exterior",
+};
+
+describe("classKey", () => {
+  it("a criada usa o id e o nome dela, com a cor da base", () => {
+    const of = {
+      asset_class: "etfs_exterior",
+      custom_class: { id: "c1", name: BONDS.name },
+    } as const;
+    expect(classKey(of)).toBe("c1");
+    expect(classNameOf(of)).toBe("Renda fixa no exterior");
+    expect(classColor(of)).toBe(CLASS_COLOR.etfs_exterior);
+  });
+
+  it("a fixa usa o nome de sempre", () => {
+    expect(classKey({ asset_class: "acoes", custom_class: null })).toBe("acoes");
+    expect(classNameOf({ asset_class: "acoes" })).toBe("Ações");
+  });
+});
+
+describe("classOptions", () => {
+  it("põe a criada logo depois da base, só na moeda dela", () => {
+    expect(classOptions("USD", [BONDS]).map(classNameOf).slice(0, 4)).toEqual([
+      "Stocks",
+      "ETFs exterior",
+      "Renda fixa no exterior",
+      "REITs",
+    ]);
+    expect(classOptions("BRL", [BONDS])).toHaveLength(CLASSES_BY_CURRENCY.BRL.length);
+  });
+});
+
+describe("CLASS_IDEAS", () => {
+  it("a classe-base de cada ideia existe na moeda", () => {
+    for (const currency of ["BRL", "USD"] as const) {
+      for (const idea of CLASS_IDEAS[currency]) {
+        expect(CLASSES_BY_CURRENCY[currency]).toContain(idea.base);
+      }
+    }
+  });
+});

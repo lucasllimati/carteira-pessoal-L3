@@ -72,8 +72,18 @@ describe("classCounts", () => {
 
   it("conta os ativos de cada classe da moeda, na ordem das classes", () => {
     expect(classCounts(ALL, "BRL")).toEqual([
-      { assetClass: "acoes", count: 2 },
-      { assetClass: "fiis", count: 1 },
+      { of: { asset_class: "acoes", custom_class: null }, count: 2 },
+      { of: { asset_class: "fiis", custom_class: null }, count: 1 },
+    ]);
+  });
+
+  it("a classe criada conta separada da base e vem depois dela", () => {
+    const gold = { id: "c1", name: "Ouro" };
+    const list = [position("GOLD11", { custom_class: gold }), position("ITSA4")];
+    const custom = [{ ...gold, currency: "BRL" as const, base_class: "acoes" as const }];
+    expect(classCounts(list, "BRL", custom)).toEqual([
+      { of: { asset_class: "acoes", custom_class: null }, count: 1 },
+      { of: { asset_class: "acoes", custom_class: gold }, count: 1 },
     ]);
   });
 });

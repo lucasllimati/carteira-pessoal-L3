@@ -55,6 +55,7 @@ from carteira.domain.holdings import (
 from carteira.domain.ledger import require_business_date
 from carteira.domain.money import Currency, Money
 from carteira.domain.portfolio.classes import AssetClass, require_class_for_currency
+from carteira.domain.portfolio.custom_classes import CustomClass, PersonClasses
 from carteira.domain.tax.fixed_income import TaxRegime
 
 MAX_NAME = 80
@@ -98,6 +99,10 @@ class HoldingDraft:
     indexer: Indexer | None = None
     treasury: tuple[TreasuryBond, Decimal] | None = None  # título e quantidade
     tax_regime: TaxRegime | None = None  # para o líquido estimado (caso rf-001)
+    # Classe criada pela pessoa (ADR 0035); `asset_class` é a base dela.
+    custom_class_id: uuid.UUID | None = None
+    # O pedido não falou da classe criada (aba antiga): na edição, fica a que estava.
+    keep_custom_class: bool = False
 
     def __post_init__(self) -> None:
         if self.maturity_date is not None:
@@ -168,6 +173,7 @@ class HoldingView:
     indexer: Indexer | None = None
     treasury: tuple[TreasuryBond, Decimal] | None = None
     tax_regime: TaxRegime | None = None
+    custom_class: CustomClass | None = None
 
     def monthly(self, until: YearMonth) -> list[MonthYield]:
         return monthly_yield([e.entry for e in self.entries], self.currency, until)
@@ -239,7 +245,11 @@ def looks_like_account(text: str) -> bool:
     return _LONG_NUMBER.search(_SEPARATED_DIGITS.sub("", normalized)) is not None
 
 
-def _view(row: HoldingRow, entries: Sequence[HoldingEntryRow]) -> HoldingView:
+def _view(
+    row: HoldingRow,
+    entries: Sequence[HoldingEntryRow],
+    classes: PersonClasses | None = None,
+) -> HoldingView:
     currency = Currency(row.currency)
     views = tuple(
         EntryView(
@@ -265,20 +275,34 @@ def _view(row: HoldingRow, entries: Sequence[HoldingEntryRow]) -> HoldingView:
         indexer=_indexer(row),
         treasury=_treasury(row),
         tax_regime=None if row.tax_regime is None else TaxRegime(row.tax_regime),
+        custom_class=(
+            None
+            if classes is None or row.custom_class_id is None
+            else classes.custom.get(row.custom_class_id)
+        ),
     )
 
 
-def list_holdings(repo: HoldingRepository, user_id: uuid.UUID) -> list[HoldingView]:
+def list_holdings(
+    repo: HoldingRepository, user_id: uuid.UUID, classes: PersonClasses | None = None
+) -> list[HoldingView]:
+    """Sem `classes`, a classe criada pela pessoa não aparece: só a base (imposto, e as telas
+    vistas por outra pessoa)."""
     grouped: defaultdict[uuid.UUID, list[HoldingEntryRow]] = defaultdict(list)
     for entry in repo.entry_rows(user_id):
         grouped[entry.holding_id].append(entry)
-    return [_view(row, grouped[row.id]) for row in repo.list_rows(user_id)]
+    return [_view(row, grouped[row.id], classes) for row in repo.list_rows(user_id)]
 
 
-def get_holding(repo: HoldingRepository, user_id: uuid.UUID, holding_id: uuid.UUID) -> HoldingView:
+def get_holding(
+    repo: HoldingRepository,
+    user_id: uuid.UUID,
+    holding_id: uuid.UUID,
+    classes: PersonClasses | None = None,
+) -> HoldingView:
     """Só esse investimento e os movimentos dele (DE-12: antes carregava todos)."""
     row = _row_or_raise(repo, user_id, holding_id)
-    return _view(row, list(repo.entry_rows(user_id, holding_id)))
+    return _view(row, list(repo.entry_rows(user_id, holding_id)), classes)
 
 
 def _row_or_raise(repo: HoldingRepository, user_id: uuid.UUID, holding_id: uuid.UUID) -> HoldingRow:
@@ -308,6 +332,7 @@ def create_holding(  # noqa: PLR0917 - repositórios + dados do cadastro
     user_id: uuid.UUID,
     draft: HoldingDraft,
     first_entry: HoldingEntry | None = None,
+    classes: PersonClasses | None = None,
 ) -> uuid.UUID:
     """Cadastra o investimento e, opcionalmente, o primeiro aporte (ou saldo)."""
     if first_entry is not None:
@@ -316,6 +341,7 @@ def create_holding(  # noqa: PLR0917 - repositórios + dados do cadastro
             raise InvalidTransactionError("Movimento em moeda diferente do investimento.")
     ledger_repo.lock_user(user_id)
     require_room(repo.count(user_id), 1, MAX_HOLDINGS_PER_USER)
+    _check_custom(draft, classes)
     row = repo.add(
         user_id,
         name=draft.name,
@@ -330,12 +356,20 @@ def create_holding(  # noqa: PLR0917 - repositórios + dados do cadastro
         treasury_bond=None if draft.treasury is None else draft.treasury[0].value,
         treasury_quantity=None if draft.treasury is None else draft.treasury[1],
         tax_regime=None if draft.tax_regime is None else draft.tax_regime.value,
+        custom_class_id=draft.custom_class_id,
     )
     if first_entry is not None:
         require_room(repo.count_entries(user_id), 1, MAX_HOLDING_ENTRIES_PER_USER)
         _insert_entry(repo, user_id, row.id, first_entry)
     audit.record(user_id, "holding.created", draft.name)
     return row.id
+
+
+def _check_custom(draft: HoldingDraft, classes: PersonClasses | None) -> None:
+    if draft.custom_class_id is not None:
+        (classes or PersonClasses()).require(
+            draft.custom_class_id, draft.asset_class, draft.currency
+        )
 
 
 def update_holding(  # noqa: PLR0917 - repositórios + dados do cadastro
@@ -345,12 +379,17 @@ def update_holding(  # noqa: PLR0917 - repositórios + dados do cadastro
     user_id: uuid.UUID,
     holding_id: uuid.UUID,
     draft: HoldingDraft,
+    classes: PersonClasses | None = None,
 ) -> None:
     """Edita o cadastro. A moeda não muda: os valores gravados são daquela moeda."""
     ledger_repo.lock_user(user_id)
     row = _row_or_raise(repo, user_id, holding_id)
     if draft.currency.value != row.currency:
         raise InvalidTransactionError("A moeda de um investimento não muda; cadastre outro.")
+    _check_custom(draft, classes)
+    # Trocar a classe-base tira a classe criada: ela é de outra base.
+    if not (draft.keep_custom_class and draft.asset_class.value == row.asset_class):
+        row.custom_class_id = draft.custom_class_id
     row.name = draft.name
     row.asset_class = draft.asset_class.value
     row.institution = draft.institution

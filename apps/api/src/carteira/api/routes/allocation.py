@@ -18,6 +18,7 @@
   saem do computador, como em `GET /portfolio?quotes=true`).
 """
 
+import uuid
 from datetime import date
 from decimal import Decimal
 from typing import Annotated, Literal
@@ -37,6 +38,7 @@ from carteira.adapters.persistence.repositories import (
     RebalanceReminder,
     RebalanceRepository,
 )
+from carteira.api.custom_class_out import CustomClassRef, custom_ref
 from carteira.api.deps import (
     CurrentPortfolio,
     CurrentUserId,
@@ -58,6 +60,7 @@ from carteira.api.routes.holdings import ClassName
 from carteira.api.routes.portfolio import get_quote_provider, holding_values
 from carteira.application import allocation as cases
 from carteira.application import asset_settings as settings_cases
+from carteira.application.custom_classes import MAX_CLASSES
 from carteira.application.holdings import list_holdings
 from carteira.application.imports import load_portfolio
 from carteira.domain.errors import DomainError
@@ -65,6 +68,7 @@ from carteira.domain.finance.cards import add_months
 from carteira.domain.market import QuoteProvider
 from carteira.domain.money import Currency, Money
 from carteira.domain.portfolio.classes import AssetClass
+from carteira.domain.portfolio.custom_classes import ClassNotFoundError
 from carteira.domain.portfolio.valuation import value_positions
 
 router = APIRouter(tags=["alocação"], dependencies=[Depends(require_web_client)])
@@ -78,10 +82,13 @@ Audit = Annotated[AuditRepository, Depends(audit)]
 Holdings = Annotated[HoldingRepository, Depends(holdings)]
 Settings = Annotated[AssetSettingsRepository, Depends(asset_settings)]
 MAX_TICKER_TARGETS = 60
+_CLASS_NOT_FOUND = "Classe não encontrada."
 
 
 class AssetClassIn(BaseModel):
     asset_class: ClassName
+    # Classe criada pela pessoa (ADR 0035); `asset_class` é a base dela. Sem ela, vale a fixa.
+    custom_class_id: uuid.UUID | None = None
 
 
 class AssetClassOut(BaseModel):
@@ -104,11 +111,14 @@ class TargetsIn(BaseModel):
     currency: Literal["BRL", "USD"]
     # Todas as classes de uma moeda de uma vez (a lista completa tem len(AssetClass)).
     targets: dict[ClassName, Decimal] = Field(max_length=len(AssetClass))
+    # As das classes criadas pela pessoa; somam 100% junto com as fixas.
+    custom_targets: dict[uuid.UUID, Decimal] = Field(default={}, max_length=MAX_CLASSES)
 
 
 class TickerTargetsIn(BaseModel):
     currency: Literal["BRL", "USD"]
     asset_class: ClassName
+    custom_class_id: uuid.UUID | None = None
     targets: dict[Annotated[str, Field(max_length=16)], Decimal] = Field(
         max_length=MAX_TICKER_TARGETS
     )
@@ -132,6 +142,7 @@ class PlanTickerOut(BaseModel):
 
 class PlanItemOut(BaseModel):
     asset_class: str
+    custom_class: CustomClassRef | None = None
     amount: str
     current_value: str
     target_pct: str
@@ -299,8 +310,9 @@ def set_asset_class(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
             user_id,
             ticker=ticker,
             asset_class=AssetClass(body.asset_class),
+            custom_class_id=body.custom_class_id,
         )
-    except cases.AssetNotFoundError as exc:
+    except (cases.AssetNotFoundError, ClassNotFoundError) as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from None
     except DomainError as exc:
         raise _unprocessable(exc) from None
@@ -377,30 +389,38 @@ def set_ticker_targets(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
                 currency=Currency(body.currency),
                 asset_class=AssetClass(body.asset_class),
                 targets=body.targets,
+                custom_class_id=body.custom_class_id,
             ),
         )
+    except ClassNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, _CLASS_NOT_FOUND) from None
     except DomainError as exc:
         raise _unprocessable(exc) from None
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.put("/allocation/targets", status_code=status.HTTP_204_NO_CONTENT)
-def set_targets(
+def set_targets(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
     body: TargetsIn,
     user_id: CurrentUserId,
     repo: Ledger,
     allocation_repo: Allocation,
+    asset_repo: Assets,
     audit_repo: Audit,
 ) -> Response:
     try:
         cases.set_targets(
             repo,
             allocation_repo,
+            asset_repo,
             audit_repo,
             user_id,
             Currency(body.currency),
             {AssetClass(name): value for name, value in body.targets.items()},
+            body.custom_targets,
         )
+    except ClassNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, _CLASS_NOT_FOUND) from None
     except DomainError as exc:
         raise _unprocessable(exc) from None
     return Response(status_code=status.HTTP_204_NO_CONTENT)
@@ -424,13 +444,13 @@ def plan(
     try:
         state = load_portfolio(repo, user_id).state
         positions = sorted(state.positions.values(), key=lambda p: p.ticker)
-        overrides = asset_repo.classes(user_id)
-        settings = settings_cases.load_settings(settings_repo, user_id)
+        person = cases.load_classes(asset_repo, user_id)
+        settings = settings_cases.load_settings(settings_repo, user_id, person)
         known = set(repo.currencies_of(user_id, (s.ticker for s in settings)))
         by_class = {
             asset_class: values
             for (target_currency, asset_class), values in settings_cases.ticker_targets(
-                settings, overrides, known
+                settings, person, known
             ).items()
             if target_currency == currency
         }
@@ -440,11 +460,9 @@ def plan(
         }
         quotes = provider.get_quotes(wanted) if body.quotes and wanted else {}
         valued = value_positions(positions, quotes)
-        classes = cases.resolve_classes(
-            ((p.ticker, p.total_cost.currency) for p in positions), overrides
-        )
-        targets = cases.parse_targets(allocation_repo.targets(user_id)).get(currency, {})
-        extra = holding_values(list_holdings(holding_repo, user_id))
+        classes = cases.resolve_keys(((p.ticker, p.total_cost.currency) for p in positions), person)
+        targets = cases.load_targets(allocation_repo, user_id, person).get(currency, {})
+        extra = holding_values(list_holdings(holding_repo, user_id, person))
         items = cases.contribution_plan(
             valued,
             classes,
@@ -471,6 +489,7 @@ def plan(
         items=[
             PlanItemOut(
                 asset_class=item.asset_class.value,
+                custom_class=custom_ref(item.asset_class),
                 amount=money_out(item.amount),
                 current_value=money_out(item.current_value),
                 target_pct=pct_out(item.target_pct) or "0.00",

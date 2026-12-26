@@ -9,7 +9,7 @@ import { useConcentrationLimits } from "@/components/use-concentration-limits";
 import { useResource } from "@/components/use-resource";
 import { compareDecimal } from "@/lib/analysis";
 import * as api from "@/lib/api";
-import type { AssetClass, AssetPriceTrend, ClassSlice, Holding, Position } from "@/lib/api";
+import type { AssetPriceTrend, ClassSlice, CustomClass, Holding, Position } from "@/lib/api";
 import {
   type ClassBox,
   classBoxes,
@@ -20,7 +20,7 @@ import {
   saveClosedClasses,
   sortedClasses,
 } from "@/lib/class-boxes";
-import { CLASS_COLOR, CLASS_LABEL } from "@/lib/classes";
+import type { ClassKey } from "@/lib/class-key";
 import type { CurrencyCode } from "@/lib/format";
 import { formatMoney, formatPercent, formatShare, isNegative } from "@/lib/format";
 import { bookValues, fundTickers } from "@/lib/fund-report";
@@ -82,24 +82,27 @@ export function ClassBoxes({
   showMarket,
   hidden,
   email,
+  custom = [],
 }: {
   /** Já filtradas (moeda, classe e busca). */
   positions: Position[];
   holdings: Holding[];
   classes: ClassSlice[];
   currency: CurrencyCode;
-  assetClass: AssetClass | null;
+  assetClass: ClassKey | null;
   search: string;
   netWorth: string | null;
   showMarket: boolean;
   hidden: boolean;
   email: string;
+  /** Classes criadas pela pessoa. */
+  custom?: CustomClass[];
 }) {
-  const [order, setOrder] = useState(() => loadClassOrder(email, currency));
-  const [closed, setClosed] = useState(() => loadClosedClasses(email, currency));
+  const [order, setOrder] = useState(() => loadClassOrder(email, currency, custom));
+  const [closed, setClosed] = useState(() => loadClosedClasses(email, currency, custom));
   const searching = search.trim() !== "";
   const [days, setDays] = useState<TrendDays>(DEFAULT_TREND);
-  const [dragging, setDragging] = useState<AssetClass | null>(null);
+  const [dragging, setDragging] = useState<ClassKey | null>(null);
   const [showing, setShowing] = useState<Position | null>(null);
   const [moved, setMoved] = useState("");
   const limits = useConcentrationLimits();
@@ -116,16 +119,19 @@ export function ClassBoxes({
     classes,
     limits,
     trends,
+    custom,
   });
 
-  function place(source: AssetClass, target: AssetClass) {
-    const next = moveClass(sortedClasses(currency, order), source, target);
+  function place(source: ClassKey, target: ClassKey) {
+    const next = moveClass(sortedClasses(currency, order, custom), source, target);
     setOrder(next);
     saveClassOrder(email, currency, next);
-    setMoved(`${CLASS_LABEL[source]} mudou de lugar.`);
+    setMoved(
+      `${boxes.find((box) => box.assetClass === source)?.name ?? "A classe"} mudou de lugar.`,
+    );
   }
 
-  function close(next: AssetClass[]) {
+  function close(next: ClassKey[]) {
     setClosed(next);
     saveClosedClasses(email, currency, next);
   }
@@ -295,12 +301,12 @@ function BoxHeader({
   open: boolean;
   /** `null` durante uma busca: as caixas ficam abertas para mostrar o que foi achado. */
   onToggle: (() => void) | null;
-  onDrag: (assetClass: AssetClass | null) => void;
-  previous: AssetClass | null;
-  next: AssetClass | null;
-  onPlace: (source: AssetClass, target: AssetClass) => void;
+  onDrag: (assetClass: ClassKey | null) => void;
+  previous: ClassKey | null;
+  next: ClassKey | null;
+  onPlace: (source: ClassKey, target: ClassKey) => void;
 }) {
-  const name = CLASS_LABEL[box.assetClass];
+  const { name } = box;
   const { totals } = box;
   const money = (value: string) => formatMoney(value, currency, hidden);
   return (
@@ -319,7 +325,7 @@ function BoxHeader({
         <span
           aria-hidden="true"
           className="h-8 w-1.5 shrink-0 rounded-full"
-          style={{ background: CLASS_COLOR[box.assetClass] }}
+          style={{ background: box.color }}
         />
         <h3 id={`caixa-${box.assetClass}`} className="font-display text-lg font-semibold">
           {name}
