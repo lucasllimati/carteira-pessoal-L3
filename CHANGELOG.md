@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.165.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.164.0...v1.165.0) (2026-12-26)
+
+
+### Features
+
+* tabela nos gráficos e revisão de todas as telas ([63bafaa](https://github.com/lucasllimati/carteira-pessoal-L3/commit/63bafaa144f7891351dcc1e66e788f37426d0484))
+
 ## [1.164.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.163.0...v1.164.0) (2026-12-26)
 
 
