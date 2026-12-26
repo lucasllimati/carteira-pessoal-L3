@@ -448,6 +448,11 @@ export function IncomeAnalysisCard({
           <ColumnChart
             hidden={hidden}
             stacked={parts.length > 0}
+            // As partes e, com a pilha, o "Total do mês" (depois do traço da média móvel).
+            footer={{
+              total: parts.length > 0 ? [...parts.map((_, i) => i), parts.length + 1] : [0],
+              mean: parts.length > 0 ? [...parts.map((_, i) => i), parts.length + 1] : [0],
+            }}
             extraNames={[...(parts.length > 0 ? ["Total do mês"] : []), "Diferença da média"]}
             markers={months.map((m) => {
               const r = rollingOf.get(m.month);

@@ -74,6 +74,7 @@ export function EvolutionPanel({
       </dl>
       <ColumnChart
         hidden={hidden}
+        footer={{ total: [0, 1], mean: [0] }}
         ariaLabel="Proventos recebidos por mês, comparados com o mesmo mês do ano anterior"
         series={[
           { name: "Recebido", colorClass: "bg-series-1" },

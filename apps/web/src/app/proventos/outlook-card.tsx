@@ -148,6 +148,7 @@ export function OutlookCard({
               <ColumnChart
                 hidden={hidden}
                 heightClass="h-40"
+                footer={{ total: [0], mean: [0] }}
                 ariaLabel="Proventos esperados nos próximos 12 meses"
                 series={[{ name: "Esperado", colorClass: "bg-series-1" }]}
                 formatTick={(value) => formatCompactMoney(value, currency, hidden)}

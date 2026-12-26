@@ -47,6 +47,7 @@ export function IncomeSnowball({
       <ColumnChart
         ariaLabel={`Dinheiro novo por ano, entre proventos e bolso, em ${currency === "BRL" ? "reais" : "dólares"}`}
         columnName="Ano"
+        footer={{ total: [0, 1, 2] }}
         stacked
         maxLabels={10}
         series={[

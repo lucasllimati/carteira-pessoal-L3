@@ -5,14 +5,16 @@ import { useCallback } from "react";
 import { Skeleton } from "@/components/card";
 import { InvestInvite } from "@/components/finance";
 import { HealthCard } from "@/components/health-card";
-import { NetWorthCard } from "@/components/net-worth-card";
+import { NetWorthCard, useDollarRate } from "@/components/net-worth-card";
 import { NetWorthHistoryCard } from "@/components/net-worth-history-card";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { PortfolioUnavailable } from "@/components/service-status";
 import { Story } from "@/components/story";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
+import { isRate } from "@/lib/decimal";
 import { currentMonth } from "@/lib/finance";
+import { incomeInReais } from "@/lib/in-reais";
 import { netWorthStory } from "@/lib/screen-stories";
 import { whenFree } from "@/lib/when-free";
 
@@ -31,6 +33,11 @@ export function NetWorthView() {
   const loadFinance = useCallback(() => api.getFinanceSummary(currentMonth()), []);
   const finance = useResource(loadFinance);
   const income = useResource(api.getIncome);
+  // O que cai em dólar entra na renda passiva convertido (a meta, a saúde e "os proventos cobrem").
+  const incomeRead = income.state.kind === "ready" ? income.state.data : null;
+  const hasDollarIncome =
+    Number(incomeRead?.summary.find((s) => s.currency === "USD")?.total ?? 0) !== 0;
+  const ptax = useDollarRate(hasDollarIncome);
   const loans = useResource(api.listLoans);
   // Um pedido só: a rota tem trava por pessoa, e o mês a mês e a meta usam a mesma série.
   const history = useResource(loadHistory);
@@ -55,7 +62,8 @@ export function NetWorthView() {
     reserve.state.kind === "loading" ||
     finance.state.kind === "loading" ||
     income.state.kind === "loading" ||
-    loans.state.kind === "loading";
+    loans.state.kind === "loading" ||
+    ptax.state.kind === "loading";
   if (waiting) {
     return (
       <div className="flex flex-col gap-6">
@@ -69,7 +77,11 @@ export function NetWorthView() {
   const usd = data?.summary.find((s) => s.currency === "USD");
   const reserveOf = (currency: api.ReserveOverview["currency"]) =>
     reserves.find((o) => o.currency === currency);
-  const incomeData = income.state.kind === "ready" ? income.state.data : null;
+  const quoted = ptax.state.kind === "ready" ? ptax.state.data.rate : null;
+  const incomeData =
+    incomeRead && hasDollarIncome && quoted && isRate(quoted)
+      ? incomeInReais(incomeRead, quoted)
+      : incomeRead;
   const financeData = finance.state.kind === "ready" ? finance.state.data : null;
   const hasDollars =
     Number(usd?.net_worth ?? 0) !== 0 ||
@@ -94,6 +106,7 @@ export function NetWorthView() {
           data: incomeData?.summary.find((s) => s.currency === "BRL") ?? null,
           failed: income.state.kind === "error",
         }}
+        withoutDollars={hasDollarIncome && incomeData === incomeRead}
         foreignInvestments={usd?.net_worth}
         foreignReserve={reserveOf("USD")?.current_value}
         onRetry={() => {

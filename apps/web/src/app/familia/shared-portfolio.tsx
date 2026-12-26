@@ -260,6 +260,7 @@ function Content({ view }: { view: api.SharedView }) {
                 heightClass="h-44"
                 compare
                 ariaLabel="Proventos recebidos por mês"
+                footer={{ total: [0] }}
                 series={[{ name: "Recebido", colorClass: "bg-series-1" }]}
                 formatTick={(value) => formatCompactMoney(value, currency, hidden)}
                 columns={months.map((m) => ({
