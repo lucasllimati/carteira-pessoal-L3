@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.164.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.163.0...v1.164.0) (2026-12-26)
+
+
+### Features
+
+* motivos de compra, garantias, arquivo do celular e folha para a família ([7ccdd80](https://github.com/lucasllimati/carteira-pessoal-L3/commit/7ccdd80c475d0a2cdfad511203bf9fa2f7d73733))
+* motivos de compra, garantias, arquivo do celular e folha para a família ([df439c5](https://github.com/lucasllimati/carteira-pessoal-L3/commit/df439c5a800f5ddd67babda49d8c8f01e0d92312))
+
 ## [1.163.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.162.0...v1.163.0) (2026-12-26)
 
 
