@@ -10,7 +10,7 @@ Nada aberto: o próximo é o primeiro item do P2.
 
 ## P2: melhorias seguintes, na ordem sugerida
 
-1. F8: é a maior.
+Nada aberto: a próxima revisão das telas traz os próximos.
 
 ## P3: endereço público
 

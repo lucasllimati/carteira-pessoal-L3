@@ -1759,6 +1759,23 @@ export const getFundReports = (tickers: string[]) =>
     `/market/fund-reports?${new URLSearchParams(tickers.map((t) => ["ticker", t])).toString()}`,
   );
 
+/** Balanço de uma empresa na CVM, por ação (ou por unit). */
+export type CompanyReport = {
+  ticker: string;
+  /** Último dia do período do balanço. */
+  reference: string;
+  /** Patrimônio por ação; negativo quando a empresa deve mais do que tem. */
+  book_value: string;
+  /** Lucro de 12 meses por ação; negativo no prejuízo, `null` sem os 12 meses. */
+  profit: string | null;
+};
+
+/** Balanços das ações (até 100 códigos). Nenhum código sai do computador da API. */
+export const getCompanyReports = (tickers: string[]) =>
+  request<{ items: CompanyReport[] }>(
+    `/market/company-reports?${new URLSearchParams(tickers.map((t) => ["ticker", t])).toString()}`,
+  );
+
 /** Um mês do fundo, na cota de hoje (desdobramentos já ajustados). */
 export type FundMonth = {
   /** AAAA-MM. */

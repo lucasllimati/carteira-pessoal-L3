@@ -134,6 +134,16 @@ export const GLOSSARY = [
       "Os proventos dos últimos 12 meses divididos pelo que você pagou (o preço médio), e não pelo preço de hoje.",
   },
   {
+    term: "P/L",
+    meaning:
+      "O preço da ação dividido pelo lucro de 12 meses por ação: quantos anos desse lucro o preço paga. Com prejuízo, não existe.",
+  },
+  {
+    term: "P/VP",
+    meaning:
+      "O preço dividido pelo patrimônio por ação ou por cota. Em 1, você paga o que está no balanço; abaixo de 1, menos do que isso.",
+  },
+  {
     term: "FII",
     meaning:
       "Fundo imobiliário: cotas negociadas na bolsa de um fundo que tem imóveis ou títulos do setor e reparte os aluguéis, em geral todo mês.",

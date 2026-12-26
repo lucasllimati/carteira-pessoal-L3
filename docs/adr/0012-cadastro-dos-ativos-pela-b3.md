@@ -82,3 +82,11 @@
   - rendimento do mês: vários zerados ou negativos. Não é usado; o dividend yield sai do histórico de proventos.
 - **CNPJ certo com ISIN repetido.** 15 dos 616 códigos aparecem em mais de um CNPJ (fundo pequeno que copia o ISIN de outro). Antes valia o informe mais recente, e o TRXF11 saía com o CNPJ de um fundo de 1 cotista, que ia para o cadastro e a ficha do IRPF. Agora vale o negociado em bolsa, depois o de mais cotistas. Quem já tem o CNPJ errado salvo precisa corrigir no cadastro do ativo.
 - **Fora:** Fiagro (outro informe) e o histórico do valor patrimonial.
+
+## Acréscimo de 2026-12-26: lucro e patrimônio das empresas
+
+- **O que mudou.** Dos mesmos dados abertos vêm os balanços trimestrais (ITR) e anuais (DFP) das empresas, para o P/L e o P/VP das ações. Só leitura: nada é gravado e nenhum código sai.
+- **Lucro de 12 meses:** o do último exercício, mais o acumulado deste, menos o mesmo acumulado do anterior; só a parte dos sócios da empresa. O patrimônio também sai sem os minoritários.
+- **A quantidade de ações vem sem dizer a unidade.** Nos arquivos de 2026, cerca de 220 códigos usam unidades e 100 usam milhares. O lucro por ação que a própria empresa declara decide; quando nenhum confere, a empresa fica sem número (301 empresas têm; o Santander, por exemplo, não).
+- **Units:** a composição vem do formulário cadastral, numa lista fixa. IGTI11 fica de fora: a preferencial tem direito a mais que a ordinária.
+- **Limite:** ON e PN contam igual, e o preço é o de hoje contra o balanço do fim do trimestre. Um desdobramento depois do balanço, registrado nos eventos da pessoa, tira os números até o próximo.

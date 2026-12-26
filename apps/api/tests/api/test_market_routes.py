@@ -16,6 +16,7 @@ from carteira.api.close_limit import (
 )
 from carteira.api.deps import today
 from carteira.api.routes.market import (
+    get_company_report_provider,
     get_fund_report_provider,
     get_market_provider,
     get_public_history_provider,
@@ -23,6 +24,7 @@ from carteira.api.routes.market import (
 from carteira.api.routes.portfolio import get_history_provider
 from carteira.domain.market import Quote
 from carteira.domain.money import Currency, Money
+from carteira.domain.portfolio.company_report import CompanyReport
 from carteira.domain.portfolio.fund_report import FundReport, MonthlyBook, Vacancy
 
 pytestmark = pytest.mark.integration
@@ -372,6 +374,45 @@ def test_fund_reports_limit_and_failure(api: TestClient, reports: FakeReports) -
     assert api.get("/market/fund-reports", headers=WEB).status_code == 422
     reports.found = {}
     assert api.get("/market/fund-reports?ticker=ZZZZ11", headers=WEB).status_code == 503
+
+
+class FakeBalances:
+    def __init__(self) -> None:
+        self.found = {
+            "ZZZZ": CompanyReport(date(2026, 9, 30), Decimal("10.00004"), Decimal("-1.5")),
+            "TAEE": CompanyReport(date(2026, 9, 30), Decimal(8), None),
+        }
+
+    def reports(self) -> dict[str, CompanyReport]:
+        return self.found
+
+
+@pytest.fixture
+def balances(api: TestClient) -> Iterator[FakeBalances]:
+    fake = FakeBalances()
+    overrides = api.app.dependency_overrides  # type: ignore[attr-defined]
+    overrides[get_company_report_provider] = lambda: fake
+    yield fake
+    overrides.pop(get_company_report_provider, None)
+
+
+def test_company_reports_per_share_and_per_unit(api: TestClient, balances: FakeBalances) -> None:
+    url = "/market/company-reports?ticker=zzzz4&ticker=TAEE11&ticker=ZZZZ11&ticker=NADA3&ticker=A/B"
+    assert api.get(url, headers=WEB).status_code == 401
+    sign_up(api)
+    assert api.get(url).status_code == 403
+
+    response = api.get(url, headers=WEB)
+
+    assert response.status_code == 200, response.text
+    assert response.json() == {
+        "items": [
+            {"ticker": "TAEE11", "reference": "2026-09-30", "book_value": "24", "profit": None},
+            {"ticker": "ZZZZ4", "reference": "2026-09-30", "book_value": "10", "profit": "-1.5"},
+        ]
+    }
+    balances.found = {}
+    assert api.get(url, headers=WEB).status_code == 503
 
 
 class FakeMonths:
