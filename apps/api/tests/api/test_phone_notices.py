@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session, sessionmaker
 
-from carteira.adapters.persistence.models import SessionRow
+from carteira.adapters.persistence.models import PurchaseReasonRow, SessionRow
 from carteira.adapters.persistence.phones import PhoneRepository
 from carteira.adapters.persistence.repositories import UserRepository
 from carteira.adapters.push import Delivery
@@ -405,3 +405,37 @@ def test_a_broken_push_does_not_break_the_login(api: TestClient, push: FakePush)
     push.send = broken  # type: ignore[method-assign]
     login = {"email": "ana@example.com", "password": "uma-senha-bem-longa"}
     assert api.post("/auth/login", json=login, headers=WEB).status_code == 200
+
+
+def test_a_warranty_about_to_end_and_a_reason_to_reread(
+    api: TestClient, push: FakePush, session_factory: sessionmaker[Session]
+) -> None:
+    sign_up(api)
+    turn_on(api)
+    warranty = {"name": "Geladeira", "bought_on": "2026-01-20", "ends_on": "2027-01-20"}
+    assert api.post("/finance/warranties", json=warranty, headers=WEB).status_code == 201
+    far = {**warranty, "name": "Fogão", "ends_on": "2028-01-20"}
+    assert api.post("/finance/warranties", json=far, headers=WEB).status_code == 201
+    trade = {
+        "ticker": "ITSA4",
+        "side": "buy",
+        "quantity": "10",
+        "unit_price": "10",
+        "trade_date": "2026-01-15",
+        "fees": "0",
+        "currency": "BRL",
+    }
+    assert api.post("/trades", json=trade, headers=WEB).status_code == 201
+    reason = {"ticker": "ITSA4", "bought_on": "2026-01-15", "reason": "Dividendos"}
+    assert api.post("/purchase-reasons", json=reason, headers=WEB).status_code == 201
+    with session_factory.begin() as session:
+        session.execute(update(PurchaseReasonRow).values(reread_on=MORNING.date()))
+
+    check(session_factory, push)
+
+    assert {
+        "A garantia de Geladeira acaba em 20/01",
+        "Hora de reler por que você comprou ITSA4",
+    } <= set(titles(session_factory))
+    assert not any("Fogão" in title for title in titles(session_factory))
+    assert check(session_factory, push, MORNING + timedelta(days=1)) == 0

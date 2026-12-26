@@ -17,6 +17,8 @@ A Agenda e a Visão geral mostram o que vence, mas só para quem abre o app. Avi
 - **Destino numa lista fechada**, por https e sem redirecionamento.
 - **Uma conferência por dia**, das 9h em diante, na tarefa periódica da API: DARF e faturas a 3 dias, no dia e até 5 dias depois. Cada aviso sai uma vez; se nenhum aparelho recebeu, tenta no dia seguinte.
 - **Mais três avisos (2026-12-26):** o fechamento do mês (do dia 1 ao 5), o backup com mais de uma semana (uma vez por semana, a todos com aparelho ligado, como a faixa da Visão geral) e, na hora, cada entrada na conta, também no aparelho de quem entrou. O envio do aviso de entrada roda depois da resposta: não atrasa o login nem revela quem tem aparelho ligado.
+- **Mais dois avisos (2026-12-26):** a garantia que acaba em até 30 dias (uma vez) e a hora de reler por que comprou um ativo. O nome do produto aparece no aviso, como já acontece com o do cartão.
+- **O mesmo service worker recebe arquivos (2026-12-26):** no "Compartilhar" do Android, ele guarda o arquivo só na memória e abre `/receber`. Trata um único caminho (`POST /receber/arquivo`), não usa cache e não envia nada: a pessoa escolhe o destino e confere antes de gravar.
 - **Preço teto e P/VP** só com uma segunda escolha, que diz que os códigos vão ao Yahoo; uma vez por mês por ativo.
 
 ## Consequências

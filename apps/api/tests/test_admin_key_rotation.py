@@ -22,6 +22,7 @@ from carteira.adapters.persistence.models import (
     FinanceRecurringRow,
     FinanceRuleRow,
     FinanceTransactionRow,
+    FinanceWarrantyRow,
     UserRow,
     UserTotpRow,
 )
@@ -31,6 +32,8 @@ from carteira.application.finance.attachments import CONTENT
 from carteira.application.finance.context import DESCRIPTION, LAST4, NOTE, PATTERN, Finance
 from carteira.application.finance.forecasts import NAME
 from carteira.application.finance.recurring import DESCRIPTION as RECURRING
+from carteira.application.finance.warranties import CONTENT as WARRANTY_FILE
+from carteira.application.finance.warranties import NAME as WARRANTY_NAME
 from carteira.application.key_rotation import KeyRotationError
 from carteira.core.config import Settings
 from carteira.core.crypto import DecryptionError, FieldCipher, Keys, new_wrapped_data_key
@@ -140,6 +143,17 @@ def _person(factory: sessionmaker[Session], email: str) -> uuid.UUID:
                 start_month=date(2026, 3, 1),
             )
         )
+        session.add(
+            FinanceWarrantyRow(
+                user_id=user.id,
+                name=fin.seal(WARRANTY_NAME, "Geladeira"),
+                bought_on=date(2026, 1, 1),
+                ends_on=date(2027, 1, 1),
+                kind="png",
+                size_bytes=len(RECEIPT),
+                content=fin.seal_bytes(WARRANTY_FILE, RECEIPT),
+            )
+        )
         return user.id
 
 
@@ -173,7 +187,13 @@ def _plain(factory: sessionmaker[Session], user_id: uuid.UUID, master: str) -> d
             select(FinanceAttachmentRow.content).where(FinanceAttachmentRow.user_id == user_id)
         )
         assert receipt is not None
+        warranty = session.scalars(
+            select(FinanceWarrantyRow).where(FinanceWarrantyRow.user_id == user_id)
+        ).one()
+        assert warranty.content is not None
         return {
+            "warranty": fin.open(WARRANTY_NAME, warranty.name),
+            "warranty_file": fin.open_bytes(WARRANTY_FILE, warranty.content),
             "receipt": fin.open_bytes(CONTENT, receipt),
             "totp": cipher.decrypt(totp, context=f"user_totp.secret:{user_id}"),
             "descriptions": [fin.open(DESCRIPTION, tx.description) for tx in txs],
@@ -186,6 +206,8 @@ def _plain(factory: sessionmaker[Session], user_id: uuid.UUID, master: str) -> d
 
 
 EXPECTED = {
+    "warranty": "Geladeira",
+    "warranty_file": RECEIPT,
     "receipt": b"\x89PNG\r\n\x1a\n\xff\x00",
     "totp": "JBSWY3DPEHPK3PXP",
     "descriptions": ["PIX Fulano 0", "PIX Fulano 1", "PIX Fulano 2"],
@@ -233,8 +255,8 @@ def test_rotation_reencrypts_everything_and_is_idempotent(
 
     assert (result.rotated, result.already) == (2, 0)
     assert result.values == 2 * (
-        1 + 1 + 3 + 1 + 1 + 1 + 1 + 1
-    )  # totp, last4, 3 desc, nota, previsão, regra, comprovante, recorrente
+        1 + 1 + 3 + 1 + 1 + 1 + 1 + 1 + 2
+    )  # totp, last4, 3 desc, nota, previsão, regra, comprovante, recorrente, garantia (2)
     for person in (ana, bia):
         assert _plain(session_factory, person, NEW) == EXPECTED
         with pytest.raises(DecryptionError):

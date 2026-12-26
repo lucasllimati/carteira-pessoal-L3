@@ -34,6 +34,7 @@ Por pessoa (não pela carteira de investimentos em uso). Contas e categorias sã
 | `unusual-spending.tsx` | Gastos fora do padrão no Resumo; "Está certo" marca o lançamento como conferido. Sem nada (ou se falhar), não aparece. |
 | `unusual-spending.test.tsx` | Testes de marcação: aviso, oculto e vazio. |
 | `loans-tab.tsx` | Dívidas: os totais, um cartão por dívida (saldo, parcelas, juros) e as ações "Vale adiantar?", "Ver parcelas" e "Editar"; oculto, sem valor, taxa nem ação. |
+| `warranties-tab.tsx` | Aba Garantias (`?aba=garantias`): o que comprou, até quando a garantia vale e a nota (PDF ou foto, até 2 MB, cifrada). |
 | `loan-form.tsx` | Cadastro do contrato e, se quiser, o saldo que o banco mostra. |
 | `loan-details.tsx` | Simulação de adiantar (acabar antes, parcela menor, comparação com um investimento) e a tabela de parcelas. |
 | `loans-tab.test.tsx` | Testes de marcação: situação, vazio, oculto, terminada e a simulação. |

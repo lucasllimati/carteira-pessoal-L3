@@ -3,7 +3,8 @@ import type { MetadataRoute } from "next";
 import { APP_BACKGROUND } from "@/lib/theme";
 
 // Web app manifest (convenção do Next: vira /manifest.webmanifest com o <link> no <head>).
-// O service worker só mostra avisos: o app instalado não guarda nada offline (threat-model.md).
+// O service worker mostra avisos e recebe o arquivo compartilhado: o app instalado não guarda
+// nada offline (threat-model.md).
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Carteira Pessoal",
@@ -22,6 +23,28 @@ export default function manifest(): MetadataRoute.Manifest {
       { name: "Lançar compra ou venda", short_name: "Compra", url: "/lancamentos?novo=1" },
       { name: "Agenda", url: "/agenda" },
     ],
+    // "Compartilhar" de outro app (Android): o service worker guarda o arquivo e abre /receber.
+    share_target: {
+      action: "/receber/arquivo",
+      method: "POST",
+      enctype: "multipart/form-data",
+      params: {
+        files: [
+          {
+            name: "arquivo",
+            accept: [
+              ".ofx",
+              ".csv",
+              ".xlsx",
+              "application/x-ofx",
+              "text/csv",
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+              "application/octet-stream",
+            ],
+          },
+        ],
+      },
+    },
     // Fundo do Mata claro: a barra do app instalado e a tela de abertura combinam com o
     // topo da página. O manifest é estático, então o tema escolhido não chega aqui.
     theme_color: APP_BACKGROUND.light,

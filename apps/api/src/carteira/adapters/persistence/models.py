@@ -453,6 +453,21 @@ class AssetProfileRow(_Timestamps, Base):
     annual_fee_pct: Mapped[Decimal | None] = mapped_column(Numeric(7, 4))
 
 
+class PurchaseReasonRow(_Timestamps, Base):
+    """Por que a pessoa comprou um ativo, e quando reler. Texto simples, como a anotação do
+    ativo: o servidor recusa número de conta, cartão e CPF."""
+
+    __tablename__ = "purchase_reasons"
+    __table_args__ = (Index(None, "user_id"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    ticker: Mapped[str] = mapped_column(String(12))
+    bought_on: Mapped[date] = mapped_column(Date)
+    reason: Mapped[str] = mapped_column(String(500))
+    reread_on: Mapped[date] = mapped_column(Date)
+
+
 class TickerAliasRow(_Timestamps, Base):
     """Troca de código (de-para), ADR 0013: o mesmo papel passou a negociar com outro
     código, 1 para 1. Por pessoa; vale para todas as carteiras e para importações futuras."""
@@ -1162,6 +1177,33 @@ class FinanceAttachmentRow(_Timestamps, Base):
     kind: Mapped[str] = mapped_column(String(4))
     size_bytes: Mapped[int] = mapped_column(Integer)
     content: Mapped[bytes] = mapped_column(LargeBinary, deferred=True)
+
+
+class FinanceWarrantyRow(_Timestamps, Base):
+    """Garantia de uma compra: o que é, até quando vale e a foto ou o PDF da nota (opcional).
+    O nome e o arquivo ficam cifrados; o nome do arquivo enviado não é guardado."""
+
+    __tablename__ = "finance_warranties"
+    __table_args__ = (
+        Index(None, "user_id"),
+        CheckConstraint("ends_on >= bought_on", name="dates_order"),
+        CheckConstraint(
+            "(kind IS NULL AND size_bytes IS NULL AND content IS NULL)"
+            " OR (kind IS NOT NULL AND kind IN ('pdf', 'png', 'jpeg', 'webp')"
+            " AND size_bytes IS NOT NULL AND size_bytes BETWEEN 1 AND 2097152"
+            " AND content IS NOT NULL)",
+            name="file_complete",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    name: Mapped[bytes] = mapped_column(LargeBinary)
+    bought_on: Mapped[date] = mapped_column(Date)
+    ends_on: Mapped[date] = mapped_column(Date)
+    kind: Mapped[str | None] = mapped_column(String(4))
+    size_bytes: Mapped[int | None] = mapped_column(Integer)
+    content: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True)
 
 
 class FinanceBudgetGroupRow(_Timestamps, Base):

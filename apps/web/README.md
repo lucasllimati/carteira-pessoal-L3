@@ -1,6 +1,6 @@
 # apps/web: frontend (@carteira/web)
 
-Interface web responsiva e instalável (PWA; o service worker só mostra avisos e não guarda nada; ver `src/app/manifest.ts`), em Next.js 16 (App Router) + React 19 + TypeScript + Tailwind 4. Setup geral no [README raiz](../../README.md).
+Interface web responsiva e instalável (PWA; o service worker mostra avisos e recebe o arquivo compartilhado, sem guardar nada no aparelho; ver `src/app/manifest.ts`), em Next.js 16 (App Router) + React 19 + TypeScript + Tailwind 4. Setup geral no [README raiz](../../README.md).
 
 > Next.js 16 tem APIs diferentes das versões antigas: antes de usar uma API nova, consulte `node_modules/next/dist/docs/` (ver `AGENTS.md`).
 

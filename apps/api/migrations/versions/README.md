@@ -88,3 +88,4 @@ Ao criar uma migração, adicione a linha aqui e atualize `docs/architecture/mod
 | `20261226_0082_watchlist_price_to_book.py` | `0082` | `watchlist_items.max_price_to_book`: P/VP máximo de cada ativo acompanhado, para o aviso (> 0). Só acrescenta coluna; voltar perde só esse dado |
 | `20261226_0083_income_reimbursement.py` | `0083` | `income_events.reimbursement`: provento de ação alugada, repassado por quem a tomou (falso nas linhas que já existem). Só acrescenta. |
 | `20261226_0084_phone_notices.py` | `0084` | `phone_devices` e `phone_notices`: aparelhos com avisos e os avisos já mandados (ADR 0038). |
+| `20261226_0085_reasons_warranties.py` | `0085` | Por que comprei (`purchase_reasons`, com o dia de reler) e garantias (`finance_warranties`, nome e nota cifrados). |

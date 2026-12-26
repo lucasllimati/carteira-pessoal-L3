@@ -72,6 +72,13 @@ describe("manifest", () => {
     }
   });
 
+  it("o arquivo compartilhado cai na rota que o service worker conhece", () => {
+    const action = data.share_target?.action ?? "";
+    expect(readFileSync(`${PUBLIC_DIR}/sw.js`, "utf-8")).toContain(`"${action}"`);
+    const route = new URL(`.${action}/route.ts`, import.meta.url);
+    expect(readFileSync(fileURLToPath(route), "utf-8")).toContain("export function POST");
+  });
+
   it("o ícone da Apple tem 180 px", () => {
     expect(pngSize(fileURLToPath(new URL("./apple-icon.png", import.meta.url)))).toBe("180x180");
   });

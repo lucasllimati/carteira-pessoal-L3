@@ -93,4 +93,4 @@ Não há comando para trocar a `APP_HASH_KEY`. Até haver, além da troca da mes
 
 ## Custo com comprovantes
 
-Os comprovantes de Finanças (até 2 MB cada, até 500 por pessoa) também são cifrados de novo. A troca lê e regrava 50 valores por vez, então a memória fica em torno de 100 MB no pior caso. O tempo e o WAL crescem com o total guardado, porque tudo vai numa transação só.
+Os comprovantes de Finanças (até 2 MB cada, até 500 por pessoa) e as notas das garantias também são cifrados de novo. A troca lê e regrava 50 valores por vez, então a memória fica em torno de 100 MB no pior caso. O tempo e o WAL crescem com o total guardado, porque tudo vai numa transação só.

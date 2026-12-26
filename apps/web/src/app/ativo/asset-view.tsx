@@ -49,6 +49,7 @@ import { PublicHistoryCard } from "./public-history-card";
 import { AssetIssues } from "./asset-issues";
 import { AssetShortcuts } from "./asset-shortcuts";
 import { AssetNotes } from "./asset-notes";
+import { PurchaseReasons } from "./purchase-reasons";
 import { AssetProfileForm } from "./asset-profile-form";
 import { EventEditor, IncomeEditor } from "./history-editors";
 
@@ -104,6 +105,15 @@ function AssetPage({ code }: { code: string }) {
     setVersion((value) => value + 1);
     await Promise.all([refresh(), issues.reload(), trades.reload()]);
   };
+  // `null` enquanto as compras carregam: o cartão só usa a data ao abrir o formulário.
+  const lastBuy =
+    trades.state.kind === "ready"
+      ? (trades.state.data
+          .filter((t) => t.ticker === code && t.side === "buy")
+          .map((t) => t.trade_date)
+          .sort()
+          .at(-1) ?? null)
+      : null;
   const position = data?.positions.find((p) => p.ticker === code) ?? null;
   // Sem posição nem venda, pode ter só provento ou evento: quem sabe é o histórico.
   const doubtful = data !== null && !position && !data.realized.some((s) => s.ticker === code);
@@ -236,6 +246,8 @@ function AssetPage({ code }: { code: string }) {
       )}
 
       <RightsSection hidden={hidden} mainTicker={code} />
+
+      <PurchaseReasons ticker={code} lastBuy={lastBuy} />
 
       <AssetNotes ticker={code} />
 

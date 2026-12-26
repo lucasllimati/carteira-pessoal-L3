@@ -10,6 +10,7 @@ from carteira.adapters.persistence.models import BrokerageNoteFeeRow
 from carteira.adapters.persistence.passkeys import PasskeyRepository
 from carteira.adapters.persistence.phones import PhoneRepository
 from carteira.adapters.persistence.portfolios import PortfolioRepository
+from carteira.adapters.persistence.reasons import PurchaseReasonRepository
 from carteira.adapters.persistence.repositories import (
     AllocationRepository,
     AssetGoalRepository,
@@ -124,7 +125,8 @@ EXPORT_FORMAT: Final = "carteira-export"
 # v60: + P/VP máximo de cada ativo acompanhado (`watchlist[].max_price_to_book`).
 # v61: + reembolso de ação alugada (`income_events[].reimbursement`).
 # v62: + aparelhos que recebem avisos (`phone_devices`: nome, desde quando, preços).
-EXPORT_VERSION: Final = 62
+# v63: + por que comprei (`purchase_reasons`) e garantias em Finanças (`finance.warranties`).
+EXPORT_VERSION: Final = 63
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
@@ -179,6 +181,7 @@ class AccountData:
     shares: ShareRepository
     passkeys: PasskeyRepository
     phones: PhoneRepository
+    reasons: PurchaseReasonRepository
     rights: SubscriptionRightsRepository
 
 
@@ -643,6 +646,15 @@ def _holdings_export(data: AccountData, user_id: uuid.UUID) -> dict[str, JsonVal
         "phone_devices": [
             {"label": row.label, "prices": row.prices, "created_at": row.created_at.isoformat()}
             for row in data.phones.list_for(user_id)
+        ],
+        "purchase_reasons": [
+            {
+                "ticker": row.ticker,
+                "bought_on": row.bought_on.isoformat(),
+                "reason": row.reason,
+                "reread_on": row.reread_on.isoformat(),
+            }
+            for row in data.reasons.list_for(user_id)
         ],
         "tax_opening_losses": [
             {"pool": row.pool, "amount": str(row.amount)} for row in data.tax.list_rows(user_id)

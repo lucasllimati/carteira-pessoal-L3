@@ -4159,3 +4159,53 @@ export const adminBackup = () =>
   request<{ last_backup_at: string | null; copied: boolean | null }>("/admin/backup", {
     method: "POST",
   });
+
+// Por que comprei (H10): o motivo de cada compra e o dia de reler.
+export type PurchaseReason = {
+  id: string;
+  ticker: string;
+  bought_on: string;
+  reason: string;
+  reread_on: string;
+};
+const reasonUrl = (id: string) => `/purchase-reasons/${encodeURIComponent(id)}`;
+export const listPurchaseReasons = () => request<PurchaseReason[]>("/purchase-reasons");
+export const addPurchaseReason = (body: Pick<PurchaseReason, "ticker" | "bought_on" | "reason">) =>
+  postJson<PurchaseReason>("/purchase-reasons", body);
+/** "Já reli": o lembrete volta em seis meses. */
+export const markReasonReread = (id: string) =>
+  request<PurchaseReason>(`${reasonUrl(id)}/reread`, { method: "POST" });
+export const deletePurchaseReason = (id: string) =>
+  request<void>(reasonUrl(id), { method: "DELETE" });
+
+// Garantias e notas (H12). Os campos do arquivo são nulos sem a nota.
+export type Warranty = {
+  id: string;
+  name: string;
+  bought_on: string;
+  ends_on: string;
+  kind: Receipt["kind"] | null;
+  size_bytes: number | null;
+  file_name: string | null;
+};
+export type WarrantyInput = Pick<Warranty, "name" | "bought_on" | "ends_on">;
+const warrantyUrl = (id: string) => `/finance/warranties/${encodeURIComponent(id)}`;
+export const listWarranties = () => request<Warranty[]>("/finance/warranties");
+export const createWarranty = (body: WarrantyInput) =>
+  postJson<Warranty>("/finance/warranties", body);
+export const updateWarranty = (id: string, body: WarrantyInput) =>
+  request<Warranty>(warrantyUrl(id), {
+    method: "PUT",
+    body: JSON.stringify(body),
+    headers: { "Content-Type": "application/json" },
+  });
+export const deleteWarranty = (id: string) => request<void>(warrantyUrl(id), { method: "DELETE" });
+export function saveWarrantyFile(id: string, file: File): Promise<Warranty> {
+  const body = new FormData();
+  body.append("file", file);
+  return request<Warranty>(`${warrantyUrl(id)}/file`, { method: "PUT", body });
+}
+export async function downloadWarrantyFile(item: Warranty): Promise<ExportedFile> {
+  const response = await send(`${warrantyUrl(item.id)}/file`, { cache: "no-store" });
+  return { blob: await response.blob(), fileName: item.file_name ?? "garantia" };
+}

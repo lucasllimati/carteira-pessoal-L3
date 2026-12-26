@@ -15,6 +15,7 @@ const CARDS = [
   ["proventos-ativo", "Proventos"],
   ["historico-publico", "Preço e histórico"],
   ["direitos", "Direitos"],
+  ["por-que-comprei", "Por que comprei"],
   ["anotacoes-ativo", "Anotações"],
   ["cadastro-ativo", "Cadastro"],
   ["historico-ativo", "Lançamentos"],

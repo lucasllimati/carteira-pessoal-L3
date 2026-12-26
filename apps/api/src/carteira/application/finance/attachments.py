@@ -72,16 +72,24 @@ def _require_transaction(fin: Finance, transaction_id: uuid.UUID) -> None:
         raise FinanceNotFoundError("Lançamento não encontrado.")
 
 
-def add_attachment(fin: Finance, transaction_id: uuid.UUID, content: bytes) -> AttachmentView:
+def file_kind(content: bytes) -> AttachmentKind:
+    """O tipo do arquivo pelos bytes; vazio, grande demais ou de outro tipo é recusado."""
     if len(content) > MAX_ATTACHMENT_BYTES:
         raise AttachmentTooLargeError("O comprovante passa de 2 MB.")
-    fin.repo.lock_user(fin.user_id)  # os tetos não passam por corrida
-    _require_transaction(fin, transaction_id)
     if not content:
         raise InvalidAttachmentError("O arquivo está vazio.")
     kind = detect_kind(content)
     if kind is None:
         raise InvalidAttachmentError("Envie um PDF ou uma imagem (JPG, PNG ou WebP).")
+    return kind
+
+
+def add_attachment(fin: Finance, transaction_id: uuid.UUID, content: bytes) -> AttachmentView:
+    if len(content) > MAX_ATTACHMENT_BYTES:
+        raise AttachmentTooLargeError("O comprovante passa de 2 MB.")
+    fin.repo.lock_user(fin.user_id)  # os tetos não passam por corrida
+    _require_transaction(fin, transaction_id)
+    kind = file_kind(content)
     if fin.repo.count_attachments(fin.user_id, transaction_id) >= MAX_PER_TRANSACTION:
         raise InvalidAttachmentError(
             f"Cada lançamento pode ter até {MAX_PER_TRANSACTION} comprovantes."

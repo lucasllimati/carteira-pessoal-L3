@@ -91,6 +91,8 @@ describe("sw.js", () => {
       "https://carteira.example/imposto",
       "https://carteira.example",
     ]);
-    expect(Object.keys(handlers)).not.toContain("fetch");
+    // Os pedidos das telas passam direto; o único caso tratado está em shared-file.test.ts.
+    expect(readFileSync("public/sw.js", "utf8")).not.toMatch(/caches|indexedDB/);
+    expect(Object.keys(handlers)).toContain("fetch");
   });
 });
