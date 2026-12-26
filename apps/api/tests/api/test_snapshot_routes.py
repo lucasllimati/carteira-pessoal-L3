@@ -114,18 +114,21 @@ def test_quantity_and_value_of_each_asset_then_and_now(
         {
             "ticker": "ITSA4",
             "asset_class": "acoes",
+            "custom_class": None,
             "then": {"quantity": "100", "value": "1100.00", "at_cost": False},
             "now": {"quantity": "120", "value": "1440.00", "at_cost": False},
         },
         {
             "ticker": "MXRF11",
             "asset_class": "fiis",
+            "custom_class": None,
             "then": {"quantity": "50", "value": "550.00", "at_cost": False},
             "now": none,
         },
         {
             "ticker": "XPTO3",
             "asset_class": "acoes",
+            "custom_class": None,
             "then": none,
             "now": {"quantity": "5", "value": "50.00", "at_cost": True},
         },
