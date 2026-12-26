@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.150.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.149.0...v1.150.0) (2026-12-26)
+
+
+### Features
+
+* histórico do P/VP dos FIIs, IFIX e Selic na comparação ([cdfe458](https://github.com/lucasllimati/carteira-pessoal-L3/commit/cdfe45838e352b70ac64aa84ac6c9a20011e06b3))
+
 ## [1.149.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.148.0...v1.149.0) (2026-12-26)
 
 
