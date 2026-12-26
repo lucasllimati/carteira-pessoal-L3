@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.162.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.161.0...v1.162.0) (2026-12-26)
+
+
+### Features
+
+* histórico mensal dos proventos, queda da bolsa, parcelas e novos avisos ([2f0e16c](https://github.com/lucasllimati/carteira-pessoal-L3/commit/2f0e16c958ea00afa5602d43be0e0ae96cf22f5f))
+* **web:** histórico mês a mês dos proventos, queda da bolsa, última visita, parcelas e novos avisos ([3f77f62](https://github.com/lucasllimati/carteira-pessoal-L3/commit/3f77f624a778edd553785a0b2440417c803f8266))
+
 ## [1.161.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.160.0...v1.161.0) (2026-12-26)
 
 
