@@ -11,6 +11,8 @@ import { formatMoney, formatPercent } from "@/lib/format";
 import { whenFree } from "@/lib/when-free";
 import { TILE } from "@/components/ui";
 
+const loadNetWorth = () => whenFree(api.getNetWorthHistory);
+
 /**
  * Como o mês rendeu e onde ele terminou: a rentabilidade da bolsa no mês (ponderada no
  * tempo, com o CDI do mesmo mês) e o ganho em reais, que só saem com as cotações ligadas,
@@ -37,7 +39,7 @@ export function MonthPerformance({
     [quotes, anyDollars],
   );
   const returns = useResource(loadReturns);
-  const netWorth = useResource(api.getNetWorthHistory);
+  const netWorth = useResource(loadNetWorth);
 
   const row =
     returns.state.kind === "ready" && returns.state.data

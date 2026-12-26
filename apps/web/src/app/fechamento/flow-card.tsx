@@ -12,6 +12,7 @@ import { type FinanceCategory, shiftMonth } from "@/lib/finance";
 import { formatMoney, formatMonthLong, formatShare, toChartNumber } from "@/lib/format";
 import { type FlowPart, moneyFlow, yearSoFar } from "@/lib/money-flow";
 import { count } from "@/lib/plural";
+import { whenFree } from "@/lib/when-free";
 
 type Period = "month" | "year";
 
@@ -84,7 +85,7 @@ function YearFlow({
     const [summary, history, plan] = await Promise.all([
       api.getFinanceSummary(shiftMonth(month, 1)),
       api.getSpendingHistory(month),
-      api.getContributionPlan(month),
+      whenFree(() => api.getContributionPlan(month)),
     ]);
     return { flows: summary.closed, history, plan };
   }, [month]);

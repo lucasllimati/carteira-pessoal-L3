@@ -26,12 +26,21 @@ type Tone = keyof typeof TONES;
 
 /**
  * O filtro de moeda das telas: "Tudo" (o padrão), Reais ou Dólares, com a cotação usada logo
- * abaixo. Some quando só há uma moeda.
+ * abaixo. Some quando só há uma moeda. `align="end"` só onde ele encosta na direita da tela:
+ * na esquerda, o botão e a cotação começam juntos.
  */
-export function MoneyFilter({ view, tone = "surface" }: { view: MoneyView; tone?: Tone }) {
+export function MoneyFilter({
+  view,
+  tone = "surface",
+  align = "start",
+}: {
+  view: MoneyView;
+  tone?: Tone;
+  align?: "start" | "end";
+}) {
   if (view.options.length < 2) return null;
   return (
-    <div className="flex flex-col items-start gap-1 sm:items-end">
+    <div className={`flex flex-col items-start gap-1 ${align === "end" ? "sm:items-end" : ""}`}>
       <CurrencySwitch
         options={view.options}
         value={view.value}

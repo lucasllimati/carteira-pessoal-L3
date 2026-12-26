@@ -100,7 +100,7 @@ export function DistributionPanel({
           notes={target.notes}
         />
       ) : (
-        <div className="mt-3 grid items-center gap-4 @md:grid-cols-[11rem_minmax(0,1fr)]">
+        <div className="mt-3 grid items-center gap-4 @md:grid-cols-[9.5rem_minmax(0,1fr)] @lg:grid-cols-[11rem_minmax(0,1fr)]">
           <div className="mx-auto w-full max-w-[13rem]">
             <DonutChart
               slices={result.slices.map((slice, index) => ({
@@ -142,7 +142,10 @@ export function DistributionPanel({
                         className="size-3 rounded-sm"
                         style={{ background: sliceColor(index, part.folded) }}
                       />
-                      <span className="min-w-0 font-medium break-words">
+                      <span
+                        title={part.label}
+                        className={`min-w-0 font-medium break-words hyphens-auto ${pinned === sliceKey ? "" : "line-clamp-3"}`}
+                      >
                         {part.label}
                         {part.folded && (
                           <span className="sr-only"> (junto em Outros na rosca)</span>

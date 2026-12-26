@@ -10,6 +10,7 @@ import { progressPercent } from "@/lib/decimal";
 import { formatMoney, formatMonthLong, type CurrencyCode } from "@/lib/format";
 import { DECIMAL_HINT, parseDecimalInput } from "@/lib/forms";
 import { pick } from "@/lib/plural";
+import { whenFree } from "@/lib/when-free";
 
 import { LoadError } from "./load-error";
 import { RevealGate } from "./reveal-gate";
@@ -17,7 +18,7 @@ import { FIELD, LABEL, toField } from "./trade-form";
 import { CARD, BTN_SECONDARY } from "./ui";
 import { useResource } from "./use-resource";
 
-const loadPlan = () => api.getContributionPlan();
+const loadPlan = () => whenFree(() => api.getContributionPlan());
 
 /** Quanto a pessoa combinou aportar por mês e quanto entrou de dinheiro novo. */
 export function ContributionPlanCard({

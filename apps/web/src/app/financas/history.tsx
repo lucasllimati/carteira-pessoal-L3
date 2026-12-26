@@ -44,14 +44,20 @@ const DAY_NUMBER = new Intl.NumberFormat("pt-BR", {
   notation: "compact",
   maximumFractionDigits: 1,
 });
+// Abaixo de mil, sem centavos: "640", não "640,3".
+const SMALL_DAY = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 });
+
+function dayNumber(amount: number): string {
+  // O espaço comum deixa "2,1 mil" quebrar em duas linhas no dia estreito do celular.
+  const format = amount >= 999.5 ? DAY_NUMBER : SMALL_DAY;
+  return format.format(amount).replace(/\u00a0/g, " ");
+}
 
 export function dayAmount(value: string, hidden: boolean) {
   if (hidden) return "•••";
   return (
     <>
-      <span aria-hidden="true">
-        {DAY_NUMBER.format(toChartNumber(value)).replace(/\u00a0/g, " ")}
-      </span>
+      <span aria-hidden="true">{dayNumber(toChartNumber(value))}</span>
       <span className="sr-only">{formatMoney(value, "BRL", false)}</span>
     </>
   );
@@ -124,13 +130,13 @@ export function MonthCalendar({ month, hidden }: { month: string; hidden: boolea
                         <span aria-hidden="true">{cell.day}</span>
                       </span>
                       {cell.expense !== "0.00" && (
-                        <span className="block truncate font-medium tabular-nums">
+                        <span className="block leading-tight font-medium tabular-nums">
                           <span className="sr-only">saiu </span>
                           {dayAmount(cell.expense, hidden)}
                         </span>
                       )}
                       {cell.income !== "0.00" && (
-                        <span className="block truncate tabular-nums">
+                        <span className="block leading-tight tabular-nums">
                           <span aria-hidden="true">+</span>
                           <span className="sr-only">entrou </span>
                           {dayAmount(cell.income, hidden)}

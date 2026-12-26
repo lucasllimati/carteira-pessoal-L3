@@ -328,7 +328,7 @@ function Hero({
           </h1>
           <TermHint term="Investido hoje" className="text-on-panel-muted" />
         </div>
-        <MoneyFilter view={view} tone="panel" />
+        <MoneyFilter view={view} tone="panel" align="end" />
       </div>
       <p className="font-display mt-4 text-[clamp(2.6rem,8vw,4.5rem)] leading-none font-semibold">
         {formatMoney(summary.net_worth, currency, hidden)}
@@ -643,6 +643,7 @@ function IncomeCard({
             </p>
           )}
           <ColumnChart
+            table={false}
             hidden={hidden}
             heightClass="h-52 sm:h-64"
             barClass="max-w-14"

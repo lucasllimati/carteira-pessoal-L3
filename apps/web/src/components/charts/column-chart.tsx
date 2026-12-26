@@ -1,16 +1,18 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { todayIso } from "@/lib/forms";
 
+import { BTN_LINK } from "../ui";
 import { ChartHead, changeFrom, columnHelp } from "./chart-help";
 import { CHART_FIGURE, ChartTip, ChartTipStrip, type Tip, topParts } from "./chart-tip";
 
 /**
  * Colunas por mês (skill dataviz): marcas finas com ponta arredondada de 4px ancoradas
  * na linha de base, grade discreta, dica no hover e no foco do teclado, legenda quando
- * há duas séries e uma tabela para leitor de tela. Com `diverging`, a segunda série
+ * há duas séries e uma tabela com os mesmos números, que se abre em "Ver em tabela" e que
+ * o leitor de tela lê mesmo fechada. Com `diverging`, a segunda série
  * desce abaixo do eixo (ex.: compras para cima, vendas para baixo), na mesma escala.
  * Com `stacked`, as séries sobem uma em cima da outra (2px de espaço entre elas); com
  * `markers`, um traço horizontal por coluna marca uma referência (ex.: o orçamento do
@@ -31,7 +33,10 @@ export type ChartColumn = {
   extras?: string[];
 };
 
+const CELL = "px-3 py-2";
 const MAX_LABELS = 7;
+// No celular a última coluna é estreita: centrado, o valor dela cairia em cima dos valores do eixo.
+const LAST_LABEL = "max-sm:right-0 max-sm:left-auto max-sm:translate-x-0";
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
 // Tetos "redondos" e próximos do maior valor: com 1,2 mil, o eixo vai a 1,5 mil, não a 2 mil.
 const CEILINGS = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
@@ -66,6 +71,7 @@ export function ColumnChart({
   columnName = "Mês",
   compare = false,
   hidden = false,
+  table = true,
 }: {
   columns: ChartColumn[];
   series: ChartSeries[];
@@ -90,8 +96,12 @@ export function ColumnChart({
   compare?: boolean;
   /** "Ocultar valores": a altura das colunas contaria os valores, então nem o desenho aparece. */
   hidden?: boolean;
+  /** "Ver em tabela" abaixo do gráfico. Desligue onde a tela já mostra os mesmos números. */
+  table?: boolean;
 }) {
   const [active, setActive] = useState<number | null>(null);
+  const [open, setOpen] = useState(false);
+  const tableId = useId();
   const markClass = series.find((s) => s.kind === "mark")?.colorClass ?? "bg-ink";
   if (columns.length === 0) return null;
   if (hidden) {
@@ -138,6 +148,11 @@ export function ColumnChart({
     stacked,
     peak: drawn > 1 && peakText ? `${highest.title}: ${peakText}` : null,
   });
+
+  // Meses que já passaram: o mais novo em cima, como nas outras tabelas. Previsão: em ordem.
+  const last = columns[columns.length - 1].key;
+  const past = /^\d{4}/.test(last) && last <= today;
+  const rows = past ? columns.toReversed() : columns;
 
   const tipOf = (column: ChartColumn): Tip => {
     const parts = series.map((s, i) => ({
@@ -275,7 +290,7 @@ export function ColumnChart({
                   {valueLabels?.[index] && (
                     <span
                       aria-hidden="true"
-                      className="text-ink bg-surface pointer-events-none absolute left-1/2 z-[1] -translate-x-1/2 rounded px-1 text-xs font-medium whitespace-nowrap tabular-nums max-sm:text-xs"
+                      className={`text-ink bg-surface pointer-events-none absolute left-1/2 z-[1] -translate-x-1/2 rounded px-1 text-xs font-medium whitespace-nowrap tabular-nums ${index === columns.length - 1 && columns.length > 6 ? LAST_LABEL : ""}`}
                       style={{
                         bottom: `calc(${100 - axis + (labelBase(height, marker, span) / span) * 100}% + 6px)`,
                       }}
@@ -333,35 +348,55 @@ export function ColumnChart({
         })}
       </ol>
       <ChartTipStrip tip={tipOf(current ?? columns[Math.max(latest, 0)])} />
-      {/* Tabela ignora width: 1px; o div sr-only a recorta (sem rolagem lateral em 360 px). */}
-      <div className="sr-only">
-        <table>
-          <caption>{ariaLabel}</caption>
-          <thead>
+      {table && (
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={tableId}
+          onClick={() => setOpen(!open)}
+          className={`${BTN_LINK} self-start print:hidden`}
+        >
+          {open ? "Fechar a tabela" : "Ver em tabela"}
+        </button>
+      )}
+      {/* Fechada, a tabela fica só para o leitor de tela. Ela ignora width: 1px; o div sr-only
+          a recorta (sem rolagem lateral em 360 px). */}
+      <div
+        id={tableId}
+        {...(open && { role: "region", tabIndex: 0, "aria-label": `Tabela: ${ariaLabel}` })}
+        className={
+          open
+            ? "border-line focus-visible:outline-brand relative max-h-96 overflow-auto rounded-xl border focus-visible:outline-2"
+            : "sr-only"
+        }
+      >
+        <table className="w-full text-sm tabular-nums">
+          <caption className="sr-only">{ariaLabel}</caption>
+          <thead className="bg-mist text-muted sticky top-0 z-[1] text-xs">
             <tr>
-              <th scope="col">{columnName}</th>
-              {series.map((s, i) => (
-                <th key={i} scope="col">
-                  {s.name}
-                </th>
-              ))}
-              {extraNames.map((name) => (
-                <th key={name} scope="col">
+              <th scope="col" className={`${CELL} text-left`}>
+                {columnName}
+              </th>
+              {[...series.map((s) => s.name), ...extraNames].map((name, i) => (
+                <th key={i} scope="col" className={`${CELL} text-right`}>
                   {name}
                 </th>
               ))}
             </tr>
           </thead>
           <tbody>
-            {columns.map((column) => (
-              <tr key={column.key}>
-                <th scope="row">{column.title}</th>
-                {column.texts.map((text, i) => (
-                  <td key={i}>{text}</td>
-                ))}
-                {extraNames.map((name, i) => (
-                  <td key={name}>{column.extras?.[i] ?? "—"}</td>
-                ))}
+            {rows.map((column) => (
+              <tr key={column.key} className="border-line border-t">
+                <th scope="row" className={`${CELL} text-left font-medium whitespace-nowrap`}>
+                  {column.title}
+                </th>
+                {[...column.texts, ...extraNames.map((_, i) => column.extras?.[i] ?? "—")].map(
+                  (text, i) => (
+                    <td key={i} className={`${CELL} text-right whitespace-nowrap`}>
+                      {text}
+                    </td>
+                  ),
+                )}
               </tr>
             ))}
           </tbody>

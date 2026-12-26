@@ -41,6 +41,7 @@ export function CompanyHistoryBody({ years }: { years: api.CompanyYear[] }) {
         </p>
       </div>
       <ColumnChart
+        table={false}
         diverging={losses}
         heightClass="h-44"
         barClass="max-w-10"

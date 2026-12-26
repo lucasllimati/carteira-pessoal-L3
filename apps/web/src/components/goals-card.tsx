@@ -140,9 +140,10 @@ export function GoalsCard({
         );
       })}
       <p className="text-muted text-xs">
-        Renda passiva = média mensal dos proventos recebidos nos últimos 12 meses. O &quot;por
-        mês&quot; até o mês-alvo divide o que falta, sem rendimento; o &quot;ritmo atual&quot; é
-        quanto o patrimônio cresceu (aportes e valorização). Para incluir rendimento, use o{" "}
+        Renda passiva = média mensal dos proventos recebidos em reais nos últimos 12 meses (o que
+        cai em dólar fica de fora). O &quot;por mês&quot; até o mês-alvo divide o que falta, sem
+        rendimento; o &quot;ritmo atual&quot; é quanto o patrimônio cresceu (aportes e valorização).
+        Para incluir rendimento, use o{" "}
         <Link href="/analise/simulador" className="text-brand font-medium hover:underline">
           simulador
         </Link>
