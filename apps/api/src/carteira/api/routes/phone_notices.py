@@ -9,11 +9,21 @@
 
 import hashlib
 import uuid
+from collections.abc import Callable
 from datetime import UTC, datetime
 from functools import lru_cache
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Response, status
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    Header,
+    HTTPException,
+    Request,
+    Response,
+    status,
+)
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -26,6 +36,7 @@ from carteira.api.deps import (
     DbSession,
     app_settings,
     get_session_factory,
+    local_now,
     require_web_client,
 )
 from carteira.application import phone_notices as cases
@@ -59,6 +70,30 @@ HashKey = Annotated[str, Depends(_hash_key)]
 def get_push_sender(hash_key: HashKey) -> cases.Sender:
     """Substituível nos testes."""
     return push_sender(hash_key)
+
+
+def get_login_teller(
+    request: Request,
+    background: BackgroundTasks,
+    settings: Annotated[Settings, Depends(app_settings)],
+    factory: Annotated[sessionmaker[Session], Depends(get_session_factory)],
+) -> Callable[[uuid.UUID], None]:
+    """Avisa a entrada na conta nos aparelhos dela, depois da resposta: a rede do push não
+    atrasa o login, e o tempo dele não conta quem tem aparelho ligado."""
+
+    def tell(user_id: uuid.UUID) -> None:
+        if not master_key_ready(settings.hash_key):
+            return
+        override = request.app.dependency_overrides.get(get_push_sender)
+        sender = override() if override else push_sender(settings.hash_key)
+        now = local_now(settings)
+        notice = cases.login_notice(describe(request.headers.get("user-agent")), now)
+        background.add_task(cases.tell, factory, sender, user_id, notice, now)
+
+    return tell
+
+
+LoginTeller = Annotated[Callable[[uuid.UUID], None], Depends(get_login_teller)]
 
 
 class DeviceOut(BaseModel):

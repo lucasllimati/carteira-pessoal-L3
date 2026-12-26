@@ -224,6 +224,8 @@ class TickerIncomeOut(BaseModel):
     yield_on_cost: str | None
     # Direitos e recibos agrupados no principal (ADR 0029): quanto cada código pagou.
     parts: list[CodePartOut] = []
+    # A classe do ativo (ou o id da criada pela pessoa), também do já vendido. Só em `GET /income`.
+    class_key: str | None = None
 
 
 class AnnouncedOut(BaseModel):
@@ -472,10 +474,22 @@ def _announced_out(item: auto_cases.Announced) -> AnnouncedOut:
 
 
 @router.get("")
-def overview(
-    user_id: CurrentUserId, repo: Ledger, income_repo: Income, group_repo: Groups, today: Today
+def overview(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
+    user_id: CurrentUserId,
+    repo: Ledger,
+    income_repo: Income,
+    group_repo: Groups,
+    asset_repo: Assets,
+    today: Today,
 ) -> IncomeOverviewOut:
-    return build_overview(repo, income_repo, group_repo, user_id, today)
+    result = build_overview(repo, income_repo, group_repo, user_id, today)
+    keys = resolve_keys(
+        [(t.ticker, Currency(t.currency)) for t in result.tickers],
+        load_classes(asset_repo, user_id),
+    )
+    for item in result.tickers:
+        item.class_key = str(keys[item.ticker])
+    return result
 
 
 class RealGrowthOut(BaseModel):

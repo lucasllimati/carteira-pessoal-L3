@@ -60,9 +60,11 @@ O dono mandou fazer tudo que não está impedido (26/12/2026). Entregues na sequ
 4. **Reembolso de ação alugada:** o extrato da B3 traz e o app lança como provento, no lugar do estimado.
 5. **Avisos no celular** (ADR 0038), em Conta: DARF, fatura e, se a pessoa quiser, preço teto e P/VP, com o app fechado e sem valores.
 
-## Mais ideias (26/12/2026, para o dono escolher)
+## Mais ideias (26/12/2026; o dono pediu todas)
 
-Conferidas no código: nenhuma existe hoje.
+Feitas: H1, H2 (sem os preços no limite: a frase do topo da Visão geral já diz), H3, H4, H5 e H11. As outras vêm em seguida.
+
+Pedido no mesmo dia e feito junto: **histórico mês a mês dos proventos**, com filtros, média, evolução contra o ano anterior e resumo dos últimos pagamentos.
 
 | #   | Ideia                                  | O que mostra                                                                                    | Esf. |
 | --- | -------------------------------------- | ----------------------------------------------------------------------------------------------- | ---- |

@@ -348,3 +348,60 @@ def test_the_export_tells_the_device_but_not_its_address(api: TestClient, push: 
     assert exported.status_code == 200, exported.text
     assert exported.json()["phone_devices"][0]["prices"] is True
     assert PHONE not in exported.text
+
+
+def test_the_month_and_the_backup_are_told_once(
+    api: TestClient, push: FakePush, session_factory: sessionmaker[Session]
+) -> None:
+    sign_up(api)
+    turn_on(api)
+    first = datetime(2027, 1, 1, 10, tzinfo=UTC)
+    prices = cases.Prices(FakeMarket(), Funds(), Companies())
+    late = cases.backup_notice(first - timedelta(days=8), first)
+
+    assert cases.run(session_factory, push, prices, KEYS, first, backup=late) == 1
+    assert titles(session_factory, first) == [
+        "O backup da Carteira está atrasado",
+        "O fechamento de dezembro está pronto",
+    ]
+    second = first + timedelta(days=1)
+    assert cases.run(session_factory, push, prices, KEYS, second, backup=late) == 0
+
+
+def test_a_recent_backup_or_the_middle_of_the_month_say_nothing() -> None:
+    assert cases.backup_notice(MORNING - timedelta(days=7), MORNING) is None
+    assert cases.backup_notice(None, MORNING) is not None
+    assert cases.month_notice(date(2027, 1, 6)) is None
+
+
+def test_each_login_is_told_to_the_devices_of_that_person_only(
+    api: TestClient, push: FakePush
+) -> None:
+    sign_up(api, "bia@example.com")
+    turn_on(api, LAPTOP)
+    sign_up(api)
+    turn_on(api)
+    push.sent.clear()
+    chrome = {**WEB, "user-agent": "Mozilla/5.0 (Windows NT 10.0) Chrome/140.0"}
+
+    wrong = {"email": "ana@example.com", "password": "senha-errada-demais"}
+    assert api.post("/auth/login", json=wrong, headers=chrome).status_code == 401
+    assert push.sent == []
+    login = {"email": "ana@example.com", "password": "uma-senha-bem-longa"}
+    assert api.post("/auth/login", json=login, headers=chrome).status_code == 200
+
+    assert push.sent == [PHONE]
+    [latest] = api.get("/phone-notices/latest", headers=WEB).json()
+    assert latest["title"].startswith("Entraram na sua conta pelo Chrome no Windows às ")
+
+
+def test_a_broken_push_does_not_break_the_login(api: TestClient, push: FakePush) -> None:
+    sign_up(api)
+    turn_on(api)
+
+    def broken(_endpoint: str) -> Delivery:
+        raise RuntimeError
+
+    push.send = broken  # type: ignore[method-assign]
+    login = {"email": "ana@example.com", "password": "uma-senha-bem-longa"}
+    assert api.post("/auth/login", json=login, headers=WEB).status_code == 200

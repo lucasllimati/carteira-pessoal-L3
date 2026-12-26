@@ -42,6 +42,7 @@ from carteira.api.deps import (
     two_factor,
     users,
 )
+from carteira.api.routes.phone_notices import LoginTeller
 from carteira.api.throttle import MAX_FAILURES, MAX_FAILURES_PER_IP, LoginThrottle
 from carteira.application import auth, passwords
 from carteira.application import invites as invite_cases
@@ -194,6 +195,7 @@ def login(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
     second_repo: TwoFactor,
     ip: ClientIp,
     factory: Annotated[sessionmaker[Session], Depends(get_session_factory)],
+    tell_login: LoginTeller,
 ) -> LoginOut | JSONResponse:
     throttle = _throttle(request)
     pair_key = _pair_key(body.email, ip)
@@ -223,6 +225,7 @@ def login(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
         cookies.set_challenge_cookie(request, response, challenge, settings)
         return LoginOut(email=None, two_factor_required=True)
     throttle.reset(pair_key)
+    tell_login(user_id)
     cookies.set_session_cookie(
         request, response, auth.start_session(session_repo, user_id), settings
     )
@@ -240,6 +243,7 @@ def login_second_step(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
     second_repo: TwoFactor,
     audit_repo: Audit,
     ip: ClientIp,
+    tell_login: LoginTeller,
     challenge: Annotated[str | None, Cookie(alias=CHALLENGE_COOKIE)] = None,
 ) -> AccountOut | JSONResponse:
     """Código do aplicativo (ou de recuperação) para o desafio aberto pelo login.
@@ -284,6 +288,7 @@ def login_second_step(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
     if user is not None:
         _throttle(request).reset(_pair_key(user.email, ip))
     response.delete_cookie(CHALLENGE_COOKIE, path="/")
+    tell_login(user_id)
     cookies.set_session_cookie(request, response, token, settings)
     return AccountOut(email=user.email if user else "")
 

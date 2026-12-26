@@ -14,10 +14,12 @@ import logging
 from collections.abc import AsyncIterator, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 from fastapi import FastAPI
 from sqlalchemy.orm import Session, sessionmaker
 
+from carteira.adapters import postgres_backup
 from carteira.adapters.persistence.db import transaction
 from carteira.api.deps import get_session_factory, local_now
 from carteira.api.routes import market, phone_notices, portfolio
@@ -54,6 +56,11 @@ def send_phone_notices(factory: sessionmaker[Session], settings: Settings) -> in
     """Uma rodada dos avisos no celular; sem a chave do servidor não há o que assinar."""
     if not master_key_ready(settings.hash_key):
         return 0
+    now = local_now(settings)
+    backup = None
+    if settings.backup_dir:
+        last = postgres_backup.latest(Path(settings.backup_dir), now=datetime.now(UTC))
+        backup = notices.backup_notice(last, now)
     return notices.run(
         factory,
         phone_notices.push_sender(settings.hash_key),
@@ -63,7 +70,8 @@ def send_phone_notices(factory: sessionmaker[Session], settings: Settings) -> in
             companies=market.get_company_report_provider(),
         ),
         settings.keys,
-        local_now(settings),
+        now,
+        backup=backup,
     )
 
 
