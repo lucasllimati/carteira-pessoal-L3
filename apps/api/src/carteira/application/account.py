@@ -116,7 +116,8 @@ EXPORT_FORMAT: Final = "carteira-export"
 # v56: + `rewards` em Finanças (cashback, pontos e milhas).
 # v57: + `amortization` em `corporate_events[].kind` (devolução de capital por cota em
 #      `unit_cost`).
-EXPORT_VERSION: Final = 57
+# v58: + categoria da pessoa por ativo (`asset_profiles[].category`).
+EXPORT_VERSION: Final = 58
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
@@ -374,6 +375,7 @@ def export_data(
                 "ticker": row.ticker,
                 "sector": row.sector,
                 "segment": row.segment,
+                "category": row.category,
                 "manager": row.manager,
                 "administrator": row.administrator,
                 "region": row.region,

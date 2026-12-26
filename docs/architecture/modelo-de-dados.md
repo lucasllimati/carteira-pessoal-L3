@@ -706,6 +706,7 @@ Cadastro do ativo para a distribuição da carteira (desde a 0016, ADR 0012). Po
 | ticker | VARCHAR(12) | não | P3 | Código do ativo |
 | sector | VARCHAR(60) | sim | P3 | Setor (ramo): digitado ou sugerido pela B3 |
 | segment | VARCHAR(60) | sim | P3 | Segmento: digitado ou sugerido pela B3 (ações) |
+| category | VARCHAR(40) | sim | P3 | Categoria da pessoa (nome livre; recusa CPF ou conta): só agrupa a distribuição, sem efeito em imposto nem em metas; desde a 0080 |
 | manager | VARCHAR(80) | sim | P3 | Gestora: digitada ou dos dados abertos da CVM (FIIs) |
 | administrator | VARCHAR(80) | sim | P3 | Administrador: digitado ou dos dados abertos da CVM (FIIs); desde a 0017 |
 | region | VARCHAR(13) | sim | P3 | `nacional` ou `internacional` escolhida; nulo = automática pela classe e moeda (check) |
@@ -714,7 +715,7 @@ Cadastro do ativo para a distribuição da carteira (desde a 0016, ADR 0012). Po
 | notes | VARCHAR(1000) | sim | P2 | Anotações livres da pessoa sobre o ativo (texto dela; recusa CPF ou conta); desde a 0059 |
 | created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
 
-- **LGPD:** exportação v12 (`asset_profiles`; `cnpj` e `legal_name` desde a v35; `notes` desde a v42); apagar a conta apaga (cascade). CNPJ de empresa ou fundo é dado público, não pessoal.
+- **LGPD:** exportação v12 (`asset_profiles`; `cnpj` e `legal_name` desde a v35; `notes` desde a v42; `category` desde a v58); apagar a conta apaga (cascade). CNPJ de empresa ou fundo é dado público, não pessoal.
 
 ## `user_asset_settings`
 

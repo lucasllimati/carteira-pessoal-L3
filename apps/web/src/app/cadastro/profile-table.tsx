@@ -142,10 +142,10 @@ export function ProfileTable({
         </p>
       ) : (
         <div className="relative mt-3 max-w-full overflow-x-auto">
-          <table className="w-full min-w-[56rem] text-left text-sm">
+          <table className="w-full min-w-[64rem] text-left text-sm">
             <caption className="sr-only">
-              Cadastro dos ativos: valor, classe, setor, segmento, gestora, administrador e região
-              de cada ativo; &quot;falta&quot; marca o que precisa ser preenchido.
+              Cadastro dos ativos: valor, classe, categoria, setor, segmento, gestora, administrador
+              e região de cada ativo; &quot;falta&quot; marca o que precisa ser preenchido.
             </caption>
             <thead className="text-muted text-xs">
               <tr className="border-line border-b">
@@ -168,6 +168,9 @@ export function ProfileTable({
                 </th>
                 <th scope="col" className="py-2 pr-3 text-right font-medium">
                   %
+                </th>
+                <th scope="col" className="py-2 pr-3 font-medium">
+                  Categoria
                 </th>
                 <th scope="col" className="py-2 pr-3 font-medium">
                   Setor
@@ -219,6 +222,9 @@ export function ProfileTable({
                   </td>
                   <td className="text-muted py-2 pr-3 text-right tabular-nums">
                     {row.percent.toLocaleString("pt-BR", { minimumFractionDigits: 1 })}%
+                  </td>
+                  <td className="max-w-[12rem] py-2 pr-3">
+                    {row.category ?? <span className="text-muted">Sem categoria</span>}
                   </td>
                   <td className="py-2 pr-3">
                     <Cell value={row.sector} missing={row.missing.includes("setor")} />

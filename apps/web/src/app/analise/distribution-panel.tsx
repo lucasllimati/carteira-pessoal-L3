@@ -16,17 +16,25 @@ const OTHER_KEY = "__outros__";
 
 /** Onde a pessoa completa o que falta em cada visão. */
 function fixFor(dimension: Dimension): { text: string; label: string; href: string } {
-  return dimension === "corretora"
-    ? {
-        text: "Tem compra ou aplicação sem corretora informada.",
-        label: "Informar em Lançamentos",
-        href: "/lancamentos",
-      }
-    : {
-        text: "Tem ativo sem essa informação no cadastro.",
-        label: "Completar o cadastro",
-        href: "/cadastro",
-      };
+  if (dimension === "corretora") {
+    return {
+      text: "Tem compra ou aplicação sem corretora informada.",
+      label: "Informar em Lançamentos",
+      href: "/lancamentos",
+    };
+  }
+  if (dimension === "categoria") {
+    return {
+      text: "Tem ativo sem categoria.",
+      label: "Escolher no cadastro",
+      href: "/cadastro",
+    };
+  }
+  return {
+    text: "Tem ativo sem essa informação no cadastro.",
+    label: "Completar o cadastro",
+    href: "/cadastro",
+  };
 }
 
 /**

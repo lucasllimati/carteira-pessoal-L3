@@ -1,6 +1,6 @@
 /**
  * Distribuição da carteira (plano 2026-11-28-asset-distribution): agrupa o valor
- * atual de uma moeda por classe, corretora, ativo, setor, segmento, gestora, administrador ou
+ * atual de uma moeda por classe, categoria da pessoa, corretora, ativo, setor, segmento, gestora, administrador ou
  * região.
  *
  * - Valor atual: posições abertas a mercado (sem cotação, pelo custo: `positionValue`) e
@@ -19,10 +19,19 @@ import { count } from "./plural";
 import { positionValue } from "./weights";
 
 export type Dimension =
-  "classe" | "corretora" | "ativo" | "setor" | "segmento" | "gestora" | "administrador" | "regiao";
+  | "classe"
+  | "categoria"
+  | "corretora"
+  | "ativo"
+  | "setor"
+  | "segmento"
+  | "gestora"
+  | "administrador"
+  | "regiao";
 
 export const DIMENSIONS: { id: Dimension; label: string }[] = [
   { id: "classe", label: "Tipo" },
+  { id: "categoria", label: "Categoria" },
   { id: "corretora", label: "Corretora" },
   { id: "ativo", label: "Ativo" },
   { id: "setor", label: "Setor" },
@@ -37,6 +46,8 @@ export type RegionId = "nacional" | "internacional";
 export type ProfileInfo = {
   sector: string | null;
   segment: string | null;
+  /** Nome que a pessoa deu; ausente = sem categoria. */
+  category?: string | null;
   manager: string | null;
   administrator?: string | null;
   /** Só a região **escolhida** pela pessoa; sem ela, vale `defaultRegion` da posição. */
@@ -94,6 +105,7 @@ export function fieldApplies(assetClass: AssetClass, field: "manager" | "adminis
 }
 export const NOT_APPLICABLE = "Não se aplica";
 export const NO_BROKER = "Sem corretora";
+export const NO_CATEGORY = "Sem categoria";
 const FOREIGN: AssetClass[] = ["bdrs", "stocks", "etfs_exterior", "reits"];
 const BY_VALUE = "Renda fixa e outros";
 const REGION_LABEL: Record<RegionId, string> = {
@@ -114,6 +126,8 @@ function positionLabel(
   switch (dimension) {
     case "classe":
       return CLASS_LABEL[position.asset_class];
+    case "categoria":
+      return profile?.category ?? NO_CATEGORY;
     case "ativo":
       return position.ticker;
     case "setor":
@@ -166,9 +180,10 @@ export function brokerAmounts(
   }));
 }
 
-/** A visão diz algo? "Gestora" só com ações (não se aplica) ou só com renda fixa não diz. */
+/** A visão diz algo? "Gestora" só com ações (não se aplica) ou só com renda fixa não diz, nem
+ * "Categoria" antes de a pessoa criar a primeira. */
 export function saysSomething(parts: Pick<Part, "label">[]): boolean {
-  return parts.some((part) => part.label !== NOT_APPLICABLE && part.label !== BY_VALUE);
+  return parts.some((part) => ![NOT_APPLICABLE, BY_VALUE, NO_CATEGORY].includes(part.label));
 }
 
 /**
@@ -179,7 +194,14 @@ export function saysSomething(parts: Pick<Part, "label">[]): boolean {
 export function profileMap(
   items: Pick<
     AssetProfile,
-    "ticker" | "sector" | "segment" | "manager" | "administrator" | "region" | "region_auto"
+    | "ticker"
+    | "sector"
+    | "segment"
+    | "category"
+    | "manager"
+    | "administrator"
+    | "region"
+    | "region_auto"
   >[],
 ): Record<string, ProfileInfo> {
   return Object.fromEntries(
@@ -188,6 +210,7 @@ export function profileMap(
       {
         sector: item.sector,
         segment: item.segment,
+        category: item.category,
         manager: item.manager,
         administrator: item.administrator,
         region: item.region_auto ? undefined : item.region,

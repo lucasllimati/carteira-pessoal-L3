@@ -238,6 +238,47 @@ def test_one_suggestion_per_person_at_a_time(api: TestClient, b3: FakeB3) -> Non
     assert b3.asked == []
 
 
+def test_the_person_names_a_category_and_the_class_stays(api: TestClient) -> None:
+    login_with_trades(api)
+    before = profiles(api)["HGLG11"]
+
+    saved = api.put(
+        "/assets/HGLG11/profile", json={"category": "  Renda   mensal "}, headers=WEB
+    ).json()
+
+    assert saved["category"] == "Renda mensal"
+    assert saved["asset_class"] == before["asset_class"]
+    assert profiles(api)["HGLG11"]["category"] == "Renda mensal"
+    body = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
+    assert [p["category"] for p in body["asset_profiles"]] == ["Renda mensal"]
+
+    # Uma tela antiga, sem o campo, não apaga a categoria; limpar o cadastro também não.
+    api.put("/assets/HGLG11/profile", json={"sector": "Tijolo"}, headers=WEB)
+    item = {"ticker": "HGLG11", "sector": "Papel"}
+    api.put("/assets/profiles", json={"items": [item]}, headers=WEB)
+    assert (profiles(api)["HGLG11"]["sector"], profiles(api)["HGLG11"]["category"]) == (
+        "Papel",
+        "Renda mensal",
+    )
+    assert api.delete("/assets/HGLG11/profile", headers=WEB).status_code == 204
+    assert (profiles(api)["HGLG11"]["sector"], profiles(api)["HGLG11"]["category"]) == (
+        None,
+        "Renda mensal",
+    )
+
+    api.put("/assets/HGLG11/profile", json={"category": ""}, headers=WEB)
+    assert profiles(api)["HGLG11"]["category"] is None
+
+
+def test_a_category_too_long_is_refused(api: TestClient) -> None:
+    login_with_trades(api)
+
+    response = api.put("/assets/HGLG11/profile", json={"category": "x" * 41}, headers=WEB)
+
+    assert response.status_code == 422
+    assert profiles(api)["HGLG11"]["category"] is None
+
+
 def test_the_export_carries_the_profiles(api: TestClient) -> None:
     login_with_trades(api)
     api.put(
@@ -248,12 +289,13 @@ def test_the_export_carries_the_profiles(api: TestClient) -> None:
 
     body = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
 
-    assert body["version"] == 57
+    assert body["version"] == 58
     assert body["asset_profiles"] == [
         {
             "ticker": "HGLG11",
             "sector": None,
             "segment": None,
+            "category": None,
             "manager": "Pátria",
             "administrator": None,
             "region": None,
@@ -269,6 +311,8 @@ def test_the_export_carries_the_profiles(api: TestClient) -> None:
     "body",
     [
         {"manager": "Gestora conta 123456"},
+        {"category": "CPF 123.456.789-00"},
+        {"category": "123_456_789_00"},
         {"sector": "CPF 123.456.789-00"},
         {"segment": "agência 1234 conta 98765-4"},
     ],

@@ -27,7 +27,7 @@ const WITHOUT_PROFILE: Dimension[] = ["classe", "corretora", "ativo"];
 
 /**
  * Distribuição da carteira (plano 2026-11-28-asset-distribution): um gráfico por visão (tipo,
- * corretora, ativo, setor, segmento, região, gestora e administrador), lado a lado, com o valor
+ * categoria da pessoa, corretora, ativo, setor, segmento, região, gestora e administrador), lado a lado, com o valor
  * atual da moeda escolhida (a mercado; sem cotação, pelo custo). O filtro de classe vale para
  * todos (ex.: só FIIs), e a visão que não diz nada some (gestora só com ações). O cadastro
  * (setor, segmento, gestora) fica em Posições → Cadastro dos ativos. Ao abrir, a gestora e o

@@ -1,9 +1,10 @@
 import type { AssetProfile } from "./api";
 import { fieldApplies } from "./distribution";
 
-export type BatchField = "sector" | "segment" | "manager" | "administrator" | "region";
+export type BatchField = "category" | "sector" | "segment" | "manager" | "administrator" | "region";
 
 export const BATCH_FIELDS: readonly { value: BatchField; label: string }[] = [
+  { value: "category", label: "Categoria" },
   { value: "sector", label: "Setor" },
   { value: "segment", label: "Segmento" },
   { value: "manager", label: "Gestora" },

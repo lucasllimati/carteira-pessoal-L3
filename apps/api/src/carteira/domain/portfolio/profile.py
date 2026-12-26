@@ -21,6 +21,7 @@ from carteira.domain.portfolio.classes import AssetClass
 
 MAX_SECTOR = 60
 MAX_SEGMENT = 60
+MAX_CATEGORY = 40  # nome livre da pessoa, sem efeito em imposto nem em metas
 MAX_MANAGER = 80
 MAX_ADMINISTRATOR = 80
 MAX_LEGAL_NAME = 120  # razão social da empresa ou do fundo (ficha do IRPF)
