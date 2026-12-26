@@ -4,7 +4,8 @@ import { useMemo, useRef, useState } from "react";
 
 import { dayNumber, labelIndexes, nearestDay, pointAt } from "@/lib/analysis";
 
-import { CHART_FIGURE, ChartTip, ChartTipStrip, type Tip } from "./chart-tip";
+import { ChartHead, indexHelp } from "./chart-help";
+import { CHART_FIGURE, ChartTip, ChartTipStrip, type Tip, type TipRow } from "./chart-tip";
 
 /**
  * Várias séries em base 100 no mesmo eixo (skill dataviz: um eixo só, legenda sempre,
@@ -24,6 +25,11 @@ export type IndexSeries = {
   texts: string[];
 };
 
+const POINTS = new Intl.NumberFormat("pt-BR", {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+  signDisplay: "exceptZero",
+});
 const MAX_LABELS = 4;
 const PAD = 0.08;
 const PAGE_DAYS = 30;
@@ -113,6 +119,18 @@ export function IndexChart({
 
   const last = dates.length - 1;
   const { days, xs, y } = drawing;
+  const main = series.find((s) => s.main);
+  const percent = formatTick === pctTick;
+  /** Quanto a principal está à frente da primeira comparação: em base 100, pontos percentuais. */
+  const lead = (i: number) => {
+    const other = series.find((s) => !s.main);
+    const [mine, theirs] = [main?.values[i] ?? null, other?.values[i] ?? null];
+    if (!percent || !other || mine === null || theirs === null || i === 0) return [];
+    if (main?.texts[i].includes("•")) return [];
+    return [
+      { name: `Diferença para ${other.name}`, value: `${POINTS.format(mine - theirs)} p.p.` },
+    ];
+  };
   const summary = (i: number) =>
     `${titles[i]}: ${series.map((s) => `${s.name} ${s.texts[i]}`).join(", ")}`;
   const tipOf = (i: number): Tip => ({
@@ -120,7 +138,8 @@ export function IndexChart({
     // A série principal vem primeiro: é a linha em destaque da caixinha.
     rows: [...series]
       .sort((a, b) => Number(b.main ?? false) - Number(a.main ?? false))
-      .map((s) => ({ name: s.name, value: s.texts[i], color: s.color })),
+      .map((s): TipRow => ({ name: s.name, value: s.texts[i], color: s.color }))
+      .concat(lead(i)),
   });
   const fromPointer = (clientX: number) => {
     const box = area.current?.getBoundingClientRect();
@@ -146,17 +165,19 @@ export function IndexChart({
 
   return (
     <figure aria-label={ariaLabel} className={CHART_FIGURE}>
-      <ul className="text-muted flex flex-wrap gap-x-5 gap-y-1 text-xs" aria-hidden="true">
-        {series.map((s) => (
-          <li key={s.key} className="flex items-center gap-2">
-            <span
-              className={`w-4 rounded-full ${s.main ? "h-1" : "h-0.5"}`}
-              style={{ background: s.color }}
-            />
-            {s.name}
-          </li>
-        ))}
-      </ul>
+      <ChartHead lines={indexHelp(percent, main?.name)}>
+        <ul className="text-muted flex flex-wrap gap-x-5 gap-y-1 text-xs" aria-hidden="true">
+          {series.map((s) => (
+            <li key={s.key} className="flex items-center gap-2">
+              <span
+                className={`w-4 rounded-full ${s.main ? "h-1" : "h-0.5"}`}
+                style={{ background: s.color }}
+              />
+              {s.name}
+            </li>
+          ))}
+        </ul>
+      </ChartHead>
       <div className={`relative ${heightClass}`}>
         <div aria-hidden="true" className="pointer-events-none absolute inset-0">
           {drawing.ticks.map((value) => (

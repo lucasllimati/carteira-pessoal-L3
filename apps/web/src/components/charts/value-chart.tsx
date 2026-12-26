@@ -5,6 +5,7 @@ import { useMemo, useRef, useState } from "react";
 import { dayNumber, labelIndexes, nearestDay, pointAt } from "@/lib/analysis";
 import { formatPercent } from "@/lib/format";
 
+import { ChartHead, valueHelp } from "./chart-help";
 import { CHART_FIGURE, ChartTip, ChartTipStrip, type Tip } from "./chart-tip";
 
 /**
@@ -139,16 +140,18 @@ export function ValueChart({
 
   return (
     <figure aria-label={ariaLabel} className={CHART_FIGURE}>
-      <ul className="text-muted flex flex-wrap gap-x-5 gap-y-1 text-xs" aria-hidden="true">
-        <li className="flex items-center gap-2">
-          <span className="bg-series-1 h-2.5 w-4 rounded-sm" />
-          {names.market}
-        </li>
-        <li className="flex items-center gap-2">
-          <span className="bg-series-2 h-0.5 w-4 rounded-full" />
-          {names.invested}
-        </li>
-      </ul>
+      <ChartHead lines={valueHelp(names)}>
+        <ul className="text-muted flex flex-wrap gap-x-5 gap-y-1 text-xs" aria-hidden="true">
+          <li className="flex items-center gap-2">
+            <span className="bg-series-1 h-2.5 w-4 rounded-sm" />
+            {names.market}
+          </li>
+          <li className="flex items-center gap-2">
+            <span className="bg-series-2 h-0.5 w-4 rounded-full" />
+            {names.invested}
+          </li>
+        </ul>
+      </ChartHead>
       <div className={`relative ${heightClass}`}>
         <div aria-hidden="true" className="pointer-events-none absolute inset-0">
           {[0, 0.5, 1].map((fraction) => (

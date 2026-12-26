@@ -396,3 +396,24 @@ export function saveClosedClasses(
     // armazenamento bloqueado: só não é lembrado
   }
 }
+
+// --- Lista resumida no celular ------------------------------------------------------------
+
+const fullKey = (email: string) => `carteira:positions-full:${ownerTag(email)}`;
+
+/** No celular a lista abre resumida (uma linha por ativo), a não ser que a pessoa tenha mudado. */
+export function loadFullList(email: string): boolean {
+  try {
+    return localStorage.getItem(fullKey(email)) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function saveFullList(email: string, full: boolean): void {
+  try {
+    localStorage.setItem(fullKey(email), full ? "1" : "0");
+  } catch {
+    // armazenamento bloqueado: só não é lembrado
+  }
+}

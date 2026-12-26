@@ -24,6 +24,24 @@ export function hintPosition(
 }
 
 export function TermHint({ term, className = "" }: { term: GlossaryTerm; className?: string }) {
+  return (
+    <Hint label={`O que é ${term}?`} className={className}>
+      <span className="font-semibold">{term}: </span>
+      {glossaryMeaning(term)}
+    </Hint>
+  );
+}
+
+/** O "?" com a caixa: a mesma para os termos e para "como ler" dos gráficos. */
+export function Hint({
+  label,
+  className = "",
+  children,
+}: {
+  label: string;
+  className?: string;
+  children: React.ReactNode;
+}) {
   const [place, setPlace] = useState<{ left: number; top: number; width: number } | null>(null);
   const open = place !== null;
   const id = useId();
@@ -56,7 +74,7 @@ export function TermHint({ term, className = "" }: { term: GlossaryTerm; classNa
         type="button"
         aria-expanded={open}
         aria-controls={id}
-        aria-label={`O que é ${term}?`}
+        aria-label={label}
         onClick={(event) => {
           if (open) {
             setPlace(null);
@@ -81,8 +99,7 @@ export function TermHint({ term, className = "" }: { term: GlossaryTerm; classNa
         style={place ?? undefined}
         className="bg-surface text-ink border-line fixed z-40 rounded-xl border p-3 text-left text-sm font-normal shadow-lg"
       >
-        <span className="font-semibold">{term}: </span>
-        {glossaryMeaning(term)}
+        {children}
       </span>
     </span>
   );

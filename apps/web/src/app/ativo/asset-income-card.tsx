@@ -151,6 +151,7 @@ function IncomeBody({
         <ColumnChart
           hidden={hidden}
           stacked={shownKinds.length > 1}
+          compare
           ariaLabel={`Proventos de ${ticker} por mês e por tipo, em ${currency === "BRL" ? "reais" : "dólares"}`}
           series={shownKinds.map((kind) => ({
             name: KIND_LABEL[kind],

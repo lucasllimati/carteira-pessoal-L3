@@ -121,6 +121,7 @@ export function NetWorthHistoryCard({
             </p>
           ) : (
             <ColumnChart
+              compare
               ariaLabel="Patrimônio no fim de cada mês, com a bolsa pelo custo"
               columns={netWorthColumns(points, false)}
               diverging={hasNegativeTotal(points)}

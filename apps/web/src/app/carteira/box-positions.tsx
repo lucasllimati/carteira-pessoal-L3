@@ -1,11 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 
 import { AssetLink } from "@/components/asset-link";
 import { AssetName } from "@/components/asset-name";
 import { SignedMoney, SignedPercent } from "@/components/finance";
 import { Sparkline } from "@/components/sparkline";
+import { BTN_LINK } from "@/components/ui";
 import type { Position } from "@/lib/api";
 import {
   type BoxRow,
@@ -71,7 +73,13 @@ export function BoxPositions({
   hidden,
   onPrice,
   bookValues,
-}: Omit<CellProps, "row"> & { box: ClassBox; currency: CurrencyCode }) {
+  full = true,
+}: Omit<CellProps, "row"> & {
+  box: ClassBox;
+  currency: CurrencyCode;
+  /** No celular: cartões completos ou uma linha por ativo, que abre no toque. */
+  full?: boolean;
+}) {
   const [sort, setSort] = useState<BoxSort>(DEFAULT_SORT);
   const columns = COLUMNS.filter((key) => showMarket || !QUOTE_COLUMNS.has(key));
   const rows = sortRows(box.rows, sort, days);
@@ -110,6 +118,7 @@ export function BoxPositions({
               hidden={hidden}
               onPrice={onPrice}
               bookValues={bookValues}
+              full={full}
             />
           ))}
         </ul>
@@ -355,8 +364,62 @@ function Cell({
   }
 }
 
-/** O ativo no celular: valor, variação e preço à vista; o resto abre em "Mais". */
-function PositionCard({ row, days, showMarket, hidden, onPrice, bookValues }: CellProps) {
+/** O ativo no celular: numa linha que abre no toque ou no cartão completo. */
+function PositionCard({ full, ...props }: CellProps & { full: boolean }) {
+  return full ? <FullCard {...props} /> : <ShortRow {...props} />;
+}
+
+/** Uma linha por ativo: código, valor e variação. O toque mostra o resto. */
+function ShortRow({ row, days, showMarket, hidden, onPrice, bookValues }: CellProps) {
+  const p = row.position;
+  const money = (value: string) => formatMoney(value, p.currency, hidden);
+  return (
+    <li>
+      <details>
+        <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-sm tabular-nums">
+          <span className="font-semibold">{p.ticker}</span>
+          {p.cost_pending && <CostPending />}
+          <span className="ml-auto font-medium">{money(p.market_value ?? p.total_cost)}</span>
+          {showMarket && (
+            <span className="w-20 text-right">
+              {p.unrealized_pct === null ? (
+                <Dash />
+              ) : (
+                <SignedPercent value={p.unrealized_pct} hidden={hidden} />
+              )}
+            </span>
+          )}
+        </summary>
+        <div className="flex flex-col gap-3 pb-3 text-sm tabular-nums">
+          <div className="flex flex-wrap items-center justify-between gap-x-3">
+            <span>
+              <AssetName name={p.name} ticker={p.ticker} />
+              <span className="text-muted block">
+                {formatQuantity(p.quantity, hidden)} a {money(p.average_cost)}
+              </span>
+            </span>
+            <Link href={`/ativo?codigo=${encodeURIComponent(p.ticker)}`} className={BTN_LINK}>
+              Tudo de {p.ticker}
+            </Link>
+          </div>
+          {showMarket && (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span>
+                <Price position={p} onPrice={onPrice} />
+                <PriceToBook position={p} bookValues={bookValues} />
+              </span>
+              <Trend row={row} days={days} />
+            </div>
+          )}
+          <Details row={row} showMarket={showMarket} hidden={hidden} />
+        </div>
+      </details>
+    </li>
+  );
+}
+
+/** Valor, variação e preço à vista; o resto abre em "Mais". */
+function FullCard({ row, days, showMarket, hidden, onPrice, bookValues }: CellProps) {
   const p = row.position;
   const money = (value: string) => formatMoney(value, p.currency, hidden);
   return (
@@ -394,43 +457,54 @@ function PositionCard({ row, days, showMarket, hidden, onPrice, bookValues }: Ce
             {formatQuantity(p.quantity, hidden)} a {money(p.average_cost)}
           </span>
         </summary>
-        <dl className="grid grid-cols-2 gap-3 pb-3 text-sm tabular-nums">
-          {showMarket && (
-            <>
-              <Pair label={COLUMN_LABEL.result}>
-                <PercentAndMoney
-                  pct={p.unrealized_pct}
-                  amount={p.unrealized_profit}
-                  currency={p.currency}
-                  hidden={hidden}
-                />
-              </Pair>
-              <Pair label={COLUMN_LABEL.total_return}>
-                <PercentAndMoney
-                  pct={p.total_return_pct}
-                  amount={p.total_return}
-                  currency={p.currency}
-                  hidden={hidden}
-                />
-              </Pair>
-            </>
-          )}
-          <Pair label={weightLabel(p.currency)}>{formatShare(p.weight_pct, hidden)}</Pair>
-          <Pair label={COLUMN_LABEL.cost}>{money(p.total_cost)}</Pair>
-          <Pair label={COLUMN_LABEL.income}>{money(p.income_received)}</Pair>
-          <Pair label={COLUMN_LABEL.class_weight}>
-            {formatShare(p.class_weight_pct, hidden)}
-            {p.target_pct !== null && (
-              <span className="text-muted"> · alvo {formatShare(p.target_pct, hidden)}</span>
-            )}
-          </Pair>
-          <Pair label={COLUMN_LABEL.buy}>
-            <Buy row={row} />
-          </Pair>
-          {brokersText(p) !== null && <Pair label={COLUMN_LABEL.broker}>{brokersText(p)}</Pair>}
-        </dl>
+        <div className="pb-3">
+          <Details row={row} showMarket={showMarket} hidden={hidden} />
+        </div>
       </details>
     </li>
+  );
+}
+
+/** Os números que não cabem à vista no celular. */
+function Details({ row, showMarket, hidden }: Pick<CellProps, "row" | "showMarket" | "hidden">) {
+  const p = row.position;
+  const money = (value: string) => formatMoney(value, p.currency, hidden);
+  return (
+    <dl className="grid grid-cols-2 gap-3 text-sm tabular-nums">
+      {showMarket && (
+        <>
+          <Pair label={COLUMN_LABEL.result}>
+            <PercentAndMoney
+              pct={p.unrealized_pct}
+              amount={p.unrealized_profit}
+              currency={p.currency}
+              hidden={hidden}
+            />
+          </Pair>
+          <Pair label={COLUMN_LABEL.total_return}>
+            <PercentAndMoney
+              pct={p.total_return_pct}
+              amount={p.total_return}
+              currency={p.currency}
+              hidden={hidden}
+            />
+          </Pair>
+        </>
+      )}
+      <Pair label={weightLabel(p.currency)}>{formatShare(p.weight_pct, hidden)}</Pair>
+      <Pair label={COLUMN_LABEL.cost}>{money(p.total_cost)}</Pair>
+      <Pair label={COLUMN_LABEL.income}>{money(p.income_received)}</Pair>
+      <Pair label={COLUMN_LABEL.class_weight}>
+        {formatShare(p.class_weight_pct, hidden)}
+        {p.target_pct !== null && (
+          <span className="text-muted"> · alvo {formatShare(p.target_pct, hidden)}</span>
+        )}
+      </Pair>
+      <Pair label={COLUMN_LABEL.buy}>
+        <Buy row={row} />
+      </Pair>
+      {brokersText(p) !== null && <Pair label={COLUMN_LABEL.broker}>{brokersText(p)}</Pair>}
+    </dl>
   );
 }
 

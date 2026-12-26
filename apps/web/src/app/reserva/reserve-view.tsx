@@ -321,6 +321,7 @@ function CurrencyReserve({
         )}
         <ColumnChart
           hidden={hidden}
+          compare
           ariaLabel={`Rendimento da reserva por mês, em ${currency === "BRL" ? "reais" : "dólares"}`}
           diverging={hasLoss}
           series={

@@ -38,12 +38,25 @@ As 32 telas em 1366 e 390 px, com a carteira de demonstração (55 ativos). Feit
 - **Reserva:** a meta diz qual custo por mês ela usa, para não confundir com o gasto real.
 - **Ajustes pequenos:** "Gastos" no Fechamento quando nada tem categoria; "Baixar planilha" separado dos anos no Imposto.
 
-Ideias para o dono escolher:
+As quatro ideias da revisão, escolhidas pelo dono no mesmo dia, foram entregues:
 
-1. **Aviso de P/VP:** avisar quando um ativo da lista Acompanhar ficar abaixo do P/VP que você definir.
-2. **Posições resumida no celular:** uma linha por ativo, com botão para voltar à lista completa. Com 55 ativos, a tela ainda tem uns 15 mil pixels.
-3. **Índice na tela do ativo:** atalhos no topo para gráfico, proventos, compras e balanço, porque a tela é longa.
-4. **Filtros de Oportunidades numa linha só no celular:** hoje ocupam três.
+1. **Aviso de P/VP:** cada ativo de Acompanhar aceita um P/VP máximo; no limite ou abaixo, aparece um aviso na Visão geral e no Resumo da semana. A lista ganhou "Editar".
+2. **Posições resumida no celular:** uma linha por ativo, que abre no toque; "Completa" volta aos cartões, e a escolha fica lembrada.
+3. **Atalhos no topo da tela do ativo.**
+4. **Filtros de Oportunidades numa linha no celular.**
+
+Junto com elas:
+
+- **Gráficos com a mesma leitura:** legenda sempre à vista e um "?" que explica como ler, com a maior coluna do período. Nas séries no tempo, a dica mostra a mudança contra o período anterior; na rentabilidade, a diferença para o índice em pontos percentuais.
+- **Correção importante:** a API respondia antes de gravar no banco. Quem salvava e relia em seguida podia ver o dado velho, e uma falha ao gravar aparecia como sucesso. Agora a resposta só sai depois da gravação.
+- **Desempenho:** leituras iguais ao mesmo tempo viram um pedido só.
+- **Acesso pelo celular:** `pnpm remote:private` e `pnpm remote:public`, com as conferências de segurança.
+
+Ideias novas para o dono escolher:
+
+1. **Aviso no celular (notificação):** DARF, fatura e P/VP no limite, mesmo com o app fechado. Depende do endereço aberto.
+2. **Comparar com a versão de você há um ano:** patrimônio, proventos por mês e taxa de poupança, lado a lado.
+3. **"E se" dos proventos:** quanto faltaria investir, e em quanto tempo, para os proventos pagarem um gasto fixo escolhido.
 
 ## Cuidados
 

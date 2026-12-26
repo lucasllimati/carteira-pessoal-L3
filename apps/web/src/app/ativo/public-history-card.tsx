@@ -112,6 +112,7 @@ export function PublicHistoryBody({
           </p>
           <ColumnChart
             hidden={false}
+            compare
             ariaLabel={`Proventos de ${ticker} por ação em cada ano`}
             series={[{ name: "Por ação no ano", colorClass: "bg-[var(--cat-1)]" }]}
             extraNames={["Pagamentos"]}

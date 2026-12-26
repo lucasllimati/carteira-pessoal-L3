@@ -27,10 +27,13 @@ import { type ClassKey, classKey, heldClasses } from "@/lib/class-key";
 import type { CurrencyCode } from "@/lib/format";
 import { formatDate, formatMoney } from "@/lib/format";
 import { todayIso } from "@/lib/forms";
+import { useBelowBook } from "@/components/use-watch-reports";
 import { count } from "@/lib/plural";
 import type { ContributionRow } from "@/lib/result-sources";
 import { whenFree } from "@/lib/when-free";
 import { weekIncome, weekStart, weekStory } from "@/lib/weekly";
+
+const NO_WATCH: api.WatchItem[] = [];
 
 /**
  * Resumo da semana (plano 2026-12-11, P3): numa tela, o que a carteira ganhou e recebeu
@@ -49,6 +52,7 @@ export function WeekView() {
   const [chosen, setChosen] = useState<ClassKey | null>(null);
   const loadWatch = useCallback(() => api.getWatchlist(quotes), [quotes]);
   const watch = useResource(loadWatch);
+  const belowBook = useBelowBook(watch.state.kind === "ready" ? watch.state.data.items : NO_WATCH);
   const loadIssues = useCallback(() => whenFree(() => api.getPortfolioIssues(quotes)), [quotes]);
   const issues = useResource(loadIssues);
   const limits = useConcentrationLimits();
@@ -90,6 +94,7 @@ export function WeekView() {
     positions: data.positions,
     classes: data.classes,
     watch: watchItems,
+    belowBook,
     tickerTargets: data.ticker_targets,
     limits,
     reminder: reminder.kind === "ready" ? reminder.data : null,

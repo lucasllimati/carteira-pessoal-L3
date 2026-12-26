@@ -141,6 +141,7 @@
 | `api/test_price_ranges_routes.py` | `GET /portfolio/price-ranges` (banco real, provedor falso): as quatro janelas, lista em dólar à parte, sem `quotes` nada sai e nem o cache é lido, só códigos e nunca hoje, login e cabeçalho do app, isolamento (lista e carteira de outra pessoa = 404), teto, moeda inválida, 429/503 na trava própria e 422 sem detalhe interno. E `GET /portfolio/price-trends`: variações e pontos, sem `quotes` nada sai, login, cabeçalho, período conhecido e isolamento. |
 | `api/test_snapshot_routes.py` | A carteira numa data passada e hoje: quantidade e valor, custo sem preço, dólar à parte, sem cotações nada sai, só data passada, limite de ativos, uma por pessoa e isolamento entre pessoas e carteiras. |
 | `api/test_watchlist_routes.py` | Ativos nunca negociados com teto e nota, cotação e distância até o teto só com opt-in, atualizar e remover, validação de preço, nota, moeda e código, nota com CPF, cartão ou conta recusada e nota comum aceita, limite da lista, auditoria sem valores, exportação v5, **isolamento**, login e anti-CSRF. |
+| `test_transaction_scope.py` | A gravação no banco termina antes de a resposta sair: quem relê em seguida vê o dado novo, e falha ao gravar nunca chega como sucesso. |
 | `domain` | Testes do domínio (espelham `src/carteira/domain`) |
 | `domain/finance/test_finance_budget.py` | Exceção do mês no lugar do padrão, aviso em 80% e estourado acima de 100%, linhas com gasto sem orçamento, estorno maior que o gasto; propriedade: falta + gasto = orçado. |
 | `domain/finance/test_finance_budget_groups.py` | Meta pela % da receita (centavos), grupo que passa da parte dele, mês sem receita (só o gasto, sem meta), estorno maior que o gasto conta como nada e a propriedade "meta menos gasto é o que falta" (Hypothesis). |
@@ -222,6 +223,7 @@ Regras completas: `.claude/rules/testing.md`.
 
 `test_anonymize_note.py` cobre o `scripts/anonymize_note.py` (texto sintético, sem PDF).
 | `test_dev_script.py` | Quando o `scripts/dev.py` faz backup antes de migrar; no modo de produção, os comandos, o `APP_ENV` e quantas vezes religa um serviço. |
+| `test_remote_access_script.py` | O que o `scripts/remote_access.py` exige antes de abrir o endereço (privado ou público) e o fechamento sozinho quando algo fica exposto. |
 | `test_sharding.py` | A divisão da suíte entre as máquinas da CI (`PYTEST_SHARD=N/TOTAL`): todo arquivo num grupo só, pesos parecidos, mesma divisão para a mesma entrada, valor inválido recusado. |
 | `test_sync_main_script.py` | O que o `scripts/sync_main.py` apaga depois do merge e o que mantém (main, PR aberto, nunca enviada, commit fora da main, worktree alterado). |
 | `test_check_conflicts_hook.py` | O hook `check_conflicts.py` do Claude Code: quais comandos o disparam (git, `pnpm sync`, `gh pr ...`), leitura da lista de PRs do GitHub (só os `CONFLICTING`, sem o PR do bot), texto do aviso e silêncio sem conflito; e o `.gitattributes`: roadmap, threat model e índice de planos juntam por união, sem marcador de conflito. |

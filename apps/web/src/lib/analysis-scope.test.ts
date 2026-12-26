@@ -42,6 +42,7 @@ function watchItem(ticker: string, currency: "BRL" | "USD" = "BRL"): WatchItem {
     ticker,
     currency,
     ceiling_price: null,
+    max_price_to_book: null,
     note: null,
     market_price: null,
     quote_as_of: null,

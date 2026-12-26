@@ -2,6 +2,9 @@
 
 import { useState } from "react";
 
+import { todayIso } from "@/lib/forms";
+
+import { ChartHead, changeFrom, columnHelp } from "./chart-help";
 import { CHART_FIGURE, ChartTip, ChartTipStrip, type Tip, topParts } from "./chart-tip";
 
 /**
@@ -61,6 +64,7 @@ export function ColumnChart({
   valueLabels,
   extraNames = [],
   columnName = "Mês",
+  compare = false,
   hidden = false,
 }: {
   columns: ChartColumn[];
@@ -82,6 +86,8 @@ export function ColumnChart({
   extraNames?: string[];
   /** O que é cada coluna, no cabeçalho da tabela para leitor de tela. */
   columnName?: string;
+  /** A dica diz quanto mudou contra a coluna anterior (séries no tempo, uma medida só). */
+  compare?: boolean;
   /** "Ocultar valores": a altura das colunas contaria os valores, então nem o desenho aparece. */
   hidden?: boolean;
 }) {
@@ -119,6 +125,20 @@ export function ColumnChart({
 
   const focusable = active ?? Math.max(latest, 0);
 
+  const sizeOf = (column: ChartColumn) => (stacked ? sum(column.values) : (column.values[0] ?? 0));
+  const today = todayIso();
+  const highest = columns.reduce((best, c) => (sizeOf(c) > sizeOf(best) ? c : best));
+  const drawn = columns.filter((c) => sizeOf(c) > 0).length;
+  // Numa pilha, o total é a primeira linha a mais; sem ela, não há texto pronto para o total.
+  const peakText = stacked && series.length > 1 ? highest.extras?.[0] : highest.texts[0];
+  const help = columnHelp({
+    columnName,
+    series,
+    diverging,
+    stacked,
+    peak: drawn > 1 && peakText ? `${highest.title}: ${peakText}` : null,
+  });
+
   const tipOf = (column: ChartColumn): Tip => {
     const parts = series.map((s, i) => ({
       name: s.name,
@@ -136,6 +156,17 @@ export function ColumnChart({
       line,
     }));
     if (rest > 0) rows.push({ name: `e mais ${rest}`, value: "", colorClass: "", line: false });
+    const index = columns.indexOf(column);
+    const before = columns[index - 1];
+    const change = compare
+      ? changeFrom(
+          before && { size: sizeOf(before) },
+          { key: column.key, size: sizeOf(column) },
+          today,
+        )
+      : null;
+    if (change)
+      extras.push({ name: `Contra o ${columnName.toLowerCase()} anterior`, value: change });
     // Pilha: o total vem primeiro, porque é a altura da coluna.
     return { title: column.title, rows: stacked ? [...extras, ...rows] : [...rows, ...extras] };
   };
@@ -162,8 +193,8 @@ export function ColumnChart({
 
   return (
     <figure aria-label={ariaLabel} className={CHART_FIGURE}>
-      {series.length > 1 && (
-        <ul className="text-muted flex flex-wrap gap-x-4 gap-y-1 text-sm">
+      <ChartHead lines={help}>
+        <ul className="text-muted flex flex-wrap gap-x-4 gap-y-1 text-xs">
           {series.map((s, i) => (
             <li key={i} className="flex items-center gap-2">
               <span
@@ -178,7 +209,7 @@ export function ColumnChart({
             </li>
           ))}
         </ul>
-      )}
+      </ChartHead>
       {/* Com valores escritos, sobra espaço no alto: o da coluna mais alta não cobre a legenda. */}
       <div className={`relative ${heightClass} ${valueLabels?.some(Boolean) ? "mt-4" : ""}`}>
         {/* Grade: teto, metade e eixo (e o piso, quando diverge). */}

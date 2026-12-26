@@ -166,19 +166,19 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
           <p className="text-muted max-w-prose text-sm">{INTRO[tab]}</p>
         </div>
         <MoneyFilter view={view} />
-        <div className="flex w-full flex-wrap items-center gap-3">
+        <div className="flex w-full items-center gap-2 sm:gap-3">
           {filtersClass && (
             <input
               type="search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Código ou nome"
+              placeholder="Buscar"
               aria-label="Buscar ativo por código ou nome"
-              className={`${SELECT} w-40`}
+              className={`${SELECT} w-0 min-w-0 flex-1 sm:w-40 sm:flex-none`}
             />
           )}
           {filtersClass && (
-            <ClassFilter classes={classes} value={selectedKey} onChange={setAssetClass} />
+            <ClassFilter classes={classes} value={selectedKey} onChange={setAssetClass} compact />
           )}
           <AdvisorDownload portfolio={data} watch={watchItems} currency={only} />
         </div>

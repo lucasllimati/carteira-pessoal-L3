@@ -74,6 +74,7 @@ function useBookValues(positions: Position[], quotes: boolean) {
  */
 export function ClassBoxes({
   tips = true,
+  full = false,
   disclaimer = true,
   positions,
   holdings,
@@ -89,6 +90,8 @@ export function ClassBoxes({
 }: {
   /** Só a primeira parte da tela explica como arrastar e ordenar. */
   tips?: boolean;
+  /** No celular: cartões completos em vez de uma linha por ativo. */
+  full?: boolean;
   /** O aviso do "Comprar?" sai uma vez, embaixo da última parte. */
   disclaimer?: boolean;
   /** Já filtradas (moeda, classe e busca). */
@@ -163,7 +166,7 @@ export function ClassBoxes({
             {allClosed ? "Abrir todas" : "Recolher todas"}
           </button>
         )}
-        <p className={tips ? "text-muted flex-1 text-sm" : "hidden"}>
+        <p className={tips ? "text-muted hidden flex-1 text-sm md:block" : "hidden"}>
           Arraste uma caixa pelo título, ou use as setas, para mudar a ordem.
           <span className="hidden md:inline">
             {" "}
@@ -233,6 +236,7 @@ export function ClassBoxes({
                   box={box}
                   currency={currency}
                   days={drawn}
+                  full={full}
                   showMarket={showMarket}
                   hidden={hidden}
                   onPrice={setShowing}
