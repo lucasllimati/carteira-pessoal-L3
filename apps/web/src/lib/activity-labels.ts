@@ -33,6 +33,9 @@ export const ACTION_LABEL: Record<string, string> = {
   // Ativos, metas e carteiras
   "asset.class_changed": "Classe alterada",
   "asset.class_reset": "Classe sugerida de volta",
+  "class.created": "Classe criada",
+  "class.renamed": "Classe renomeada",
+  "class.deleted": "Classe apagada",
   "asset.profile_set": "Cadastro do ativo salvo",
   "asset.profile_cleared": "Cadastro do ativo limpo",
   "asset.profiles_suggested": "Cadastros preenchidos por sugestão",

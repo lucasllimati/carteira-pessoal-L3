@@ -42,6 +42,8 @@ TABLES = {
     "darf_payments",
     "asset_goals",
     "portfolio_shares",
+    "user_custom_classes",
+    "custom_class_targets",
 }
 
 

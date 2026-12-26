@@ -62,7 +62,7 @@ from carteira.api.routes.portfolio import (
 from carteira.application import history, imports
 from carteira.application import position_issues as issues_cases
 from carteira.application import value_history as value_history_cases
-from carteira.application.allocation import parse_targets
+from carteira.application.allocation import load_classes, load_targets
 from carteira.application.asset_groups import income_groups
 from carteira.application.asset_settings import ceilings, load_settings, ticker_targets
 from carteira.application.holdings import list_holdings
@@ -256,8 +256,8 @@ def portfolio(
         result = imports.load_portfolio(repo, user_id)
     except DomainError as exc:  # pragma: no cover - o ledger é validado em cada importação
         raise _unprocessable(str(exc)) from None
-    overrides = asset_repo.classes(user_id)
-    settings = load_settings(more.settings, user_id)
+    classes = load_classes(asset_repo, user_id)
+    settings = load_settings(more.settings, user_id, classes)
     known = set(repo.currencies_of(user_id, (s.ticker for s in settings)))
     events = tuple(more.income.list_events(user_id))
     codes = {event.ticker for event in events} | set(result.state.positions)
@@ -265,13 +265,13 @@ def portfolio(
         result,
         quotes=quotes,
         provider=provider,
-        class_overrides=overrides,
-        targets=parse_targets(allocation_repo.targets(user_id)),
-        holdings=list_holdings(holding_repo, user_id),
+        classes=classes,
+        targets=load_targets(allocation_repo, user_id, classes),
+        holdings=list_holdings(holding_repo, user_id, classes),
         metrics=MetricsInput(
             income_events=events,
             ceilings=ceilings(settings),
-            targets=ticker_targets(settings, overrides, known),
+            targets=ticker_targets(settings, classes, known),
             today=today,
             groups=income_groups(more.groups, user_id, codes),
             months_held=months_held(result.entries, sorted(result.state.positions), today),

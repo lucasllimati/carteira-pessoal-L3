@@ -173,8 +173,14 @@ def test_ticker_targets_show_the_weight_inside_the_class_and_the_gap(
     assert rows["MXRF11"]["class_weight_pct"] == "100.00"
     assert rows["MXRF11"]["target_pct"] is None
     assert data["ticker_targets"] == [
-        {"currency": "BRL", "asset_class": "acoes", "ticker": "BBAS3", "target_pct": "40.00"},
-        {"currency": "BRL", "asset_class": "acoes", "ticker": "ITSA4", "target_pct": "60.00"},
+        {
+            "currency": "BRL",
+            "asset_class": "acoes",
+            "custom_class": None,
+            "ticker": ticker,
+            "target_pct": pct,
+        }
+        for ticker, pct in (("BBAS3", "40.00"), ("ITSA4", "60.00"))
     ]
 
 

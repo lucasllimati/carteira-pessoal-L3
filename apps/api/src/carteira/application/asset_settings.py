@@ -23,21 +23,24 @@ from carteira.adapters.persistence.repositories import (
     LedgerRepository,
 )
 from carteira.application.allocation import (
-    CLASS_LABEL,
     CURRENCY_LABEL,
     AssetNotFoundError,
-    resolve_classes,
+    audit_label,
+    class_label,
+    load_classes,
+    resolve_keys,
 )
 from carteira.domain.errors import DomainError, InvalidTransactionError
 from carteira.domain.ledger import normalize_ticker
 from carteira.domain.money import Currency, Money
 from carteira.domain.portfolio.classes import AssetClass, require_class_for_currency
+from carteira.domain.portfolio.custom_classes import ClassKey, PersonClasses
 from carteira.domain.portfolio.rebalance import validate_targets
 
 _PRICE_STEP = Decimal("0.00000001")
 _MAX_PRICE = Decimal(10) ** 12  # NUMERIC(20, 8): 12 dígitos inteiros
 
-type TickerTargets = dict[tuple[Currency, AssetClass], dict[str, Decimal]]
+type TickerTargets = dict[tuple[Currency, ClassKey], dict[str, Decimal]]
 
 
 class TickerOutsideClassError(DomainError):
@@ -49,21 +52,28 @@ class AssetSettings:
     ticker: str
     currency: Currency
     ceiling: Money | None
-    target_class: AssetClass | None
+    target_class: ClassKey | None
     target_pct: Decimal | None
 
 
-def load_settings(repo: AssetSettingsRepository, user_id: uuid.UUID) -> list[AssetSettings]:
+def load_settings(
+    repo: AssetSettingsRepository, user_id: uuid.UUID, classes: PersonClasses
+) -> list[AssetSettings]:
     result: list[AssetSettings] = []
     for row in repo.list_rows(user_id):
         currency = Currency(row.currency)
+        target_class: ClassKey | None = None
+        if row.target_custom_class_id is not None:
+            target_class = classes.custom.get(row.target_custom_class_id)
+        elif row.target_class is not None:
+            target_class = AssetClass(row.target_class)
         result.append(
             AssetSettings(
                 ticker=row.ticker,
                 currency=currency,
                 ceiling=None if row.ceiling_price is None else Money(row.ceiling_price, currency),
-                target_class=None if row.target_class is None else AssetClass(row.target_class),
-                target_pct=row.target_pct,
+                target_class=target_class,
+                target_pct=None if target_class is None else row.target_pct,
             )
         )
     return result
@@ -75,7 +85,7 @@ def ceilings(settings: Iterable[AssetSettings]) -> dict[str, Money]:
 
 def ticker_targets(
     settings: Iterable[AssetSettings],
-    overrides: Mapping[str, str],
+    classes: PersonClasses,
     known: Set[str] | None = None,
 ) -> TickerTargets:
     """Metas por ativo que valem agora: as da classe em que o ativo está hoje e, com
@@ -87,7 +97,7 @@ def ticker_targets(
         and s.target_pct is not None
         and (known is None or s.ticker in known)
     ]
-    current = resolve_classes(((s.ticker, s.currency) for s in with_target), overrides)
+    current = resolve_keys(((s.ticker, s.currency) for s in with_target), classes)
     result: TickerTargets = {}
     for item in with_target:
         if item.target_class is None or item.target_pct is None:  # pragma: no cover - filtrado
@@ -173,6 +183,7 @@ class TickerTargetsChange:
     currency: Currency
     asset_class: AssetClass
     targets: Mapping[str, Decimal]
+    custom_class_id: uuid.UUID | None = None
 
 
 def set_ticker_targets(  # noqa: PLR0917 - repositórios + dados da mudança
@@ -196,18 +207,24 @@ def set_ticker_targets(  # noqa: PLR0917 - repositórios + dados da mudança
             raise TickerOutsideClassError(
                 f"{code} não está na sua carteira em {CURRENCY_LABEL[currency]}."
             )
-    current = resolve_classes(((code, currency) for code in targets), asset_repo.classes(user_id))
+    classes = load_classes(asset_repo, user_id)
+    wanted: ClassKey = asset_class
+    if change.custom_class_id is not None:
+        wanted = classes.require(change.custom_class_id, asset_class, currency)
+    current = resolve_keys(((code, currency) for code in targets), classes)
     for code in targets:
-        if current[code] != asset_class:
+        if current[code] != wanted:
             raise TickerOutsideClassError(
-                f"{code} está em {CLASS_LABEL[current[code]]}: troque a classe dele antes."
+                f"{code} está em {class_label(current[code])}: troque a classe dele antes."
             )
     settings_repo.replace_targets(
-        user_id, currency=currency.value, asset_class=asset_class.value, targets=targets
+        user_id,
+        currency=currency.value,
+        asset_class=asset_class.value,
+        targets=targets,
+        custom_class_id=change.custom_class_id,
     )
-    audit.record(
-        user_id, "targets.tickers_updated", f"Metas por ativo em {CLASS_LABEL[asset_class]}"
-    )
+    audit.record(user_id, "targets.tickers_updated", f"Metas por ativo em {audit_label(wanted)}")
 
 
 def _normalized(targets: Mapping[str, Decimal]) -> dict[str, Decimal]:

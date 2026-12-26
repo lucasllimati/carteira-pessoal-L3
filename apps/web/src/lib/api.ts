@@ -35,6 +35,8 @@ export type Position = {
   weight_pct: string;
   /** Classe escolhida pela pessoa ou sugerida pelo código. */
   asset_class: AssetClass;
+  /** Classe criada pela pessoa; `asset_class` é a base dela. Ausente ou nula = classe fixa. */
+  custom_class?: CustomClassRef | null;
   /** Corretoras em que o ativo está, pelas negociações que a informam. */
   brokers?: string[];
   /** Quanto do ativo está em cada corretora, em % (`broker` nulo = não informada). */
@@ -136,10 +138,16 @@ export type AssetClass =
   | "caixa"
   | "outros";
 
+export type CustomClassRef = { id: string; name: string };
+/** Classe criada pela pessoa (ADR 0035): `base_class` manda no imposto. */
+export type CustomClass = CustomClassRef & { currency: CurrencyCode; base_class: AssetClass };
+
 /** Total de uma classe dentro do patrimônio de uma moeda, com a meta (se houver). */
 export type ClassSlice = {
   currency: CurrencyCode;
   asset_class: AssetClass;
+  /** Classe criada pela pessoa; `asset_class` é a base dela. Ausente ou nula = classe fixa. */
+  custom_class?: CustomClassRef | null;
   current_value: string;
   total_cost: string;
   weight_pct: string;
@@ -153,6 +161,8 @@ export type ClassSlice = {
 export type TickerTarget = {
   currency: CurrencyCode;
   asset_class: AssetClass;
+  /** Classe criada pela pessoa; `asset_class` é a base dela. Ausente ou nula = classe fixa. */
+  custom_class?: CustomClassRef | null;
   ticker: string;
   target_pct: string;
 };
@@ -169,6 +179,8 @@ export type Portfolio = {
   /** Investimentos acompanhados pelo valor (inclusive os da reserva). */
   holdings: Holding[];
   ticker_targets: TickerTarget[];
+  /** Todas as classes criadas pela pessoa, mesmo sem ativo. */
+  custom_classes?: CustomClass[];
   /** Custos lançados de compras e vendas, por ano (o mais recente primeiro). */
   trading_costs: YearCosts[];
 };
@@ -1202,21 +1214,39 @@ export const deleteIncome = (id: string) =>
 
 // --- Classes e metas -------------------------------------------------------------
 
-export const setAssetClass = (ticker: string, assetClass: AssetClass) =>
+/** Com `customId`, a classe criada pela pessoa (`assetClass` é a base dela). */
+export const setAssetClass = (ticker: string, assetClass: AssetClass, customId?: string | null) =>
   request<{ ticker: string; asset_class: AssetClass }>(`/assets/${encodeURIComponent(ticker)}`, {
     method: "PUT",
-    body: JSON.stringify({ asset_class: assetClass }),
+    body: JSON.stringify({ asset_class: assetClass, custom_class_id: customId ?? null }),
     headers: { "Content-Type": "application/json" },
   });
 export const resetAssetClass = (ticker: string) =>
   request<void>(`/assets/${encodeURIComponent(ticker)}`, { method: "DELETE" });
 
-export const setTargets = (currency: CurrencyCode, targets: Partial<Record<AssetClass, string>>) =>
+/** `custom` são as metas das classes criadas, pelo id; somam 100% junto com as fixas. */
+export const setTargets = (
+  currency: CurrencyCode,
+  targets: Partial<Record<AssetClass, string>>,
+  custom: Record<string, string> = {},
+) =>
   request<void>("/allocation/targets", {
     method: "PUT",
-    body: JSON.stringify({ currency, targets }),
+    body: JSON.stringify({ currency, targets, custom_targets: custom }),
     headers: { "Content-Type": "application/json" },
   });
+
+export const createClass = (name: string, currency: CurrencyCode, base: AssetClass) =>
+  postJson<CustomClass>("/allocation/classes", { name, currency, base_class: base });
+export const renameClass = (id: string, name: string) =>
+  request<void>(`/allocation/classes/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    body: JSON.stringify({ name }),
+    headers: { "Content-Type": "application/json" },
+  });
+/** Ativos, investimentos e a meta dela voltam para a classe-base. */
+export const deleteClass = (id: string) =>
+  request<void>(`/allocation/classes/${encodeURIComponent(id)}`, { method: "DELETE" });
 
 export type AssetGoalKind = "quantity" | "value";
 export type MagicBasisKey = "year_average" | "twelve_months" | "last_payment";
@@ -1312,10 +1342,16 @@ export const setTickerTargets = (
   currency: CurrencyCode,
   assetClass: AssetClass,
   targets: Partial<Record<string, string>>,
+  customId?: string | null,
 ) =>
   request<void>("/allocation/tickers", {
     method: "PUT",
-    body: JSON.stringify({ currency, asset_class: assetClass, targets }),
+    body: JSON.stringify({
+      currency,
+      asset_class: assetClass,
+      custom_class_id: customId ?? null,
+      targets,
+    }),
     headers: { "Content-Type": "application/json" },
   });
 
@@ -1331,6 +1367,8 @@ export type PlanTicker = {
 
 export type PlanItem = {
   asset_class: AssetClass;
+  /** Classe criada pela pessoa; `asset_class` é a base dela. Ausente ou nula = classe fixa. */
+  custom_class?: CustomClassRef | null;
   amount: string;
   current_value: string;
   target_pct: string;
@@ -2319,6 +2357,8 @@ export type Holding = {
   id: string;
   name: string;
   asset_class: AssetClass;
+  /** Classe criada pela pessoa; `asset_class` é a base dela. Ausente ou nula = classe fixa. */
+  custom_class?: CustomClassRef | null;
   currency: CurrencyCode;
   institution: string | null;
   is_emergency_reserve: boolean;
@@ -2450,6 +2490,8 @@ export type HoldingGrowth = {
 export type HoldingInput = {
   name: string;
   asset_class: AssetClass;
+  /** Classe criada pela pessoa; nula tira. */
+  custom_class_id?: string | null;
   currency: CurrencyCode;
   institution: string | null;
   is_emergency_reserve: boolean;

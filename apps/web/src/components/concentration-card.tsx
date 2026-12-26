@@ -10,7 +10,6 @@ import {
   useSaveConcentrationLimits,
 } from "@/components/use-concentration-limits";
 import type { ClassSlice, Position } from "@/lib/api";
-import { CLASS_LABEL } from "@/lib/classes";
 import { concentration, parseLimit, type Limits } from "@/lib/concentration";
 import { formatShare, type CurrencyCode } from "@/lib/format";
 import { matchingProfile, targetsAboveLimit } from "@/lib/risk-profile";
@@ -55,7 +54,7 @@ export function ConcentrationCard({
   const targets = targetsAboveLimit(classes, currency, limits.class);
   const rows = [
     ...result.assets.map((a) => ({ ...a, name: a.key, limit: limits.asset })),
-    ...result.classes.map((c) => ({ ...c, name: CLASS_LABEL[c.key], limit: limits.class })),
+    ...result.classes.map((c) => ({ ...c, limit: limits.class })),
   ];
 
   return (
@@ -127,8 +126,8 @@ export function ConcentrationCard({
         {!hidden &&
           targets.map((row) => (
             <p key={row.key} className="text-warn-ink mt-2 text-sm">
-              ! Sua meta para {CLASS_LABEL[row.key]} ({formatShare(row.target)}) é maior que o
-              limite por classe ({formatShare(limits.class ?? "0")}). Ajuste um dos dois.
+              ! Sua meta para {row.name} ({formatShare(row.target)}) é maior que o limite por classe
+              ({formatShare(limits.class ?? "0")}). Ajuste um dos dois.
             </p>
           ))}
       </div>

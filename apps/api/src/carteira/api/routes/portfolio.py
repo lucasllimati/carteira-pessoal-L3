@@ -27,6 +27,12 @@ from pydantic import BaseModel
 
 from carteira.adapters.connectors.template_csv.parser import TEMPLATE_HEADER
 from carteira.adapters.market_data.yahoo import YahooQuoteProvider
+from carteira.api.custom_class_out import (
+    CustomClassOut,
+    CustomClassRef,
+    custom_out,
+    custom_ref,
+)
 from carteira.api.deps import require_web_client
 from carteira.api.routes.holdings import HoldingOut, holding_out
 from carteira.application.allocation import (
@@ -34,7 +40,7 @@ from carteira.application.allocation import (
     ClassValue,
     Targets,
     class_breakdown,
-    resolve_classes,
+    resolve_keys,
 )
 from carteira.application.asset_settings import TickerTargets
 from carteira.application.holdings import HoldingView, outside_reserve
@@ -47,6 +53,7 @@ from carteira.application.position_metrics import MetricsInput, PositionMetrics,
 from carteira.domain.errors import DomainError
 from carteira.domain.market import PriceHistoryProvider, Quote, QuoteProvider
 from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT, Currency, Money
+from carteira.domain.portfolio.custom_classes import ClassKey, PersonClasses, class_order
 from carteira.domain.portfolio.metrics import price_vs_average_pct
 from carteira.domain.portfolio.position import PortfolioState
 from carteira.domain.portfolio.valuation import (
@@ -95,6 +102,7 @@ class PositionOut(BaseModel):
     # % sobre a carteira inteira da moeda (bolsa, renda fixa e outros, sem a reserva).
     weight_pct: str
     asset_class: str
+    custom_class: CustomClassRef | None = None
     # Corretoras em que o ativo está, pelas negociações que a informam.
     brokers: list[str] = []
     # Quanto do ativo está em cada uma, em % (`broker` nulo = sem corretora informada).
@@ -160,6 +168,7 @@ class CurrencySummaryOut(BaseModel):
 class ClassSliceOut(BaseModel):
     currency: str
     asset_class: str
+    custom_class: CustomClassRef | None = None
     current_value: str
     total_cost: str
     weight_pct: str
@@ -171,6 +180,7 @@ class ClassSliceOut(BaseModel):
 class TickerTargetOut(BaseModel):
     currency: str
     asset_class: str
+    custom_class: CustomClassRef | None = None
     ticker: str
     target_pct: str
 
@@ -192,6 +202,8 @@ class PreviewOut(BaseModel):
     classes: list[ClassSliceOut]
     holdings: list[HoldingOut] = []
     ticker_targets: list[TickerTargetOut] = []
+    # Todas as classes criadas pela pessoa, mesmo sem ativo (para as telas de classe e metas).
+    custom_classes: list[CustomClassOut] = []
     # Custos lançados de compras e vendas, por ano (o mais recente primeiro).
     trading_costs: list[YearCostsOut] = []
 
@@ -338,7 +350,7 @@ def build_portfolio_response(
     *,
     quotes: bool,
     provider: QuoteProvider,
-    class_overrides: Mapping[str, str] | None = None,
+    classes: PersonClasses | None = None,
     targets: Targets | None = None,
     holdings: Sequence[HoldingView] = (),
     metrics: MetricsInput | None = None,
@@ -355,7 +367,7 @@ def build_portfolio_response(
             result,
             quotes=quotes,
             market_quotes=market_quotes,
-            class_overrides=class_overrides or {},
+            person=classes or PersonClasses(),
             targets=targets or {},
             holdings=holdings,
             metrics=metrics or MetricsInput(),
@@ -371,7 +383,7 @@ def _build_response(
     *,
     quotes: bool,
     market_quotes: Mapping[str, Quote],
-    class_overrides: Mapping[str, str],
+    person: PersonClasses,
     targets: Targets,
     holdings: Sequence[HoldingView],
     metrics: MetricsInput,
@@ -380,9 +392,7 @@ def _build_response(
     valued = value_positions(positions, market_quotes)
     others = holding_values(holdings)
     weights = allocation_weights(valued, (other.current_value for other in others))
-    classes = resolve_classes(
-        ((p.ticker, p.total_cost.currency) for p in positions), class_overrides
-    )
+    classes = resolve_keys(((p.ticker, p.total_cost.currency) for p in positions), person)
     extras = position_metrics(valued, classes, metrics)
     return PreviewOut(
         source=result.source,
@@ -394,13 +404,17 @@ def _build_response(
             _position_out(
                 item,
                 weights[item.position.ticker],
-                classes[item.position.ticker].value,
+                classes[item.position.ticker],
                 extras[item.position.ticker],
                 result,
             )
             for item in valued
         ],
         ticker_targets=_ticker_targets_out(metrics.targets or {}),
+        custom_classes=[
+            custom_out(item)
+            for item in sorted(person.custom.values(), key=lambda c: class_order(c.currency, c))
+        ],
         classes=[_slice_out(s) for s in class_breakdown(valued, classes, targets, others)],
         holdings=[holding_out(view) for view in holdings],
         realized=[
@@ -428,6 +442,7 @@ def _slice_out(item: ClassSlice) -> ClassSliceOut:
     return ClassSliceOut(
         currency=item.currency,
         asset_class=item.asset_class.value,
+        custom_class=custom_ref(item.asset_class),
         current_value=_amount(item.current_value),
         total_cost=_amount(item.total_cost),
         weight_pct=_optional_pct(item.weight_pct) or "0.00",
@@ -442,10 +457,13 @@ def _ticker_targets_out(targets: TickerTargets) -> list[TickerTargetOut]:
         TickerTargetOut(
             currency=currency,
             asset_class=asset_class.value,
+            custom_class=custom_ref(asset_class),
             ticker=ticker,
             target_pct=_optional_pct(value) or "0.00",
         )
-        for (currency, asset_class), values in sorted(targets.items())
+        for (currency, asset_class), values in sorted(
+            targets.items(), key=lambda item: class_order(*item[0])
+        )
         for ticker, value in sorted(values.items())
     ]
 
@@ -453,7 +471,7 @@ def _ticker_targets_out(targets: TickerTargets) -> list[TickerTargetOut]:
 def _position_out(
     item: ValuedPosition,
     weight: Decimal,
-    asset_class: str,
+    asset_class: ClassKey,
     extra: PositionMetrics,
     result: PortfolioPreview,
 ) -> PositionOut:
@@ -476,7 +494,8 @@ def _position_out(
         else _optional_pct(price_vs_average_pct(quote.price, position.average_cost)),
         quote_as_of=None if quote is None else quote.as_of,
         weight_pct=_optional_pct(weight) or "0.00",
-        asset_class=asset_class,
+        asset_class=asset_class.value,
+        custom_class=custom_ref(asset_class),
         brokers=list(result.brokers.get(position.ticker, ())),
         broker_split=[
             BrokerPartOut(broker=broker, pct=f"{pct:.4f}")
@@ -505,7 +524,7 @@ def holding_values(holdings: Sequence[HoldingView]) -> list[ClassValue]:
     return [
         ClassValue(
             currency=view.currency,
-            asset_class=view.asset_class,
+            asset_class=view.custom_class or view.asset_class,
             current_value=view.summary.current_value,
             total_cost=view.summary.deposits - view.summary.withdrawals
             if view.summary.deposits.amount >= view.summary.withdrawals.amount

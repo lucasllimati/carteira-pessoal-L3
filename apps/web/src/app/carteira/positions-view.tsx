@@ -13,8 +13,9 @@ import { usePortfolio } from "@/components/portfolio-provider";
 import { RegionTargetCard } from "@/components/region-target-card";
 import { PortfolioUnavailable } from "@/components/service-status";
 import { TickerTargetsForm } from "@/components/ticker-targets-form";
-import type { AssetClass, Position } from "@/lib/api";
-import { CLASS_LABEL, formatHundredths } from "@/lib/classes";
+import type { Position } from "@/lib/api";
+import { type ClassKey, type Classed, classKey, classNameOf } from "@/lib/class-key";
+import { formatHundredths } from "@/lib/classes";
 import type { CurrencyCode } from "@/lib/format";
 import { formatMoney } from "@/lib/format";
 import type { SortKey } from "@/lib/positions";
@@ -46,11 +47,11 @@ export function PositionsView() {
   const { data, hidden, offline, status, session, activePortfolio } = usePortfolio();
   const [view, setView] = useState<View>("result");
   const [chosenCurrency, setChosenCurrency] = useState<CurrencyCode>("BRL");
-  const [assetClass, setAssetClass] = useState<AssetClass | null>(null);
+  const [assetClass, setAssetClass] = useState<ClassKey | null>(null);
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<SortKey>("value");
   const [adjusting, setAdjusting] = useState<Position | null>(null);
-  const [targetsFor, setTargetsFor] = useState<AssetClass | null>(null);
+  const [targetsFor, setTargetsFor] = useState<Classed | null>(null);
   const [selling, setSelling] = useState(false);
   if (!data && offline) return <PortfolioUnavailable />;
   if (!data && status.kind === "loading") return <PositionsSkeleton />;
@@ -68,9 +69,10 @@ export function PositionsView() {
 
   const currencies = [...new Set(data.positions.map((p) => p.currency))];
   const currency = currencies.includes(chosenCurrency) ? chosenCurrency : (currencies[0] ?? "BRL");
-  const counts = classCounts(data.positions, currency);
-  const selected =
-    assetClass && counts.some((c) => c.assetClass === assetClass) ? assetClass : null;
+  const custom = data.custom_classes ?? [];
+  const counts = classCounts(data.positions, currency, custom);
+  const chosen = counts.find((c) => classKey(c.of) === assetClass)?.of ?? null;
+  const selected = chosen && classKey(chosen);
   const inCurrency = data.positions.filter((p) => p.currency === currency);
   const rows = sortPositions(
     filterPositions(data.positions, { currency, assetClass: selected, search }),
@@ -115,9 +117,13 @@ export function PositionsView() {
               <Chip pressed={selected === null} onClick={() => setAssetClass(null)}>
                 Todas <span className="font-normal">{inCurrency.length}</span>
               </Chip>
-              {counts.map(({ assetClass: value, count }) => (
-                <Chip key={value} pressed={selected === value} onClick={() => setAssetClass(value)}>
-                  {CLASS_LABEL[value]} <span className="font-normal">{count}</span>
+              {counts.map(({ of, count }) => (
+                <Chip
+                  key={classKey(of)}
+                  pressed={selected === classKey(of)}
+                  onClick={() => setAssetClass(classKey(of))}
+                >
+                  {classNameOf(of)} <span className="font-normal">{count}</span>
                 </Chip>
               ))}
             </div>
@@ -158,20 +164,20 @@ export function PositionsView() {
           )}
 
           {view === "balance" &&
-            (selected ? (
+            (chosen ? (
               <div className="flex flex-wrap items-center justify-between gap-3">
                 {targetsSum !== null && targetsSum !== 10000 ? (
                   <p className="bg-warn-bg text-warn-ink rounded-2xl px-3 py-2 text-sm">
-                    Os pesos-alvo dos ativos de {CLASS_LABEL[selected]} somam{" "}
+                    Os pesos-alvo dos ativos de {classNameOf(chosen)} somam{" "}
                     {formatHundredths(targetsSum)}% (um ativo mudou de classe?). Até você ajustar,
                     cada um vale na proporção da soma.
                   </p>
                 ) : (
                   <span />
                 )}
-                <button type="button" onClick={() => setTargetsFor(selected)} className={SECONDARY}>
+                <button type="button" onClick={() => setTargetsFor(chosen)} className={SECONDARY}>
                   {targetsSum !== null ? "Ajustar" : "Definir"} o peso-alvo dos ativos de{" "}
-                  {CLASS_LABEL[selected]}
+                  {classNameOf(chosen)}
                 </button>
               </div>
             ) : (
@@ -208,6 +214,7 @@ export function PositionsView() {
               showMarket={data.quotes_requested}
               hidden={hidden}
               email={session.kind === "signed-in" ? session.account.email : ""}
+              custom={custom}
             />
           ) : (
             <>
@@ -238,7 +245,7 @@ export function PositionsView() {
         </section>
       )}
 
-      <ClassAllocation slices={data.classes} hidden={hidden} />
+      <ClassAllocation slices={data.classes} hidden={hidden} custom={custom} />
       <RegionTargetCard
         key={activePortfolio?.id}
         positions={data.positions}
@@ -274,13 +281,14 @@ export function PositionsView() {
       <Modal
         open={targetsFor !== null}
         onClose={() => setTargetsFor(null)}
-        title={targetsFor ? `Peso-alvo dos ativos em ${CLASS_LABEL[targetsFor]}` : "Peso-alvo"}
+        title={targetsFor ? `Peso-alvo dos ativos em ${classNameOf(targetsFor)}` : "Peso-alvo"}
       >
         {targetsFor && (
           <TickerTargetsForm
-            key={`${currency}-${targetsFor}`}
+            key={`${currency}-${classKey(targetsFor)}`}
             currency={currency}
-            assetClass={targetsFor}
+            assetClass={targetsFor.asset_class}
+            customClass={targetsFor.custom_class}
             positions={data.positions}
             targets={data.ticker_targets}
             onSaved={() => setTargetsFor(null)}

@@ -15,8 +15,9 @@ import { Story } from "@/components/story";
 import { PRIMARY } from "@/components/trade-form";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
-import type { AssetClass, Holding } from "@/lib/api";
-import { CLASS_LABEL, holdingClasses } from "@/lib/classes";
+import type { Holding } from "@/lib/api";
+import { type Classed, classKey, classNameOf } from "@/lib/class-key";
+import { holdingClasses } from "@/lib/classes";
 import type { CurrencyCode } from "@/lib/format";
 import { sumMoney } from "@/lib/decimal";
 import { todayIso } from "@/lib/forms";
@@ -206,7 +207,14 @@ function CurrencyGroup({
   const sum = (items: Holding[], key: "current_value" | "yield_amount") =>
     sumMoney(items.map((h) => h[key]));
   const order = holdingClasses(currency);
-  const classes = order.filter((c) => holdings.some((h) => h.asset_class === c));
+  // Na ordem das classes-base; a criada pela pessoa vem depois da base dela, por nome.
+  const byKey = new Map<string, Classed>(holdings.map((h) => [classKey(h), h]));
+  const classes = [...byKey.values()].sort(
+    (a, b) =>
+      order.indexOf(a.asset_class) - order.indexOf(b.asset_class) ||
+      Number(!!a.custom_class) - Number(!!b.custom_class) ||
+      classNameOf(a).localeCompare(classNameOf(b), "pt-BR"),
+  );
   const id = `investimentos-${currency}`;
   const dates = balanceDates(outside);
   const net = netToday(outside);
@@ -264,11 +272,11 @@ function CurrencyGroup({
           É uma estimativa.
         </p>
       )}
-      {classes.map((assetClass) => (
+      {classes.map((of) => (
         <ClassBlock
-          key={assetClass}
-          assetClass={assetClass}
-          holdings={holdings.filter((h) => h.asset_class === assetClass)}
+          key={classKey(of)}
+          name={classNameOf(of)}
+          holdings={holdings.filter((h) => classKey(h) === classKey(of))}
           hidden={hidden}
           onOpen={onOpen}
         />
@@ -278,19 +286,19 @@ function CurrencyGroup({
 }
 
 function ClassBlock({
-  assetClass,
+  name,
   holdings,
   hidden,
   onOpen,
 }: {
-  assetClass: AssetClass;
+  name: string;
   holdings: Holding[];
   hidden: boolean;
   onOpen: (holding: Holding) => void;
 }) {
   return (
     <div className="flex flex-col gap-2">
-      <h3 className="text-muted text-sm font-semibold">{CLASS_LABEL[assetClass]}</h3>
+      <h3 className="text-muted text-sm font-semibold">{name}</h3>
       <ul className="bg-surface divide-line divide-y overflow-hidden rounded-2xl">
         {holdings.map((holding) => (
           <HoldingRow key={holding.id} holding={holding} hidden={hidden} onOpen={onOpen} />

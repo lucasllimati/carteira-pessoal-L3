@@ -80,7 +80,7 @@ def test_export_has_account_imports_and_trades_as_decimal_strings(api: TestClien
     )
     body = response.json()
     assert body["format"] == "carteira-export"
-    assert body["version"] == 58
+    assert body["version"] == 59
     assert body["tax_opening_losses"] == []
     assert body["watchlist"] == []
     assert body["asset_settings"] == []
@@ -531,7 +531,9 @@ def test_export_includes_income_classes_targets_and_activity(api: TestClient) ->
     body = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
 
     assert [(e["ticker"], e["amount"]) for e in body["income_events"]] == [("ITSA4", "3.21")]
-    assert body["asset_classes"] == [{"ticker": "ITSA4", "asset_class": "outros"}]
+    assert body["asset_classes"] == [
+        {"ticker": "ITSA4", "asset_class": "outros", "custom_class_id": None}
+    ]
     main = next(p["id"] for p in body["portfolios"] if p["is_main"])
     assert body["allocation_targets"] == [
         {"portfolio_id": main, "currency": "BRL", "asset_class": "outros", "target_pct": "100.00"}
@@ -543,6 +545,7 @@ def test_export_includes_income_classes_targets_and_activity(api: TestClient) ->
             "currency": "BRL",
             "ceiling_price": "14.5",
             "target_class": "outros",
+            "target_custom_class_id": None,
             "target_pct": "100.00",
         }
     ]

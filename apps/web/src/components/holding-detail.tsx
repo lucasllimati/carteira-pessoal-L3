@@ -10,7 +10,7 @@ import type {
   HoldingEntryKind,
   HoldingVsCdi,
 } from "@/lib/api";
-import { CLASS_LABEL } from "@/lib/classes";
+import { classNameOf } from "@/lib/class-key";
 import { describeIndexer, GROSS_ESTIMATE, NET_NOTE, TREASURY_LABEL } from "@/lib/fixed-income";
 import { formatDate, formatMoney, formatMonthLong, formatPercent } from "@/lib/format";
 import { entryDeleteQuestion, holdingDeleteQuestion } from "@/lib/holdings";
@@ -135,7 +135,7 @@ function DetailView({
   return (
     <div className="flex flex-col gap-5">
       <p className="text-muted -mt-3 text-sm">
-        {CLASS_LABEL[holding.asset_class]}
+        {classNameOf(holding)}
         {holding.institution ? ` · ${holding.institution}` : ""}
         {holding.is_emergency_reserve ? " · Reserva de emergência" : ""}
         {holding.imported ? " · Importado da B3" : ""}

@@ -4,8 +4,9 @@ import { useState } from "react";
 
 import { MoneyInput, PercentInput, QuantityInput } from "@/components/number-input";
 import * as api from "@/lib/api";
-import type { AssetClass, Holding, HoldingEntryKind, HoldingInput } from "@/lib/api";
-import { CLASS_LABEL, holdingClasses } from "@/lib/classes";
+import type { AssetClass, CustomClass, Holding, HoldingEntryKind, HoldingInput } from "@/lib/api";
+import { classKey, classNameOf, classOptions } from "@/lib/class-key";
+import { holdingClasses } from "@/lib/classes";
 import {
   INDEX_LABEL,
   RATE_EXAMPLE,
@@ -21,12 +22,16 @@ import type { CurrencyCode } from "@/lib/format";
 import { DECIMAL_HINT, parseDecimalInput, todayIso } from "@/lib/forms";
 
 import { BrokerSelect } from "./broker-select";
+import { NewClassFields } from "./custom-classes";
+import { usePortfolio } from "./portfolio-provider";
 import { FIELD, LABEL, PRIMARY } from "./trade-form";
-import { BTN_SECONDARY } from "./ui";
+import { BTN_LINK, BTN_SECONDARY } from "./ui";
 
 type Values = {
   name: string;
   asset_class: AssetClass;
+  /** Classe criada pela pessoa (`asset_class` é a base dela); vazio = classe fixa. */
+  custom_class_id: string;
   currency: CurrencyCode;
   institution: string;
   is_emergency_reserve: boolean;
@@ -50,6 +55,7 @@ function toInput(values: Values, editing: boolean): HoldingInput | string {
   const input: HoldingInput = {
     name,
     asset_class: values.asset_class,
+    custom_class_id: values.custom_class_id || null,
     currency: values.currency,
     institution: values.institution.trim() || null,
     is_emergency_reserve: values.is_emergency_reserve,
@@ -101,6 +107,7 @@ export function HoldingForm({
   const [values, setValues] = useState<Values>({
     name: holding?.name ?? "",
     asset_class: holding?.asset_class ?? (reserve ? "caixa" : "renda_fixa"),
+    custom_class_id: holding?.custom_class?.id ?? "",
     currency: holding?.currency ?? "BRL",
     institution: holding?.institution ?? "",
     is_emergency_reserve: holding?.is_emergency_reserve ?? reserve,
@@ -119,7 +126,38 @@ export function HoldingForm({
   const [busy, setBusy] = useState(false);
   const set = (key: keyof Values) => (event: { target: { value: string } }) =>
     setValues((current) => ({ ...current, [key]: event.target.value }));
-  const classes = holdingClasses(values.currency);
+  const { data, refresh } = usePortfolio();
+  const [creating, setCreating] = useState(false);
+  // A recém-criada já entra na lista, antes de a carteira recarregar.
+  const [added, setAdded] = useState<CustomClass[]>([]);
+  const saved = data?.custom_classes ?? [];
+  const classes = classOptions(
+    values.currency,
+    [...saved, ...added.filter((item) => !saved.some((c) => c.id === item.id))],
+    holdingClasses(values.currency),
+  );
+  const chosenKey = values.custom_class_id || values.asset_class;
+
+  function choose(key: string) {
+    const chosen = classes.find((option) => classKey(option) === key);
+    if (!chosen) return;
+    setValues((current) => ({
+      ...current,
+      asset_class: chosen.asset_class,
+      custom_class_id: chosen.custom_class?.id ?? "",
+    }));
+  }
+
+  async function created(item: CustomClass) {
+    setAdded((current) => [...current, item]);
+    setValues((current) => ({
+      ...current,
+      asset_class: item.base_class,
+      custom_class_id: item.id,
+    }));
+    setCreating(false);
+    await refresh();
+  }
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -256,13 +294,13 @@ export function HoldingForm({
         <label className={LABEL}>
           Classe
           <select
-            value={classes.includes(values.asset_class) ? values.asset_class : classes[0]}
-            onChange={set("asset_class")}
+            value={chosenKey}
+            onChange={(event) => choose(event.target.value)}
             className={FIELD}
           >
             {classes.map((option) => (
-              <option key={option} value={option}>
-                {CLASS_LABEL[option]}
+              <option key={classKey(option)} value={classKey(option)}>
+                {classNameOf(option)}
               </option>
             ))}
           </select>
@@ -279,7 +317,9 @@ export function HoldingForm({
                 asset_class: holdingClasses(currency).includes(current.asset_class)
                   ? current.asset_class
                   : "renda_fixa",
+                custom_class_id: "", // a classe criada é de uma moeda só
               }));
+              setCreating(false);
             }}
             disabled={editing}
             className={FIELD}
@@ -295,6 +335,20 @@ export function HoldingForm({
           onChange={(institution) => setValues((current) => ({ ...current, institution }))}
           className="sm:col-span-2"
         />
+        <div className="sm:col-span-2">
+          {creating ? (
+            <NewClassFields
+              currency={values.currency}
+              base={values.asset_class}
+              onCreated={created}
+              onCancel={() => setCreating(false)}
+            />
+          ) : (
+            <button type="button" onClick={() => setCreating(true)} className={BTN_LINK}>
+              Nova classe
+            </button>
+          )}
+        </div>
       </div>
       {!editing && (
         <fieldset className="border-line grid gap-4 rounded-xl border p-4 sm:grid-cols-2">

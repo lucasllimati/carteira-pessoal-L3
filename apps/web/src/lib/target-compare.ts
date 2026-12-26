@@ -9,8 +9,9 @@
  * `number` nas contas de valor.
  */
 
-import type { AssetClass, ClassSlice, Holding, Position, TickerTarget } from "./api";
-import { CLASS_LABEL, percentToHundredths } from "./classes";
+import type { ClassSlice, Holding, Position, TickerTarget } from "./api";
+import { type ClassKey, classKey, classNameOf } from "./class-key";
+import { percentToHundredths } from "./classes";
 import { fromCents, percentOfMoney, toCents } from "./decimal";
 import { sharePercent, type Dimension } from "./distribution";
 import type { CurrencyCode } from "./format";
@@ -213,7 +214,7 @@ export function classTargets(classes: ClassSlice[], currency: CurrencyCode): Tar
     if (entry.currency !== currency || entry.target_pct === null) continue;
     const hundredths = percentToHundredths(entry.target_pct);
     if (hundredths === null || hundredths === 0) continue;
-    const label = CLASS_LABEL[entry.asset_class];
+    const label = classNameOf(entry);
     out.push({ key: label, label, hundredths });
   }
   return out;
@@ -223,14 +224,14 @@ export function classTargets(classes: ClassSlice[], currency: CurrencyCode): Tar
 export function tickerItems(
   positions: Pick<
     Position,
-    "ticker" | "market_value" | "total_cost" | "currency" | "asset_class"
+    "ticker" | "market_value" | "total_cost" | "currency" | "asset_class" | "custom_class"
   >[],
   currency: CurrencyCode,
-  assetClass: AssetClass,
+  assetClass: ClassKey,
 ): CompareItem[] {
   const items: CompareItem[] = [];
   for (const position of positions) {
-    if (position.currency !== currency || position.asset_class !== assetClass) continue;
+    if (position.currency !== currency || classKey(position) !== assetClass) continue;
     const amount = positionValue(position);
     if (toCents(amount) <= ZERO) continue;
     items.push({ key: position.ticker, label: position.ticker, amount });
@@ -246,11 +247,11 @@ export function tickerItems(
 export function tickerTargetsOf(
   targets: TickerTarget[],
   currency: CurrencyCode,
-  assetClass: AssetClass,
+  assetClass: ClassKey,
 ): TargetEntry[] {
   const out: TargetEntry[] = [];
   for (const entry of targets) {
-    if (entry.currency !== currency || entry.asset_class !== assetClass) continue;
+    if (entry.currency !== currency || classKey(entry) !== assetClass) continue;
     const hundredths = percentToHundredths(entry.target_pct);
     if (hundredths === null || hundredths === 0) continue;
     out.push({ key: entry.ticker, label: entry.ticker, hundredths });
@@ -303,9 +304,9 @@ const NOTHING: TargetView = { ready: false, hint: null };
  */
 export function targetView(input: {
   dimension: Dimension;
-  chosenClass: AssetClass | null;
+  chosenClass: ClassKey | null;
   /** As classes presentes na moeda (com posição ou investimento). */
-  classes: AssetClass[];
+  classes: ClassKey[];
   currency: CurrencyCode;
   positions: Position[];
   holdings: Holding[];
@@ -333,10 +334,7 @@ export function targetView(input: {
   if (items.length === 0) return NOTHING; // só investimentos por valor: não há ativo para comparar
   const byValue = input.holdings.some(
     (h) =>
-      h.currency === currency &&
-      h.asset_class === assetClass &&
-      !h.is_emergency_reserve &&
-      !h.closed,
+      h.currency === currency && classKey(h) === assetClass && !h.is_emergency_reserve && !h.closed,
   );
   return {
     ready: true,

@@ -4,7 +4,8 @@
  * (`/allocation/limits`); sem limite, nada é apontado.
  */
 import { compareDecimal } from "./analysis";
-import type { AssetClass, ClassSlice, Position } from "./api";
+import type { ClassSlice, Position } from "./api";
+import { classKey, classNameOf } from "./class-key";
 import type { CurrencyCode } from "./format";
 import { parseDecimalInput } from "./forms";
 
@@ -41,7 +42,8 @@ export function concentration(
       weight: p.weight_pct,
     })),
     classes: above(mine(classes), limits.class).map((c) => ({
-      key: c.asset_class as AssetClass,
+      key: classKey(c),
+      name: classNameOf(c),
       weight: c.weight_pct,
     })),
   };

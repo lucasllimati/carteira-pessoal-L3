@@ -2,7 +2,8 @@
  * Leitura dos números de balanceamento que vêm da API (strings decimais). Nada de
  * conta com `number`: só sinal e formato.
  */
-import type { AssetClass, Position, TickerTarget } from "./api";
+import type { Position, TickerTarget } from "./api";
+import { type ClassKey, classKey } from "./class-key";
 import { formatHundredths, percentToHundredths, splitHundredths } from "./classes";
 import type { CurrencyCode } from "./format";
 import { toCents } from "./decimal";
@@ -40,9 +41,9 @@ export function targetGap(gap: string | null): TargetGap | null {
 export function tickerTargetsSum(
   targets: TickerTarget[],
   currency: CurrencyCode,
-  assetClass: AssetClass,
+  assetClass: ClassKey,
 ): number | null {
-  const mine = targets.filter((t) => t.currency === currency && t.asset_class === assetClass);
+  const mine = targets.filter((t) => t.currency === currency && classKey(t) === assetClass);
   if (mine.length === 0) return null;
   return mine.reduce((total, t) => total + (percentToHundredths(t.target_pct) ?? 0), 0);
 }
@@ -62,10 +63,10 @@ export function tickerTargetRows(
   positions: Position[],
   targets: TickerTarget[],
   currency: CurrencyCode,
-  assetClass: AssetClass,
+  assetClass: ClassKey,
 ): TickerTargetRow[] {
-  const mine = targets.filter((t) => t.currency === currency && t.asset_class === assetClass);
-  const held = positions.filter((p) => p.currency === currency && p.asset_class === assetClass);
+  const mine = targets.filter((t) => t.currency === currency && classKey(t) === assetClass);
+  const held = positions.filter((p) => p.currency === currency && classKey(p) === assetClass);
   const tickers = new Set([...held.map((p) => p.ticker), ...mine.map((t) => t.ticker)]);
   return [...tickers].sort().map((ticker) => {
     const target = mine.find((t) => t.ticker === ticker);
@@ -108,13 +109,13 @@ export function autoDistribute(
   rows: TickerTargetRow[],
   positions: Position[],
   currency: CurrencyCode,
-  assetClass: AssetClass,
+  assetClass: ClassKey,
   mode: DistributionMode,
 ): Distribution | null {
   const held = rows.some((row) => row.held);
   const here = new Map(
     positions
-      .filter((p) => p.currency === currency && p.asset_class === assetClass)
+      .filter((p) => p.currency === currency && classKey(p) === assetClass)
       .map((p) => [p.ticker, p] as const),
   );
   const weights = rows.map((row) => {

@@ -12,7 +12,7 @@
  */
 
 import type { AssetClass, AssetProfile, Holding, Position } from "./api";
-import { CLASS_LABEL } from "./classes";
+import { type ClassKey, classKey, classNameOf } from "./class-key";
 import { fromCents, sumMoney } from "./decimal";
 import type { CurrencyCode } from "./format";
 import { count } from "./plural";
@@ -59,16 +59,28 @@ export type DistributionInput = {
   dimension: Dimension;
   positions: Pick<
     Position,
-    "ticker" | "market_value" | "total_cost" | "currency" | "asset_class" | "broker_split"
+    | "ticker"
+    | "market_value"
+    | "total_cost"
+    | "currency"
+    | "asset_class"
+    | "custom_class"
+    | "broker_split"
   >[];
   holdings: (Pick<
     Holding,
-    "name" | "current_value" | "currency" | "asset_class" | "is_emergency_reserve" | "closed"
+    | "name"
+    | "current_value"
+    | "currency"
+    | "asset_class"
+    | "custom_class"
+    | "is_emergency_reserve"
+    | "closed"
   > &
     Partial<Pick<Holding, "institution">>)[];
   profiles: Record<string, ProfileInfo>;
   /** Só esta classe (ex.: só FIIs); ausente = a carteira toda. */
-  assetClass?: AssetClass | null;
+  assetClass?: ClassKey | null;
   maxSlices?: number;
 };
 
@@ -125,7 +137,7 @@ function positionLabel(
 ): string {
   switch (dimension) {
     case "classe":
-      return CLASS_LABEL[position.asset_class];
+      return classNameOf(position);
     case "categoria":
       return profile?.category ?? NO_CATEGORY;
     case "ativo":
@@ -150,7 +162,7 @@ function positionLabel(
 function holdingLabel(holding: DistributionInput["holdings"][number], dimension: Dimension) {
   switch (dimension) {
     case "classe":
-      return CLASS_LABEL[holding.asset_class];
+      return classNameOf(holding);
     case "corretora":
       return holding.institution?.trim() || NO_BROKER;
     case "ativo":
@@ -249,7 +261,7 @@ export function distribution(input: DistributionInput): {
   for (const position of input.positions) {
     const value = positionValue(position);
     if (position.currency !== currency || !isPositive(value)) continue;
-    if (only && position.asset_class !== only) continue;
+    if (only && classKey(position) !== only) continue;
     if (dimension === "corretora") {
       for (const part of brokerAmounts(value, position.broker_split)) {
         if (isPositive(part.amount)) add(part.label, part.amount);
@@ -262,7 +274,7 @@ export function distribution(input: DistributionInput): {
   }
   for (const holding of input.holdings) {
     if (holding.currency !== currency || holding.is_emergency_reserve || holding.closed) continue;
-    if (only && holding.asset_class !== only) continue;
+    if (only && classKey(holding) !== only) continue;
     if (!isPositive(holding.current_value)) continue;
     add(holdingLabel(holding, dimension), holding.current_value);
   }

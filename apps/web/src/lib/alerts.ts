@@ -5,14 +5,8 @@
  */
 import { isStaleQuote } from "./stale-quotes";
 import { compareDecimal } from "./analysis";
-import type {
-  AssetClass,
-  ClassSlice,
-  Position,
-  RebalanceReminder,
-  TickerTarget,
-  WatchItem,
-} from "./api";
+import type { ClassSlice, Position, RebalanceReminder, TickerTarget, WatchItem } from "./api";
+import { classKey } from "./class-key";
 import { concentration, NO_LIMITS, type Limits } from "./concentration";
 import type { CurrencyCode } from "./format";
 import { todayIso } from "./forms";
@@ -63,7 +57,7 @@ export function portfolioAlerts({
     alerts.push({ kind: "ticker_targets", count: 1 });
   }
   // Metas dos ativos que não somam 100% (um ativo mudou de classe, por exemplo).
-  const held = [...new Set(positions.map((p) => p.asset_class))] as AssetClass[];
+  const held = [...new Set(positions.map(classKey))];
   const offSum = held.filter((c) => {
     const sum = tickerTargetsSum(tickerTargets, currency, c);
     return sum !== null && sum !== 10000;

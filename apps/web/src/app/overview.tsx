@@ -38,7 +38,7 @@ import { ReturnsSnapshot } from "./returns-snapshot";
 import { belowCeiling, portfolioAlerts } from "@/lib/alerts";
 import * as api from "@/lib/api";
 import type { ClassSlice, CurrencySummary, Holding, Position, ReserveOverview } from "@/lib/api";
-import { CLASS_LABEL } from "@/lib/classes";
+import { classKey, classNameOf } from "@/lib/class-key";
 import { progressPercent, subtractMoney, sumMoney } from "@/lib/decimal";
 import { currentMonth } from "@/lib/finance";
 import { todayIso } from "@/lib/forms";
@@ -436,12 +436,10 @@ function WhereCard({
             .map((slice) => {
               return (
                 <li
-                  key={slice.asset_class}
+                  key={classKey(slice)}
                   className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 @lg:grid-cols-[7rem_minmax(0,1fr)_4.5rem_7.5rem]"
                 >
-                  <span className="truncate text-sm font-semibold">
-                    {CLASS_LABEL[slice.asset_class]}
-                  </span>
+                  <span className="truncate text-sm font-semibold">{classNameOf(slice)}</span>
                   <span className="text-right text-sm tabular-nums @lg:order-last">
                     {formatMoney(slice.current_value, currency, hidden)}
                   </span>

@@ -117,11 +117,18 @@ EXPORT_FORMAT: Final = "carteira-export"
 # v57: + `amortization` em `corporate_events[].kind` (devolução de capital por cota em
 #      `unit_cost`).
 # v58: + categoria da pessoa por ativo (`asset_profiles[].category`).
-EXPORT_VERSION: Final = 58
+# v59: + classes criadas pela pessoa (`custom_classes`; ADR 0035), as metas delas
+#      (`custom_class_targets`) e a ligação em `asset_classes[]`, `asset_settings[]` e
+#      `holdings[]` (`custom_class_id`).
+EXPORT_VERSION: Final = 59
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
 type JsonValue = str | int | bool | list[JsonValue] | dict[str, JsonValue] | None
+
+
+def _optional_id(value: uuid.UUID | None) -> str | None:
+    return None if value is None else str(value)
 
 
 def _plain(value: Decimal) -> str:
@@ -289,6 +296,7 @@ def export_data(
         raise DomainError("Conta não encontrada.")
     current_hash = hash_token(current_token)
     sessions, ledger = data.sessions, data.ledger
+    custom_of = data.assets.assigned_custom(user_id)
     return {
         **_core_export(user.email, user.created_at, current_hash, sessions, ledger, user_id, now),
         "portfolios": [
@@ -401,8 +409,29 @@ def export_data(
             for title, ticker in sorted(data.notes.title_tickers(user_id).items())
         ],
         "asset_classes": [
-            {"ticker": ticker, "asset_class": asset_class}
+            {
+                "ticker": ticker,
+                "asset_class": asset_class,
+                "custom_class_id": _optional_id(custom_of.get(ticker)),
+            }
             for ticker, asset_class in sorted(data.assets.classes(user_id).items())
+        ],
+        "custom_classes": [
+            {
+                "id": str(row.id),
+                "name": row.name,
+                "currency": row.currency,
+                "base_class": row.base_class,
+            }
+            for row in data.assets.custom_rows(user_id)
+        ],
+        "custom_class_targets": [
+            {
+                "portfolio_id": str(row.portfolio_id),
+                "custom_class_id": str(row.custom_class_id),
+                "target_pct": str(row.target_pct),
+            }
+            for row in data.allocation.custom_target_rows(user_id)
         ],
         "allocation_targets": [
             {
@@ -479,6 +508,7 @@ def _holdings_export(data: AccountData, user_id: uuid.UUID) -> dict[str, JsonVal
                     None if row.treasury_quantity is None else str(row.treasury_quantity)
                 ),
                 "tax_regime": row.tax_regime,
+                "custom_class_id": _optional_id(row.custom_class_id),
                 "imported": row.source_ref is not None,
                 "created_at": row.created_at.isoformat(),
             }
@@ -550,6 +580,7 @@ def _holdings_export(data: AccountData, user_id: uuid.UUID) -> dict[str, JsonVal
                 if row.ceiling_price is not None
                 else None,
                 "target_class": row.target_class,
+                "target_custom_class_id": _optional_id(row.target_custom_class_id),
                 "target_pct": str(row.target_pct) if row.target_pct is not None else None,
             }
             for row in data.asset_settings.list_rows(user_id)

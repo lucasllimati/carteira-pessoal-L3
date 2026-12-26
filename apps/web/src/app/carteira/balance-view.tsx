@@ -5,10 +5,12 @@ import { useState } from "react";
 
 import { AssetLink } from "@/components/asset-link";
 import { AssetName } from "@/components/asset-name";
+import { NewClassFields } from "@/components/custom-classes";
+import { Modal } from "@/components/modal";
 import { usePortfolio } from "@/components/portfolio-provider";
 import * as api from "@/lib/api";
-import type { AssetClass, Position } from "@/lib/api";
-import { CLASS_LABEL, CLASSES_BY_CURRENCY } from "@/lib/classes";
+import type { CustomClass, Position } from "@/lib/api";
+import { classKey, classNameOf, classOptions } from "@/lib/class-key";
 import { formatMoney, formatPercent } from "@/lib/format";
 import { ceilingStatus, targetGap } from "@/lib/rebalance";
 
@@ -40,7 +42,7 @@ export function BalanceCards({
               <AssetLink ticker={p.ticker} />
               {p.cost_pending && <CostPending />}
               {showClass && (
-                <span className="text-muted text-xs font-normal">{CLASS_LABEL[p.asset_class]}</span>
+                <span className="text-muted text-xs font-normal">{classNameOf(p)}</span>
               )}
             </span>
             <span className="font-semibold tabular-nums">
@@ -153,9 +155,7 @@ export function BalanceTable({
                 </span>
                 <AssetName name={p.name} ticker={p.ticker} />
                 {showClass && (
-                  <span className="text-muted block text-xs font-normal">
-                    {CLASS_LABEL[p.asset_class]}
-                  </span>
+                  <span className="text-muted block text-xs font-normal">{classNameOf(p)}</span>
                 )}
               </th>
               <td className={td}>
@@ -231,7 +231,9 @@ function CeilingText({ position }: { position: Position }) {
   );
 }
 
-/** Troca a classe do ativo na hora (a API confere se combina com a moeda). */
+const NEW_CLASS = "nova";
+
+/** Troca a classe do ativo na hora (a API confere se combina com a moeda) ou cria uma. */
 export function ClassSelect({
   position,
   className = "",
@@ -239,17 +241,25 @@ export function ClassSelect({
   position: Position;
   className?: string;
 }) {
-  const { refresh, portfolios } = usePortfolio();
+  const { data, refresh, portfolios } = usePortfolio();
+  const [creating, setCreating] = useState(false);
+  const options = classOptions(position.currency, data?.custom_classes);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // A classe é da pessoa, não da carteira: com várias carteiras, a troca vale em todas.
   const everywhere = portfolios.length > 1 ? " (vale para todas as suas carteiras)" : "";
 
-  async function change(value: AssetClass) {
+  async function change(value: string) {
+    if (value === NEW_CLASS) {
+      setCreating(true);
+      return;
+    }
+    const chosen = options.find((option) => classKey(option) === value);
+    if (!chosen) return;
     setBusy(true);
     setError(null);
     try {
-      await api.setAssetClass(position.ticker, value);
+      await api.setAssetClass(position.ticker, chosen.asset_class, chosen.custom_class?.id);
       await refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Não foi possível trocar a classe.");
@@ -258,22 +268,46 @@ export function ClassSelect({
     }
   }
 
+  /** A classe já existe quando o ativo entra nela: se falhar aqui, ela segue na lista. */
+  async function created(item: CustomClass) {
+    setCreating(false);
+    try {
+      await api.setAssetClass(position.ticker, item.base_class, item.id);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Não foi possível trocar a classe.");
+    }
+    await refresh();
+  }
+
   return (
     <span className={`flex flex-col gap-1 ${className}`}>
       <select
         aria-label={`Classe de ${position.ticker}${everywhere}`}
         title={everywhere ? "A classe vale para todas as suas carteiras" : undefined}
-        value={position.asset_class}
+        value={classKey(position)}
         disabled={busy}
-        onChange={(event) => void change(event.target.value as AssetClass)}
+        onChange={(event) => void change(event.target.value)}
         className="border-line bg-bg focus-visible:outline-brand rounded-full border px-3 py-1.5 text-sm focus-visible:outline-2 disabled:opacity-60"
       >
-        {CLASSES_BY_CURRENCY[position.currency].map((assetClass) => (
-          <option key={assetClass} value={assetClass}>
-            {CLASS_LABEL[assetClass]}
+        {options.map((option) => (
+          <option key={classKey(option)} value={classKey(option)}>
+            {classNameOf(option)}
           </option>
         ))}
+        <option value={NEW_CLASS}>+ Nova classe…</option>
       </select>
+      <Modal
+        open={creating}
+        onClose={() => setCreating(false)}
+        title={`Nova classe para ${position.ticker}`}
+      >
+        <NewClassFields
+          currency={position.currency}
+          base={position.asset_class}
+          onCreated={created}
+          onCancel={() => setCreating(false)}
+        />
+      </Modal>
       {error && (
         <span role="alert" className="text-loss text-xs">
           {error}

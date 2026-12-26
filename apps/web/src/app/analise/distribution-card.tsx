@@ -6,8 +6,8 @@ import { useMemo, useState } from "react";
 import { EmptyState } from "@/components/card";
 import { LoadError } from "@/components/load-error";
 import { useAssetProfiles } from "@/components/use-asset-profiles";
-import type { AssetClass, ClassSlice, Holding, Position, TickerTarget } from "@/lib/api";
-import { CLASS_LABEL } from "@/lib/classes";
+import type { ClassSlice, Holding, Position, TickerTarget } from "@/lib/api";
+import { type ClassKey, classKey, classNameOf } from "@/lib/class-key";
 import {
   DIMENSIONS,
   distribution,
@@ -52,21 +52,24 @@ export function DistributionCard({
   hidden: boolean;
 }) {
   const profiles = useAssetProfiles();
-  const [assetClass, setAssetClass] = useState<AssetClass | null>(null);
+  const [assetClass, setAssetClass] = useState<ClassKey | null>(null);
 
   const byTicker = useMemo(
     () => (profiles.state.kind === "ready" ? profileMap(profiles.state.data) : {}),
     [profiles.state],
   );
-  const classes = useMemo(() => {
-    const present = new Set<AssetClass>();
-    for (const p of positions) if (p.currency === currency) present.add(p.asset_class);
+  const names = useMemo(() => {
+    // Chave da classe (a criada pela pessoa conta separada da base) e o nome dela.
+    const present = new Map<ClassKey, string>();
+    for (const p of positions)
+      if (p.currency === currency) present.set(classKey(p), classNameOf(p));
     for (const h of holdings) {
       if (h.currency === currency && !h.is_emergency_reserve && !h.closed)
-        present.add(h.asset_class);
+        present.set(classKey(h), classNameOf(h));
     }
-    return [...present];
+    return present;
   }, [positions, holdings, currency]);
+  const classes = useMemo(() => [...names.keys()], [names]);
   const chosenClass = assetClass && classes.includes(assetClass) ? assetClass : null;
   const panels = useMemo(
     () =>
@@ -139,7 +142,7 @@ export function DistributionCard({
               onClick={() => setAssetClass(option)}
               className={CHIP}
             >
-              {option ? CLASS_LABEL[option] : "Todas"}
+              {option ? names.get(option) : "Todas"}
             </button>
           ))}
         </div>

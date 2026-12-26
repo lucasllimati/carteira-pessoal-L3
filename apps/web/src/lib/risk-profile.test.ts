@@ -42,7 +42,9 @@ describe("targetsAboveLimit", () => {
   ];
 
   it("aponta a meta maior que o limite, só na moeda da tela", () => {
-    expect(targetsAboveLimit(classes, "BRL", "50")).toEqual([{ key: "acoes", target: "60" }]);
+    expect(targetsAboveLimit(classes, "BRL", "50")).toEqual([
+      { key: "acoes", name: "Ações", target: "60" },
+    ]);
   });
 
   it("sem limite por classe não aponta nada", () => {
