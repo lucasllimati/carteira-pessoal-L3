@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.167.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.166.0...v1.167.0) (2026-12-26)
+
+
+### Features
+
+* **finance:** conciliar com uma pergunta por transação ([7f7e5a4](https://github.com/lucasllimati/carteira-pessoal-L3/commit/7f7e5a4d1e23280595e83c04ac4b6e6a6ae90dd8))
+* **finance:** conciliar com uma pergunta por transação ([3f3d1dc](https://github.com/lucasllimati/carteira-pessoal-L3/commit/3f3d1dcf9984edc1f862cf00877eed1776829cf6))
+
 ## [1.166.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.165.0...v1.166.0) (2026-12-26)
 
 
