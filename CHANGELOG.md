@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.159.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.158.0...v1.159.0) (2026-12-26)
+
+
+### Features
+
+* aviso de P/VP, gráficos com "como ler" e acesso seguro pelo celular ([1a941e0](https://github.com/lucasllimati/carteira-pessoal-L3/commit/1a941e097b8471af9755f095a71aab740862625c))
+* aviso de P/VP, gráficos com "como ler" e acesso seguro pelo celular ([40c27cc](https://github.com/lucasllimati/carteira-pessoal-L3/commit/40c27cc7954910cfdbd28f4c2bb59cfa2a05d414))
+
+
+### Bug Fixes
+
+* **api:** grava no banco antes de responder ([23af5f9](https://github.com/lucasllimati/carteira-pessoal-L3/commit/23af5f95d0b86dea9b222facf730b84d466e3acf))
+
 ## [1.158.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.157.0...v1.158.0) (2026-12-26)
 
 
