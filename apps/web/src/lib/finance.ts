@@ -523,6 +523,7 @@ export const TAB_SLUGS = {
   resumo: "summary",
   tendencias: "trends",
   lancamentos: "transactions",
+  conciliar: "reconcile",
   orcamento: "budget",
   previsao: "forecast",
   cartoes: "cards",

@@ -3045,6 +3045,10 @@ export type FinanceTransaction = {
   tags: string[];
   /** Marcado pela pessoa como conferido com o banco. */
   reconciled: boolean;
+  /** Quanto está ligado a um reembolso, sem sinal ("0.00" = nada). */
+  reimbursed: string;
+  /** Gasto dividido: a parte da pessoa, sem sinal; `null` = não dividido. */
+  own_share: string | null;
 };
 
 export type TagTotal = {
@@ -4209,3 +4213,52 @@ export async function downloadWarrantyFile(item: Warranty): Promise<ExportedFile
   const response = await send(`${warrantyUrl(item.id)}/file`, { cache: "no-store" });
   return { blob: await response.blob(), fileName: item.file_name ?? "garantia" };
 }
+
+// --- Conciliar (Finanças) ------------------------------------------------------------
+
+export type Reimbursement = {
+  id: string;
+  expense: FinanceTransaction;
+  income: FinanceTransaction;
+  amount: string;
+};
+export type Reconciliation = {
+  /** Receitas e gastos do mês, já sem o que foi devolvido. */
+  totals: import("./finance").CategoryTotal[];
+  /** Todas as do mês, de qualquer conta ou cartão. */
+  transactions: FinanceTransaction[];
+  /** Ids das do mês que ainda não dizem o que são. */
+  pending: string[];
+  /** Gastos (do mês e dos 90 dias antes) que ainda podem receber um reembolso. */
+  expenses: FinanceTransaction[];
+  /** Entradas (do mês e dos 90 dias depois) que ainda podem devolver um gasto. */
+  incomes: FinanceTransaction[];
+  reimbursements: Reimbursement[];
+  /** De todos os meses: gastos divididos que ainda não voltaram inteiros. */
+  receivable: { expense: FinanceTransaction; missing: string }[];
+};
+export const getReconciliation = (month: string) =>
+  request<Reconciliation>(`/finance/reconciliation?month=${encodeURIComponent(month)}`);
+/** `amount` nulo: o maior possível. */
+export const linkReimbursement = (expense_id: string, income_id: string, amount: string | null) =>
+  postJson<{ id: string }>("/finance/reimbursements", { expense_id, income_id, amount });
+export const unlinkReimbursement = (reimbursementId: string) =>
+  jsonRequest<void>(`/finance/reimbursements/${id(reimbursementId)}`, "DELETE");
+/** Gasto dividido: quanto é da pessoa (`null` desfaz). */
+export const shareExpense = (transactionId: string, own_share: string | null) =>
+  jsonRequest<void>(`/finance/reconciliation/${id(transactionId)}/share`, "PUT", { own_share });
+/** É dinheiro da pessoa que mudou de lugar (caixinha): fora dos totais. */
+export const markOwnMoney = (transactionId: string) =>
+  jsonRequest<void>(`/finance/reconciliation/${id(transactionId)}/own-money`, "PUT");
+
+export type SavingsMoved = { stored: string; taken: string; count: number };
+export type Savings = {
+  /** Movimentos de caixinha que ainda contam como gasto ou renda, por texto do extrato. */
+  found: (SavingsMoved & { pattern: string })[];
+  /** O que já ficou fora dos totais no mês. */
+  month: SavingsMoved;
+};
+export const getSavings = (month: string) =>
+  request<Savings>(`/finance/savings?month=${encodeURIComponent(month)}`);
+export const leaveSavingsOut = (patterns: string[]) =>
+  postJson<{ changed: number }>("/finance/savings", { patterns });

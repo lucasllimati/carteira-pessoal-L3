@@ -6,6 +6,7 @@ import { useState } from "react";
 
 import type { Account } from "@/lib/api";
 import { useOnlySpending } from "@/lib/menu-mode";
+import { FINANCE_SHORTCUTS } from "@/lib/go-to";
 import { currentDestination, isActive, isEntryActive } from "@/lib/navigation";
 
 import { AuthScreen } from "./auth-screen";
@@ -143,6 +144,7 @@ function Frame({ account, children }: { account: Account; children: React.ReactN
   const bar = mobileBar(onlySpending);
   const home = onlySpending ? "/financas" : "/";
   const destinations = account.admin ? [...DESTINATIONS, ADMIN] : [...DESTINATIONS];
+  const searchable = [...destinations, ...FINANCE_SHORTCUTS];
   const current = currentDestination(pathname, destinations);
 
   return (
@@ -222,7 +224,7 @@ function Frame({ account, children }: { account: Account; children: React.ReactN
             </p>
             <div className="flex shrink-0 items-center gap-2">
               <AddButton variant="header" />
-              <GoTo items={destinations} />
+              <GoTo items={searchable} />
               <PortfolioSwitcher />
               <button
                 type="button"

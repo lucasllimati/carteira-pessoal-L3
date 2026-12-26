@@ -241,6 +241,7 @@ function CurrencyReserve({
   // Só mostra a série "Perdeu" (abaixo do eixo) quando algum mês teve perda.
   const hasLoss = overview.monthly.some((month) => month.amount.startsWith("-"));
   const earned = yieldStats(overview.monthly);
+  const knownMonths = new Set(overview.monthly.filter((m) => m.known).map((m) => m.month));
 
   return (
     <>
@@ -324,6 +325,12 @@ function CurrencyReserve({
           compare
           ariaLabel={`Rendimento da reserva por mês, em ${currency === "BRL" ? "reais" : "dólares"}`}
           diverging={hasLoss}
+          footer={{
+            total: [0],
+            mean: [0],
+            unit: ["mês com saldo", "meses com saldo"],
+            counts: (c) => knownMonths.has(c.key),
+          }}
           series={
             hasLoss
               ? [

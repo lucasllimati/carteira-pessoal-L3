@@ -32,11 +32,14 @@ const LABELS: Record<api.GoalKind, string> = {
 export function GoalsCard({
   current,
   netWorthHistory = null,
+  withoutDollars = false,
   hidden,
 }: {
   current: Record<api.GoalKind, string | null>;
   /** Mês a mês do patrimônio: com ele, a meta de patrimônio diz quando chega no ritmo atual. */
   netWorthHistory?: api.NetWorthPoint[] | null;
+  /** Há proventos em dólar que ficaram fora da média, por falta de cotação. */
+  withoutDollars?: boolean;
   hidden: boolean;
 }) {
   const goals = useResource(api.listGoals);
@@ -140,10 +143,13 @@ export function GoalsCard({
         );
       })}
       <p className="text-muted text-xs">
-        Renda passiva = média mensal dos proventos recebidos em reais nos últimos 12 meses (o que
-        cai em dólar fica de fora). O &quot;por mês&quot; até o mês-alvo divide o que falta, sem
-        rendimento; o &quot;ritmo atual&quot; é quanto o patrimônio cresceu (aportes e valorização).
-        Para incluir rendimento, use o{" "}
+        Renda passiva = média mensal dos proventos recebidos nos últimos 12 meses{" "}
+        {withoutDollars
+          ? "(sem a cotação agora, o que cai em dólar ficou de fora)"
+          : "(o que cai em dólar entra convertido pela cotação de hoje)"}
+        . O &quot;por mês&quot; até o mês-alvo divide o que falta, sem rendimento; o &quot;ritmo
+        atual&quot; é quanto o patrimônio cresceu (aportes e valorização). Para incluir rendimento,
+        use o{" "}
         <Link href="/analise/simulador" className="text-brand font-medium hover:underline">
           simulador
         </Link>

@@ -18,6 +18,9 @@ class DefaultCategory:
 # O saldo dela (compras menos devoluções, de sempre) é o "Te devem" do Resumo.
 OWED_CATEGORY = "Para terceiros (a receber)"
 
+# Entrada que devolve um gasto; enquanto não é ligada a ele, soma como receita.
+REIMBURSED_CATEGORY = "Reembolsos"
+
 _EXPENSES = (
     "Moradia",
     "Contas da casa",
@@ -54,7 +57,7 @@ _INCOMES = (
     "Dívidas recebidas",
     "Restituição de IR",
     "Cashback e prêmios",
-    "Reembolsos",
+    REIMBURSED_CATEGORY,
     "Outras receitas",
 )
 _FALLBACK = {CategoryKind.EXPENSE: "Outros", CategoryKind.INCOME: "Outras receitas"}

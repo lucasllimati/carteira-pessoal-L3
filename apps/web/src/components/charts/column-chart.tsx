@@ -2,8 +2,18 @@
 
 import { useId, useState } from "react";
 
+import {
+  type ChartFooter,
+  type ChartRow,
+  fileSlug,
+  footerValues,
+  sheetColumns,
+} from "@/lib/chart-table";
 import { todayIso } from "@/lib/forms";
+import { formatMoney } from "@/lib/format";
+import { count } from "@/lib/plural";
 
+import { TableDownload } from "../table-download";
 import { BTN_LINK } from "../ui";
 import { ChartHead, changeFrom, columnHelp } from "./chart-help";
 import { CHART_FIGURE, ChartTip, ChartTipStrip, type Tip, topParts } from "./chart-tip";
@@ -72,6 +82,7 @@ export function ColumnChart({
   compare = false,
   hidden = false,
   table = true,
+  footer,
 }: {
   columns: ChartColumn[];
   series: ChartSeries[];
@@ -98,6 +109,9 @@ export function ColumnChart({
   hidden?: boolean;
   /** "Ver em tabela" abaixo do gráfico. Desligue onde a tela já mostra os mesmos números. */
   table?: boolean;
+  /** Total e média no fim da tabela, por coluna de números (séries e depois `extraNames`).
+   * Só onde somar faz sentido: saldo e patrimônio não se somam. */
+  footer?: ChartFooter<ChartColumn>;
 }) {
   const [active, setActive] = useState<number | null>(null);
   const [open, setOpen] = useState(false);
@@ -153,6 +167,28 @@ export function ColumnChart({
   const last = columns[columns.length - 1].key;
   const past = /^\d{4}/.test(last) && last <= today;
   const rows = past ? columns.toReversed() : columns;
+
+  const cellsOf = (column: ChartColumn): ChartRow => ({
+    title: column.title,
+    cells: [...column.texts, ...extraNames.map((_, i) => column.extras?.[i] ?? "—")],
+  });
+  const names = [...series.map((s) => s.name), ...extraNames];
+  const averaged = columns.filter(footer?.counts ?? (() => true));
+  const unit = footer?.unit ?? (columnName === "Ano" ? ["ano", "anos"] : ["mês", "meses"]);
+  const dollars = columns.some((c) => c.texts.some((text) => text.includes("US$")));
+  const footRows: ChartRow[] = [
+    { title: "Total", values: footerValues(columns.map(cellsOf), footer?.total ?? [], false) },
+    {
+      title: `Média (${count(averaged.length, unit[0], unit[1])})`,
+      values: footerValues(averaged.map(cellsOf), footer?.mean ?? [], true),
+    },
+  ]
+    // Um período só: o total e a média repetiriam a linha.
+    .filter((row) => columns.length > 1 && row.values.some((value) => value !== null))
+    .map(({ title, values }) => ({
+      title,
+      cells: values.map((v) => (v === null ? "" : formatMoney(v, dollars ? "USD" : "BRL"))),
+    }));
 
   const tipOf = (column: ChartColumn): Tip => {
     const parts = series.map((s, i) => ({
@@ -377,7 +413,7 @@ export function ColumnChart({
               <th scope="col" className={`${CELL} text-left`}>
                 {columnName}
               </th>
-              {[...series.map((s) => s.name), ...extraNames].map((name, i) => (
+              {names.map((name, i) => (
                 <th key={i} scope="col" className={`${CELL} text-right`}>
                   {name}
                 </th>
@@ -390,18 +426,43 @@ export function ColumnChart({
                 <th scope="row" className={`${CELL} text-left font-medium whitespace-nowrap`}>
                   {column.title}
                 </th>
-                {[...column.texts, ...extraNames.map((_, i) => column.extras?.[i] ?? "—")].map(
-                  (text, i) => (
-                    <td key={i} className={`${CELL} text-right whitespace-nowrap`}>
-                      {text}
-                    </td>
-                  ),
-                )}
+                {cellsOf(column).cells.map((text, i) => (
+                  <td key={i} className={`${CELL} text-right whitespace-nowrap`}>
+                    {text}
+                  </td>
+                ))}
               </tr>
             ))}
           </tbody>
+          {footRows.length > 0 && (
+            <tfoot className="bg-mist sticky bottom-0 font-semibold">
+              {footRows.map((row) => (
+                <tr key={row.title} className="border-line border-t">
+                  <th scope="row" className={`${CELL} text-left whitespace-nowrap`}>
+                    {row.title}
+                  </th>
+                  {row.cells.map((text, i) => (
+                    <td key={i} className={`${CELL} text-right whitespace-nowrap`}>
+                      {text}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tfoot>
+          )}
         </table>
       </div>
+      {open && (
+        <div>
+          <TableDownload
+            screen={fileSlug(ariaLabel)}
+            what={`a tabela: ${ariaLabel}`}
+            columns={sheetColumns(columnName, names, rows.map(cellsOf))}
+            rows={[...rows.map(cellsOf), ...footRows]}
+            hidden={hidden}
+          />
+        </div>
+      )}
     </figure>
   );
 }

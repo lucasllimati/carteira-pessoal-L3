@@ -1,6 +1,21 @@
 /** Busca "Ir para...": filtra as telas pelo nome, sem acento nem maiúsculas. */
 export type Destination = { href: string; label: string };
 
+/** As abas de Finanças que a busca também acha, pelo nome que a pessoa procura. */
+export const FINANCE_SHORTCUTS: Destination[] = [
+  { href: "/financas?aba=conciliar", label: "Conciliar transações, reembolsos e caixinhas" },
+  { href: "/financas?aba=lancamentos", label: "Lançamentos do dia a dia" },
+  { href: "/financas?aba=orcamento", label: "Orçamento" },
+  { href: "/financas?aba=cartoes", label: "Cartões e faturas" },
+  { href: "/financas?aba=previsao", label: "Previsão da conta" },
+  { href: "/financas?aba=dividas", label: "Dívidas" },
+  { href: "/financas?aba=tendencias", label: "Tendências dos gastos" },
+  { href: "/financas?aba=garantias", label: "Garantias" },
+  { href: "/financas?aba=importar", label: "Importar extrato do banco" },
+  { href: "/financas?aba=contas", label: "Contas e categorias" },
+  { href: "/financas?aba=regras", label: "Regras de categoria" },
+];
+
 function fold(text: string): string {
   return text
     .normalize("NFD")

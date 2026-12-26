@@ -15,6 +15,7 @@ import { formatDate, formatMoney } from "@/lib/format";
 import { DECIMAL_HINT, parseDecimalInput, todayIso } from "@/lib/forms";
 import { firstPage, limitFor, remaining, showMore } from "@/lib/paging";
 import { count } from "@/lib/plural";
+import { leftOf, missingOf, ownOf } from "@/lib/reconcile";
 import { saveFile } from "@/lib/save-file";
 import {
   type Filters,
@@ -31,7 +32,7 @@ import { SavedFilters } from "./saved-filters";
 import { TagTotals } from "./tag-totals";
 import { TransactionMarks } from "./transaction-marks";
 import { TransactionReceipts } from "./transaction-receipts";
-import { CARD, ROW_LINK, ROW_QUIET } from "@/components/ui";
+import { BTN_SECONDARY, CARD, ROW_LINK, ROW_QUIET } from "@/components/ui";
 
 const SMALL =
   "border-line bg-bg focus-visible:outline-brand rounded-xl border px-2 py-1 text-sm focus-visible:outline-2";
@@ -181,14 +182,19 @@ export function TransactionsTab({
           />
           Só os não conferidos
         </label>
-        <button
-          type="button"
-          onClick={() => setEditing("new")}
-          disabled={active.length === 0}
-          className={`${PRIMARY} ml-auto`}
-        >
-          Novo lançamento
-        </button>
+        <div className="ml-auto flex flex-wrap gap-2">
+          <button type="button" onClick={() => onOpen("reconcile")} className={BTN_SECONDARY}>
+            Conciliar
+          </button>
+          <button
+            type="button"
+            onClick={() => setEditing("new")}
+            disabled={active.length === 0}
+            className={PRIMARY}
+          >
+            Novo lançamento
+          </button>
+        </div>
       </div>
 
       <SavedFilters
@@ -409,6 +415,21 @@ function Row({
           {item.origin === "ofx" ? " · do extrato" : " · à mão"}
           {item.note ? ` · ${item.note}` : ""}
         </p>
+        {item.own_share !== null && (
+          <p className="text-muted text-sm">
+            Dividido: contam {formatMoney(ownOf(item), item.currency, hidden)}
+            {missingOf(item) !== "0.00" &&
+              `; falta receber ${formatMoney(missingOf(item), item.currency, hidden)}`}
+          </p>
+        )}
+        {item.own_share === null && item.reimbursed !== "0.00" && (
+          <p className="text-muted text-sm">
+            {formatMoney(item.reimbursed, item.currency, hidden)} de reembolso:{" "}
+            {leftOf(item) === "0.00"
+              ? "não conta nos totais"
+              : `contam ${formatMoney(leftOf(item), item.currency, hidden)}`}
+          </p>
+        )}
       </div>
       <div className="flex flex-wrap items-center gap-3 sm:justify-end">
         {item.transfer_id ? (

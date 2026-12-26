@@ -218,6 +218,12 @@ export function FlowChart({
       {chart ?? (
         <ColumnChart
           extraNames={["Sobrou"]}
+          footer={{
+            total: [0, 1, 2],
+            mean: [0, 1, 2],
+            unit: ["mês fechado", "meses fechados"],
+            counts: (c) => c.values.some((value) => value > 0) && c.key < month,
+          }}
           ariaLabel={`Receitas e gastos por mês, em ${currency === "BRL" ? "reais" : "dólares"}`}
           diverging
           heightClass="h-48"

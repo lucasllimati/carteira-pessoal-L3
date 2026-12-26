@@ -43,7 +43,7 @@ export type Part<T> = { data: T | null; failed: boolean };
 const NO_RATE = { rate: null, date: null };
 
 /** A cotação só é pedida quando há dólar para converter. */
-function useDollarRate(needed: boolean) {
+export function useDollarRate(needed: boolean) {
   const load = useCallback(() => (needed ? api.getPtax() : Promise.resolve(NO_RATE)), [needed]);
   return useResource(load);
 }
@@ -62,6 +62,7 @@ export function NetWorthCard({
   reserve,
   finance,
   income,
+  withoutDollars = false,
   foreignInvestments = "0.00",
   foreignReserve = "0.00",
   onRetry,
@@ -72,7 +73,10 @@ export function NetWorthCard({
   investments: string;
   reserve: Part<api.ReserveOverview>;
   finance: Part<api.FinanceSummary>;
+  /** Em reais, já com o que cai em dólar convertido. */
   income: Part<api.IncomeSummary>;
+  /** Há proventos em dólar e a cotação não veio: ficaram fora de `income`. */
+  withoutDollars?: boolean;
   /** Investimentos e reserva em dólar; contas e cartões saem de `finance`. */
   foreignInvestments?: string;
   foreignReserve?: string;
@@ -279,6 +283,7 @@ export function NetWorthCard({
           passive_income: income.data?.monthly_average ?? null,
         }}
         netWorthHistory={netWorthHistory}
+        withoutDollars={withoutDollars}
         hidden={hidden}
       />
     </>

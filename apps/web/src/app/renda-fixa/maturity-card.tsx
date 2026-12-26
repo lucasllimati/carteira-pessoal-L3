@@ -86,6 +86,7 @@ function YearsChart({ chart, hidden }: { chart: MaturityYears; hidden: boolean }
         ariaLabel={`Saldo de hoje por ano de vencimento e indexador, em ${currency === "BRL" ? "reais" : "dólares"}`}
         columnName="Ano"
         stacked
+        footer={{ total: [...kinds.map((_, i) => i), kinds.length] }}
         columns={years.map((y) => ({
           key: y.key,
           label: y.key,

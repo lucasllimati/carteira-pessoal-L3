@@ -19,6 +19,7 @@ import {
   formatShare,
   toChartNumber,
 } from "@/lib/format";
+import { todayIso } from "@/lib/forms";
 import { formatRate } from "@/lib/insights";
 import { count } from "@/lib/plural";
 
@@ -182,6 +183,12 @@ export function AnnualFinanceBody({
         <ColumnChart
           hidden={hidden}
           extraNames={["Sobrou"]}
+          // A média é só dos meses fechados com movimento, como no "Gasto médio por mês".
+          footer={{
+            total: [0, 1, 2],
+            mean: [0, 1, 2],
+            counts: (c) => c.values.some((value) => value > 0) && c.key < todayIso().slice(0, 7),
+          }}
           ariaLabel={`Receitas e gastos de cada mês de ${year}, em reais`}
           diverging
           heightClass="h-48"

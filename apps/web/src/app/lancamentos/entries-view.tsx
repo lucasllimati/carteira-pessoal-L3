@@ -231,6 +231,7 @@ function FlowsCard({ flows, hidden }: { flows: MonthFlow[]; hidden: boolean }) {
   const yearly = columns.length > 0 && columns[0].key.length === 4;
   const invested = all.at(-1)?.invested ?? "0.00";
   const stats = tradeStats(months);
+  const firstMove = columns.find((c) => toChartNumber(c.bought) > 0 || toChartNumber(c.sold) > 0);
   const money = (value: string) => formatMoney(value, currency, hidden);
 
   return (
@@ -276,6 +277,12 @@ function FlowsCard({ flows, hidden }: { flows: MonthFlow[]; hidden: boolean }) {
       <ColumnChart
         hidden={hidden}
         extraNames={["Líquido"]}
+        // A mesma base da "Média líquida por mês": desde o primeiro mês com movimento.
+        footer={{
+          total: [0, 1, 2],
+          mean: yearly ? [] : [0, 1, 2],
+          counts: (c) => c.key >= (firstMove?.key ?? ""),
+        }}
         ariaLabel={`Compras e vendas por ${yearly ? "ano" : "mês"}, em ${currency === "BRL" ? "reais" : "dólares"}`}
         diverging
         series={[

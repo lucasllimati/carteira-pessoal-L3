@@ -49,6 +49,7 @@ export function YearChart({
           : "Gastos previstos, recorrentes e parcelas por mês, em reais"
       }
       stacked
+      footer={byBudget ? { total: [0, 1, 3, 4], mean: [3] } : { total: [0, 1, 3], mean: [3] }}
       heightClass="h-48"
       hidden={hidden}
       series={

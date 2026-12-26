@@ -1116,6 +1116,10 @@ class FinanceTransactionRow(_Timestamps, Base):
         CheckConstraint("amount <> 0", name="amount_not_zero"),
         CheckConstraint("origin IN ('manual', 'ofx', 'table')", name="origin_valid"),
         CheckConstraint(
+            "own_share IS NULL OR (amount < 0 AND own_share >= 0 AND own_share < -amount)",
+            name="own_share_of_expense",
+        ),
+        CheckConstraint(
             "category_source IS NULL OR category_source IN ('rule', 'manual')",
             name="category_source_valid",
         ),
@@ -1146,11 +1150,42 @@ class FinanceTransactionRow(_Timestamps, Base):
     category_id: Mapped[uuid.UUID | None] = mapped_column()
     category_source: Mapped[str | None] = mapped_column(String(6))
     origin: Mapped[str] = mapped_column(String(6))
+    # Gasto dividido: a parte da pessoa, positiva; o resto alguém vai devolver.
+    own_share: Mapped[Decimal | None] = mapped_column(Numeric(20, 2))
     dedupe_key: Mapped[str] = mapped_column(String(64))
     transfer_id: Mapped[uuid.UUID | None] = mapped_column()
     # Etiquetas escolhidas pela pessoa e a marca de "conferi com o banco".
     tags: Mapped[list[str]] = mapped_column(ARRAY(String(24)), server_default="{}")
     reconciled: Mapped[bool] = mapped_column(Boolean, server_default="false")
+
+
+class FinanceReimbursementRow(_Timestamps, Base):
+    """Quanto de uma entrada é a devolução de um gasto. Os lançamentos ficam como vieram do
+    banco; os totais descontam este valor dos dois lados. Apagar um deles desfaz a ligação."""
+
+    __tablename__ = "finance_reimbursements"
+    __table_args__ = (
+        Index(None, "user_id", "expense_id"),
+        Index(None, "user_id", "income_id"),
+        UniqueConstraint("expense_id", "income_id"),
+        CheckConstraint("amount > 0", name="amount_positive"),
+        ForeignKeyConstraint(
+            ["user_id", "expense_id"],
+            ["finance_transactions.user_id", "finance_transactions.id"],
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["user_id", "income_id"],
+            ["finance_transactions.user_id", "finance_transactions.id"],
+            ondelete="CASCADE",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    expense_id: Mapped[uuid.UUID] = mapped_column()
+    income_id: Mapped[uuid.UUID] = mapped_column()
+    amount: Mapped[Decimal] = mapped_column(Numeric(20, 2))
 
 
 class FinanceAttachmentRow(_Timestamps, Base):
