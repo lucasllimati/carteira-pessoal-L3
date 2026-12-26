@@ -81,6 +81,17 @@ export type Sale = {
   day_trade?: boolean;
 };
 
+/** O custo de uma posição em dólar nas duas moedas (cada compra pela PTAX do dia). */
+export type DollarCost = {
+  ticker: string;
+  cost_usd: string;
+  cost_brl: string;
+  /** Falta o custo de um evento: os números estão incompletos. */
+  cost_pending: boolean;
+};
+export const getDollarCosts = () =>
+  request<{ items: DollarCost[]; unavailable: string | null }>("/portfolio/dollar-cost");
+
 /** Uma venda contra ter ficado com as ações (`/portfolio/unsold`). */
 export type UnsoldSale = {
   trade_date: string;
@@ -1805,6 +1816,14 @@ export type CompanyReport = {
 export const getCompanyReports = (tickers: string[]) =>
   request<{ items: CompanyReport[] }>(
     `/market/company-reports?${new URLSearchParams(tickers.map((t) => ["ticker", t])).toString()}`,
+  );
+
+/** Um exercício da empresa inteira, em reais (a parte dos sócios). */
+export type CompanyYear = { year: number; equity: string; profit: string };
+/** Do mais antigo ao mais novo, até cinco; vazio sem balanço na CVM. */
+export const getCompanyHistory = (ticker: string) =>
+  request<{ ticker: string; years: CompanyYear[] }>(
+    `/market/company-history?ticker=${encodeURIComponent(ticker)}`,
   );
 
 /** Um mês do fundo, na cota de hoje (desdobramentos já ajustados). */

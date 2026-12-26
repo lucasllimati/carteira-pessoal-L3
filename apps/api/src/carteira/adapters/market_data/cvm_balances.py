@@ -30,7 +30,7 @@ from carteira.adapters.market_data.cvm_files import (
     whole_number,
 )
 from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT
-from carteira.domain.portfolio.company_report import CompanyReport, share_scale
+from carteira.domain.portfolio.company_report import CompanyReport, CompanyYear, share_scale
 
 MAX_BALANCE_BYTES = 200_000_000
 _LAST_MONTH_WITHOUT_ANNUAL = 5
@@ -38,6 +38,7 @@ _NEAR = (Decimal("0.8"), Decimal("1.25"))
 _LIMIT = Decimal(10) ** 15
 _MAX_DIGITS = 40
 _MAX_YEAR_DAYS = 370
+_HISTORY_YEARS = 5
 _TICKER = re.compile(r"([A-Z][A-Z0-9]{3})(?:[3-8]|11)")
 # No formulário do BTG, o código da unit vem "000000" (conferido em 26/12/2026).
 _MISSING_CODES = {"BPAC": "30306294000145"}
@@ -111,9 +112,36 @@ class CvmBalanceProvider:
         self._clock = clock
         self._today = today
         self._index = DailyIndex("balances", self._build, clock)
+        self._history = DailyIndex("balance history", self._build_history, clock)
 
     def reports(self) -> Mapping[str, CompanyReport]:
         return self._index.current()
+
+    def histories(self) -> Mapping[str, tuple[CompanyYear, ...]]:
+        """Os últimos cinco exercícios; baixados só quando alguém abre um balanço."""
+        return self._history.current()
+
+    def _build_history(self) -> dict[str, tuple[CompanyYear, ...]]:
+        today = self._today()
+        codes = _codes(CvmFiles(self._client, self._clock), today.year) or _codes(
+            CvmFiles(self._client, self._clock), today.year - 1
+        )
+        if not codes:
+            raise CvmError("formulário cadastral")
+        wanted = set(codes.values())
+        books: dict[str, _Statements] = {"con": {}, "ind": {}}
+        # Até maio, o balanço do ano que acabou pode não ter saído: um arquivo a mais atrás.
+        for year in range(today.year - 1, today.year - _HISTORY_YEARS - 2, -1):
+            # Um por vez, com prazo próprio: o arquivo sai da memória antes do próximo.
+            source = _Source(CvmFiles(self._client, self._clock), "dfp", year, wanted)
+            for scope, statements in books.items():
+                _read_equity(source, scope, statements)
+                _read_profits(source, scope, statements)
+        found = {
+            code: _years(books["con"].get(cnpj, {}), books["ind"].get(cnpj, {}))
+            for code, cnpj in codes.items()
+        }
+        return {code: years for code, years in found.items() if years}
 
     def _build(self) -> dict[str, CompanyReport]:
         files = CvmFiles(self._client, self._clock)
@@ -254,6 +282,27 @@ def _read_shares(source: _Source, shares: dict[tuple[str, date], tuple[int, Deci
         key = (cnpj, reference)
         if key not in shares or version >= shares[key][0]:
             shares[key] = (version, issued - kept)
+
+
+def _years(
+    whole: Mapping[date, _Statement], alone: Mapping[date, _Statement]
+) -> tuple[CompanyYear, ...]:
+    """Cada exercício de 12 meses, pelo consolidado e, sem ele, pelo individual."""
+    found: dict[int, CompanyYear] = {}
+    for reference in sorted({*whole, *alone}):
+        for statement in (whole.get(reference), alone.get(reference)):
+            period = statement.longest(current=True) if statement else None
+            if statement is None or period is None:
+                continue
+            if (period[2] - period[1]).days < _MAX_YEAR_DAYS - 10:
+                continue
+            profit = statement.profit(period)
+            equity = statement.equity
+            if profit is None or equity is None:
+                continue
+            found[reference.year] = CompanyYear(reference.year, equity - statement.minority, profit)
+            break
+    return tuple(found[year] for year in sorted(found))[-_HISTORY_YEARS:]
 
 
 type _Shares = Mapping[tuple[str, date], tuple[int, Decimal]]

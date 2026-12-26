@@ -211,3 +211,37 @@ def built(today: date) -> tuple[CvmBalanceProvider, list[str]]:
     cvm, seen = provider(QUARTER, today=today)
     cvm.reports()
     return cvm, seen
+
+
+def test_five_years_of_the_whole_company_skip_the_minority_and_short_periods() -> None:
+    old = "2024-01-01;2024-12-31"
+    earlier = {
+        "BPP_con": [
+            EQUITY,
+            equity("2.03;Patrimônio Líquido Consolidado", "8000", day="2024-12-31"),
+        ],
+        "DRE_con": [
+            PROFIT,
+            profit(TOTAL, "-500", old, day="2024-12-31"),
+            profit(OWNERS, "-400", old, day="2024-12-31"),
+        ],
+    }
+    answers = {
+        "fca_cia_aberta_2026.zip": zipped(
+            "fca", 2026, {"valor_mobiliario": [FCA, f"{CNPJ};ZZZZ3;Bolsa"]}
+        ),
+        "dfp_cia_aberta_2025.zip": zipped("dfp", 2025, ANNUAL),
+        "dfp_cia_aberta_2024.zip": zipped("dfp", 2024, earlier),
+    }
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        found = answers.get(request.url.path.rsplit("/", 1)[-1])
+        return httpx.Response(404) if found is None else httpx.Response(200, content=found)
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    cvm = CvmBalanceProvider(client, today=lambda: date(2026, 12, 26))
+
+    assert [(y.year, y.equity, y.profit) for y in cvm.histories()["ZZZZ"]] == [
+        (2024, Decimal(8_000_000), Decimal(-400_000)),
+        (2025, Decimal(9_000_000), Decimal(4_000_000)),
+    ]

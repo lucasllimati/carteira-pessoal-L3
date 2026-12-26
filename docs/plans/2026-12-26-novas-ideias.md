@@ -62,7 +62,7 @@ O dono mandou fazer tudo que não está impedido (26/12/2026). Entregues na sequ
 
 ## Mais ideias (26/12/2026; o dono pediu todas)
 
-Feitas: H1, H2 (sem os preços no limite: a frase do topo da Visão geral já diz), H3, H4, H5 e H11. As outras vêm em seguida.
+Feitas: H1, H2 (sem os preços no limite: a frase do topo da Visão geral já diz), H3 a H9 e H11. H8 mostra a empresa inteira, e não por ação: desdobramento e emissão tornariam os anos incomparáveis. As outras vêm em seguida.
 
 Pedido no mesmo dia e feito junto: **histórico mês a mês dos proventos**, com filtros, média, evolução contra o ano anterior e resumo dos últimos pagamentos.
 

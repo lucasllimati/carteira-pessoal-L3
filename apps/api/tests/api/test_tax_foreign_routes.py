@@ -273,3 +273,31 @@ def test_estimated_income_and_its_us_withholding_stay_out(api: TestClient) -> No
     assert after["income"] == []
     assert after["totals"] == before["totals"]
     assert len(after["skipped"]) == len(before["skipped"]) + 1
+
+
+def test_the_cost_in_both_currencies_gives_the_average_dollar(api: TestClient) -> None:
+    sign_up(api)
+    load(api)
+
+    response = api.get("/portfolio/dollar-cost", headers=WEB)
+
+    # Sobrou 1 de 2 VOO comprados a US$ 500 com o dólar a 5,00; ITSA4 é em reais.
+    assert response.status_code == 200, response.text
+    assert response.json() == {
+        "items": [
+            {"ticker": "VOO", "cost_usd": "500.00", "cost_brl": "2500.00", "cost_pending": False}
+        ],
+        "unavailable": None,
+    }
+
+
+def test_the_dollar_cost_says_why_it_is_missing(api: TestClient) -> None:
+    assert api.get("/portfolio/dollar-cost", headers=WEB).status_code == 401
+    sign_up(api)
+    load(api)
+    overrides = api.app.dependency_overrides  # type: ignore[attr-defined]
+    overrides[get_ptax_provider] = lambda: None
+    assert "desligada" in api.get("/portfolio/dollar-cost", headers=WEB).json()["unavailable"]
+    overrides[get_ptax_provider] = lambda: FakeRates({})
+    assert "PTAX" in api.get("/portfolio/dollar-cost", headers=WEB).json()["unavailable"]
+    assert api.get("/portfolio/dollar-cost").status_code == 403

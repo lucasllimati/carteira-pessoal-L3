@@ -19,6 +19,7 @@ from carteira.adapters.persistence.repositories import (
     LedgerRepository,
     TaxRepository,
 )
+from carteira.application.imports import load_portfolio
 from carteira.application.tax import CostGap, cost_gaps, load_tax_data
 from carteira.domain.ledger import CorporateEvent, LedgerEntry, Split, Trade, TradeSide
 from carteira.domain.market import UsdBuyRateProvider, UsdRateProvider
@@ -29,11 +30,13 @@ from carteira.domain.tax.foreign import (
     FIRST_YEAR,
     FOREIGN_RATE,
     RATE_LOOKBACK_DAYS,
+    DollarCost,
     ForeignHolding,
     ForeignPayment,
     ForeignYear,
     MissingRateError,
     Rates,
+    dollar_costs,
     foreign_holdings,
     foreign_year,
 )
@@ -219,3 +222,14 @@ def foreign_tax_report(  # noqa: PLR0917 - repositórios e as duas cotações
         gaps,
         sold_on_a_day_it_bought(entries, year),
     )
+
+
+def costs_in_dollar(
+    ledger: LedgerRepository, user_id: uuid.UUID, sell: UsdRateProvider, today: date
+) -> tuple[DollarCost, ...]:
+    """O custo em dólar e em reais de tudo o que a carteira em uso tem em dólar."""
+    entries = load_portfolio(ledger, user_id).entries
+    abroad = {entry.ticker for entry in entries if _currency(entry) is Currency.USD}
+    mine = [entry for entry in entries if entry.ticker in abroad]
+    rates = _rates([_day(e) for e in mine], need_buy=False, end=today, sell=sell, buy=None)
+    return dollar_costs(mine, rates.sell, today)

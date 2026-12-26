@@ -17,7 +17,7 @@
 | `familia` | `/familia` | Compartilhar uma carteira, só para ver, e ver as compartilhadas com você (ADR 0018) ([README](familia/README.md)). |
 | `agenda` | `/agenda` | Vencimentos (DARF, faturas, renda fixa, aluguel) e proventos dos próximos 60 dias e o arquivo de calendário ([README](agenda/README.md)). |
 | `carteiras` | `/carteiras` | Gerenciar carteiras (ADR 0009): criar, renomear, usar, tornar principal (o imposto vai junto) e apagar; a principal não pode ser apagada. |
-| `analise` | `/analise`, `/analise/oportunidades`, `/analise/acoes`, `/analise/fiis`, `/analise/risco`, `/analise/simulador` | Análise para decidir o próximo aporte, em abas: Desempenho, Oportunidades, FIIs, Risco e Simulador ([README](analise/README.md)). |
+| `analise` | `/analise`, `/analise/oportunidades`, `/analise/acoes`, `/analise/fiis`, `/analise/comparar`, `/analise/risco`, `/analise/simulador` | Análise para decidir o próximo aporte, em abas: Desempenho, Oportunidades, FIIs, Risco e Simulador ([README](analise/README.md)). |
 | `ativo` | `/ativo?codigo=` | Tudo de um ativo: posição e desempenho, inconsistências, evolução, cadastro e histórico com correção ([README](ativo/README.md)). |
 | `cadastro` | `/cadastro` | Cadastro dos ativos (setor, segmento, gestora, administrador, região e códigos que mudaram), aba de Posições ([README](cadastro/README.md)). |
 | `importar` | `/importar` | Envio do arquivo e opt-in de cotações ([README](importar/README.md)). |

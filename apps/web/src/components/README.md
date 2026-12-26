@@ -148,6 +148,7 @@
 | `term-hint.tsx` | `TermHint`: "?" ao lado de um termo (alvo de 44 px) que abre o significado do glossário numa caixa fixa logo abaixo, dentro da tela (`hintPosition`); fecha com outro toque, Esc, toque fora ou rolagem. O termo é tipado (`GlossaryTerm`): só aceita os que existem na lista. Hoje em "Investido hoje", "Patrimônio líquido", "Taxa de poupança" (patrimônio líquido e Fechamento) e "Comprar para rebalancear". |
 | `term-hint.test.ts` | Testes Vitest de `hintPosition`: abre abaixo do "?", recua na borda direita e encolhe em tela estreita. |
 | `dollar-exposure-card.tsx` | `DollarExposureCard` (Análise): quanto dos investimentos está em dólar pela PTAX e o efeito de uma variação escolhida; simulação, não previsão. |
+| `dollar-gain-card.tsx` | `DollarGainCard` (Análise, Desempenho, e tela do ativo): por ativo do exterior, quanto do ganho em reais veio do preço e quanto do dólar, com o dólar médio das compras. Some sem nada em dólar. |
 | `market-drop-card.tsx` | `MarketDropCard` (Análise, Risco): "E se a bolsa cair?", com a queda da bolsa e a variação do dólar juntas; quanto sobraria, quanto precisa subir para voltar e quantos meses a reserva cobre. |
 | `go-to.tsx` | `GoTo`: botão "Ir para…" no topo (atalho Ctrl/⌘ + K) que acha uma tela pelo nome. |
 | `confirm-dialog.tsx` | `ConfirmProvider` e `useConfirm()`: confirmação com a janela do app (no lugar do `window.confirm`); `ask(pergunta)` resolve `true` ao confirmar e `false` ao cancelar ou fechar. |

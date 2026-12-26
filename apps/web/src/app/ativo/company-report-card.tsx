@@ -12,6 +12,8 @@ import { balanceDay, changeAfter, multiplesOf } from "@/lib/company-report";
 import { formatPerUnit, formatShare, isNegative } from "@/lib/format";
 import { formatPriceToBook, priceToBookNote } from "@/lib/fund-report";
 
+import { CompanyHistory } from "./company-history";
+
 /**
  * O balanço que a empresa entregou à CVM, por ação: P/L e P/VP com o preço de hoje, lucro de 12
  * meses e patrimônio. Dado público: não usa a quantidade da pessoa.
@@ -44,6 +46,7 @@ export function CompanyReportCard({ ticker, price }: { ticker: string; price: st
           events={state.data[1]}
         />
       )}
+      {state.kind === "ready" && <CompanyHistory ticker={ticker} />}
     </section>
   );
 }

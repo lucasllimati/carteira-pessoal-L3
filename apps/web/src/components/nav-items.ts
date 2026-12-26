@@ -174,6 +174,7 @@ export const SECTIONS: readonly (readonly Tab[])[] = [
     { href: "/analise/oportunidades", label: "Oportunidades" },
     { href: "/analise/acoes", label: "Ações" },
     { href: "/analise/fiis", label: "FIIs" },
+    { href: "/analise/comparar", label: "Comparar" },
     { href: "/analise/risco", label: "Risco" },
     { href: "/analise/simulador", label: "Simulador" },
   ],

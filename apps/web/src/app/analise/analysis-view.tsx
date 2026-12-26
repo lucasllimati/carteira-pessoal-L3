@@ -26,6 +26,7 @@ import { PortfolioComposition } from "@/components/portfolio-composition";
 import { ConcentrationCard } from "@/components/concentration-card";
 import { RebalanceCard } from "@/components/rebalance-card";
 import { InstitutionCard } from "@/components/institution-card";
+import { DollarGainCard } from "@/components/dollar-gain-card";
 import { MarketDropCard } from "@/components/market-drop-card";
 import { DollarExposureCard } from "@/components/dollar-exposure-card";
 import { SimulatorCard } from "@/components/simulator-card";
@@ -260,6 +261,7 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
             assetClass={selected}
             onOnlyReais={() => view.choose("BRL")}
           />
+          <DollarGainCard positions={data.positions} hidden={hidden} />
           {summary && (
             <PortfolioComposition
               positions={inCurrency}

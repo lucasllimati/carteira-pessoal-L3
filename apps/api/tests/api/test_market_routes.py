@@ -24,7 +24,7 @@ from carteira.api.routes.market import (
 from carteira.api.routes.portfolio import get_history_provider
 from carteira.domain.market import Quote
 from carteira.domain.money import Currency, Money
-from carteira.domain.portfolio.company_report import CompanyReport
+from carteira.domain.portfolio.company_report import CompanyReport, CompanyYear
 from carteira.domain.portfolio.fund_report import FundReport, MonthlyBook, Vacancy
 
 pytestmark = pytest.mark.integration
@@ -386,6 +386,10 @@ class FakeBalances:
     def reports(self) -> dict[str, CompanyReport]:
         return self.found
 
+    def histories(self) -> dict[str, tuple[CompanyYear, ...]]:
+        years = (CompanyYear(2025, Decimal(9000), Decimal("-400")),)
+        return {"ZZZZ": years} if self.found else {}
+
 
 @pytest.fixture
 def balances(api: TestClient) -> Iterator[FakeBalances]:
@@ -411,6 +415,20 @@ def test_company_reports_per_share_and_per_unit(api: TestClient, balances: FakeB
             {"ticker": "ZZZZ4", "reference": "2026-09-30", "book_value": "10", "profit": "-1.5"},
         ]
     }
+    balances.found = {}
+    assert api.get(url, headers=WEB).status_code == 503
+
+
+def test_company_history_of_the_whole_company(api: TestClient, balances: FakeBalances) -> None:
+    url = "/market/company-history?ticker=zzzz4"
+    assert api.get(url, headers=WEB).status_code == 401
+    sign_up(api)
+
+    assert api.get(url, headers=WEB).json() == {
+        "ticker": "ZZZZ4",
+        "years": [{"year": 2025, "equity": "9000", "profit": "-400"}],
+    }
+    assert api.get("/market/company-history?ticker=NADA3", headers=WEB).json()["years"] == []
     balances.found = {}
     assert api.get(url, headers=WEB).status_code == 503
 
