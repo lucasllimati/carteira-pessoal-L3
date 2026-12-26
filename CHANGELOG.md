@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.147.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.146.0...v1.147.0) (2026-12-26)
+
+
+### Features
+
+* **assets:** categoria com o nome que a pessoa quiser em cada ativo ([d7cb38e](https://github.com/lucasllimati/carteira-pessoal-L3/commit/d7cb38ed43cc8658ebfa4ffc9789c65bf31bdd23))
+* **assets:** categoria com o nome que a pessoa quiser em cada ativo ([d9ed39d](https://github.com/lucasllimati/carteira-pessoal-L3/commit/d9ed39d4cdece087d91990f7b20524644877b964))
+
 ## [1.146.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.145.0...v1.146.0) (2026-12-25)
 
 
