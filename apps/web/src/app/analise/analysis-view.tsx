@@ -1,18 +1,21 @@
 "use client";
 
+import { type MoneyChoice, useMoneyView } from "@/components/use-money-view";
+import { MoneyFilter } from "@/components/currency-switch";
 import { useCallback, useMemo, useState } from "react";
 
 import { QuotesInvite } from "@/components/quotes-invite";
-import { CurrencySwitch } from "@/components/currency-switch";
 import { EmptyScreen, SignedMoney } from "@/components/finance";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { PortfolioUnavailable } from "@/components/service-status";
 import { useConcentrationLimits } from "@/components/use-concentration-limits";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
-import type { AssetClass, Position } from "@/lib/api";
+import type { Portfolio, Position } from "@/lib/api";
+import type { ClassInCurrency } from "@/lib/both-currencies";
+import { type ClassKey, classKey, classNameOf, classOptions } from "@/lib/class-key";
+import { portfolioInReais } from "@/lib/in-reais";
 import { analysisScope } from "@/lib/analysis-scope";
-import { CLASS_LABEL, CLASSES_BY_CURRENCY } from "@/lib/classes";
 import { sumMoney } from "@/lib/decimal";
 import type { CurrencyCode } from "@/lib/format";
 import { formatMoney } from "@/lib/format";
@@ -91,8 +94,8 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
       ] as CurrencyCode[],
     [data],
   );
-  const [chosen, setChosen] = useTabFilter<CurrencyCode>("analise:moeda", "BRL");
-  const [assetClass, setAssetClass] = useTabFilter<AssetClass | "all">("analise:classe", "all");
+  const view = useMoneyView(currencies, useTabFilter<MoneyChoice>("analise:moeda", "ALL"));
+  const [assetClass, setAssetClass] = useTabFilter<ClassKey>("analise:classe", "all");
   const [search, setSearch] = useTabFilter<string>("analise:busca", "");
   const loadWatch = useCallback(() => api.getWatchlist(quotes), [quotes]);
   const watch = useResource(loadWatch);
@@ -118,33 +121,41 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
           <EmptyAnalysis tab={tab} />
         )}
         {tab === "oportunidades" && (
-          <WatchlistCard state={watch.state} reload={watch.reload} currency="BRL" hidden={hidden} />
+          <WatchlistCard
+            state={watch.state}
+            reload={watch.reload}
+            currency={null}
+            hidden={hidden}
+          />
         )}
       </div>
     );
   }
 
-  const currency = currencies.includes(chosen) ? chosen : (currencies[0] ?? "BRL");
-  const inCurrency = data.positions.filter((p) => p.currency === currency);
-  const classes = CLASSES_BY_CURRENCY[currency].filter((c) =>
-    inCurrency.some((p) => p.asset_class === c),
-  );
+  const { all, currency, rate } = view;
+  const only = all ? null : currency;
+  // "Tudo": os totais usam a carteira já somada em reais; as listas, cada ativo na sua moeda.
+  const shown = rate === null ? data : portfolioInReais(data, rate);
+  const inCurrency = shown.positions.filter((p) => p.currency === currency);
+  const classes = heldClasses(data, only);
   const filtersClass = CLASS_FILTER.includes(tab);
-  const selected =
-    filtersClass && assetClass !== "all" && classes.includes(assetClass) ? assetClass : null;
+  const selected = filtersClass ? (classes.find((c) => classKey(c) === assetClass) ?? null) : null;
+  const selectedKey = selected && classKey(selected);
   const watchItems = watch.state.kind === "ready" ? watch.state.data.items : [];
   // A classe e a busca por ativo recortam as listas; só a classe chega aos gráficos.
   const scope = analysisScope(data.positions, watchItems, {
-    currency,
-    assetClass: selected,
+    currency: only,
+    assetClass: selectedKey,
     search: filtersClass ? search : "",
   });
   const positions = scope.positions;
+  const listed = new Set(positions.map((p) => p.ticker));
+  const amounts = inCurrency.filter((p) => listed.has(p.ticker));
   const clearFilters = () => {
     setAssetClass("all");
     setSearch("");
   };
-  const summary = data.summary.find((s) => s.currency === currency);
+  const summary = shown.summary.find((s) => s.currency === currency);
   const usdNetWorth = data.summary.find((s) => s.currency === "USD")?.net_worth;
 
   return (
@@ -154,13 +165,8 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
           <h1 className="sr-only">Análise</h1>
           <p className="text-muted max-w-prose text-sm">{INTRO[tab]}</p>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <CurrencySwitch
-            options={currencies}
-            value={currency}
-            onChange={setChosen}
-            tone="surface"
-          />
+        <MoneyFilter view={view} />
+        <div className="flex w-full flex-wrap items-center gap-3">
           {filtersClass && (
             <input
               type="search"
@@ -175,20 +181,20 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
             <label className="flex items-center gap-2 text-sm">
               <span className="text-muted">Classe</span>
               <select
-                value={selected ?? "all"}
-                onChange={(event) => setAssetClass(event.target.value as AssetClass | "all")}
+                value={selectedKey ?? "all"}
+                onChange={(event) => setAssetClass(event.target.value)}
                 className={SELECT}
               >
                 <option value="all">Todas</option>
                 {classes.map((c) => (
-                  <option key={c} value={c}>
-                    {CLASS_LABEL[c]}
+                  <option key={classKey(c)} value={classKey(c)}>
+                    {classNameOf(c)}
                   </option>
                 ))}
               </select>
             </label>
           )}
-          <AdvisorDownload portfolio={data} watch={watchItems} currency={currency} />
+          <AdvisorDownload portfolio={data} watch={watchItems} currency={only} />
         </div>
       </div>
 
@@ -204,7 +210,7 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
           <span>
             Mostrando só{" "}
             {[
-              selected ? CLASS_LABEL[selected] : null,
+              selected ? classNameOf(selected) : null,
               scope.searching ? `“${search.trim()}”` : null,
             ]
               .filter(Boolean)
@@ -230,19 +236,18 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
             <NothingFound search={search} onClear={clearFilters} />
           ) : (
             <Totals
-              positions={positions}
+              positions={amounts}
               currency={currency}
               hidden={hidden}
               quotes={quotes}
               allIncome={
-                selected === null && !scope.searching
-                  ? data.summary.find((s) => s.currency === currency)?.income_received
-                  : undefined
+                selected === null && !scope.searching ? summary?.income_received : undefined
               }
             />
           )}
           <EvolutionCard
             currency={currency}
+            rate={rate}
             assetClass={selected}
             yearTable
             hidden={hidden}
@@ -250,12 +255,19 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
           />
           <ResultSourcesCard
             currency={currency}
-            assetClass={selected}
+            rate={rate}
+            assetClass={selectedKey}
             hidden={hidden}
             quotes={quotes}
           />
-          <SnapshotCard currency={currency} assetClass={selected} hidden={hidden} quotes={quotes} />
-          <ReturnsCard currency={currency} hasDollars={currencies.includes("USD")} />
+          <SnapshotCard
+            currency={currency}
+            rate={rate}
+            assetClass={selectedKey}
+            hidden={hidden}
+            quotes={quotes}
+          />
+          <ReturnsCard currency={currency} combined={all} onOnlyReais={() => view.choose("BRL")} />
           {summary && (
             <PortfolioComposition
               positions={inCurrency}
@@ -266,9 +278,9 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
             />
           )}
           {!scope.nothingFound && (
-            <RankingsCard positions={positions} hidden={hidden} quotes={quotes} />
+            <RankingsCard positions={amounts} hidden={hidden} quotes={quotes} />
           )}
-          <CostCard data={data} currency={currency} hidden={hidden} />
+          <CostCard data={shown} currency={currency} hidden={hidden} />
         </>
       )}
 
@@ -282,7 +294,7 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
                 <OpportunitiesCard
                   positions={positions}
                   watch={scope.watch}
-                  currency={currency}
+                  currency={only}
                   hidden={hidden}
                   quotes={quotes}
                   limits={limits}
@@ -303,7 +315,7 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
           <WatchlistCard
             state={watch.state}
             reload={watch.reload}
-            currency={currency}
+            currency={only}
             hidden={hidden}
           />
         </>
@@ -311,14 +323,15 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
 
       {tab === "risco" && (
         <>
-          <RiskCard currency={currency} />
+          <RiskCard currency={currency} combined={all} />
           <ConcentrationCard
-            positions={data.positions}
-            classes={data.classes}
+            positions={shown.positions}
+            classes={shown.classes}
+            targetClasses={all ? data.classes : undefined}
             currency={currency}
             hidden={hidden}
           />
-          <RebalanceCard classes={data.classes} currency={currency} hidden={hidden} />
+          <RebalanceCard classes={data.classes} currency={only} hidden={hidden} />
           {currency === "BRL" && usdNetWorth && (
             <DollarExposureCard
               brl={data.summary.find((s) => s.currency === "BRL")?.net_worth ?? "0.00"}
@@ -328,11 +341,12 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
           )}
           {currency === "BRL" && <InstitutionCard holdings={data.holdings} hidden={hidden} />}
           <DistributionCard
-            positions={data.positions}
-            holdings={data.holdings}
-            classSlices={data.classes}
-            tickerTargets={data.ticker_targets}
+            positions={shown.positions}
+            holdings={shown.holdings}
+            classSlices={shown.classes}
+            tickerTargets={all ? [] : data.ticker_targets}
             currency={currency}
+            combined={all}
             hidden={hidden}
           />
         </>
@@ -341,12 +355,14 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
       {tab === "simulador" &&
         (currency === "BRL" ? (
           <SimulatorCard
-            startingPoint={data.summary.find((s) => s.currency === "BRL")?.net_worth ?? "0.00"}
+            // O ponto de partida acompanha o filtro.
+            key={view.value}
+            startingPoint={summary?.net_worth ?? "0.00"}
             hidden={hidden}
           />
         ) : (
           <p className="bg-surface text-muted rounded-2xl p-5 text-sm sm:p-6">
-            O simulador usa a carteira em reais. Escolha BRL acima para simular.
+            O simulador faz a conta em reais. Escolha Tudo ou Reais no filtro acima para simular.
           </p>
         ))}
 
@@ -356,6 +372,18 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
       </p>
     </div>
   );
+}
+
+/** As classes com ativo na moeda (`null` = nas duas), cada criada depois da base dela. */
+function heldClasses(data: Portfolio, currency: CurrencyCode | null): ClassInCurrency[] {
+  const held = new Set(
+    data.positions.filter((p) => currency === null || p.currency === currency).map(classKey),
+  );
+  const options = (["BRL", "USD"] as const).flatMap((each) =>
+    classOptions(each, data.custom_classes).map((c) => ({ ...c, currency: each })),
+  );
+  const found = new Map(options.map((c) => [classKey(c), c]));
+  return [...found.values()].filter((c) => held.has(classKey(c)));
 }
 
 const EMPTY_TITLE: Record<AnalysisTab, string> = {

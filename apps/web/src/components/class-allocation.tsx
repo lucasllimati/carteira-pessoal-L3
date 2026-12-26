@@ -32,73 +32,99 @@ export function ClassAllocation({
   slices,
   hidden,
   custom = [],
+  currency: only = null,
 }: {
   slices: ClassSlice[];
   hidden: boolean;
   /** Classes criadas pela pessoa. */
   custom?: CustomClass[];
+  /** O filtro da tela; `null` = as duas moedas, cada uma com as suas metas. */
+  currency?: CurrencyCode | null;
 }) {
-  const currencies = useMemo(() => [...new Set(slices.map((s) => s.currency))], [slices]);
-  const [chosen, setChosen] = useState<CurrencyCode>(currencies[0] ?? "BRL");
+  const currencies = useMemo(
+    () =>
+      [...new Set(slices.map((s) => s.currency))].filter((c) => only === null || c === only).sort(),
+    [slices, only],
+  );
   const [dialog, setDialog] = useState<"targets" | "plan" | null>(null);
   // Os pesos-alvo trocam de moeda na própria janela, mesmo sem nada investido nela.
   const [targetCurrency, setTargetCurrency] = useState<CurrencyCode>("BRL");
-  const currency = currencies.includes(chosen) ? chosen : (currencies[0] ?? "BRL");
-  const rows = slices.filter((s) => s.currency === currency);
-  const hasTargets = rows.some((s) => s.target_pct !== null);
+  const withTargets = currencies.filter((c) =>
+    slices.some((s) => s.currency === c && s.target_pct !== null),
+  );
+  const firstPlan = withTargets[0] ?? null;
+  const [chosenPlan, setPlanCurrency] = useState<CurrencyCode | null>(null);
+  const planCurrency = chosenPlan ?? firstPlan ?? "BRL";
 
   // "Registrar aporte do mês" (/carteira?aporte=1): já abre o plano, se há metas. A URL
   // volta a /carteira para fechar e recarregar não abrir de novo.
   useEffect(() => {
     if (!opensPlan(window.location.search)) return;
     window.history.replaceState(null, "", window.location.pathname);
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- reage à URL de entrada
-    if (hasTargets) setDialog("plan");
-  }, [hasTargets]);
 
-  if (rows.length === 0) return null;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reage à URL de entrada
+    if (firstPlan !== null) setDialog("plan");
+  }, [firstPlan]);
+
+  if (currencies.length === 0) return null;
 
   return (
     <section aria-labelledby="por-classe" className={CARD}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 id="por-classe" className="font-display text-lg font-semibold">
-            Alocação por classe
-          </h2>
-          <p className="text-muted text-sm">
-            {hasTargets
-              ? "O traço marca o seu peso-alvo."
-              : "Defina o peso-alvo de cada classe para saber onde aportar."}
-          </p>
-        </div>
-        <CurrencySwitch options={currencies} value={currency} onChange={setChosen} tone="surface" />
+      <div>
+        <h2 id="por-classe" className="font-display text-lg font-semibold">
+          Alocação por classe
+        </h2>
+        <p className="text-muted text-sm">
+          {withTargets.length > 0
+            ? "O traço marca o seu peso-alvo."
+            : "Defina o peso-alvo de cada classe para saber onde aportar."}
+        </p>
       </div>
-      <ul className="flex flex-col gap-4">
-        {rows.map((slice) => (
-          <ClassRow key={classKey(slice)} slice={slice} hidden={hidden} />
-        ))}
-      </ul>
-      <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          onClick={() => {
-            setTargetCurrency(currency);
-            setDialog("targets");
-          }}
-          className={BTN_SECONDARY}
-        >
-          {hasTargets ? "Ajustar pesos-alvo" : "Definir pesos-alvo"}
-        </button>
-        <button
-          type="button"
-          onClick={() => setDialog("plan")}
-          disabled={!hasTargets}
-          title={hasTargets ? undefined : "Defina os pesos-alvo primeiro"}
-          className={`${PRIMARY} disabled:cursor-not-allowed`}
-        >
-          Planejar aporte
-        </button>
-      </div>
+      {currencies.map((currency) => {
+        const hasTargets = withTargets.includes(currency);
+        const suffix =
+          currencies.length > 1 ? (currency === "BRL" ? " em reais" : " em dólares") : "";
+        return (
+          <div key={currency} className="flex flex-col gap-4">
+            {suffix && (
+              <h3 className="font-semibold">{currency === "BRL" ? "Em reais" : "Em dólares"}</h3>
+            )}
+            <ul className="flex flex-col gap-4">
+              {slices
+                .filter((s) => s.currency === currency)
+                .map((slice) => (
+                  <ClassRow key={classKey(slice)} slice={slice} hidden={hidden} />
+                ))}
+            </ul>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setTargetCurrency(currency);
+                  setDialog("targets");
+                }}
+                className={BTN_SECONDARY}
+              >
+                {hasTargets ? "Ajustar pesos-alvo" : "Definir pesos-alvo"}
+                {suffix && <span className="sr-only">{suffix}</span>}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setPlanCurrency(currency);
+                  setDialog("plan");
+                }}
+                disabled={!hasTargets}
+                title={hasTargets ? undefined : "Defina os pesos-alvo primeiro"}
+                className={`${PRIMARY} disabled:cursor-not-allowed`}
+              >
+                Planejar aporte
+                {suffix && <span className="sr-only">{suffix}</span>}
+              </button>
+            </div>
+          </div>
+        );
+      })}
       <Modal
         open={dialog === "targets"}
         onClose={() => setDialog(null)}
@@ -120,8 +146,12 @@ export function ClassAllocation({
           onSaved={() => setDialog(null)}
         />
       </Modal>
-      <Modal open={dialog === "plan"} onClose={() => setDialog(null)} title="Planejar aporte">
-        <PlanForm currency={currency} hidden={hidden} />
+      <Modal
+        open={dialog === "plan"}
+        onClose={() => setDialog(null)}
+        title={`Planejar aporte em ${planCurrency === "BRL" ? "reais" : "dólares"}`}
+      >
+        <PlanForm key={planCurrency} currency={planCurrency} hidden={hidden} />
       </Modal>
     </section>
   );

@@ -7,7 +7,8 @@
  */
 
 import type { AssetClass, AssetProfile, Position } from "./api";
-import { sumMoney } from "./decimal";
+import { classNameOf } from "./class-key";
+import { convertMoney, sumMoney } from "./decimal";
 import { fieldApplies, sharePercent } from "./distribution";
 import type { CurrencyCode } from "./format";
 
@@ -17,6 +18,9 @@ export type TableSort = "valor" | "ativo" | "faltando";
 export type TableRow = {
   ticker: string;
   assetClass: AssetClass;
+  /** O nome da classe, também o das criadas pela pessoa. */
+  className: string;
+  currency: CurrencyCode;
   amount: string;
   percent: number;
   sector: string | null;
@@ -52,14 +56,18 @@ export function profileRows({
   positions,
   profiles,
   currency,
+  rate = null,
   assetClass = null,
   search = "",
   onlyMissing = false,
   sort = "valor",
 }: {
-  positions: Pick<Position, "ticker" | "total_cost" | "currency" | "asset_class">[];
+  positions: (Pick<Position, "ticker" | "total_cost" | "currency" | "asset_class"> &
+    Partial<Pick<Position, "custom_class">>)[];
   profiles: AssetProfile[];
   currency: CurrencyCode;
+  /** "Tudo": as duas moedas, com a % sobre a soma em reais por esta cotação. */
+  rate?: string | null;
   assetClass?: AssetClass | null;
   search?: string;
   onlyMissing?: boolean;
@@ -67,9 +75,12 @@ export function profileRows({
 }): TableRow[] {
   // A % é sobre o que o filtro de classe mostra (como a lista do gráfico): só FIIs = % nos FIIs.
   const inCurrency = positions.filter(
-    (p) => p.currency === currency && (!assetClass || p.asset_class === assetClass),
+    (p) =>
+      (rate !== null || p.currency === currency) && (!assetClass || p.asset_class === assetClass),
   );
-  const total = sumMoney(inCurrency.map((p) => p.total_cost));
+  const cost = (p: { total_cost: string; currency: CurrencyCode }) =>
+    rate !== null && p.currency === "USD" ? convertMoney(p.total_cost, rate) : p.total_cost;
+  const total = sumMoney(inCurrency.map(cost));
   const byTicker = new Map(profiles.map((item) => [item.ticker, item]));
   const query = search.trim().toUpperCase();
   const rows = inCurrency
@@ -80,8 +91,10 @@ export function profileRows({
       return {
         ticker: p.ticker,
         assetClass: p.asset_class,
+        className: classNameOf(p),
+        currency: p.currency,
         amount: p.total_cost,
-        percent: sharePercent(p.total_cost, total),
+        percent: sharePercent(cost(p), total),
         sector: item?.sector ?? null,
         segment: item?.segment ?? null,
         category: item?.category ?? null,

@@ -1,17 +1,19 @@
 "use client";
 
+import { useMoneyView, type MoneyView } from "@/components/use-money-view";
+import { MoneyFilter } from "@/components/currency-switch";
+import { incomeInReais, portfolioInReais } from "@/lib/in-reais";
 import { QuotesInvite } from "@/components/quotes-invite";
 import { TermHint } from "@/components/term-hint";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 
 import { DarfAlertCard, useDarfAttentionCount } from "@/components/darf-attention";
 import { AllocationList } from "@/components/allocation-list";
 import { ActionsCard } from "@/components/actions-card";
 import { ExemptionCard } from "@/components/exemption-card";
 import { ColumnChart } from "@/components/charts/column-chart";
-import { CurrencySwitch } from "@/components/currency-switch";
 import { EmptyPortfolio, SignedMoney, SignedPercent } from "@/components/finance";
 import { GoalMilestones } from "@/components/goal-milestones";
 import { MonthNumbers } from "@/components/finance-month";
@@ -35,7 +37,7 @@ import { AssumptionsReview } from "@/components/assumptions-review";
 import { MonthCloseReminder } from "@/components/month-close-reminder";
 import { NextDaysCard } from "./next-days-card";
 import { ReturnsSnapshot } from "./returns-snapshot";
-import { belowCeiling, portfolioAlerts } from "@/lib/alerts";
+import { allAlerts, belowCeiling, portfolioAlerts } from "@/lib/alerts";
 import * as api from "@/lib/api";
 import type { ClassSlice, CurrencySummary, Holding, Position, ReserveOverview } from "@/lib/api";
 import { classKey, classNameOf } from "@/lib/class-key";
@@ -68,7 +70,8 @@ import { BTN_LINK, CARD } from "@/components/ui";
 export function Overview() {
   const { data, hidden, status, offline, quotes, activePortfolio, activePortfolioId } =
     usePortfolio();
-  const [chosen, setChosen] = useState<CurrencyCode | null>(null);
+  const currencies = useMemo(() => data?.summary.map((s) => s.currency) ?? [], [data]);
+  const view = useMoneyView(currencies);
   const loadWatch = useCallback(() => api.getWatchlist(quotes), [quotes]);
   const watch = useResource(loadWatch);
   // Carregados uma vez e repartidos: a reserva usa Finanças (gasto médio) e o cartão de
@@ -80,7 +83,7 @@ export function Overview() {
   const limits = useConcentrationLimits();
   const reminder = useResource(api.getRebalanceReminder).state;
   // Uma busca só da rentabilidade: "Quanto a bolsa rendeu" e a frase-resumo do topo.
-  const anyDollars = data?.summary.some((s) => s.currency === "USD") ?? false;
+  const anyDollars = currencies.includes("USD");
   const loadReturns = useCallback(
     () =>
       quotes
@@ -99,9 +102,11 @@ export function Overview() {
       <EmptyPortfolio />
     );
   }
-  const currencies = data.summary.map((s) => s.currency);
-  const currency = chosen && currencies.includes(chosen) ? chosen : currencies[0];
-  const summary = data.summary.find((s) => s.currency === currency);
+  const { currency, rate } = view;
+  // "Tudo": os totais usam a carteira já somada em reais; as listas, cada ativo na sua moeda.
+  const shown = rate === null ? data : portfolioInReais(data, rate);
+  const incomeShown = incomeIn(income, rate);
+  const summary = shown.summary.find((s) => s.currency === currency);
   if (!summary) {
     // Nada no patrimônio; se já houver reserva, ela aparece embaixo do convite.
     const hasReserve = data.holdings.some((h) => h.is_emergency_reserve);
@@ -129,17 +134,28 @@ export function Overview() {
       </div>
     );
   }
-  const positions = data.positions.filter((p) => p.currency === currency);
-  const classes = data.classes.filter((c) => c.currency === currency);
+  const inView = <T extends { currency: CurrencyCode }>(items: T[]) =>
+    items.filter((item) => view.all || item.currency === currency);
+  const positions = inView(data.positions);
+  const classes = inView(data.classes);
+  const only = view.all ? null : currency;
   const watchItems = watch.state.kind === "ready" ? watch.state.data.items : [];
+  const alertInput = {
+    positions: data.positions,
+    classes: data.classes,
+    watch: watchItems,
+    tickerTargets: data.ticker_targets,
+    limits,
+    reminder: reminder.kind === "ready" ? reminder.data : null,
+  };
   const story = overviewStory({
     month:
       currency === "BRL" && returns.state.kind === "ready" && returns.state.data
         ? (gainSummary(returns.state.data, todayIso())?.month ?? null)
         : null,
     incomeThisMonth:
-      income.state.kind === "ready"
-        ? (income.state.data.summary.find((s) => s.currency === currency)?.this_month ?? null)
+      incomeShown.state.kind === "ready"
+        ? (incomeShown.state.data.summary.find((s) => s.currency === currency)?.this_month ?? null)
         : null,
     // A regra do selo do menu, só na moeda escolhida (a frase fala dela).
     belowCeiling: belowCeiling(positions, todayIso()).length,
@@ -162,10 +178,9 @@ export function Overview() {
           <Slot className="order-1 xl:order-none">
             <Hero
               summary={summary}
-              positions={data.positions}
-              holdings={data.holdings}
-              currencies={currencies}
-              onCurrency={setChosen}
+              positions={shown.positions}
+              holdings={shown.holdings}
+              view={view}
               hidden={hidden}
               hasMarket={data.quotes_requested && summary.market_value !== null}
             />
@@ -181,7 +196,7 @@ export function Overview() {
               <AssumptionsReview />
               <StaleBalances holdings={data.holdings} />
               <StaleQuotes positions={data.positions} />
-              <GoalMilestones currency={currency} />
+              <GoalMilestones currency={only} />
             </PendingLine>
           </Slot>
           <Slot className="order-1 xl:order-none">
@@ -200,7 +215,13 @@ export function Overview() {
           {/* O número e, logo abaixo, como ele chegou até aqui: as colunas ficam com a
               mesma altura e o painel não sobra sozinho ao lado de três cartões. */}
           <Slot className="order-5 xl:order-none">
-            <EvolutionCard currency={currency} assetClass={null} hidden={hidden} quotes={quotes} />
+            <EvolutionCard
+              currency={currency}
+              rate={rate}
+              assetClass={null}
+              hidden={hidden}
+              quotes={quotes}
+            />
           </Slot>
           {/* Sem cotações não há rendimento a mostrar, e o convite já está em "Hoje no mercado". */}
           {quotes && (
@@ -209,40 +230,36 @@ export function Overview() {
             </Slot>
           )}
           <Slot className="order-3 xl:order-none">
-            <IncomeCard currency={currency} hidden={hidden} income={income} />
+            <IncomeCard currency={currency} hidden={hidden} income={incomeShown} />
           </Slot>
         </div>
         <div className="contents xl:col-span-4 xl:flex xl:flex-col xl:gap-6">
           <Slot className="order-2 xl:order-none">
             <ActionsCard
-              alerts={portfolioAlerts({
-                positions: data.positions,
-                classes: data.classes,
-                watch: watchItems,
-                tickerTargets: data.ticker_targets,
-                limits,
-                reminder: reminder.kind === "ready" ? reminder.data : null,
-                currency,
-              })}
+              alerts={
+                view.all
+                  ? allAlerts(alertInput, shown)
+                  : portfolioAlerts({ ...alertInput, currency })
+              }
               positions={positions}
               classes={classes}
               watch={watchItems}
-              currency={currency}
+              currency={only}
               hidden={hidden}
               quotes={quotes}
               limits={limits}
             />
           </Slot>
           <Slot className="order-7 xl:order-none">
-            <TodayCard positions={positions} currency={currency} />
+            <TodayCard positions={positions} rate={rate} />
           </Slot>
           <Slot className="order-8 xl:order-none">
             <ReserveCard currency={currency} hidden={hidden} reserve={reserve} finance={finance} />
           </Slot>
           <Slot className="order-9 xl:order-none">
             <WhereCard
-              positions={positions}
-              classes={classes}
+              positions={shown.positions.filter((p) => p.currency === currency)}
+              classes={shown.classes.filter((c) => c.currency === currency)}
               currency={currency}
               hidden={hidden}
             />
@@ -278,16 +295,14 @@ function Hero({
   summary,
   positions,
   holdings,
-  currencies,
-  onCurrency,
+  view,
   hidden,
   hasMarket,
 }: {
   summary: CurrencySummary;
   positions: Position[];
   holdings: Holding[];
-  currencies: CurrencyCode[];
-  onCurrency: (currency: CurrencyCode) => void;
+  view: MoneyView;
   hidden: boolean;
   hasMarket: boolean;
 }) {
@@ -308,7 +323,7 @@ function Hero({
           </h1>
           <TermHint term="Investido hoje" className="text-on-panel-muted" />
         </div>
-        <CurrencySwitch options={currencies} value={currency} onChange={onCurrency} />
+        <MoneyFilter view={view} tone="panel" />
       </div>
       <p className="font-display mt-4 text-[clamp(2.6rem,8vw,4.5rem)] leading-none font-semibold">
         {formatMoney(summary.net_worth, currency, hidden)}
@@ -470,10 +485,19 @@ function WhereCard({
   );
 }
 
+/** Os proventos na moeda da tela: em "Tudo", somados em reais. */
+function incomeIn(
+  income: Loaded<api.IncomeOverview>,
+  rate: string | null,
+): Loaded<api.IncomeOverview> {
+  if (rate === null || income.state.kind !== "ready") return income;
+  return { ...income, state: { kind: "ready", data: incomeInReais(income.state.data, rate) } };
+}
+
 /** Maiores variações do dia; sem cotações, explica o que ligar e o que sai do computador. */
-function TodayCard({ positions, currency }: { positions: Position[]; currency: CurrencyCode }) {
+function TodayCard({ positions, rate }: { positions: Position[]; rate: string | null }) {
   const { quotes, hidden } = usePortfolio();
-  const movers = dayMovers(positions);
+  const movers = dayMovers(positions, rate);
 
   return (
     <section aria-labelledby="hoje" className="bg-surface rounded-2xl p-5 sm:p-6">
@@ -493,13 +517,13 @@ function TodayCard({ positions, currency }: { positions: Position[]; currency: C
                 <AssetName name={p.name} ticker={p.ticker} />
               </span>
               <span className="text-muted tabular-nums">
-                {p.market_price && formatMoney(p.market_price, currency, hidden)}
+                {p.market_price && formatMoney(p.market_price, p.currency, hidden)}
               </span>
               <span className="flex min-w-20 flex-col items-end font-medium">
                 <SignedPercent value={p.day_change_pct ?? "0"} />
                 {p.day_change !== null && (
                   <span className="text-xs font-normal">
-                    <SignedMoney amount={p.day_change} currency={currency} hidden={hidden} />
+                    <SignedMoney amount={p.day_change} currency={p.currency} hidden={hidden} />
                   </span>
                 )}
               </span>

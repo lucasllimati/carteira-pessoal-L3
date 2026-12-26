@@ -4,7 +4,7 @@ import { useCallback } from "react";
 
 import { LoadError } from "@/components/load-error";
 import { usePortfolio } from "@/components/portfolio-provider";
-import { useResource } from "@/components/use-resource";
+import { useScopedResource } from "@/components/use-scoped-resource";
 import * as api from "@/lib/api";
 import { formatDate, formatMonth, formatPercent, type CurrencyCode } from "@/lib/format";
 import { riskStats } from "@/lib/risk";
@@ -28,13 +28,23 @@ function duration(days: number): string {
  * Da mesma série da Rentabilidade (histórico inteiro, ponderada no tempo), então aporte
  * e venda não mexem nos números. Precisa das cotações.
  */
-export function RiskCard({ currency }: { currency: CurrencyCode }) {
+export function RiskCard({
+  currency,
+  combined = false,
+}: {
+  currency: CurrencyCode;
+  /** "Tudo": a bolsa inteira em reais, com o dólar pela PTAX de cada dia. */
+  combined?: boolean;
+}) {
   const { quotes, hidden } = usePortfolio();
   const load = useCallback(
-    () => (quotes ? whenFree(() => api.getReturns(currency, true, null)) : Promise.resolve(null)),
-    [currency, quotes],
+    () =>
+      quotes
+        ? whenFree(() => api.getReturns(currency, true, null, combined))
+        : Promise.resolve(null),
+    [currency, combined, quotes],
   );
-  const state = useResource(load);
+  const state = useScopedResource(load, `${currency} ${combined} ${quotes}`);
 
   return (
     <section aria-labelledby="risco-queda" className={CARD}>

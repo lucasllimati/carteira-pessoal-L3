@@ -1,10 +1,16 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Sale, YearCosts } from "@/lib/api";
 import type { SalesGrouping } from "@/lib/sales";
 
 import { SalesSection } from "./sales-section";
+
+const provider = vi.hoisted(() => ({ dollar: null as { rate: string; date: string } | null }));
+vi.mock("@/components/portfolio-provider", () => ({ usePortfolio: () => provider }));
+beforeEach(() => {
+  provider.dollar = null;
+});
 
 const sale: Sale = {
   trade_date: "2026-03-10",
@@ -53,6 +59,22 @@ describe("SalesSection", () => {
     expect(page).toContain("R$ 4,15");
     expect(page).not.toContain("lucro");
     expect(html([], [])).not.toContain("Custos de negociação");
+  });
+
+  it("com as duas moedas, soma em reais e lista cada venda na moeda dela", () => {
+    provider.dollar = { rate: "5.0000", date: "2026-12-24" };
+    const page = html([sale, { ...sale, ticker: "VOO", currency: "USD" }], costs);
+    expect(page).toContain("Tudo");
+    expect(page).toContain("PTAX de 24/12/2026");
+    expect(page).toContain("R$ 7.200,00"); // 1.200 + 1.200 x 5
+    expect(page).toContain("US$ 1.200,00");
+  });
+
+  it("sem a cotação do dólar, não soma: mostra os reais e diz por quê", () => {
+    const page = html([sale, { ...sale, ticker: "VOO", currency: "USD" }], costs);
+    expect(page).toContain("Sem a cotação do dólar agora");
+    expect(page).not.toContain("VOO");
+    expect(page).not.toContain(">Tudo<");
   });
 
   it("avisa quando há custo a informar, sem percentual", () => {

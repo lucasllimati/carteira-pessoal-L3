@@ -7,12 +7,12 @@ import { StatRow } from "@/components/charts/stat-row";
 import { ValueChart } from "@/components/charts/value-chart";
 import { SignedMoney } from "@/components/finance";
 import { LoadError } from "@/components/load-error";
-import { useResource } from "@/components/use-resource";
+import { useScopedResource } from "@/components/use-scoped-resource";
 import { IncomeSnowball } from "@/components/income-snowball";
 import { YearByYearTable } from "@/components/year-by-year-table";
-import * as api from "@/lib/api";
 import { lastMonths, monthEnds } from "@/lib/analysis";
-import type { AssetClass } from "@/lib/api";
+import { type ClassInCurrency, valueHistoryIn } from "@/lib/both-currencies";
+import { classKey } from "@/lib/class-key";
 import { gainStats, periodChange } from "@/lib/chart-stats";
 import type { CurrencyCode } from "@/lib/format";
 import { todayIso } from "@/lib/forms";
@@ -28,7 +28,6 @@ import {
   isNegative,
   toChartNumber,
 } from "@/lib/format";
-import { whenFree } from "@/lib/when-free";
 import { Pulse } from "@/components/card";
 import { CARD } from "./ui";
 import { Segmented } from "./segmented";
@@ -48,6 +47,7 @@ const PERIODS: { value: Period; label: string; months: number | null }[] = [
 
 export function EvolutionCard({
   currency,
+  rate = null,
   assetClass,
   hidden,
   quotes,
@@ -55,7 +55,9 @@ export function EvolutionCard({
   ticker,
 }: {
   currency: CurrencyCode;
-  assetClass: AssetClass | null;
+  /** Em "Tudo", a cotação que soma os dólares em reais. */
+  rate?: string | null;
+  assetClass: ClassInCurrency | null;
   hidden: boolean;
   quotes: boolean;
   /** Mostra a tabela "Ano a ano" (na Análise; a Visão geral fica só com o gráfico). */
@@ -64,10 +66,13 @@ export function EvolutionCard({
   ticker?: string;
 }) {
   const load = useCallback(
-    () => whenFree(() => api.getValueHistory(currency, assetClass, quotes, ticker)),
-    [currency, assetClass, quotes, ticker],
+    () => valueHistoryIn(currency, rate, assetClass, quotes, ticker),
+    [currency, rate, assetClass, quotes, ticker],
   );
-  const { state, reload } = useResource(load);
+  const { state, reload } = useScopedResource(
+    load,
+    `${currency} ${rate} ${assetClass && classKey(assetClass)} ${quotes} ${ticker}`,
+  );
   const [period, setPeriod] = useState<Period>("12m");
   const [view, setView] = useState<View>("value");
   const months = PERIODS.find((p) => p.value === period)?.months ?? null;

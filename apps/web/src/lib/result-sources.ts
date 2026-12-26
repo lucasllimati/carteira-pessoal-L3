@@ -3,23 +3,17 @@
  * período (`GET /portfolio/contributions`), o total, o ganho por classe e quem mais
  * puxou para cima e para baixo. Dinheiro em centavos (`decimal.ts`).
  */
+import type { Contributions } from "./api";
+import { type ClassKey, classKey, classNameOf } from "./class-key";
 import { sumMoney, toCents } from "./decimal";
 
 const ZERO = BigInt(0);
 
-export type ContributionRow = {
-  ticker: string;
-  asset_class: string;
-  start: string;
-  end: string;
-  money_in: string;
-  income: string;
-  gain: string;
-};
+export type ContributionRow = Contributions["assets"][number];
 
 export type ContributionSummary = {
   total: string;
-  byClass: { assetClass: string; gain: string }[];
+  byClass: { assetClass: ClassKey; name: string; gain: string }[];
   up: ContributionRow[];
   down: ContributionRow[];
   /** Quantos ficaram fora da lista de cada lado (para "e mais N"). */
@@ -35,22 +29,24 @@ const byGainDesc = (a: { gain: string }, b: { gain: string }) => {
 /** Com valores ocultos, as classes vêm por nome: a ordem do ganho diria quem puxou. */
 export function contributionSummary(
   assets: ContributionRow[],
-  assetClass: string | null,
+  assetClass: ClassKey | null,
   hidden = false,
   top = 5,
 ): ContributionSummary {
-  const rows = assetClass === null ? assets : assets.filter((r) => r.asset_class === assetClass);
-  const classes = new Map<string, string[]>();
+  const rows = assetClass === null ? assets : assets.filter((r) => classKey(r) === assetClass);
+  const classes = new Map<ClassKey, { name: string; gains: string[] }>();
   for (const row of rows) {
-    classes.set(row.asset_class, [...(classes.get(row.asset_class) ?? []), row.gain]);
+    const found = classes.get(classKey(row));
+    if (found) found.gains.push(row.gain);
+    else classes.set(classKey(row), { name: classNameOf(row), gains: [row.gain] });
   }
   const up = rows.filter((r) => toCents(r.gain) > ZERO).sort(byGainDesc);
   const down = rows.filter((r) => toCents(r.gain) < ZERO).sort((a, b) => byGainDesc(b, a));
   return {
     total: sumMoney(rows.map((r) => r.gain)),
     byClass: [...classes.entries()]
-      .map(([cls, gains]) => ({ assetClass: cls, gain: sumMoney(gains) }))
-      .sort((a, b) => (hidden ? a.assetClass.localeCompare(b.assetClass) : byGainDesc(a, b))),
+      .map(([assetClass, { name, gains }]) => ({ assetClass, name, gain: sumMoney(gains) }))
+      .sort((a, b) => (hidden ? a.name.localeCompare(b.name, "pt-BR") : byGainDesc(a, b))),
     up: up.slice(0, top),
     down: down.slice(0, top),
     moreUp: Math.max(0, up.length - top),

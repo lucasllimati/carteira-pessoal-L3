@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { sumMoney } from "./decimal";
 import type { AssetGoal, MagicAsset, MagicBasis } from "./api";
 import {
   basisExplanation,
@@ -9,6 +10,7 @@ import {
   goalsSummary,
   isReached,
   levelMeaning,
+  magicInReais,
   magicSummary,
   milestones,
   parseSteps,
@@ -90,7 +92,21 @@ describe("magic number lists", () => {
     expect(filterAssets(list, { currency: "USD", assetClass: null }).map((a) => a.ticker)).toEqual([
       "VOO",
     ]);
-    expect(classCountsOf(list, "BRL")).toEqual([{ assetClass: "fiis", count: 4 }]);
+    expect(classCountsOf(list, "BRL")).toEqual([{ key: "fiis", name: "FIIs", count: 4 }]);
+  });
+
+  it("counts a created class apart from its base and adds up both currencies in reais", () => {
+    const [first, ...rest] = list;
+    const mine = [{ ...first, custom_class: { id: "c1", name: "FIIs de papel" } }, ...rest];
+    expect(classCountsOf(mine, "BRL")).toEqual([
+      { key: "fiis", name: "FIIs", count: 3 },
+      { key: "c1", name: "FIIs de papel", count: 1 },
+    ]);
+    const usd = list.find((a) => a.currency === "USD");
+    const converted = usd && magicInReais(usd, "2.0000");
+    expect(converted?.bases.year_average?.income).toBe(
+      usd?.bases.year_average && sumMoney(Array(2).fill(usd.bases.year_average.income)),
+    );
   });
 
   it("sorts by code, closest and cheapest, leaving assets without a number at the end", () => {

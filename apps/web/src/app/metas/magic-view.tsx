@@ -5,7 +5,8 @@ import { useCallback, useState } from "react";
 import { ContributionPlanCard } from "@/components/contribution-plan-card";
 import { GoalTypes } from "@/components/goal-types";
 import { QuotesInvite } from "@/components/quotes-invite";
-import { CurrencySwitch } from "@/components/currency-switch";
+import { CurrencySwitch, MoneyFilter } from "@/components/currency-switch";
+import { useMoneyView } from "@/components/use-money-view";
 import { EmptyScreen } from "@/components/finance";
 import { HowItWorks } from "@/components/how-it-works";
 import { LoadError } from "@/components/load-error";
@@ -15,8 +16,8 @@ import { RevealGate } from "@/components/reveal-gate";
 import { PRIMARY } from "@/components/trade-form";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
-import type { AssetClass, MagicAsset, MagicBasisKey, MagicReport } from "@/lib/api";
-import { CLASS_LABEL } from "@/lib/classes";
+import type { MagicAsset, MagicBasisKey, MagicReport } from "@/lib/api";
+import type { ClassKey } from "@/lib/class-key";
 import type { CurrencyCode } from "@/lib/format";
 import { formatMoney } from "@/lib/format";
 import type { MagicSort } from "@/lib/magic";
@@ -28,6 +29,7 @@ import {
   classCountsOf,
   filterAssets,
   goalsSummary,
+  magicInReais,
   magicSummary,
   sortAssets,
 } from "@/lib/magic";
@@ -67,29 +69,35 @@ export function MagicView() {
 }
 
 function Report({ report, reload }: { report: MagicReport; reload: () => Promise<void> }) {
-  const { hidden, quotes } = usePortfolio();
+  const { hidden, quotes, data } = usePortfolio();
   const [basis, setBasis] = useState<MagicBasisKey>("year_average");
-  const [chosenCurrency, setChosenCurrency] = useState<CurrencyCode>("BRL");
-  const [assetClass, setAssetClass] = useState<AssetClass | null>(null);
+  const [assetClass, setAssetClass] = useState<ClassKey | null>(null);
+  // Em "Tudo", o aporte continua sendo numa moeda de cada vez.
+  const [planCurrency, setPlanCurrency] = useState<CurrencyCode>("BRL");
   const [sort, setSort] = useState<MagicSort>("ticker");
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [editing, setEditing] = useState<string[] | null>(null);
   const [detail, setDetail] = useState<string | null>(null);
 
-  const currencies = [...new Set(report.assets.map((a) => a.currency))].sort();
-  const currency = currencies.includes(chosenCurrency) ? chosenCurrency : (currencies[0] ?? "BRL");
-  const inCurrency = filterAssets(report.assets, { currency, assetClass: null });
-  const counts = classCountsOf(report.assets, currency);
-  const chosenClass =
-    assetClass && counts.some((c) => c.assetClass === assetClass) ? assetClass : null;
+  const custom = new Map((data?.positions ?? []).map((p) => [p.ticker, p.custom_class]));
+  const assets = report.assets.map((a) => ({ ...a, custom_class: custom.get(a.ticker) ?? null }));
+  const view = useMoneyView([...new Set(assets.map((a) => a.currency))].sort());
+  const { all, currency, rate } = view;
+  const only = all ? null : currency;
+  const planIn = all ? planCurrency : currency;
+  const comparable = rate === null ? assets : assets.map((a) => magicInReais(a, rate));
+  const inCurrency = filterAssets(comparable, { currency: only, assetClass: null });
+  const counts = classCountsOf(assets, only);
+  const chosenClass = assetClass && counts.some((c) => c.key === assetClass) ? assetClass : null;
+  const find = (ticker: string) => assets.find((a) => a.ticker === ticker);
   const rows = sortAssets(
-    filterAssets(report.assets, { currency, assetClass: chosenClass }),
+    filterAssets(comparable, { currency: only, assetClass: chosenClass }),
     sort,
     basis,
-  );
+    // A ordem compara em reais; a linha mostra o ativo na moeda dele.
+  ).flatMap((a) => find(a.ticker) ?? []);
   // Só vale o que está na tela: filtrar ou trocar a moeda não deixa ativo escondido marcado.
   const marked = rows.filter((a) => selected.has(a.ticker)).map((a) => a.ticker);
-  const find = (ticker: string) => report.assets.find((a) => a.ticker === ticker);
   const detailed: MagicAsset | undefined = detail ? find(detail) : undefined;
 
   const toggle = (ticker: string) =>
@@ -136,25 +144,31 @@ function Report({ report, reload }: { report: MagicReport; reload: () => Promise
             onChange={setBasis}
             options={BASES.map((value) => ({ value, label: BASIS_LABEL[value] }))}
           />
-          <CurrencySwitch
-            options={currencies}
-            value={currency}
-            onChange={setChosenCurrency}
-            tone="surface"
-          />
+          <MoneyFilter view={view} />
         </div>
         <p className="text-muted text-sm">{basisExplanation(basis, report.month)}</p>
       </div>
 
       <Summary assets={inCurrency} basis={basis} currency={currency} hidden={hidden} />
 
-      <ContributionPlanCard currency={currency} hidden={hidden} />
+      {all && (
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <span className="text-muted">Aporte em</span>
+          <CurrencySwitch
+            options={["BRL", "USD"]}
+            value={planCurrency}
+            onChange={setPlanCurrency}
+            tone="surface"
+          />
+        </div>
+      )}
+      <ContributionPlanCard key={`plano-${planIn}`} currency={planIn} hidden={hidden} />
 
       <ContributionCard
-        key={currency}
-        assets={inCurrency}
+        key={planIn}
+        assets={filterAssets(assets, { currency: planIn, assetClass: null })}
         basis={basis}
-        currency={currency}
+        currency={planIn}
         hidden={hidden}
       />
 
@@ -167,13 +181,9 @@ function Report({ report, reload }: { report: MagicReport; reload: () => Promise
             <Chip pressed={chosenClass === null} onClick={() => setAssetClass(null)}>
               Todas <span className="font-normal">{inCurrency.length}</span>
             </Chip>
-            {counts.map(({ assetClass: value, count }) => (
-              <Chip
-                key={value}
-                pressed={chosenClass === value}
-                onClick={() => setAssetClass(value)}
-              >
-                {CLASS_LABEL[value]} <span className="font-normal">{count}</span>
+            {counts.map(({ key, name, count }) => (
+              <Chip key={key} pressed={chosenClass === key} onClick={() => setAssetClass(key)}>
+                {name} <span className="font-normal">{count}</span>
               </Chip>
             ))}
           </div>
@@ -233,7 +243,7 @@ function Report({ report, reload }: { report: MagicReport; reload: () => Promise
           <RevealGate hidden={hidden}>
             <GoalForm
               assets={editing.flatMap((ticker) => find(ticker) ?? [])}
-              currency={currency}
+              currency={sameCurrency(editing.flatMap((ticker) => find(ticker) ?? []))}
               onDone={saved}
             />
           </RevealGate>
@@ -249,6 +259,12 @@ function Report({ report, reload }: { report: MagicReport; reload: () => Promise
       </Modal>
     </div>
   );
+}
+
+/** A moeda dos ativos marcados, ou `null` quando há das duas. */
+function sameCurrency(assets: MagicAsset[]): CurrencyCode | null {
+  const found = new Set(assets.map((a) => a.currency));
+  return found.size === 1 ? assets[0].currency : null;
 }
 
 function Summary({

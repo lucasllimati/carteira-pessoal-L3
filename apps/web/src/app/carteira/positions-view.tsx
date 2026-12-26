@@ -1,10 +1,12 @@
 "use client";
 
+import { useMoneyView } from "@/components/use-money-view";
+import { MoneyFilter } from "@/components/currency-switch";
+import { portfolioInReais } from "@/lib/in-reais";
 import { useState } from "react";
 
 import { CeilingForm } from "@/components/ceiling-form";
 import { ClassAllocation } from "@/components/class-allocation";
-import { CurrencySwitch } from "@/components/currency-switch";
 import { EmptyScreen, SignedMoney } from "@/components/finance";
 import { Modal } from "@/components/modal";
 import { PendingCostNote } from "@/components/pending-cost-note";
@@ -13,7 +15,7 @@ import { usePortfolio } from "@/components/portfolio-provider";
 import { RegionTargetCard } from "@/components/region-target-card";
 import { PortfolioUnavailable } from "@/components/service-status";
 import { TickerTargetsForm } from "@/components/ticker-targets-form";
-import type { Position } from "@/lib/api";
+import type { Portfolio, Position } from "@/lib/api";
 import { type ClassKey, type Classed, classKey, classNameOf } from "@/lib/class-key";
 import { formatHundredths } from "@/lib/classes";
 import type { CurrencyCode } from "@/lib/format";
@@ -44,15 +46,18 @@ const FIELD =
 type View = "result" | "balance";
 
 export function PositionsView() {
-  const { data, hidden, offline, status, session, activePortfolio } = usePortfolio();
+  const { data, hidden, offline, status, activePortfolio } = usePortfolio();
   const [view, setView] = useState<View>("result");
-  const [chosenCurrency, setChosenCurrency] = useState<CurrencyCode>("BRL");
   const [assetClass, setAssetClass] = useState<ClassKey | null>(null);
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<SortKey>("value");
   const [adjusting, setAdjusting] = useState<Position | null>(null);
-  const [targetsFor, setTargetsFor] = useState<Classed | null>(null);
+  const [targetsFor, setTargetsFor] = useState<{ of: Classed; currency: CurrencyCode } | null>(
+    null,
+  );
   const [selling, setSelling] = useState(false);
+  const currencies = [...new Set((data?.positions ?? []).map((p) => p.currency))].sort();
+  const money = useMoneyView(currencies);
   if (!data && offline) return <PortfolioUnavailable />;
   if (!data && status.kind === "loading") return <PositionsSkeleton />;
   if (!data || (data.positions.length === 0 && data.realized.length === 0)) {
@@ -67,19 +72,28 @@ export function PositionsView() {
     );
   }
 
-  const currencies = [...new Set(data.positions.map((p) => p.currency))];
-  const currency = currencies.includes(chosenCurrency) ? chosenCurrency : (currencies[0] ?? "BRL");
+  const { all, currency, rate } = money;
+  const shownCurrencies = all ? currencies : [currency];
   const custom = data.custom_classes ?? [];
-  const counts = classCounts(data.positions, currency, custom);
+  // A mesma classe nas duas moedas (ETFs, por exemplo) é um botão só.
+  const counts = mergeCounts(shownCurrencies.map((c) => classCounts(data.positions, c, custom)));
   const chosen = counts.find((c) => classKey(c.of) === assetClass)?.of ?? null;
   const selected = chosen && classKey(chosen);
-  const inCurrency = data.positions.filter((p) => p.currency === currency);
-  const rows = sortPositions(
-    filterPositions(data.positions, { currency, assetClass: selected, search }),
-    sort,
-  );
-  const summary = data.summary.find((s) => s.currency === currency);
-  const targetsSum = selected ? tickerTargetsSum(data.ticker_targets, currency, selected) : null;
+  const inCurrency = data.positions.filter((p) => all || p.currency === currency);
+  // Uma parte por moeda: as metas e os pesos são de cada uma; só os totais somam em reais.
+  const blocks = shownCurrencies
+    .map((c) => ({
+      currency: c,
+      rows: sortPositions(
+        filterPositions(data.positions, { currency: c, assetClass: selected, search }),
+        sort,
+      ),
+    }))
+    .filter((block) => block.rows.length > 0);
+  const rows = blocks.flatMap((block) => block.rows);
+  const inReais = rate === null ? null : portfolioInReais(data, rate);
+  const listed = new Set(rows.map((p) => p.ticker));
+  const summary = (inReais ?? data).summary.find((s) => s.currency === currency);
 
   return (
     <div className="flex flex-col gap-6">
@@ -99,12 +113,7 @@ export function PositionsView() {
               </span>
             </h2>
             <div className="flex flex-wrap items-center gap-3">
-              <CurrencySwitch
-                options={currencies}
-                value={currency}
-                onChange={setChosenCurrency}
-                tone="surface"
-              />
+              <MoneyFilter view={money} />
               <ViewSwitch value={view} onChange={setView} />
               <button type="button" onClick={() => setSelling(true)} className={SECONDARY}>
                 E se eu vender?
@@ -155,36 +164,13 @@ export function PositionsView() {
 
           {rows.length > 0 && (
             <Totals
-              rows={rows}
+              rows={inReais ? inReais.positions.filter((p) => listed.has(p.ticker)) : rows}
               currency={currency}
               hidden={hidden}
               showResult={data.quotes_requested}
               filtered={rows.length < inCurrency.length}
             />
           )}
-
-          {view === "balance" &&
-            (chosen ? (
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                {targetsSum !== null && targetsSum !== 10000 ? (
-                  <p className="bg-warn-bg text-warn-ink rounded-2xl px-3 py-2 text-sm">
-                    Os pesos-alvo dos ativos de {classNameOf(chosen)} somam{" "}
-                    {formatHundredths(targetsSum)}% (um ativo mudou de classe?). Até você ajustar,
-                    cada um vale na proporção da soma.
-                  </p>
-                ) : (
-                  <span />
-                )}
-                <button type="button" onClick={() => setTargetsFor(chosen)} className={SECONDARY}>
-                  {targetsSum !== null ? "Ajustar" : "Definir"} o peso-alvo dos ativos de{" "}
-                  {classNameOf(chosen)}
-                </button>
-              </div>
-            ) : (
-              <p className="text-muted text-sm">
-                Escolha uma classe acima para definir o peso-alvo dos ativos dela.
-              </p>
-            ))}
 
           {rows.length === 0 ? (
             <div className="flex flex-wrap items-center gap-3 text-sm">
@@ -200,52 +186,44 @@ export function PositionsView() {
                 Limpar filtros
               </button>
             </div>
-          ) : view === "result" ? (
-            <ClassBoxes
-              // Outra moeda tem outras classes, outra ordem guardada e outros gráficos.
-              key={currency}
-              positions={rows}
-              holdings={data.holdings}
-              classes={data.classes}
-              currency={currency}
-              assetClass={selected}
-              search={search}
-              netWorth={summary?.net_worth ?? null}
-              showMarket={data.quotes_requested}
-              hidden={hidden}
-              email={session.kind === "signed-in" ? session.account.email : ""}
-              custom={custom}
-            />
           ) : (
-            <>
-              <BalanceCards
-                positions={rows}
+            blocks.map((block, index) => (
+              <CurrencyBlock
+                // Outra moeda tem outras classes, outra ordem guardada e outros gráficos.
+                key={block.currency}
+                data={data}
+                rows={block.rows}
+                currency={block.currency}
+                titled={all}
+                first={index === 0}
+                view={view}
+                chosen={chosen}
+                search={search}
                 hidden={hidden}
-                labelledBy="ativos"
                 onAdjust={setAdjusting}
-                showClass={selected === null}
+                onTargets={(of) => setTargetsFor({ of, currency: block.currency })}
               />
-              <BalanceTable
-                positions={rows}
-                hidden={hidden}
-                labelledBy="ativos"
-                onAdjust={setAdjusting}
-                showClass={selected === null}
-              />
-            </>
+            ))
           )}
           {view === "result" && data.quotes_requested && summary?.total_return && (
             <p className="text-muted text-sm">
-              Resultado com proventos de toda a carteira em{" "}
-              {currency === "BRL" ? "reais" : "dólares"}:{" "}
+              Resultado com proventos de toda a carteira
+              {all ? ", somada em reais" : currency === "BRL" ? " em reais" : " em dólares"}:{" "}
               <SignedMoney amount={summary.total_return} currency={currency} hidden={hidden} />.
-              <PendingCostNote positions={data.positions} currency={currency} />
+              {shownCurrencies.map((c) => (
+                <PendingCostNote key={c} positions={data.positions} currency={c} />
+              ))}
             </p>
           )}
         </section>
       )}
 
-      <ClassAllocation slices={data.classes} hidden={hidden} custom={custom} />
+      <ClassAllocation
+        slices={data.classes}
+        hidden={hidden}
+        custom={custom}
+        currency={all ? null : currency}
+      />
       <RegionTargetCard
         key={activePortfolio?.id}
         positions={data.positions}
@@ -281,14 +259,14 @@ export function PositionsView() {
       <Modal
         open={targetsFor !== null}
         onClose={() => setTargetsFor(null)}
-        title={targetsFor ? `Peso-alvo dos ativos em ${classNameOf(targetsFor)}` : "Peso-alvo"}
+        title={targetsFor ? `Peso-alvo dos ativos em ${classNameOf(targetsFor.of)}` : "Peso-alvo"}
       >
         {targetsFor && (
           <TickerTargetsForm
-            key={`${currency}-${classKey(targetsFor)}`}
-            currency={currency}
-            assetClass={targetsFor.asset_class}
-            customClass={targetsFor.custom_class}
+            key={`${targetsFor.currency}-${classKey(targetsFor.of)}`}
+            currency={targetsFor.currency}
+            assetClass={targetsFor.of.asset_class}
+            customClass={targetsFor.of.custom_class}
             positions={data.positions}
             targets={data.ticker_targets}
             onSaved={() => setTargetsFor(null)}
@@ -296,6 +274,116 @@ export function PositionsView() {
         )}
       </Modal>
     </div>
+  );
+}
+
+/** As classes das moedas numa lista só, somando os ativos da classe que está nas duas. */
+function mergeCounts(lists: { of: Classed; count: number }[][]) {
+  const merged = new Map<ClassKey, { of: Classed; count: number }>();
+  for (const { of, count } of lists.flat()) {
+    const same = merged.get(classKey(of));
+    merged.set(classKey(of), { of, count: count + (same?.count ?? 0) });
+  }
+  return [...merged.values()];
+}
+
+/** Os ativos de uma moeda: com os pesos e as metas dela, cada um na moeda em que é negociado. */
+function CurrencyBlock({
+  data,
+  rows,
+  currency,
+  titled,
+  first,
+  view,
+  chosen,
+  search,
+  hidden,
+  onAdjust,
+  onTargets,
+}: {
+  data: Portfolio;
+  rows: Position[];
+  currency: CurrencyCode;
+  /** Com as duas moedas na tela, cada parte diz qual é a sua. */
+  titled: boolean;
+  first: boolean;
+  view: View;
+  chosen: Classed | null;
+  search: string;
+  hidden: boolean;
+  onAdjust: (position: Position) => void;
+  onTargets: (of: Classed) => void;
+}) {
+  const { session } = usePortfolio();
+  const id = `ativos-${currency}`;
+  const selected = chosen && classKey(chosen);
+  const targetsSum = selected ? tickerTargetsSum(data.ticker_targets, currency, selected) : null;
+  return (
+    <section aria-labelledby={titled ? id : "ativos"} className="flex flex-col gap-4">
+      {titled && (
+        <h3 id={id} className="font-display flex items-baseline gap-2 text-lg font-semibold">
+          {currency === "BRL" ? "Em reais" : "Em dólares"}
+          <span className="text-muted font-sans text-sm font-normal">{rows.length}</span>
+        </h3>
+      )}
+      {view === "balance" &&
+        (chosen ? (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            {targetsSum !== null && targetsSum !== 10000 ? (
+              <p className="bg-warn-bg text-warn-ink rounded-2xl px-3 py-2 text-sm">
+                Os pesos-alvo dos ativos de {classNameOf(chosen)} somam{" "}
+                {formatHundredths(targetsSum)}% (um ativo mudou de classe?). Até você ajustar, cada
+                um vale na proporção da soma.
+              </p>
+            ) : (
+              <span />
+            )}
+            <button type="button" onClick={() => onTargets(chosen)} className={SECONDARY}>
+              {targetsSum !== null ? "Ajustar" : "Definir"} o peso-alvo dos ativos de{" "}
+              {classNameOf(chosen)}
+            </button>
+          </div>
+        ) : (
+          first && (
+            <p className="text-muted text-sm">
+              Escolha uma classe acima para definir o peso-alvo dos ativos dela.
+            </p>
+          )
+        ))}
+      {view === "result" ? (
+        <ClassBoxes
+          positions={rows}
+          holdings={data.holdings}
+          classes={data.classes}
+          currency={currency}
+          assetClass={selected}
+          search={search}
+          netWorth={data.summary.find((s) => s.currency === currency)?.net_worth ?? null}
+          showMarket={data.quotes_requested}
+          hidden={hidden}
+          email={session.kind === "signed-in" ? session.account.email : ""}
+          custom={data.custom_classes ?? []}
+          tips={first}
+        />
+      ) : (
+        <>
+          <BalanceCards
+            positions={rows}
+            hidden={hidden}
+            labelledBy={titled ? id : "ativos"}
+            onAdjust={onAdjust}
+            showClass={selected === null}
+          />
+          <BalanceTable
+            positions={rows}
+            hidden={hidden}
+            labelledBy={titled ? id : "ativos"}
+            onAdjust={onAdjust}
+            showClass={selected === null}
+          />
+        </>
+      )}
+    </section>
   );
 }
 

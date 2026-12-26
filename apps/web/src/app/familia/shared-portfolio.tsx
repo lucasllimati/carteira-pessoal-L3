@@ -1,11 +1,13 @@
 "use client";
 
+import { useMoneyView } from "@/components/use-money-view";
+import { MoneyFilter } from "@/components/currency-switch";
+import { sharedViewInReais } from "@/lib/in-reais";
 import { useCallback, useState } from "react";
 
 import { AssetName } from "@/components/asset-name";
 import { ColumnChart } from "@/components/charts/column-chart";
 import { StatRow } from "@/components/charts/stat-row";
-import { CurrencySwitch } from "@/components/currency-switch";
 import { SignedMoney } from "@/components/finance";
 import { KIND_LABEL } from "@/components/income-form";
 import { LoadError } from "@/components/load-error";
@@ -15,7 +17,6 @@ import * as api from "@/lib/api";
 import { CLASS_LABEL } from "@/lib/classes";
 import { classShares, positionRows, receivedMonths, shareCurrencies } from "@/lib/family";
 import { currentMonth } from "@/lib/finance";
-import type { CurrencyCode } from "@/lib/format";
 import {
   formatCompactMoney,
   formatDate,
@@ -93,14 +94,15 @@ export function SharedPortfolio({ share, onBack }: { share: api.Received; onBack
 
 function Content({ view }: { view: api.SharedView }) {
   const { hidden } = usePortfolio();
-  const { portfolio, income } = view;
   const currencies = shareCurrencies({
-    positions: portfolio.positions,
-    holdings: portfolio.holdings,
-    income: income.summary,
+    positions: view.portfolio.positions,
+    holdings: view.portfolio.holdings,
+    income: view.income.summary,
   });
-  const [chosen, setChosen] = useState<CurrencyCode>("BRL");
-  const currency = currencies.includes(chosen) ? chosen : (currencies[0] ?? "BRL");
+  const filter = useMoneyView(currencies);
+  const { currency, rate } = filter;
+  // Tela só de leitura: em "Tudo", cada linha também sai em reais.
+  const { portfolio, income } = rate ? sharedViewInReais(view, rate) : view;
   if (currencies.length === 0) {
     return <p className={`${CARD} text-muted text-sm`}>Esta carteira ainda está vazia.</p>;
   }
@@ -119,7 +121,7 @@ function Content({ view }: { view: api.SharedView }) {
 
   return (
     <>
-      <CurrencySwitch options={currencies} value={currency} onChange={setChosen} tone="surface" />
+      <MoneyFilter view={filter} />
       <div className={CARD}>
         <StatRow
           stats={[

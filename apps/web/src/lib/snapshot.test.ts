@@ -34,6 +34,7 @@ describe("snapshotSummary", () => {
     expect(snapshotSummary(ASSETS, null).byClass).toEqual([
       {
         assetClass: "acoes",
+        name: "Ações",
         then: "1500.00",
         now: "3500.00",
         thenShare: "37.50",
@@ -41,6 +42,7 @@ describe("snapshotSummary", () => {
       },
       {
         assetClass: "fiis",
+        name: "FIIs",
         then: "2500.00",
         now: "1500.00",
         thenShare: "62.50",

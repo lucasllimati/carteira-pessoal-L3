@@ -1,5 +1,6 @@
 "use client";
 
+import { incomeAnalysisInReais } from "@/lib/in-reais";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { ColumnChart } from "@/components/charts/column-chart";
@@ -64,11 +65,10 @@ type Loaded =
     };
 
 const kindLabel = (key: string) => KIND_LABEL[key as IncomeKind] ?? key;
-const classLabel = (key: string) => CLASS_LABEL[key as AssetClass] ?? key;
 const sectorLabel = (key: string) => key || "Sem setor";
 const codeLabel = (key: string) => key;
 const SPLIT_NAME = {
-  class: classLabel,
+  class: (key: string) => CLASS_LABEL[key as AssetClass] ?? key,
   kind: kindLabel,
   sector: sectorLabel,
   origin: originLabel,
@@ -82,11 +82,14 @@ const SPLIT_NAME = {
  */
 export function IncomeAnalysisCard({
   currency,
+  rate = null,
   hidden,
   firstIncome,
   revision,
 }: {
   currency: CurrencyCode;
+  /** Em "Tudo", a cotação que soma os dólares em reais. */
+  rate?: string | null;
   hidden: boolean;
   /** Data do primeiro provento (para o período "Tudo"). */
   firstIncome: string | null;
@@ -94,7 +97,14 @@ export function IncomeAnalysisCard({
   revision: unknown;
 }) {
   const id = useId();
-  const { retry } = usePortfolio();
+  const { retry, data: portfolio } = usePortfolio();
+  const classNames = useMemo(
+    () => new Map((portfolio?.custom_classes ?? []).map((c) => [c.id, c.name])),
+    [portfolio?.custom_classes],
+  );
+  // A classe criada pela pessoa vem pelo id (ADR 0035).
+  const classLabel = (key: string) =>
+    classNames.get(key) ?? CLASS_LABEL[key as AssetClass] ?? "Classe apagada";
   const [preset, setPreset] = useState<PeriodPreset | "custom">("12m");
   const initial = periodRange("12m", new Date());
   const [custom, setCustom] = useState(initial);
@@ -135,7 +145,8 @@ export function IncomeAnalysisCard({
     );
   }, [query, split, attempt, revision, retry]);
 
-  const data = loaded.kind === "ready" ? loaded.data : null;
+  const raw = loaded.kind === "ready" ? loaded.data : null;
+  const data = useMemo(() => (raw && rate ? incomeAnalysisInReais(raw, rate) : raw), [raw, rate]);
   // Filtro trocado ou provento novo: os números na tela ainda são da consulta anterior.
   const updating =
     loaded.kind === "ready" && (loaded.query !== query || loaded.revision !== revision);
@@ -170,7 +181,15 @@ export function IncomeAnalysisCard({
   // A divisão dos números na tela (a da consulta anterior enquanto a nova carrega).
   const shownSplit = loaded.kind === "ready" ? loaded.split : null;
   const parts =
-    data && shownSplit ? splitParts(data, shownSplit, currency, SPLIT_NAME[shownSplit]) : [];
+    data && shownSplit
+      ? splitParts(
+          data,
+          shownSplit,
+          currency,
+          shownSplit === "class" ? classLabel : SPLIT_NAME[shownSplit],
+          portfolio?.custom_classes,
+        )
+      : [];
   const splitRows = data && parts.length > 0 ? rowsByMonth(data, currency) : null;
   const bars = (month: string, amount: string) => {
     if (!splitRows) return { values: [toChartNumber(amount)], texts: [money(amount)] };
@@ -342,8 +361,8 @@ export function IncomeAnalysisCard({
       )}
       {data && !total && (
         <p className="text-muted text-sm">
-          Nenhum provento em {currency === "BRL" ? "reais" : "dólares"} com esses filtros no
-          período.
+          Nenhum provento{rate ? "" : currency === "BRL" ? " em reais" : " em dólares"} com esses
+          filtros no período.
         </p>
       )}
       {data && total && (
@@ -522,7 +541,9 @@ export function IncomeAnalysisCard({
                       {money(group.monthly_average)}
                     </td>
                     <td className="py-1.5 pr-3 text-right tabular-nums">
-                      {group.months_paid} de {data.months_count}
+                      {group.months_paid === null
+                        ? "—"
+                        : `${group.months_paid} de ${data.months_count}`}
                     </td>
                     <td className="py-1.5 text-right tabular-nums">
                       {formatShare(group.share_pct, hidden)}
@@ -629,8 +650,9 @@ function ShareList({
               />
             </span>
             <span className="text-muted text-xs">
-              Média por mês {money(group.monthly_average)} · {group.months_paid}{" "}
-              {group.months_paid === 1 ? "mês" : "meses"} com provento
+              Média por mês {money(group.monthly_average)}
+              {group.months_paid !== null &&
+                ` · ${group.months_paid} ${group.months_paid === 1 ? "mês" : "meses"} com provento`}
             </span>
           </li>
         ))}

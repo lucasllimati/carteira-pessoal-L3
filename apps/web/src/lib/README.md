@@ -298,5 +298,8 @@
 | `lending-summary.test.ts` | Soma por ativo, ordem e o que fica de fora (antigo, futuro, tomado emprestado). |
 | `assumptions-review.ts` | `assumptionsReviewDue` (premissas com mais de 12 meses ou, sem data, janeiro no calendário de São Paulo; nada se já revisou no ano), `readReviewedYear`/`saveReviewedYear` (ano do "já revisei" no `localStorage`, em try/catch). |
 | `assumptions-review.test.ts` | Testes Vitest da revisão anual: janeiro, fora de janeiro, já revisado, 12 meses exatos, data ilegível, virada de ano em São Paulo e armazenamento bloqueado. |
+| `in-reais.ts` | As respostas da API com os dólares convertidos e somados em reais, para "Tudo" (ADR 0036): carteira, vendas, evolução, proventos, retrato e Família. As metas saem nulas: são de cada moeda. |
+| `in-reais.test.ts` | Somas, pesos refeitos, classes juntas, dias sem pregão e grupos das duas moedas. |
+| `both-currencies.ts` | Pede à API as duas moedas (uma depois da outra) e junta em reais: evolução, resultado, retrato e faixas de preço. |
 
 Regra: nunca formate moeda direto no componente, e nunca faça conta financeira na web; os totais vêm prontos da API.

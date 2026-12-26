@@ -3,6 +3,8 @@
  * As contas (totais, médias, participação) ficam na API, em Decimal.
  */
 
+import { CLASS_LABEL } from "./classes";
+
 export type PeriodPreset = "12m" | "year" | "last_year" | "all";
 
 /**
@@ -54,7 +56,10 @@ export function periodRange(
 export function analysisQuery(filters: IncomeFilterState): string {
   const params = new URLSearchParams({ start: filters.start, end: filters.end });
   for (const value of [...filters.kinds].sort()) params.append("kind", value);
-  for (const value of [...filters.classes].sort()) params.append("asset_class", value);
+  for (const value of [...filters.classes].sort()) {
+    // A classe criada pela pessoa vai pelo id; a fixa, pelo nome.
+    params.append(value in CLASS_LABEL ? "asset_class" : "custom_class", value);
+  }
   for (const value of [...filters.tickers].sort()) params.append("ticker", value);
   for (const value of [...filters.sectors].sort()) params.append("sector", value);
   for (const value of [...filters.codes].sort()) params.append("code", value);

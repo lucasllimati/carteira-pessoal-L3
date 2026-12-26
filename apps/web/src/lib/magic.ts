@@ -2,15 +2,10 @@
  * Número mágico e metas por ativo: textos, filtros, ordem e somas. Os números chegam
  * prontos da API (strings decimais); aqui nada é calculado com `number`.
  */
+import { type ClassKey, classKey, classNameOf } from "./class-key";
+import { convertMoney } from "./decimal";
 import { compareDecimal } from "./analysis";
-import type {
-  AssetClass,
-  AssetGoal,
-  AssetGoalKind,
-  MagicAsset,
-  MagicBasis,
-  MagicBasisKey,
-} from "./api";
+import type { AssetGoal, AssetGoalKind, MagicAsset, MagicBasis, MagicBasisKey } from "./api";
 import { CLASSES_BY_CURRENCY } from "./classes";
 import { sumMoney } from "./decimal";
 import type { CurrencyCode } from "./format";
@@ -41,23 +36,58 @@ export function basisExplanation(basis: MagicBasisKey, month: string): string {
 
 export function filterAssets(
   assets: MagicAsset[],
-  filter: { currency: CurrencyCode; assetClass: AssetClass | null },
+  /** `currency` nula = as duas moedas. */
+  filter: { currency: CurrencyCode | null; assetClass: ClassKey | null },
 ): MagicAsset[] {
   return assets.filter(
     (a) =>
-      a.currency === filter.currency &&
-      (filter.assetClass === null || a.asset_class === filter.assetClass),
+      (filter.currency === null || a.currency === filter.currency) &&
+      (filter.assetClass === null || classKey(a) === filter.assetClass),
   );
 }
 
+/** As classes com ativo, na ordem de exibição; a criada pela pessoa vem depois da base. */
 export function classCountsOf(
   assets: MagicAsset[],
-  currency: CurrencyCode,
-): { assetClass: AssetClass; count: number }[] {
-  return CLASSES_BY_CURRENCY[currency].flatMap((assetClass) => {
-    const count = filterAssets(assets, { currency, assetClass }).length;
-    return count > 0 ? [{ assetClass, count }] : [];
-  });
+  currency: CurrencyCode | null,
+): { key: ClassKey; name: string; count: number }[] {
+  const order = (["BRL", "USD"] as const).flatMap((c) => CLASSES_BY_CURRENCY[c]);
+  const found = new Map<ClassKey, { key: ClassKey; name: string; count: number; at: number }>();
+  for (const a of filterAssets(assets, { currency, assetClass: null })) {
+    const key = classKey(a);
+    const same = found.get(key);
+    if (same) same.count += 1;
+    else {
+      const at = order.indexOf(a.asset_class) + (a.custom_class ? 0.5 : 0);
+      found.set(key, { key, name: classNameOf(a), count: 1, at });
+    }
+  }
+  return [...found.values()]
+    .sort((a, b) => a.at - b.at || a.name.localeCompare(b.name, "pt-BR"))
+    .map(({ key, name, count }) => ({ key, name, count }));
+}
+
+/** O que falta e o rendimento em reais, para somar e ordenar ativos das duas moedas. */
+export function magicInReais(asset: MagicAsset, rate: string): MagicAsset {
+  if (asset.currency === "BRL") return asset;
+  const convert = (basis: MagicBasis | null) =>
+    basis && {
+      ...basis,
+      income: convertMoney(basis.income, rate),
+      missing_cost: basis.missing_cost && convertMoney(basis.missing_cost, rate),
+    };
+  return {
+    ...asset,
+    bases: {
+      last_payment: convert(asset.bases.last_payment),
+      year_average: convert(asset.bases.year_average),
+      twelve_months: convert(asset.bases.twelve_months),
+    },
+    goal: asset.goal && {
+      ...asset.goal,
+      missing_cost: asset.goal.missing_cost && convertMoney(asset.goal.missing_cost, rate),
+    },
+  };
 }
 
 export type MagicSort = "ticker" | "closest" | "cheapest";

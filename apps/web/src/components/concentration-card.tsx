@@ -24,11 +24,14 @@ const FIELDS: { key: keyof Limits; label: string }[] = [
 export function ConcentrationCard({
   positions,
   classes,
+  targetClasses = classes,
   currency,
   hidden,
 }: {
   positions: Position[];
   classes: ClassSlice[];
+  /** Em "Tudo", as classes com as metas de cada moeda (as somadas em reais não têm meta). */
+  targetClasses?: ClassSlice[];
   currency: CurrencyCode;
   hidden: boolean;
 }) {
@@ -51,7 +54,9 @@ export function ConcentrationCard({
     }
   };
   const result = concentration(positions, classes, currency, limits);
-  const targets = targetsAboveLimit(classes, currency, limits.class);
+  const targets = (targetClasses === classes ? [currency] : (["BRL", "USD"] as const)).flatMap(
+    (each) => targetsAboveLimit(targetClasses, each, limits.class),
+  );
   const rows = [
     ...result.assets.map((a) => ({ ...a, name: a.key, limit: limits.asset })),
     ...result.classes.map((c) => ({ ...c, limit: limits.class })),
@@ -68,8 +73,8 @@ export function ConcentrationCard({
           Concentração
         </h2>
         <p className="text-muted max-w-prose text-sm">
-          Escolha quanto aceita em um só ativo e em uma só classe. Os dois pesos são sobre a
-          carteira inteira desta moeda: bolsa, renda fixa e fundos, sem a reserva de emergência. Os
+          Escolha quanto aceita em um só ativo e em uma só classe. Os dois pesos são sobre a que o
+          filtro de moeda mostra: bolsa, renda fixa e fundos, sem a reserva de emergência. Os
           limites ficam guardados na sua conta e o plano de aporte avisa quando uma classe passaria
           do limite.
         </p>

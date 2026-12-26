@@ -7,10 +7,24 @@ import type { AssetPriceRanges, Position, PriceRanges, PriceWindow, WatchItem } 
 
 import { OpportunitiesCard, RangeBlock } from "./opportunities-card";
 
-const mock = vi.hoisted(() => ({ state: { kind: "loading" } as unknown }));
+const mock = vi.hoisted(() => ({
+  state: { kind: "loading" } as {
+    kind: string;
+    data?: unknown;
+    message?: string;
+    offline?: boolean;
+  },
+  /** De qual moeda e com ou sem cotações é a resposta guardada. */
+  scope: "BRL true",
+}));
 
 vi.mock("@/components/use-resource", () => ({
-  useResource: () => ({ state: mock.state, reload: async () => undefined }),
+  useResource: () => ({
+    state: mock.state.data
+      ? { ...mock.state, data: { scope: mock.scope, data: mock.state.data } }
+      : mock.state,
+    reload: async () => undefined,
+  }),
 }));
 
 function window(days: number, over: Partial<PriceWindow> = {}): PriceWindow {
@@ -89,6 +103,7 @@ function render({
 }
 
 beforeEach(() => {
+  mock.scope = "BRL true";
   mock.state = { kind: "ready", data: ranges() };
 });
 
@@ -185,6 +200,7 @@ describe("OpportunitiesCard: faixa de preço", () => {
   });
 
   it("não mostra a faixa de outra moeda enquanto a certa não chegou", () => {
+    mock.scope = "USD true";
     mock.state = { kind: "ready", data: { ...ranges(), currency: "USD" } };
     const html = render();
     expect(html).toContain("Carregando a faixa de preço…");
@@ -193,6 +209,7 @@ describe("OpportunitiesCard: faixa de preço", () => {
   });
 
   it("não mostra a resposta de antes de as cotações serem ligadas", () => {
+    mock.scope = "BRL false";
     mock.state = { kind: "ready", data: { ...ranges(), quotes_requested: false, items: [] } };
     const html = render();
     expect(html).toContain("Carregando a faixa de preço…");

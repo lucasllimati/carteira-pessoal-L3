@@ -5,10 +5,11 @@ import { useCallback, useState } from "react";
 import { SignedMoney } from "@/components/finance";
 import { LoadError } from "@/components/load-error";
 import { useResource } from "@/components/use-resource";
+import { useScopedResource } from "@/components/use-scoped-resource";
 import * as api from "@/lib/api";
-import type { AssetClass } from "@/lib/api";
 import { reportYears } from "@/lib/annual-report";
-import { CLASS_LABEL } from "@/lib/classes";
+import { contributionsIn } from "@/lib/both-currencies";
+import { type ClassKey, classNameOf } from "@/lib/class-key";
 import { barWidth, contributionSummary, type ContributionRow } from "@/lib/result-sources";
 import type { CurrencyCode } from "@/lib/format";
 import { formatDate } from "@/lib/format";
@@ -25,12 +26,15 @@ const ALL = "tudo";
  */
 export function ResultSourcesCard({
   currency,
+  rate = null,
   assetClass,
   hidden,
   quotes,
 }: {
   currency: CurrencyCode;
-  assetClass: AssetClass | null;
+  /** Em "Tudo", a cotação que soma os dólares em reais. */
+  rate?: string | null;
+  assetClass: ClassKey | null;
   hidden: boolean;
   quotes: boolean;
 }) {
@@ -38,16 +42,18 @@ export function ResultSourcesCard({
   const history = useResource(api.getHistory);
   // Anos com movimento nesta moeda e o de hoje, do mais recente.
   const years = reportYears(
-    history.state.kind === "ready" ? history.state.data.filter((f) => f.currency === currency) : [],
+    history.state.kind === "ready"
+      ? history.state.data.filter((f) => rate !== null || f.currency === currency)
+      : [],
     today,
   );
   const [period, setPeriod] = useState<string>(today.slice(0, 4));
   const year = period === ALL ? null : Number(period);
   const load = useCallback(
-    () => (quotes ? api.getContributions(currency, year, true) : Promise.resolve(null)),
-    [currency, year, quotes],
+    () => (quotes ? contributionsIn(currency, rate, year, true) : Promise.resolve(null)),
+    [currency, rate, year, quotes],
   );
-  const { state, reload } = useResource(load);
+  const { state, reload } = useScopedResource(load, `${currency} ${rate} ${year} ${quotes}`);
 
   return (
     <section aria-labelledby="contribuicao" className={`${CARD} min-w-0`}>
@@ -110,7 +116,7 @@ export function ResultBreakdown({
   since,
 }: {
   assets: ContributionRow[];
-  assetClass: AssetClass | null;
+  assetClass: ClassKey | null;
   currency: CurrencyCode;
   hidden: boolean;
   since: string | null;
@@ -146,9 +152,7 @@ export function ResultBreakdown({
                 key={row.assetClass}
                 className="grid grid-cols-[minmax(0,8rem)_1fr_auto] items-center gap-3 text-sm"
               >
-                <span className="truncate">
-                  {CLASS_LABEL[row.assetClass as AssetClass] ?? row.assetClass}
-                </span>
+                <span className="truncate">{row.name}</span>
                 <span aria-hidden="true" className="bg-mist h-2 overflow-hidden rounded-full">
                   {!hidden && (
                     <span
@@ -212,9 +216,7 @@ function Movers({
             <li key={row.ticker} className="flex items-baseline justify-between gap-3 text-sm">
               <span className="min-w-0 truncate">
                 <span className="font-semibold">{row.ticker}</span>{" "}
-                <span className="text-muted text-xs">
-                  {CLASS_LABEL[row.asset_class as AssetClass] ?? row.asset_class}
-                </span>
+                <span className="text-muted text-xs">{classNameOf(row)}</span>
               </span>
               <span className="whitespace-nowrap">{signed(row.gain)}</span>
             </li>

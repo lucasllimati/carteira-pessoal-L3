@@ -43,6 +43,7 @@ from carteira.domain.errors import DomainError
 from carteira.domain.income import IncomeEvent
 from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT, Currency, Money
 from carteira.domain.portfolio.classes import AssetClass
+from carteira.domain.portfolio.custom_classes import ClassKey, CustomClass, base_of
 from carteira.domain.portfolio.fii_types import fii_type
 
 # Até 30 anos por consulta: série e agrupamentos com tamanho limitado.
@@ -63,7 +64,8 @@ class InvalidPeriodError(DomainError):
 class IncomeFilters:
     start: YearMonth
     end: YearMonth
-    # Vazio = sem filtro. Tipos e classes pelos valores (`dividendo`, `fiis`...).
+    # Vazio = sem filtro. Tipos e classes pelos valores (`dividendo`, `fiis`...); a classe
+    # criada pela pessoa, pelo id (ADR 0035).
     kinds: frozenset[str] = field(default_factory=frozenset)
     classes: frozenset[str] = field(default_factory=frozenset)
     tickers: frozenset[str] = field(default_factory=frozenset)
@@ -168,19 +170,21 @@ def _share(part: Decimal, whole: Decimal) -> Decimal:
         return part / whole
 
 
-def _class_of(event: IncomeEvent, classes: Mapping[str, AssetClass]) -> str:
+def _class_of(event: IncomeEvent, classes: Mapping[str, ClassKey]) -> str:
     found = classes.get(event.ticker)
+    if isinstance(found, CustomClass):
+        return str(found.id)
     return found.value if found is not None else AssetClass.OUTROS.value
 
 
 def resolve_sectors(
-    classes: Mapping[str, AssetClass], saved: Mapping[str, str | None]
+    classes: Mapping[str, ClassKey], saved: Mapping[str, str | None]
 ) -> dict[str, str]:
     """Setor de cada ativo: o que está no cadastro ou, num FII sem cadastro, o tipo da lista
     fixa (o que a pessoa escreveu sempre vence)."""
     result: dict[str, str] = {}
     for ticker, asset_class in classes.items():
-        known = fii_type(ticker) if asset_class is AssetClass.FIIS else None
+        known = fii_type(ticker) if base_of(asset_class) is AssetClass.FIIS else None
         result[ticker] = saved.get(ticker) or (known.sector if known else NO_SECTOR)
     return result
 
@@ -229,7 +233,7 @@ def _groups(
 
 def analyze_income(
     events: Iterable[IncomeEvent],
-    classes: Mapping[str, AssetClass],
+    classes: Mapping[str, ClassKey],
     filters: IncomeFilters,
     today: date | None = None,
     *,

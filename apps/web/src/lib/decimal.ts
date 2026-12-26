@@ -113,3 +113,15 @@ export function convertMoney(value: string, rate: string): string {
   const scale = BigInt(10) ** BigInt(fraction.length);
   return fromCents(roundedDivide(toCents(value) * BigInt(whole + fraction), scale));
 }
+
+/**
+ * Preço por unidade (qualquer número de casas) × cotação, em centavos, meio para o par. Só
+ * para mostrar: total nenhum sai daqui.
+ */
+export function convertPrice(price: string, rate: string): string {
+  const [a, b] = [/^(\d+)(?:\.(\d+))?$/.exec(price.trim()), RATE_TEXT.exec(rate.trim())];
+  if (!a || !b) throw new Error(`Preço ou cotação inválida: ${price} × ${rate}`);
+  const units = BigInt(a[1] + (a[2] ?? "")) * BigInt(b[1] + (b[2] ?? ""));
+  const places = (a[2]?.length ?? 0) + (b[2]?.length ?? 0);
+  return fromCents(roundedDivide(units * HUNDRED, BigInt(10) ** BigInt(places)));
+}

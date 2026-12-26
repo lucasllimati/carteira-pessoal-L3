@@ -20,7 +20,8 @@ export function GoalForm({
   onDone,
 }: {
   assets: MagicAsset[];
-  currency: CurrencyCode;
+  /** `null` = ativos das duas moedas: o valor vale na moeda de cada um. */
+  currency: CurrencyCode | null;
   onDone: () => Promise<void>;
 }) {
   const single = assets.length === 1 ? assets[0] : undefined;
@@ -34,7 +35,7 @@ export function GoalForm({
   const withGoal = assets.filter((a) => a.goal !== null).length;
   const read = parseSteps(kind, fields);
   const show = (value: string) =>
-    kind === "value" ? formatMoney(value, currency) : formatQuantity(value);
+    kind === "value" ? formatMoney(value, currency ?? "BRL") : formatQuantity(value);
 
   async function send(steps: string[]) {
     setBusy(true);
@@ -74,7 +75,11 @@ export function GoalForm({
         {(
           [
             ["quantity", "Quantidade de cotas", "ex.: 50, 150 ou 1.000"],
-            ["value", `Valor em ${CURRENCY_NAME[currency]}`, "comparado com o valor de mercado"],
+            [
+              "value",
+              currency ? `Valor em ${CURRENCY_NAME[currency]}` : "Valor na moeda de cada ativo",
+              "comparado com o valor de mercado",
+            ],
           ] as const
         ).map(([value, label, hint]) => (
           <label key={value} className="flex items-start gap-2.5">

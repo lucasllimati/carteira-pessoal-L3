@@ -1,8 +1,9 @@
 "use client";
 
+import { useMoneyView } from "@/components/use-money-view";
+import { MoneyFilter } from "@/components/currency-switch";
 import { useEffect, useMemo, useState } from "react";
 
-import { CurrencySwitch } from "@/components/currency-switch";
 import { EmptyScreen } from "@/components/finance";
 import { LoadError } from "@/components/load-error";
 import { Modal } from "@/components/modal";
@@ -10,7 +11,6 @@ import { usePortfolio } from "@/components/portfolio-provider";
 import { PortfolioUnavailable } from "@/components/service-status";
 import { BTN_PRIMARY } from "@/components/ui";
 import { useAssetProfiles } from "@/components/use-asset-profiles";
-import type { CurrencyCode } from "@/lib/format";
 
 import { type Drafts, pendingDrafts, savedDraft, ProfileEditor } from "./profile-editor";
 import { ProfileTable } from "./profile-table";
@@ -33,7 +33,6 @@ export function RegistryView() {
   const profiles = useAssetProfiles();
   const [editing, setEditing] = useState<{ focus: string | null } | null>(null);
   const [drafts, setDrafts] = useState<Drafts>({});
-  const [chosen, setChosen] = useState<CurrencyCode>("BRL");
   const unsaved =
     profiles.state.kind === "ready" ? pendingDrafts(profiles.state.data, drafts).length : 0;
   useEffect(() => {
@@ -43,9 +42,10 @@ export function RegistryView() {
     return () => window.removeEventListener("beforeunload", warn);
   }, [unsaved]);
   const currencies = useMemo(
-    () => [...new Set((data?.positions ?? []).map((p) => p.currency))] as CurrencyCode[],
+    () => [...new Set((data?.positions ?? []).map((p) => p.currency))],
     [data],
   );
+  const view = useMoneyView(currencies);
 
   if (!data) {
     if (offline) return <PortfolioUnavailable />;
@@ -66,7 +66,6 @@ export function RegistryView() {
       </div>
     );
   }
-  const currency = currencies.includes(chosen) ? chosen : (currencies[0] ?? "BRL");
   const open = (focus: string | null = null) => setEditing({ focus });
 
   return (
@@ -81,12 +80,7 @@ export function RegistryView() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <CurrencySwitch
-            options={currencies}
-            value={currency}
-            onChange={setChosen}
-            tone="surface"
-          />
+          <MoneyFilter view={view} />
           <button type="button" onClick={() => open()} className={BTN_PRIMARY}>
             Editar cadastro
           </button>
@@ -116,7 +110,8 @@ export function RegistryView() {
         positions={data.positions}
         profiles={profiles.state.kind === "ready" ? profiles.state.data : []}
         loading={profiles.state.kind === "loading"}
-        currency={currency}
+        currency={view.currency}
+        rate={view.rate}
         assetClass={null}
         hidden={hidden}
         onFix={open}

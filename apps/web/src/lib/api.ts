@@ -1159,7 +1159,8 @@ export type IncomeGroup = {
   total: string;
   monthly_average: string;
   share_pct: string;
-  months_paid: number;
+  /** Nulo só na soma das duas moedas ("Tudo"), onde o mesmo mês contaria duas vezes. */
+  months_paid: number | null;
   /** Só por ativo: quanto cada código do grupo pagou no período (ADR 0029). */
   parts?: CodePart[];
 };
@@ -1302,6 +1303,8 @@ export type MagicAsset = {
   ticker: string;
   currency: CurrencyCode;
   asset_class: AssetClass;
+  /** A classe criada pela pessoa; a tela preenche com a da posição. */
+  custom_class?: Position["custom_class"];
   quantity: string;
   price: string | null;
   price_source: "quote" | "average_cost" | null;
@@ -1506,6 +1509,7 @@ export type Contributions = {
   assets: {
     ticker: string;
     asset_class: AssetClass;
+    custom_class?: CustomClassRef | null;
     start: string;
     end: string;
     money_in: string;
@@ -1536,7 +1540,13 @@ export type Snapshot = {
   quotes_requested: boolean;
   day: string;
   today: string;
-  assets: { ticker: string; asset_class: AssetClass; then: HoldingOnDay; now: HoldingOnDay }[];
+  assets: {
+    ticker: string;
+    asset_class: AssetClass;
+    custom_class?: CustomClassRef | null;
+    then: HoldingOnDay;
+    now: HoldingOnDay;
+  }[];
 };
 
 export const getSnapshot = (currency: CurrencyCode, day: string, quotes: boolean) => {
@@ -1548,13 +1558,15 @@ export const getSnapshot = (currency: CurrencyCode, day: string, quotes: boolean
 /** Recalculada do ledger com fechamentos públicos; com `quotes`, só os códigos saem. */
 export const getValueHistory = (
   currency: CurrencyCode,
-  assetClass: AssetClass | null,
+  /** Uma classe: a criada pela pessoa conta separada da base dela. */
+  of: { asset_class: AssetClass; custom_class?: CustomClassRef | null } | null,
   quotes: boolean,
   /** Só um ativo (a tela do ativo). */
   ticker?: string,
 ) => {
   const params = new URLSearchParams({ currency });
-  if (assetClass) params.set("asset_class", assetClass);
+  if (of) params.set("asset_class", of.asset_class);
+  if (of?.custom_class) params.set("custom_class", of.custom_class.id);
   if (ticker) params.set("ticker", ticker);
   if (quotes) params.set("quotes", "true");
   return request<ValueHistory>(`/portfolio/value-history?${params.toString()}`);

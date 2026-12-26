@@ -32,7 +32,8 @@ export function WatchlistCard({
 }: {
   state: Resource<{ quotes_requested: boolean; items: WatchItem[] }>;
   reload: () => Promise<void>;
-  currency: CurrencyCode;
+  /** `null` = "Tudo": a pessoa escolhe a moeda de cada ativo novo. */
+  currency: CurrencyCode | null;
   hidden: boolean;
 }) {
   const items = state.kind === "ready" ? state.data.items : [];
@@ -134,7 +135,15 @@ function WatchRow({
   );
 }
 
-function AddForm({ currency, onSaved }: { currency: CurrencyCode; onSaved: () => Promise<void> }) {
+function AddForm({
+  currency: fixed,
+  onSaved,
+}: {
+  currency: CurrencyCode | null;
+  onSaved: () => Promise<void>;
+}) {
+  const [picked, setPicked] = useState<CurrencyCode>("BRL");
+  const currency = fixed ?? picked;
   const [ticker, setTicker] = useState("");
   const [ceiling, setCeiling] = useState("");
   const [note, setNote] = useState("");
@@ -170,7 +179,9 @@ function AddForm({ currency, onSaved }: { currency: CurrencyCode; onSaved: () =>
 
   return (
     <form onSubmit={(event) => void save(event)} className="flex flex-col gap-3" noValidate>
-      <div className="grid gap-3 sm:grid-cols-[8rem_9rem_1fr_auto] sm:items-end">
+      <div
+        className={`grid gap-3 sm:items-end ${fixed === null ? "sm:grid-cols-[8rem_8rem_9rem_1fr_auto]" : "sm:grid-cols-[8rem_9rem_1fr_auto]"}`}
+      >
         <label className={LABEL}>
           Código
           <input
@@ -182,6 +193,19 @@ function AddForm({ currency, onSaved }: { currency: CurrencyCode; onSaved: () =>
             className={FIELD}
           />
         </label>
+        {fixed === null && (
+          <label className={LABEL}>
+            Moeda
+            <select
+              value={picked}
+              onChange={(event) => setPicked(event.target.value as CurrencyCode)}
+              className={FIELD}
+            >
+              <option value="BRL">Reais</option>
+              <option value="USD">Dólares</option>
+            </select>
+          </label>
+        )}
         <label className={LABEL}>
           Preço teto ({currency === "BRL" ? "R$" : "US$"})
           <PriceInput

@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
+import type { AssetClass } from "./api";
 import { barWidth, contributionSummary } from "./result-sources";
 
-const row = (ticker: string, asset_class: string, gain: string) => ({
+const row = (ticker: string, asset_class: AssetClass, gain: string) => ({
   ticker,
   asset_class,
   start: "0.00",
@@ -26,9 +27,9 @@ describe("contributionSummary", () => {
 
     expect(summary.total).toBe("214.50");
     expect(summary.byClass).toEqual([
-      { assetClass: "acoes", gain: "179.50" },
-      { assetClass: "fiis", gain: "35.00" },
-      { assetClass: "etfs", gain: "0.00" },
+      { assetClass: "acoes", name: "Ações", gain: "179.50" },
+      { assetClass: "fiis", name: "FIIs", gain: "35.00" },
+      { assetClass: "etfs", name: "ETFs", gain: "0.00" },
     ]);
   });
 

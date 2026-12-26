@@ -3,7 +3,6 @@
 import { useId, useState } from "react";
 
 import type { AssetClass, AssetProfile, Position } from "@/lib/api";
-import { CLASS_LABEL } from "@/lib/classes";
 import type { CurrencyCode } from "@/lib/format";
 import { formatMoney } from "@/lib/format";
 import type { BatchField } from "@/lib/profile-batch";
@@ -46,6 +45,7 @@ export function ProfileTable({
   profiles,
   loading,
   currency,
+  rate = null,
   assetClass,
   hidden,
   onFix,
@@ -55,6 +55,7 @@ export function ProfileTable({
   profiles: AssetProfile[];
   loading: boolean;
   currency: CurrencyCode;
+  rate?: string | null;
   assetClass: AssetClass | null;
   hidden: boolean;
   onFix: (ticker: string) => void;
@@ -69,12 +70,13 @@ export function ProfileTable({
     positions,
     profiles,
     currency,
+    rate,
     assetClass,
     search,
     onlyMissing,
     sort,
   });
-  const allRows = profileRows({ positions, profiles, currency, assetClass });
+  const allRows = profileRows({ positions, profiles, currency, rate, assetClass });
   const pending = allRows.filter((row) => row.missing.length > 0).length;
 
   return (
@@ -212,13 +214,13 @@ export function ProfileTable({
                       <span>
                         {row.ticker}
                         <span className="text-muted block text-xs font-normal">
-                          {CLASS_LABEL[row.assetClass]}
+                          {row.className}
                         </span>
                       </span>
                     </label>
                   </th>
                   <td className="py-2 pr-3 text-right tabular-nums">
-                    {formatMoney(row.amount, currency, hidden)}
+                    {formatMoney(row.amount, row.currency, hidden)}
                   </td>
                   <td className="text-muted py-2 pr-3 text-right tabular-nums">
                     {row.percent.toLocaleString("pt-BR", { minimumFractionDigits: 1 })}%

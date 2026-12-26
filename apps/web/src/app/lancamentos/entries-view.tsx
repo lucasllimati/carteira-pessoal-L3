@@ -1,5 +1,8 @@
 "use client";
 
+import { useMoneyView } from "@/components/use-money-view";
+import { MoneyFilter } from "@/components/currency-switch";
+import { flowsInReais } from "@/lib/in-reais";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -7,7 +10,6 @@ import { useEffect, useMemo, useState } from "react";
 import { ColumnChart } from "@/components/charts/column-chart";
 import { StatRow } from "@/components/charts/stat-row";
 import { EventsSection } from "@/components/corporate-events";
-import { CurrencySwitch } from "@/components/currency-switch";
 import { LoadError } from "@/components/load-error";
 import { Modal } from "@/components/modal";
 import { usePortfolio } from "@/components/portfolio-provider";
@@ -24,7 +26,7 @@ import type { MonthFlow, TradeInput, TradeItem } from "@/lib/api";
 import { tradeStats } from "@/lib/chart-stats";
 import { lastBuy } from "@/lib/trade-repeat";
 import { subtractMoney } from "@/lib/decimal";
-import type { CurrencyCode } from "@/lib/format";
+
 import {
   formatCompactMoney,
   formatDate,
@@ -215,14 +217,11 @@ export function EntriesView() {
 }
 
 function FlowsCard({ flows, hidden }: { flows: MonthFlow[]; hidden: boolean }) {
-  const currencies = useMemo(
-    () => [...new Set(flows.map((f) => f.currency))] as CurrencyCode[],
-    [flows],
-  );
-  const [chosen, setChosen] = useState<CurrencyCode>(currencies[0] ?? "BRL");
-  const currency = currencies.includes(chosen) ? chosen : (currencies[0] ?? "BRL");
+  const currencies = useMemo(() => [...new Set(flows.map((f) => f.currency))], [flows]);
+  const view = useMoneyView(currencies);
+  const { currency, rate } = view;
   const [period, setPeriod] = useState<FlowPeriod>("12m");
-  const all = flows.filter((f) => f.currency === currency);
+  const all = rate ? flowsInReais(flows, rate) : flows.filter((f) => f.currency === currency);
   const months = flowsIn(all, period);
   const columns = flowColumns(months);
   const yearly = columns.length > 0 && columns[0].key.length === 4;
@@ -246,13 +245,8 @@ function FlowsCard({ flows, hidden }: { flows: MonthFlow[]; hidden: boolean }) {
             (custo do que você ainda tem)
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <CurrencySwitch
-            options={currencies}
-            value={currency}
-            onChange={setChosen}
-            tone="surface"
-          />
+        <div className="flex flex-wrap items-start gap-2">
+          <MoneyFilter view={view} />
           <Segmented
             label="Período das compras e vendas"
             value={period}

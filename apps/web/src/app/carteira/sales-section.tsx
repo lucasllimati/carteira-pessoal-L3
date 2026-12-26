@@ -1,10 +1,12 @@
 "use client";
 
+import { useMoneyView } from "@/components/use-money-view";
+import { MoneyFilter } from "@/components/currency-switch";
+import { costsInReais, saleInReais } from "@/lib/in-reais";
 import { useState } from "react";
 
 import { EmptyState } from "@/components/card";
 import { StatRow } from "@/components/charts/stat-row";
-import { CurrencySwitch } from "@/components/currency-switch";
 import { SignedMoney } from "@/components/finance";
 import { CARD, SECTION_TITLE } from "@/components/ui";
 import type { Sale, YearCosts } from "@/lib/api";
@@ -42,11 +44,16 @@ export function SalesSection({
   initialGrouping?: SalesGrouping;
 }) {
   const [grouping, setGrouping] = useState<SalesGrouping>(initialGrouping);
-  const [chosen, setChosen] = useState<CurrencyCode>("BRL");
   const currencies = salesCurrencies(sales, costs);
-  const currency = currencies.includes(chosen) ? chosen : (currencies[0] ?? "BRL");
-  const shown = sales.filter((sale) => sale.currency === currency);
-  const shownCosts = costs.filter((item) => item.currency === currency);
+  const view = useMoneyView(currencies);
+  const { currency, rate } = view;
+  // Os totais e os grupos em reais; a lista de cada venda, na moeda dela.
+  const shown = rate
+    ? sales.map((sale) => saleInReais(sale, rate))
+    : sales.filter((sale) => sale.currency === currency);
+  const shownCosts = rate
+    ? costsInReais(costs, rate)
+    : costs.filter((item) => item.currency === currency);
   const total = salesTotal(shown);
   const fees = sumMoney(shownCosts.map((item) => item.amount));
 
@@ -59,13 +66,8 @@ export function SalesSection({
             {countLabel(shown.length)}
           </span>
         </h2>
-        <div className="flex flex-wrap gap-2">
-          <CurrencySwitch
-            options={currencies}
-            value={currency}
-            onChange={setChosen}
-            tone="surface"
-          />
+        <div className="flex flex-wrap items-start gap-2">
+          <MoneyFilter view={view} />
           {shown.length > 0 && <GroupingSwitch value={grouping} onChange={setGrouping} />}
         </div>
       </div>
@@ -103,7 +105,7 @@ export function SalesSection({
             : "Nenhuma venda registrada nesta moeda."}
         </EmptyState>
       ) : grouping === "sale" ? (
-        <EachSale sales={shown} hidden={hidden} />
+        <EachSale sales={rate ? sales : shown} hidden={hidden} />
       ) : (
         <Groups
           title={grouping === "year" ? "Ano" : "Ativo"}

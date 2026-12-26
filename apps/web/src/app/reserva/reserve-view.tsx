@@ -1,12 +1,13 @@
 "use client";
 
+import { useMoneyView } from "@/components/use-money-view";
+import { MoneyFilter } from "@/components/currency-switch";
 import Link from "next/link";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import { MoneyInput } from "@/components/number-input";
 import { ColumnChart } from "@/components/charts/column-chart";
 import { StatRow } from "@/components/charts/stat-row";
-import { CurrencySwitch } from "@/components/currency-switch";
 import { SignedMoney } from "@/components/finance";
 import { HoldingDetail } from "@/components/holding-detail";
 import { HoldingForm } from "@/components/holding-form";
@@ -19,9 +20,8 @@ import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import type { Holding, ReserveOverview } from "@/lib/api";
 import { yieldStats } from "@/lib/chart-stats";
-import { progressPercent } from "@/lib/decimal";
+import { convertMoney, progressPercent, sumMoney } from "@/lib/decimal";
 import { currentMonth } from "@/lib/finance";
-import type { CurrencyCode } from "@/lib/format";
 import {
   formatCompactMoney,
   formatDate,
@@ -151,13 +151,12 @@ function EmptyReserve({ onAdd }: { onAdd: () => void }) {
   );
 }
 
+/** Uma parte por moeda; com as duas, o total em reais vem em cima (ADR 0036). */
 function ReserveDashboard({
   overviews,
-  holdings,
-  hidden,
   spending,
-  onAdd,
-  onChanged,
+  hidden,
+  ...rest
 }: {
   overviews: ReserveOverview[];
   holdings: Holding[];
@@ -166,13 +165,74 @@ function ReserveDashboard({
   onAdd: () => void;
   onChanged: () => Promise<void>;
 }) {
-  const currencies = overviews.map((o) => o.currency);
-  const [chosen, setChosen] = useState<CurrencyCode>(currencies[0] ?? "BRL");
-  const currency = currencies.includes(chosen) ? chosen : (currencies[0] ?? "BRL");
-  const overview = overviews.find((o) => o.currency === currency);
+  const currencies = useMemo(() => overviews.map((o) => o.currency), [overviews]);
+  const view = useMoneyView(currencies);
+  const { rate } = view;
+  const shown = overviews
+    .filter((o) => view.all || o.currency === view.currency)
+    .sort((a, b) => a.currency.localeCompare(b.currency));
+  const inReais = (o: ReserveOverview, value: string) =>
+    o.currency === "USD" && rate ? convertMoney(value, rate) : value;
+  const months = rate
+    ? reserveMonths(sumMoney(shown.map((o) => inReais(o, liquidReserve(o)))), spending)
+    : null;
+  return (
+    <>
+      <MoneyFilter view={view} />
+      {rate && (
+        <section aria-labelledby="reserva-total" className={CARD}>
+          <h2 id="reserva-total" className="text-muted text-sm font-medium">
+            Reserva inteira, em reais
+          </h2>
+          <p className="font-display text-3xl font-semibold tabular-nums">
+            {formatMoney(sumMoney(shown.map((o) => inReais(o, o.current_value))), "BRL", hidden)}
+          </p>
+          {months !== null && (
+            <p className="text-muted text-sm">
+              Pelo seu gasto médio real em Finanças, o que tem resgate imediato cobre{" "}
+              <strong className="text-ink">{hidden ? "•••••" : monthsLabel(months)}</strong>.
+            </p>
+          )}
+        </section>
+      )}
+      {shown.map((overview) => (
+        <CurrencyReserve
+          key={overview.currency}
+          overview={overview}
+          titled={view.all}
+          spending={overview.currency === "BRL" ? spending : null}
+          hidden={hidden}
+          {...rest}
+        />
+      ))}
+    </>
+  );
+}
+
+function CurrencyReserve({
+  overview,
+  titled,
+  holdings,
+  hidden,
+  spending,
+  onAdd,
+  onChanged,
+}: {
+  overview: ReserveOverview;
+  /** Com as duas moedas na tela, os títulos dizem qual é a desta parte. */
+  titled: boolean;
+  holdings: Holding[];
+  spending: string | null;
+  hidden: boolean;
+  onAdd: () => void;
+  onChanged: () => Promise<void>;
+}) {
+  const { currency } = overview;
+  const suffix = titled ? (currency === "BRL" ? " em reais" : " em dólares") : "";
+  const monthId = `rendimento-mes-${currency}`;
+  const whereId = `onde-esta-${currency}`;
   const [editingGoal, setEditingGoal] = useState(false);
   const [selected, setSelected] = useState<Holding | null>(null);
-  if (!overview) return null;
   const money = (value: string) => formatMoney(value, currency, hidden);
   const items = holdings.filter((h) => h.currency === currency);
   const cdiOf = new Map(
@@ -186,10 +246,9 @@ function ReserveDashboard({
     <>
       <ReserveHero
         overview={overview}
-        spending={currency === "BRL" ? spending : null}
+        suffix={suffix}
+        spending={spending}
         hidden={hidden}
-        currencies={currencies}
-        onCurrency={setChosen}
         onGoal={() => setEditingGoal(true)}
       />
       <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -228,10 +287,10 @@ function ReserveDashboard({
         </Tile>
       </dl>
 
-      <section aria-labelledby="rendimento-mes" className={CARD}>
+      <section aria-labelledby={monthId} className={CARD}>
         <div>
-          <h2 id="rendimento-mes" className="font-display text-lg font-semibold">
-            Rendimento por mês
+          <h2 id={monthId} className="font-display text-lg font-semibold">
+            Rendimento por mês{suffix}
           </h2>
           <p className="text-muted text-sm">
             Vem dos saldos que você informa. Atualize uma vez por mês, pelo app do banco, para o
@@ -289,10 +348,10 @@ function ReserveDashboard({
 
       <StaleBalances holdings={items} onOpen={setSelected} />
 
-      <section aria-labelledby="onde-esta" className="flex flex-col gap-3">
+      <section aria-labelledby={whereId} className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="onde-esta" className="font-display text-xl font-semibold">
-            Onde está a reserva
+          <h2 id={whereId} className="font-display text-xl font-semibold">
+            Onde está a reserva{suffix}
           </h2>
           <button type="button" onClick={onAdd} className={BTN_SECONDARY}>
             Adicionar à reserva
@@ -371,15 +430,14 @@ function ReserveHero({
   overview,
   spending,
   hidden,
-  currencies,
-  onCurrency,
+  suffix,
   onGoal,
 }: {
   overview: ReserveOverview;
   spending: string | null;
   hidden: boolean;
-  currencies: CurrencyCode[];
-  onCurrency: (currency: CurrencyCode) => void;
+  /** Como " em dólares", com as duas moedas na tela. */
+  suffix: string;
   onGoal: () => void;
 }) {
   const { currency, goal } = overview;
@@ -387,14 +445,13 @@ function ReserveHero({
   const realMonths = reserveMonths(liquidReserve(overview), spending);
   return (
     <section
-      aria-labelledby="reserva-titulo"
+      aria-labelledby={`reserva-titulo-${currency}`}
       className="bg-panel text-on-panel rounded-[28px] px-6 pt-6 pb-7 sm:px-9 sm:pt-8 sm:pb-9"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="reserva-titulo" className="text-on-panel-muted font-medium">
-          Reserva de emergência
+        <h2 id={`reserva-titulo-${currency}`} className="text-on-panel-muted font-medium">
+          Reserva de emergência{suffix}
         </h2>
-        <CurrencySwitch options={currencies} value={currency} onChange={onCurrency} />
       </div>
       <p className="font-display mt-4 text-[clamp(2.4rem,7vw,4rem)] leading-none font-semibold">
         {formatMoney(overview.current_value, currency, hidden)}

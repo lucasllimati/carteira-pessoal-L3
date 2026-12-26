@@ -7,7 +7,7 @@
  *   trocar os filtros (só cede a vez quando há mais de 7 e duas cores coincidem).
  * - Até 7 partes com cor própria; o resto vai para o cinza, junto em "Demais".
  */
-import type { IncomeAnalysis } from "./api";
+import type { AssetClass, IncomeAnalysis } from "./api";
 import { CLASS_COLOR } from "./classes";
 import { percentOf, sumMoney, toCents } from "./decimal";
 import type { CurrencyCode } from "./format";
@@ -63,6 +63,8 @@ export function splitParts(
   split: IncomeSplit,
   currency: CurrencyCode,
   name: (key: string) => string,
+  /** Classes criadas pela pessoa: a cor é a da base. */
+  custom: readonly { id: string; base_class: AssetClass }[] = [],
 ): SplitPart[] {
   const totals = new Map<string, bigint>();
   for (const row of data.month_split) {
@@ -84,7 +86,8 @@ export function splitParts(
     if (dynamic) return dynamic.get(key) ?? OTHER;
     const fixed: Record<string, string> =
       split === "class" ? CLASS_COLOR : split === "origin" ? ORIGIN_COLOR : KIND_COLOR;
-    return fixed[key] ?? OTHER;
+    const base = split === "class" ? custom.find((c) => c.id === key)?.base_class : undefined;
+    return fixed[base ?? key] ?? OTHER;
   };
   const own = keys.filter((key) => colorOf(key) !== OTHER);
   const rest = keys.filter((key) => colorOf(key) === OTHER);

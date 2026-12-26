@@ -78,18 +78,20 @@ const MONTHS = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "
  */
 export function ReturnsCard({
   currency,
-  hasDollars = false,
+  combined = false,
+  onOnlyReais,
   ticker = null,
 }: {
   currency: CurrencyCode;
-  hasDollars?: boolean;
+  /** "Tudo": a bolsa inteira em reais, com o dólar pela PTAX de cada dia (ADR 0019). */
+  combined?: boolean;
+  /** Troca o filtro da tela para Reais (quando falta a cotação do dólar de algum dia). */
+  onOnlyReais?: () => void;
   ticker?: string | null;
 }) {
   const { quotes, hidden } = usePortfolio();
   const [period, setPeriod] = useState<ReturnsPeriod>("12m");
-  const [onlyReais, setOnlyReais] = useState(false);
   const [fixedIncome, setFixedIncome] = useState(false);
-  const combined = ticker === null && currency === "BRL" && hasDollars && !onlyReais;
   const [picked, setPicked] = useState<Partial<Record<CurrencyCode, api.ReturnsBenchmark[]>>>({});
   const compared = picked[currency] ?? FIRST_SHOWN[currency];
   const compare = (key: api.ReturnsBenchmark) =>
@@ -121,17 +123,6 @@ export function ReturnsCard({
                 : "Só o que está na bolsa, contra os índices."}
           </p>
         </div>
-        {ticker === null && currency === "BRL" && hasDollars && (
-          <Segmented
-            label="O que entra na rentabilidade"
-            value={onlyReais ? "reais" : "all"}
-            onChange={(next) => setOnlyReais(next === "reais")}
-            options={[
-              { value: "all", label: "Reais + dólar" },
-              { value: "reais", label: "Só em reais" },
-            ]}
-          />
-        )}
         {ticker === null && (
           <Segmented
             label="O que a rentabilidade soma"
@@ -161,7 +152,7 @@ export function ReturnsCard({
           hidden={hidden}
           compared={compared}
           onCompare={compare}
-          onOnlyReais={() => setOnlyReais(true)}
+          onOnlyReais={onOnlyReais}
         />
       ) : (
         <p className="text-muted text-sm">
@@ -179,7 +170,7 @@ export function ReturnsCard({
           ? " Comparada com índices nos mesmos dias; o S&P 500 aparece convertido em reais."
           : " Comparada com o S&P 500 nos mesmos dias."}
         {combined &&
-          " Com reais + dólar, a parte em dólar entra pela PTAX de venda de cada dia, e a alta ou a queda do dólar conta como rentabilidade."}
+          " Em Tudo, a parte em dólar entra pela PTAX de venda de cada dia, e a alta ou a queda do dólar conta como rentabilidade."}
       </HowItWorks>
     </section>
   );
@@ -199,7 +190,7 @@ function ReturnsBody({
   hidden: boolean;
   compared: api.ReturnsBenchmark[];
   onCompare: (key: api.ReturnsBenchmark) => void;
-  onOnlyReais: () => void;
+  onOnlyReais?: () => void;
 }) {
   const returns = useResource(load);
   // O corpo só monta no navegador, com a pessoa já dentro.
@@ -238,13 +229,15 @@ function ReturnsBody({
           >
             Tentar de novo
           </button>
-          <button
-            type="button"
-            onClick={onOnlyReais}
-            className="border-line hover:text-ink focus-visible:outline-brand rounded-full border px-3 py-1 focus-visible:outline-2"
-          >
-            Ver só em reais
-          </button>
+          {onOnlyReais && (
+            <button
+              type="button"
+              onClick={onOnlyReais}
+              className="border-line hover:text-ink focus-visible:outline-brand rounded-full border px-3 py-1 focus-visible:outline-2"
+            >
+              Ver só em reais
+            </button>
+          )}
         </div>
       </div>
     );

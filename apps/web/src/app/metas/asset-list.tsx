@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import type { MagicAsset, MagicBasisKey, MagicLevel } from "@/lib/api";
-import { CLASS_LABEL } from "@/lib/classes";
+import { classNameOf } from "@/lib/class-key";
 import {
   formatDate,
   formatMoney,
@@ -149,7 +149,7 @@ function Name({ asset, selected, onToggle }: Cell) {
       />
       <span className="flex flex-col">
         <span className="font-semibold">{asset.ticker}</span>
-        <span className="text-muted text-xs">{CLASS_LABEL[asset.asset_class]}</span>
+        <span className="text-muted text-xs">{classNameOf(asset)}</span>
       </span>
     </label>
   );
