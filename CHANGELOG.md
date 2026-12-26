@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.148.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.147.0...v1.148.0) (2026-12-26)
+
+
+### Features
+
+* **allocation:** classes criadas pela pessoa, com meta própria e imposto da classe-base ([6096406](https://github.com/lucasllimati/carteira-pessoal-L3/commit/609640659399f4f433e08e55c3c4143ba3b0f899))
+* **allocation:** classes criadas pela pessoa, com meta própria e imposto da classe-base ([c75347e](https://github.com/lucasllimati/carteira-pessoal-L3/commit/c75347e0507e1cc522dfdc190b176c4e28293e18))
+
 ## [1.147.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.146.0...v1.147.0) (2026-12-26)
 
 
