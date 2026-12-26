@@ -101,6 +101,7 @@ def test_manual_income_shows_in_summary_months_and_ranking(api: TestClient) -> N
             "current_12_months": "12.34",
             "yield_on_cost": "1.23",
             "parts": [],
+            "class_key": "acoes",
         }
     ]
     [event] = data["events"]

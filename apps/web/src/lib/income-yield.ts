@@ -82,20 +82,6 @@ export function yearOverYear(
   return result;
 }
 
-/** O que ainda vai cair, por ano de pagamento: a série mensal soma isso junto com o recebido. */
-export function upcomingByYear(
-  events: { pay_date: string; amount: string }[],
-  today: string,
-): Map<string, string> {
-  const result = new Map<string, string>();
-  for (const event of events) {
-    if (event.pay_date <= today) continue;
-    const year = event.pay_date.slice(0, 4);
-    result.set(year, sumMoney([result.get(year) ?? "0.00", event.amount]));
-  }
-  return result;
-}
-
 /** As moedas da tela de Proventos: as que já têm provento e as dos ativos de hoje. Só com as
  * primeiras, quem tem ativos em dólar sem nenhum provento gravado não via o dólar. */
 export function incomeCurrencies(

@@ -1075,6 +1075,8 @@ export type IncomeOverview = {
     yield_on_cost: string | null;
     /** Direitos e recibos agrupados (ADR 0029): quanto cada código pagou desde o início. */
     parts?: CodePart[];
+    /** Classe do ativo, ou o id da criada pela pessoa; também do já vendido. */
+    class_key?: string | null;
   }[];
   outlook: IncomeOutlookMonth[];
   events: IncomeEventItem[];

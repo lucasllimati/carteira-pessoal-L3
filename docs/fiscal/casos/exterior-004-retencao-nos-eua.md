@@ -19,6 +19,6 @@
 
 ## Onde a retenção real pode ser outra (dúvida 34)
 
-- **Fundo de títulos do governo americano** (SGOV, BIL): a parte do dividendo que o fundo declara como juros é isenta (§ 871(k)(1)). A corretora pode reter os 30% e devolver depois, ou nem reter.
+- **Fundo de títulos do governo americano** (SGOV, BIL): a parte do dividendo que o fundo declara como juros é isenta (§ 871(k)(1)). A corretora pode reter os 30% e devolver depois, ou nem reter. O dono recebe o SGOV com 30% a menos (26/12/2026), como a estimativa.
 - **Empresa de outro país negociada nos EUA:** vale a regra do país dela.
 - **Corretora que reteve outro valor:** vale o informe. Lançar o valor recebido substitui a estimativa.
