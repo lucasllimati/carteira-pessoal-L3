@@ -51,7 +51,7 @@ describe("SecurityNotice", () => {
 
     expect(html).toContain("Proteja sua conta (2 min).");
     expect(html).toContain("Ligue a verificação em duas etapas");
-    expect(html).toContain('href="/conta#seguranca"');
+    expect(html).toContain('href="/conta?aba=seguranca"');
     expect(html).toContain("Agora não");
   });
 

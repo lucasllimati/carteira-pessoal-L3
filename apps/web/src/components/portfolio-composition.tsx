@@ -49,7 +49,7 @@ export function PortfolioComposition({
     .map((c) => ({
       key: classKey(c),
       label: classNameOf(c),
-      color: classColor(c),
+      color: classColor(c, custom),
       items: open
         .filter((p) => classKey(p) === classKey(c))
         .map((p) => ({

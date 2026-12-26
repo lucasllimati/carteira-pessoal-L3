@@ -49,7 +49,7 @@ function Banner({ onSnooze }: { onSnooze: () => void }) {
         </p>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
           <Link
-            href="/conta#seguranca"
+            href="/conta?aba=seguranca"
             className="inline-flex items-center font-semibold underline underline-offset-2"
           >
             Proteger agora

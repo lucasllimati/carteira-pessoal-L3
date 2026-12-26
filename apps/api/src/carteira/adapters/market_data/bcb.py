@@ -9,9 +9,10 @@ e PTAX de venda do dólar (série 1, ADR 0016).
   dentro do intervalo pedido e taxa entre 0 e 1% ao dia. Qualquer problema vira "sem
   dado" (dict vazio): a comparação simplesmente não aparece.
 - Intervalos longos são pedidos em blocos de até 5 anos (o SGS limita séries diárias
-  a 10 anos por consulta). Um mesmo intervalo recente não é pedido de novo antes de
-  RETRY_SECONDS (o CDI do dia só sai no dia útil seguinte); falha ou resposta vazia vale
-  só FAILED_RETRY_SECONDS.
+  a 10 anos por consulta), até MAX_PARALLEL_REQUESTS ao mesmo tempo, somando todas as
+  séries: cada bloco leva uns 2 s para sair, e em fila eram 10 s por série. Um
+  mesmo intervalo recente não é pedido de novo antes de RETRY_SECONDS (o CDI do dia só sai
+  no dia útil seguinte); falha ou resposta vazia vale só FAILED_RETRY_SECONDS.
 """
 
 import json
@@ -19,6 +20,7 @@ import logging
 import time
 from collections import OrderedDict
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from threading import Lock
@@ -46,7 +48,12 @@ FAILED_RETRY_SECONDS = 10 * 60  # falha passa logo: não deixa todos sem dado po
 # falha; o próximo pedido tenta.
 TOTAL_DEADLINE_SECONDS = 10.0
 MEMO_MAX_ENTRIES = 256
+MAX_PARALLEL_REQUESTS = 6
 _USER_AGENT = "Mozilla/5.0 (compatible)"
+
+
+# Um para todas as séries: o Banco Central nunca recebe mais que isto de uma vez.
+_POOL = ThreadPoolExecutor(max_workers=MAX_PARALLEL_REQUESTS, thread_name_prefix="bcb")
 
 
 class _InvalidResponseError(ValueError):
@@ -86,14 +93,23 @@ class _SgsProvider:
             chunk_end = min(end, chunk_start + timedelta(days=CHUNK_DAYS))
             chunks.append((chunk_start, chunk_end))
             chunk_start = chunk_end + timedelta(days=1)
-        rates: dict[date, Decimal] = {}
+        if len(chunks) == 1:
+            return dict(self._chunk(*chunks[0]))
         deadline = self._clock() + TOTAL_DEADLINE_SECONDS
-        for low, high in reversed(chunks):
-            if self._clock() > deadline:
-                logger.debug("%s fetch stopped at the total deadline", self._NAME)
-                break
-            rates.update(self._chunk(low, high))
+        rates: dict[date, Decimal] = {}
+        pending = [
+            _POOL.submit(self._chunk_before, deadline, low, high) for low, high in reversed(chunks)
+        ]
+        for found in pending:
+            rates.update(found.result())
         return rates
+
+    def _chunk_before(self, deadline: float, start: date, end: date) -> dict[date, Decimal]:
+        """O bloco, se o prazo não acabou enquanto ele esperava a vez."""
+        if self._clock() > deadline:
+            logger.debug("%s fetch stopped at the total deadline", self._NAME)
+            return {}
+        return self._chunk(start, end)
 
     def _chunk(self, start: date, end: date) -> dict[date, Decimal]:
         key = (start, end)

@@ -18,10 +18,25 @@ export type Classed = {
 export const classKey = (item: Classed): ClassKey => item.custom_class?.id ?? item.asset_class;
 export const classNameOf = (item: Classed): string =>
   item.custom_class?.name ?? CLASS_LABEL[item.asset_class];
-/** A criada usa um tom mais escuro (claro, no tema escuro) da cor da base: parentes, mas distintas. */
-export const classColor = (item: Classed): string => {
+/** Quanto da cor da base fica em cada criada; o resto puxa para o texto do tema. */
+const CUSTOM_TONES = [55, 30, 75];
+
+/**
+ * A criada usa um tom mais escuro (claro, no tema escuro) da cor da base: parentes, mas
+ * distintas. Duas com a mesma base recebem tons diferentes, na ordem do código (`custom`
+ * traz todas): a mesma classe tem a mesma cor em toda tela.
+ */
+export const classColor = (item: Classed, custom: readonly CustomClass[] = []): string => {
   const base = CLASS_COLOR[item.asset_class];
-  return item.custom_class ? `color-mix(in oklab, ${base} 55%, var(--ink))` : base;
+  const own = item.custom_class;
+  if (!own) return base;
+  const place = custom
+    .filter((c) => c.base_class === item.asset_class)
+    .map((c) => c.id)
+    .sort()
+    .indexOf(own.id);
+  const tone = CUSTOM_TONES[Math.max(place, 0) % CUSTOM_TONES.length];
+  return `color-mix(in oklab, ${base} ${tone}%, var(--ink))`;
 };
 
 /** Todas as classes da moeda, cada criada logo depois da classe-base dela. */
