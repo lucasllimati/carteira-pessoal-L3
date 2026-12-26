@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.152.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.151.0...v1.152.0) (2026-12-26)
+
+
+### Features
+
+* **web:** celular mais curto, do salário ao investimento e gastos fixos ([04a3965](https://github.com/lucasllimati/carteira-pessoal-L3/commit/04a3965e297b94b27529568c3adc54f85e05cab5))
+
 ## [1.151.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.150.0...v1.151.0) (2026-12-26)
 
 
