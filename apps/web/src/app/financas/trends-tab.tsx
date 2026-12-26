@@ -7,10 +7,12 @@ import { BTN_LINK, BTN_PRIMARY, CARD, CARD_TITLE, SUBTITLE } from "@/components/
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import { percentOf, subtractMoney, sumMoney } from "@/lib/decimal";
-import type { FinanceCategory } from "@/lib/finance";
+import { currentMonth, type FinanceCategory } from "@/lib/finance";
+import { fixedCosts } from "@/lib/fixed-costs";
 import { formatDate, formatMoney, formatMonthLong, isNegative, toChartNumber } from "@/lib/format";
 
 import type { TabName } from "./finance-view";
+import { FixedCostsCard } from "./fixed-costs-card";
 import { dayAmount, heat } from "./history";
 import { PersonalInflationCard } from "./personal-inflation";
 import { Segmented } from "@/components/segmented";
@@ -34,12 +36,18 @@ export function TrendsTab({
   onOpen: (tab: TabName) => void;
 }) {
   const load = useCallback(async () => {
-    const [data, inflation] = await Promise.all([
+    const [data, summary, recurring, inflation] = await Promise.all([
       api.getFinanceTrends(month),
-      // O cartão da inflação não derruba a aba: sem resposta, ele só não aparece.
+      // Nem estes nem a inflação derrubam a aba: sem resposta, o cartão só não aparece.
+      api.getFinanceSummary(month).catch(() => null),
+      api.listRecurring().catch(() => null),
       api.getPersonalInflation().catch(() => undefined),
     ]);
-    return { ...data, inflation };
+    const costs =
+      summary && recurring && recurring.length > 0
+        ? fixedCosts({ ...summary, recurring, month, current: currentMonth() })
+        : null;
+    return { ...data, inflation, costs };
   }, [month]);
   const trends = useResource(load);
   if (trends.state.kind === "loading") {
@@ -53,9 +61,10 @@ export function TrendsTab({
     return <LoadError message={trends.state.message} onRetry={trends.reload} />;
   }
   const data = trends.state.data;
-  if (nothingToCompare(data, data.inflation)) return <NoTrends onOpen={onOpen} />;
+  if (!data.costs && nothingToCompare(data, data.inflation)) return <NoTrends onOpen={onOpen} />;
   return (
     <div className="flex flex-col gap-6">
+      {data.costs && <FixedCostsCard costs={data.costs} month={month} hidden={hidden} />}
       <LifestyleCard trend={data.lifestyle} hidden={hidden} />
       {data.inflation !== undefined && (
         <PersonalInflationCard data={data.inflation} categories={categories} hidden={hidden} />

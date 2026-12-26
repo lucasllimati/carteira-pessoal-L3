@@ -40,6 +40,8 @@ Por pessoa (não pela carteira de investimentos em uso). Contas e categorias sã
 | `rewards-card.tsx` | Cashback, pontos e milhas, no fim da aba Cartões: saldo, o que vence (aviso a 60 dias) e o que voltou no ano contra a anuidade. |
 | `rewards-card.test.tsx` | Testes da linha do programa: números, oculto e sem validade. |
 | `reward-form.tsx` | Cadastro do programa. |
+| `fixed-costs-card.tsx` | `FixedCostsCard` (Tendências): o que já estava comprometido antes do mês pelos recorrentes, a parte da renda média, o variável do mês fechado e o mesmo mês do ano anterior. |
+| `fixed-costs-card.test.tsx` | Testes de marcação: números, convite sem recorrentes e valores ocultos. |
 | `trends-tab.test.tsx` | Testes de marcação: quanto do aumento virou gasto, diferenças em palavras, pouco histórico e valores ocultos (sem dinheiro, porcentagem, tom nem leitura). |
 | `personal-inflation.tsx` | "Sua inflação": quanto o gasto mudou em 12 meses, contra o IPCA, no total e nas 6 categorias que mais mudaram. |
 | `personal-inflation.test.tsx` | Testes da frase, da tabela, do oculto e de pouco histórico. |

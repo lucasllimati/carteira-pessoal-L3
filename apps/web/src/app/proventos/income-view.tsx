@@ -20,6 +20,7 @@ import { PRIMARY } from "@/components/trade-form";
 import { useResource } from "@/components/use-resource";
 import { IncomeSearchPanel } from "./income-search";
 import { IncomeAnalysisCard } from "./income-analysis";
+import { BillsCard } from "./bills-card";
 import { AnnouncedList } from "./announced-list";
 import { OutlookCard } from "./outlook-card";
 import * as api from "@/lib/api";
@@ -298,7 +299,7 @@ function IncomeDashboard({
   onEdit: (event: IncomeEventItem) => void;
   onSearch: () => void;
 }) {
-  const { data: portfolio, quotes } = usePortfolio();
+  const { data: portfolio, quotes, activePortfolio } = usePortfolio();
   const currencies = useMemo(
     () => incomeCurrencies(data.summary, portfolio?.positions ?? []),
     [data.summary, portfolio?.positions],
@@ -428,6 +429,13 @@ function IncomeDashboard({
               null,
             )}
           />
+
+          {activePortfolio?.is_main && currency === "BRL" && (
+            <BillsCard
+              lastTwelve={data.summary.find((s) => s.currency === "BRL")?.last_12_months ?? "0.00"}
+              hidden={hidden}
+            />
+          )}
 
           <section aria-labelledby="por-ativo" className="bg-surface rounded-2xl p-5 sm:p-6">
             <h2 id="por-ativo" className="font-display mb-1 text-lg font-semibold">
