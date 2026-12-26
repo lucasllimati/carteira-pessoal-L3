@@ -14,6 +14,7 @@ import {
   COLUMN_HINT,
   COLUMN_LABEL,
   columnLabel,
+  weightLabel,
   type ColumnKey,
   DEFAULT_SORT,
   QUOTE_COLUMNS,
@@ -371,7 +372,9 @@ function PositionCard({ row, days, showMarket, hidden, onPrice, bookValues }: Ce
         </div>
         <div className="text-right">
           <p className="font-semibold tabular-nums">{money(p.market_value ?? p.total_cost)}</p>
-          <p className="text-muted text-xs">{formatShare(p.weight_pct, hidden)} da carteira</p>
+          <p className="text-muted text-xs">
+            {formatShare(p.weight_pct, hidden)} {weightLabel(p.currency).slice(2)}
+          </p>
         </div>
       </div>
       {showMarket && (
