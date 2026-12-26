@@ -1,9 +1,11 @@
 "use client";
 
+import { useMoneyView } from "@/components/use-money-view";
+import { MoneyFilter } from "@/components/currency-switch";
+import { sharedFinanceInReais } from "@/lib/in-reais";
 import { useCallback, useState } from "react";
 
 import { StatRow } from "@/components/charts/stat-row";
-import { CurrencySwitch } from "@/components/currency-switch";
 import { SignedMoney } from "@/components/finance";
 import { LoadError } from "@/components/load-error";
 import { usePortfolio } from "@/components/portfolio-provider";
@@ -52,13 +54,14 @@ export function SharedFinanceView({ shareId }: { shareId: string }) {
   );
 }
 
-function Totals({ data }: { data: api.SharedFinance }) {
+function Totals({ data: raw }: { data: api.SharedFinance }) {
   const { hidden } = usePortfolio();
   const currencies = [
-    ...new Set([...data.balances, ...data.flows].map((item) => item.currency)),
+    ...new Set([...raw.balances, ...raw.flows].map((item) => item.currency)),
   ].sort();
-  const [chosen, setChosen] = useState<CurrencyCode>("BRL");
-  const currency = currencies.includes(chosen) ? chosen : (currencies[0] ?? "BRL");
+  const view = useMoneyView(currencies);
+  const { currency, rate } = view;
+  const data = rate ? sharedFinanceInReais(raw, rate) : raw;
   if (currencies.length === 0) {
     return <p className={`${CARD} text-muted text-sm`}>Esta pessoa ainda não usa Finanças.</p>;
   }
@@ -67,7 +70,7 @@ function Totals({ data }: { data: api.SharedFinance }) {
   const money = (value: string) => formatMoney(value, currency, hidden);
   return (
     <>
-      <CurrencySwitch options={currencies} value={currency} onChange={setChosen} tone="surface" />
+      <MoneyFilter view={view} />
       <div className={CARD}>
         <StatRow
           stats={[

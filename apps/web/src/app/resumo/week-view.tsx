@@ -1,11 +1,14 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useMoneyView } from "@/components/use-money-view";
+import { MoneyFilter } from "@/components/currency-switch";
+import { contributionsIn } from "@/lib/both-currencies";
+import { portfolioInReais } from "@/lib/in-reais";
+import { useCallback, useMemo } from "react";
 
 import { ResultBreakdown } from "@/app/analise/result-sources-card";
 import { NextDaysCard } from "@/app/next-days-card";
 import { Card, CardHeader, Skeleton } from "@/components/card";
-import { CurrencySwitch } from "@/components/currency-switch";
 import { DarfAlertCard } from "@/components/darf-attention";
 import { AlertsCard, TopOpportunitiesCard } from "@/components/dashboard-cards";
 import { EmptyScreen } from "@/components/finance";
@@ -16,7 +19,7 @@ import { PortfolioUnavailable } from "@/components/service-status";
 import { Story } from "@/components/story";
 import { useConcentrationLimits } from "@/components/use-concentration-limits";
 import { useResource } from "@/components/use-resource";
-import { belowCeiling, portfolioAlerts } from "@/lib/alerts";
+import { allAlerts, belowCeiling, portfolioAlerts } from "@/lib/alerts";
 import * as api from "@/lib/api";
 import type { CurrencyCode } from "@/lib/format";
 import { formatDate, formatMoney } from "@/lib/format";
@@ -33,7 +36,13 @@ import { weekIncome, weekStart, weekStory } from "@/lib/weekly";
  */
 export function WeekView() {
   const { data, hidden, offline, quotes, status } = usePortfolio();
-  const [chosen, setChosen] = useState<CurrencyCode>("BRL");
+  const currencies = useMemo(
+    () => [
+      ...new Set([...(data?.positions ?? []), ...(data?.realized ?? [])].map((p) => p.currency)),
+    ],
+    [data],
+  );
+  const view = useMoneyView(currencies);
   const loadWatch = useCallback(() => api.getWatchlist(quotes), [quotes]);
   const watch = useResource(loadWatch);
   const loadIssues = useCallback(() => whenFree(() => api.getPortfolioIssues(quotes)), [quotes]);
@@ -64,12 +73,17 @@ export function WeekView() {
       </div>
     );
   }
-  const currencies = [
-    ...new Set([...data.positions, ...data.realized].map((p) => p.currency)),
-  ] as CurrencyCode[];
-  const currency = currencies.includes(chosen) ? chosen : currencies[0]!;
-  const positions = data.positions.filter((p) => p.currency === currency);
+  const { currency, rate } = view;
+  const positions = data.positions.filter((p) => view.all || p.currency === currency);
   const watchItems = watch.state.kind === "ready" ? watch.state.data.items : [];
+  const alertInput = {
+    positions: data.positions,
+    classes: data.classes,
+    watch: watchItems,
+    tickerTargets: data.ticker_targets,
+    limits,
+    reminder: reminder.kind === "ready" ? reminder.data : null,
+  };
   const toCheck = issues.state.kind === "ready" ? issues.state.data.items.length : 0;
 
   return (
@@ -82,7 +96,7 @@ export function WeekView() {
             que pede a sua atenção.
           </p>
         </div>
-        <CurrencySwitch options={currencies} value={currency} onChange={setChosen} tone="surface" />
+        <MoneyFilter view={view} />
       </div>
       <DarfAlertCard />
       {!quotes && (
@@ -92,8 +106,9 @@ export function WeekView() {
         />
       )}
       <WeekResult
-        key={currency}
+        key={view.value}
         currency={currency}
+        rate={rate}
         hidden={hidden}
         quotes={quotes}
         belowCeiling={belowCeiling(positions, todayIso()).length}
@@ -103,7 +118,7 @@ export function WeekView() {
         <TopOpportunitiesCard
           positions={positions}
           watch={watchItems}
-          currency={currency}
+          currency={view.all ? null : currency}
           hidden={hidden}
           quotes={quotes}
           limits={limits}
@@ -128,15 +143,11 @@ export function WeekView() {
         />
       )}
       <AlertsCard
-        alerts={portfolioAlerts({
-          positions: data.positions,
-          classes: data.classes,
-          watch: watchItems,
-          tickerTargets: data.ticker_targets,
-          limits,
-          reminder: reminder.kind === "ready" ? reminder.data : null,
-          currency,
-        })}
+        alerts={
+          rate === null
+            ? portfolioAlerts({ ...alertInput, currency })
+            : allAlerts(alertInput, portfolioInReais(data, rate))
+        }
       />
     </div>
   );
@@ -145,19 +156,21 @@ export function WeekView() {
 /** A frase da semana, de onde veio o resultado e os proventos que caíram. */
 function WeekResult({
   currency,
+  rate,
   hidden,
   quotes,
   belowCeiling: opportunities,
 }: {
   currency: CurrencyCode;
+  rate: string | null;
   hidden: boolean;
   quotes: boolean;
   belowCeiling: number;
 }) {
   const since = weekStart(todayIso());
   const load = useCallback(
-    () => whenFree(() => api.getContributions(currency, { since }, quotes)),
-    [currency, since, quotes],
+    () => contributionsIn(currency, rate, { since }, quotes),
+    [currency, rate, since, quotes],
   );
   const { state, reload } = useResource(load);
   if (state.kind === "error") {

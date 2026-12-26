@@ -28,6 +28,7 @@ from carteira.adapters.persistence.repositories import (
     LedgerRepository,
     PriceHistoryRepository,
 )
+from carteira.api.custom_class_out import CustomClassRef, custom_ref
 from carteira.api.deps import (
     CurrentUserId,
     Today,
@@ -73,6 +74,7 @@ from carteira.domain.ledger import normalize_ticker
 from carteira.domain.market import PriceHistoryProvider, QuoteProvider
 from carteira.domain.money import Currency, Money
 from carteira.domain.portfolio.classes import AssetClass, classes_for
+from carteira.domain.portfolio.custom_classes import ClassKey, ClassNotFoundError
 from carteira.domain.portfolio.issues import CONFIRMABLE, fingerprint
 
 router = APIRouter(tags=["carteira"])
@@ -315,6 +317,9 @@ def value_history(
     history_provider: Annotated[PriceHistoryProvider, Depends(get_history_provider)],
     currency: Literal["BRL", "USD"] = "BRL",
     asset_class: ClassName | None = None,
+    custom_class: Annotated[
+        uuid.UUID | None, Query(description="Classe criada pela pessoa, com a base")
+    ] = None,
     ticker: Annotated[str | None, Query(min_length=1, max_length=12)] = None,
     quotes: Annotated[bool, Query(description="Busca preços (envia só os tickers)")] = False,
 ) -> ValueHistoryOut:
@@ -327,9 +332,20 @@ def value_history(
     agora no último ponto; sem, nem o cache é lido (vale o custo).
     """
     money = Currency(currency)
-    chosen = None if asset_class is None else AssetClass(asset_class)
+    chosen: ClassKey | None = None if asset_class is None else AssetClass(asset_class)
     if chosen is not None and chosen not in classes_for(money):
         raise _unprocessable("Essa classe não existe nessa moeda.")
+    if custom_class is not None:
+        if asset_class is None:
+            raise _unprocessable("Informe a classe-base da classe criada.")
+        try:
+            chosen = load_classes(asset_repo, user_id).require(
+                custom_class, AssetClass(asset_class), money
+            )
+        except ClassNotFoundError as exc:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from None
+        except DomainError as exc:
+            raise _unprocessable(str(exc)) from None
     try:
         code = None if ticker is None else normalize_ticker(ticker)
     except DomainError as exc:
@@ -383,6 +399,7 @@ def value_history(
 class ContributionOut(BaseModel):
     ticker: str
     asset_class: str
+    custom_class: CustomClassRef | None = None
     # Valor no início e no fim, dinheiro novo e proventos do período, em reais ou dólares.
     start: str
     end: str
@@ -467,6 +484,7 @@ def portfolio_contributions(
             ContributionOut(
                 ticker=row.contribution.ticker,
                 asset_class=row.asset_class.value,
+                custom_class=custom_ref(row.asset_class),
                 start=money_out(row.contribution.start),
                 end=money_out(row.contribution.end),
                 money_in=money_out(row.contribution.money_in),

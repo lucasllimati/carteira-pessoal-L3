@@ -12,14 +12,15 @@ const BONDS: CustomClass = {
 };
 
 describe("classKey", () => {
-  it("a criada usa o id e o nome dela, com a cor da base", () => {
+  it("a criada usa o id e o nome dela, num tom próprio da cor da base", () => {
     const of = {
       asset_class: "etfs_exterior",
       custom_class: { id: "c1", name: BONDS.name },
     } as const;
     expect(classKey(of)).toBe("c1");
     expect(classNameOf(of)).toBe("Renda fixa no exterior");
-    expect(classColor(of)).toBe(CLASS_COLOR.etfs_exterior);
+    expect(classColor(of)).toContain(CLASS_COLOR.etfs_exterior);
+    expect(classColor(of)).not.toBe(CLASS_COLOR.etfs_exterior);
   });
 
   it("a fixa usa o nome de sempre", () => {

@@ -63,7 +63,7 @@ from carteira.application import income_analysis as analysis_cases
 from carteira.application import income_auto as auto_cases
 from carteira.application import income_check as check_cases
 from carteira.application import income_estimates as estimate_cases
-from carteira.application.allocation import resolve_classes
+from carteira.application.allocation import load_classes, resolve_keys
 from carteira.application.asset_groups import CodePart, income_groups
 from carteira.application.imports import load_portfolio
 from carteira.core import plural
@@ -358,6 +358,7 @@ def analysis(  # noqa: PLR0917 - repositórios e os filtros da consulta
     end: Annotated[str | None, Query(max_length=7)] = None,
     kind: Annotated[list[KindName], Query(max_length=50)] = [],  # noqa: B006 - FastAPI copia
     asset_class: Annotated[list[ClassName], Query(max_length=50)] = [],  # noqa: B006
+    custom_class: Annotated[list[uuid.UUID], Query(max_length=50)] = [],  # noqa: B006
     ticker: Annotated[list[TickerFilter], Query(max_length=50)] = [],  # noqa: B006
     sector: Annotated[list[SectorFilter], Query(max_length=50)] = [],  # noqa: B006
     code: Annotated[list[TickerFilter], Query(max_length=50)] = [],  # noqa: B006
@@ -366,14 +367,15 @@ def analysis(  # noqa: PLR0917 - repositórios e os filtros da consulta
     """Proventos da carteira em uso com filtros (período AAAA-MM, tipo, classe, setor,
     ativo): totais e média mensal do período, mês a mês e agrupamentos. `split` divide cada
     mês por classe, tipo, setor, origem (normal x subscrição) ou código. `code` filtra pelo
-    código como veio (só KNRI13), antes de juntar o recibo com o principal. Padrão: últimos
+    código como veio (só KNRI13), antes de juntar o recibo com o principal. A classe criada
+    pela pessoa conta à parte da base: a chave dela é o id (ADR 0035). Padrão: últimos
     12 meses."""
     first, last = analysis_cases.default_period(today)
     filters = analysis_cases.IncomeFilters(
         _month_param(start, first),
         _month_param(end, last),
         kinds=frozenset(kind),
-        classes=frozenset(asset_class),
+        classes=frozenset(asset_class) | {str(c) for c in custom_class},
         tickers=frozenset(t.upper() for t in ticker),
         sectors=frozenset(sector),
         codes=frozenset(t.upper() for t in code),
@@ -381,8 +383,8 @@ def analysis(  # noqa: PLR0917 - repositórios e os filtros da consulta
     try:
         events = [view.event for view in income_cases.list_income(income_repo, repo, user_id)]
         pairs = {(event.ticker, event.amount.currency) for event in events}
-        classes = resolve_classes(
-            sorted(pairs, key=lambda p: (p[0], p[1].value)), asset_repo.classes(user_id)
+        classes = resolve_keys(
+            sorted(pairs, key=lambda p: (p[0], p[1].value)), load_classes(asset_repo, user_id)
         )
         saved = {code: row.sector for code, row in profile_repo.list_rows(user_id).items()}
         sectors = analysis_cases.resolve_sectors(classes, saved)

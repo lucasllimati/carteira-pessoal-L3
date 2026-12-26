@@ -5,9 +5,9 @@ import { useCallback, useState } from "react";
 import { LoadError } from "@/components/load-error";
 import { CARD, CARD_TITLE, SUBTITLE } from "@/components/ui";
 import { useResource } from "@/components/use-resource";
-import * as api from "@/lib/api";
-import type { AssetClass, Snapshot } from "@/lib/api";
-import { CLASS_LABEL } from "@/lib/classes";
+import type { Snapshot } from "@/lib/api";
+import { snapshotIn } from "@/lib/both-currencies";
+import { type ClassKey, classNameOf } from "@/lib/class-key";
 import type { CurrencyCode } from "@/lib/format";
 import { formatDate, formatMoney, formatQuantity, formatShare } from "@/lib/format";
 import { todayIso } from "@/lib/forms";
@@ -19,7 +19,6 @@ import {
   snapshotSummary,
   type SnapshotAsset,
 } from "@/lib/snapshot";
-import { whenFree } from "@/lib/when-free";
 
 const CONTROL = "border-line bg-surface min-h-11 rounded-full border px-3 py-1.5 sm:min-h-10";
 
@@ -31,12 +30,15 @@ const CONTROL = "border-line bg-surface min-h-11 rounded-full border px-3 py-1.5
  */
 export function SnapshotCard({
   currency,
+  rate = null,
   assetClass,
   hidden,
   quotes,
 }: {
   currency: CurrencyCode;
-  assetClass: AssetClass | null;
+  /** Em "Tudo", a cotação que soma os dólares em reais. */
+  rate?: string | null;
+  assetClass: ClassKey | null;
   hidden: boolean;
   quotes: boolean;
 }) {
@@ -105,8 +107,9 @@ export function SnapshotCard({
         </p>
       ) : (
         <SnapshotResult
-          key={`${currency} ${day}`}
+          key={`${currency} ${rate} ${day}`}
           currency={currency}
+          rate={rate}
           day={day}
           assetClass={assetClass}
           hidden={hidden}
@@ -118,19 +121,18 @@ export function SnapshotCard({
 
 function SnapshotResult({
   currency,
+  rate,
   day,
   assetClass,
   hidden,
 }: {
   currency: CurrencyCode;
+  rate: string | null;
   day: string;
-  assetClass: AssetClass | null;
+  assetClass: ClassKey | null;
   hidden: boolean;
 }) {
-  const load = useCallback(
-    () => whenFree(() => api.getSnapshot(currency, day, true)),
-    [currency, day],
-  );
+  const load = useCallback(() => snapshotIn(currency, rate, day), [currency, rate, day]);
   const { state, reload } = useResource(load);
   if (state.kind === "error") {
     return <LoadError message={state.message} onRetry={reload} className="bg-mist" />;
@@ -151,7 +153,7 @@ export function SnapshotComparison({
   hidden,
 }: {
   data: Snapshot;
-  assetClass: AssetClass | null;
+  assetClass: ClassKey | null;
   hidden: boolean;
 }) {
   const summary = snapshotSummary(data.assets, assetClass, hidden);
@@ -196,7 +198,7 @@ export function SnapshotComparison({
           {summary.byClass.map((row) => (
             <tr key={row.assetClass} className="border-line border-b">
               <th scope="row" className="py-2 text-left align-top font-medium">
-                {CLASS_LABEL[row.assetClass]}
+                {row.name}
               </th>
               {cell(row.then, row.thenShare)}
               {cell(row.now, row.nowShare)}
@@ -270,7 +272,7 @@ function Group({
     <li key={row.ticker} className="flex items-baseline justify-between gap-3 text-sm">
       <span className="min-w-0 truncate">
         <span className="font-semibold">{row.ticker}</span>{" "}
-        <span className="text-muted text-xs">{CLASS_LABEL[row.asset_class]}</span>
+        <span className="text-muted text-xs">{classNameOf(row)}</span>
       </span>
       <span className="whitespace-nowrap tabular-nums">{detail(row)}</span>
     </li>

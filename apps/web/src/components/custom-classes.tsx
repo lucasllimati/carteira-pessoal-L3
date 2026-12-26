@@ -4,9 +4,10 @@ import { useState } from "react";
 
 import * as api from "@/lib/api";
 import type { AssetClass, CustomClass } from "@/lib/api";
-import { CLASS_IDEAS } from "@/lib/class-key";
+import { CLASS_IDEAS, classNameOf } from "@/lib/class-key";
 import { CLASS_LABEL, CLASSES_BY_CURRENCY } from "@/lib/classes";
 import type { CurrencyCode } from "@/lib/format";
+import { count } from "@/lib/plural";
 
 import { usePortfolio } from "./portfolio-provider";
 import { FIELD, LABEL } from "./trade-form";
@@ -142,20 +143,23 @@ export function CustomClassManager({
 }) {
   const { refresh } = usePortfolio();
   const [creating, setCreating] = useState(false);
+  /** A classe recém-criada já abre a escolha dos ativos. */
+  const [fresh, setFresh] = useState<string | null>(null);
   const mine = custom.filter((c) => c.currency === currency);
   return (
     <section aria-label="Suas classes" className="border-line flex flex-col gap-3 border-t pt-4">
       {mine.length > 0 && (
         <ul className="divide-line flex flex-col divide-y text-sm">
           {mine.map((item) => (
-            <ClassRow key={item.id} item={item} />
+            <ClassRow key={item.id} item={item} linking={item.id === fresh} />
           ))}
         </ul>
       )}
       {creating ? (
         <NewClassFields
           currency={currency}
-          onCreated={async () => {
+          onCreated={async (created) => {
+            setFresh(created.id);
             await refresh();
             setCreating(false);
           }}
@@ -174,9 +178,12 @@ export function CustomClassManager({
   );
 }
 
-function ClassRow({ item }: { item: CustomClass }) {
-  const { refresh } = usePortfolio();
-  const [mode, setMode] = useState<"view" | "rename" | "delete">("view");
+function ClassRow({ item, linking }: { item: CustomClass; linking: boolean }) {
+  const { refresh, data } = usePortfolio();
+  const [mode, setMode] = useState<"view" | "assets" | "rename" | "delete">(
+    linking ? "assets" : "view",
+  );
+  const inside = (data?.positions ?? []).filter((p) => p.custom_class?.id === item.id).length;
   const [name, setName] = useState(item.name);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -214,11 +221,21 @@ function ClassRow({ item }: { item: CustomClass }) {
         ) : (
           <span className="min-w-0">
             <span className="font-semibold break-words">{item.name}</span>
-            <span className="text-muted ml-2">imposto de {base}</span>
+            <span className="text-muted ml-2">
+              {count(inside, "ativo")}, imposto de {base}
+            </span>
           </span>
         )}
         {mode === "view" && (
-          <span className="flex gap-3">
+          <span className="flex flex-wrap gap-3">
+            <button
+              type="button"
+              onClick={() => setMode("assets")}
+              aria-label={`Escolher os ativos de ${item.name}`}
+              className={BTN_LINK}
+            >
+              Escolher ativos
+            </button>
             <button
               type="button"
               onClick={() => {
@@ -241,6 +258,7 @@ function ClassRow({ item }: { item: CustomClass }) {
           </span>
         )}
       </div>
+      {mode === "assets" && <ClassAssets item={item} onDone={() => setMode("view")} />}
       {mode === "delete" && (
         <p className="text-muted">
           Os ativos e a meta desta classe voltam para {base}, em todas as suas carteiras. Nenhum
@@ -252,7 +270,7 @@ function ClassRow({ item }: { item: CustomClass }) {
           {error}
         </p>
       )}
-      {mode !== "view" && (
+      {(mode === "rename" || mode === "delete") && (
         <span className="flex gap-3">
           <button
             type="button"
@@ -277,5 +295,93 @@ function ClassRow({ item }: { item: CustomClass }) {
         </span>
       )}
     </li>
+  );
+}
+
+/** Quais ativos ficam na classe: marcar vincula, desmarcar devolve à classe-base. */
+function ClassAssets({ item, onDone }: { item: CustomClass; onDone: () => void }) {
+  const { data, refresh, portfolios } = usePortfolio();
+  const positions = (data?.positions ?? [])
+    .filter((p) => p.currency === item.currency)
+    .sort((a, b) => a.ticker.localeCompare(b.ticker));
+  const [marked, setMarked] = useState<ReadonlySet<string>>(
+    () => new Set(positions.filter((p) => p.custom_class?.id === item.id).map((p) => p.ticker)),
+  );
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function save() {
+    setBusy(true);
+    setError(null);
+    try {
+      for (const p of positions) {
+        const inside = p.custom_class?.id === item.id;
+        if (inside === marked.has(p.ticker)) continue;
+        await api.setAssetClass(p.ticker, item.base_class, inside ? undefined : item.id);
+      }
+      await refresh();
+      onDone();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Não foi possível trocar a classe.");
+      // Parte dos ativos pode já ter mudado: a tela mostra como ficou.
+      await refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-muted">
+        Marque os ativos de {item.name}.
+        {portfolios.length > 1 && " Vale para todas as suas carteiras."} O percentual da classe é o
+        campo com o nome dela, acima.
+      </p>
+      {positions.length === 0 ? (
+        <p className="text-muted">Nenhum ativo nesta moeda ainda.</p>
+      ) : (
+        <ul className="grid max-h-56 grid-cols-1 gap-x-4 overflow-y-auto sm:grid-cols-2">
+          {positions.map((p) => (
+            <li key={p.ticker}>
+              <label className="flex min-h-9 items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={marked.has(p.ticker)}
+                  onChange={(event) => {
+                    const next = new Set(marked);
+                    if (event.target.checked) next.add(p.ticker);
+                    else next.delete(p.ticker);
+                    setMarked(next);
+                  }}
+                  className="accent-brand size-4 shrink-0"
+                />
+                <span className="min-w-0">
+                  <span className="font-semibold">{p.ticker}</span>{" "}
+                  <span className="text-muted break-words">{classNameOf(p)}</span>
+                </span>
+              </label>
+            </li>
+          ))}
+        </ul>
+      )}
+      {error && (
+        <p role="alert" className="text-loss">
+          {error}
+        </p>
+      )}
+      <span className="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          disabled={busy || positions.length === 0}
+          onClick={() => void save()}
+          className={BTN_SECONDARY}
+        >
+          {busy ? "Salvando…" : "Salvar ativos"}
+        </button>
+        <button type="button" onClick={onDone} className={BTN_LINK}>
+          Cancelar
+        </button>
+      </span>
+    </div>
   );
 }

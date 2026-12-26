@@ -348,6 +348,7 @@ def test_contributions_show_where_the_result_came_from(
     assert rows["ITSA4"] == {
         "ticker": "ITSA4",
         "asset_class": "acoes",
+        "custom_class": None,
         "start": "0.00",
         "end": "1200.00",
         "money_in": "1000.00",
@@ -428,6 +429,7 @@ def test_another_user_never_sees_my_contributions(
         {
             "ticker": "ITSA4",
             "asset_class": "acoes",
+            "custom_class": None,
             "start": "0.00",
             "end": "120.00",
             "money_in": "110.00",

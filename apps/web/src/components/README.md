@@ -141,3 +141,6 @@
 | `go-to.tsx` | `GoTo`: botão "Ir para…" no topo (atalho Ctrl/⌘ + K) que acha uma tela pelo nome. |
 | `confirm-dialog.tsx` | `ConfirmProvider` e `useConfirm()`: confirmação com a janela do app (no lugar do `window.confirm`); `ask(pergunta)` resolve `true` ao confirmar e `false` ao cancelar ou fechar. |
 | `institution-card.tsx` | `InstitutionCard` (Análise): contas e investimentos em reais somados por instituição, com a parte de cada uma; oculto, sem ordem nem parte por valor. |
+| `use-money-view.ts` | `useMoneyView(currencies, saved?)`: o filtro Tudo / Reais / Dólares de uma tela (ADR 0036): moeda dos totais, cotação e a frase que explica a conversão. O botão é `MoneyFilter`, em `currency-switch.tsx`. |
+| `use-money-view.test.tsx` | Padrão em Tudo, uma moeda só, moeda escolhida e falta de cotação. |
+| `use-scoped-resource.ts` | `useScopedResource(load, scope)`: `useResource` que volta a "carregando" quando a moeda ou a classe muda, para não mostrar os números de antes. |

@@ -40,6 +40,7 @@ export function DistributionCard({
   classSlices,
   tickerTargets,
   currency,
+  combined = false,
   hidden,
 }: {
   positions: Position[];
@@ -49,6 +50,8 @@ export function DistributionCard({
   /** Metas por ativo dentro da classe (`Portfolio.ticker_targets`). */
   tickerTargets: TickerTarget[];
   currency: CurrencyCode;
+  /** "Tudo": as duas moedas somadas em reais, sem meta para comparar. */
+  combined?: boolean;
   hidden: boolean;
 }) {
   const profiles = useAssetProfiles();
@@ -178,9 +181,10 @@ export function DistributionCard({
       {profiles.state.kind === "error" && (
         <LoadError message={profiles.state.message} onRetry={profiles.reload} className="mt-4" />
       )}
-      {currency !== "BRL" && (
+      {combined && (
         <p className="text-muted mt-4 text-xs">
-          Real e dólar ficam separados (a conversão pela PTAX ainda não existe aqui).
+          Reais e dólares têm metas separadas: para comparar com o peso-alvo, escolha uma das duas
+          no filtro do alto da tela.
         </p>
       )}
     </section>

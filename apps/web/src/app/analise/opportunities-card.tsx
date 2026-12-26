@@ -1,16 +1,16 @@
 "use client";
 
+import { useScopedResource } from "@/components/use-scoped-resource";
+import { priceRangesIn } from "@/lib/both-currencies";
 import { useCallback, useMemo, useState } from "react";
 
 import { LoadError } from "@/components/load-error";
 import { NotAdvice } from "@/components/not-advice";
 import { StaleQuoteNote } from "@/components/stale-quotes";
 import { CHIP, CARD } from "@/components/ui";
-import { useResource } from "@/components/use-resource";
 import type { Opportunity } from "@/lib/analysis";
 import { opportunities } from "@/lib/analysis";
 import type { Limits } from "@/lib/concentration";
-import * as api from "@/lib/api";
 import type { AssetPriceRanges, Position, PriceRanges, WatchItem } from "@/lib/api";
 import type { CurrencyCode } from "@/lib/format";
 import { formatMoney, formatPercent, isNegative, toChartNumber } from "@/lib/format";
@@ -24,7 +24,6 @@ import {
   windowOf,
   type Period,
 } from "@/lib/price-range";
-import { whenFree } from "@/lib/when-free";
 
 import { PriceRangeDetails } from "./price-range-details";
 import { PriceRangeLegend, PriceRangeTrack } from "./price-range-track";
@@ -54,7 +53,8 @@ export function OpportunitiesCard({
 }: {
   positions: Position[];
   watch: WatchItem[];
-  currency: CurrencyCode;
+  /** `null` = as duas moedas; cada linha mostra a sua. */
+  currency: CurrencyCode | null;
   hidden: boolean;
   quotes: boolean;
   limits: Limits;
@@ -62,26 +62,23 @@ export function OpportunitiesCard({
   const [period, setPeriod] = useState<Period>(DEFAULT_PERIOD);
   const rows = opportunities(
     positions,
-    watch.filter((item) => item.currency === currency),
+    watch.filter((item) => currency === null || item.currency === currency),
     limits,
   );
   const load = useCallback(
     (): Promise<PriceRanges> =>
       quotes
-        ? whenFree(() => api.getPriceRanges(currency, true))
-        : Promise.resolve({ currency, quotes_requested: false, items: [] }),
+        ? priceRangesIn(currency)
+        : Promise.resolve({ currency: currency ?? "BRL", quotes_requested: false, items: [] }),
     [currency, quotes],
   );
-  const ranges = useResource(load);
-  // O `useResource` guarda a resposta anterior até a nova chegar: trocar de moeda ou ligar as
-  // cotações não pode mostrar a faixa (ou a falta dela) de antes.
+  // Trocar de moeda ou ligar as cotações não pode mostrar a faixa (ou a falta dela) de antes.
+  const ranges = useScopedResource(load, `${currency} ${quotes}`);
   const current = ranges.state.kind === "ready" ? ranges.state.data : null;
-  const fresh =
-    current !== null && current.currency === currency && current.quotes_requested === quotes;
-  const status: RangeStatus = ranges.state.kind === "error" ? "error" : fresh ? "ready" : "loading";
+  const status: RangeStatus = ranges.state.kind;
   const byTicker = useMemo(
-    () => new Map<string, AssetPriceRanges>(fresh ? current.items.map((i) => [i.ticker, i]) : []),
-    [fresh, current],
+    () => new Map<string, AssetPriceRanges>(current?.items.map((i) => [i.ticker, i])),
+    [current],
   );
 
   return (

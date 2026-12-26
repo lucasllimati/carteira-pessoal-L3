@@ -1,11 +1,13 @@
 "use client";
 
+import { useMoneyView } from "@/components/use-money-view";
+import { MoneyFilter } from "@/components/currency-switch";
+import { incomeInReais, portfolioInReais } from "@/lib/in-reais";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { type ReactNode, useEffect, useMemo, useState, useRef } from "react";
 
 import { TermHint } from "@/components/term-hint";
-import { CurrencySwitch } from "@/components/currency-switch";
 import { EditedBadge } from "@/components/edited-badge";
 import { IncomeForm, KIND_LABEL } from "@/components/income-form";
 import { RevealGate } from "@/components/reveal-gate";
@@ -301,19 +303,25 @@ function IncomeDashboard({
     () => incomeCurrencies(data.summary, portfolio?.positions ?? []),
     [data.summary, portfolio?.positions],
   );
-  const [chosen, setChosen] = useState<CurrencyCode>(currencies[0] ?? "BRL");
+  const view = useMoneyView(currencies);
   const [limit, setLimit] = useState(15);
-  const currency = currencies.includes(chosen) ? chosen : (currencies[0] ?? "BRL");
-  const summary = data.summary.find((s) => s.currency === currency);
-  const months = data.months.filter((m) => m.currency === currency);
-  const tickers = data.tickers.filter((t) => t.currency === currency);
-  const events = data.events.filter((e) => e.currency === currency);
+  const { all, currency, rate } = view;
+  // Em "Tudo", os totais somam em reais e o extrato mostra cada provento na moeda dele.
+  const shown = useMemo(() => (rate ? incomeInReais(data, rate) : data), [data, rate]);
+  const summary = shown.summary.find((s) => s.currency === currency);
+  const months = shown.months.filter((m) => m.currency === currency);
+  const tickers = shown.tickers.filter((t) => t.currency === currency);
+  const events = data.events.filter((e) => all || e.currency === currency);
+  const heldPositions = (portfolio?.positions ?? []).filter((p) => all || p.currency === currency);
   const money = (value: string) => formatMoney(value, currency, hidden);
-  const stock = portfolio?.summary.find((s) => s.currency === currency);
+  const stock =
+    portfolio && rate
+      ? portfolioInReais(portfolio, rate).summary[0]
+      : portfolio?.summary.find((s) => s.currency === currency);
   // DY e YoC só com os ativos que a carteira tem hoje (os vendidos ficam de fora).
   const held = heldIncome(
     tickers,
-    (portfolio?.positions ?? []).filter((p) => p.currency === currency).map((p) => p.ticker),
+    heldPositions.map((p) => p.ticker),
   );
   const dy = summary ? portfolioYield(held, stock) : null;
   const yoc = summary && stock ? portfolioYieldOnCost(held, stock.total_cost) : null;
@@ -325,14 +333,12 @@ function IncomeDashboard({
     <>
       <div className="flex flex-wrap items-end justify-between gap-3">
         {story ? <Story text={story} /> : <span />}
-        <CurrencySwitch options={currencies} value={currency} onChange={setChosen} tone="surface" />
+        <MoneyFilter view={view} />
       </div>
       {!summary && (
         <NoIncomeYet
           currency={currency}
-          tickers={(portfolio?.positions ?? [])
-            .filter((p) => p.currency === currency)
-            .map((p) => p.ticker)}
+          tickers={heldPositions.map((p) => p.ticker)}
           onSearch={onSearch}
         />
       )}
@@ -390,7 +396,7 @@ function IncomeDashboard({
       )}
       {summary && summary.estimated_total !== "0.00" && (
         <p className="text-muted text-sm">
-          {currency === "BRL"
+          {currency === "BRL" || all
             ? "Estimado é o que a B3 anunciou com a data já passada e nenhum extrato confirmou. O Excel de Movimentação da B3 traz o valor exato e substitui a estimativa. "
             : "Estimado é o que o histórico do Yahoo diz que a sua posição recebeu, já sem os 30% que os EUA retêm. Registre à mão o valor recebido para substituir a estimativa."}
           {currency === "BRL" && (
@@ -404,8 +410,8 @@ function IncomeDashboard({
       {summary && (
         <>
           <OutlookCard
-            outlook={data.outlook}
-            events={data.events}
+            outlook={shown.outlook}
+            events={shown.events}
             announced={data.announced}
             currency={currency}
             today={todayIso()}
@@ -414,6 +420,7 @@ function IncomeDashboard({
 
           <IncomeAnalysisCard
             currency={currency}
+            rate={rate}
             hidden={hidden}
             revision={data}
             firstIncome={data.events.reduce<string | null>(
@@ -442,7 +449,10 @@ function IncomeDashboard({
             </p>
             <YearTable
               months={months}
-              upcoming={upcomingByYear(events, todayIso())}
+              upcoming={upcomingByYear(
+                shown.events.filter((e) => e.currency === currency),
+                todayIso(),
+              )}
               money={money}
               hidden={hidden}
               today={todayIso()}

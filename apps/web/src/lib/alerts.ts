@@ -5,7 +5,14 @@
  */
 import { isStaleQuote } from "./stale-quotes";
 import { compareDecimal } from "./analysis";
-import type { ClassSlice, Position, RebalanceReminder, TickerTarget, WatchItem } from "./api";
+import type {
+  ClassSlice,
+  Portfolio,
+  Position,
+  RebalanceReminder,
+  TickerTarget,
+  WatchItem,
+} from "./api";
 import { classKey } from "./class-key";
 import { concentration, NO_LIMITS, type Limits } from "./concentration";
 import type { CurrencyCode } from "./format";
@@ -25,6 +32,50 @@ export type AlertKind =
   | "rebalance_due";
 
 export type Alert = { kind: AlertKind; count: number };
+
+/** Da mais importante para a menos: a ordem em que `portfolioAlerts` os encontra. */
+const ORDER: readonly AlertKind[] = [
+  "class_targets",
+  "ticker_targets",
+  "ticker_targets_sum",
+  "concentration",
+  "off_target",
+  "rebalance_due",
+  "cost_pending",
+  "above_ceiling",
+  "watch_below_ceiling",
+];
+
+/** Pedem para definir metas: em "Tudo", só quando nenhuma das moedas tem. */
+const SETUP: readonly AlertKind[] = ["class_targets", "ticker_targets"];
+
+/**
+ * Os avisos das duas moedas juntos ("Tudo"). Metas e tetos são de cada moeda; a concentração
+ * olha os pesos sobre a carteira inteira (`whole`, já em reais), como o cartão da Análise.
+ */
+export function allAlerts(
+  input: Omit<Parameters<typeof portfolioAlerts>[0], "currency">,
+  whole: Pick<Portfolio, "positions" | "classes">,
+): Alert[] {
+  const each = (["BRL", "USD"] as const).map((currency) =>
+    portfolioAlerts({ ...input, limits: NO_LIMITS, currency }),
+  );
+  const over = concentration(whole.positions, whole.classes, "BRL", input.limits ?? NO_LIMITS);
+  const concentrated = over.assets.length + over.classes.length;
+  const found = new Map<AlertKind, number>();
+  if (concentrated > 0) found.set("concentration", concentrated);
+  for (const { kind, count } of each.flat()) {
+    if (SETUP.includes(kind) && !each.every((list) => list.some((a) => SETUP.includes(a.kind)))) {
+      continue;
+    }
+    // A revisão da carteira é uma só; o resto soma.
+    found.set(kind, kind === "rebalance_due" ? 1 : (found.get(kind) ?? 0) + count);
+  }
+  if (found.has("class_targets")) found.delete("ticker_targets");
+  if (found.has("class_targets")) found.set("class_targets", 1);
+  if (found.has("ticker_targets")) found.set("ticker_targets", 1);
+  return ORDER.flatMap((kind) => (found.has(kind) ? [{ kind, count: found.get(kind) ?? 0 }] : []));
+}
 
 const isNegative = (value: string) => compareDecimal(value, "0") < 0;
 

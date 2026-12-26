@@ -4,7 +4,7 @@ import { weekIncome, weekStart, weekStory } from "./weekly";
 
 const row = (ticker: string, gain: string, income = "0.00") => ({
   ticker,
-  asset_class: "acoes",
+  asset_class: "acoes" as const,
   start: "0.00",
   end: "0.00",
   money_in: "0.00",

@@ -10,7 +10,7 @@ As classes são uma lista fixa (Ações, FIIs, ETFs exterior...), e o imposto, o
 
 ## Decisão
 
-- **A pessoa cria a classe** com nome, moeda e uma **classe-base**. O nome é dela; o imposto, a declaração, os proventos e o histórico seguem a base.
+- **A pessoa cria a classe** com nome, moeda e uma **classe-base**. O nome é dela; o imposto e a declaração seguem a base.
 - **Pesos, metas, plano de aporte, Posições e gráficos** tratam a classe criada como uma classe à parte. O que é da base deixa de contar o que foi para a criada.
 - **A base não muda depois.** Trocá-la mudaria o imposto de ativos já lançados sem a pessoa perceber. Para isso, ela apaga a classe e cria outra.
 - **Apagar é seguro:** ativos e investimentos voltam para a base e a meta soma na dela, em cada carteira, então o total continua em 100%. Nenhum lançamento muda.
@@ -25,6 +25,6 @@ As classes são uma lista fixa (Ações, FIIs, ETFs exterior...), e o imposto, o
 
 ## Consequências
 
-- O filtro de classe da Análise (evolução, de onde veio o resultado) continua pela classe-base.
+- Desde 2026-12-26, a Análise (evolução, de onde veio o resultado, retrato), os Proventos, as Metas e o Cadastro também separam a classe criada da base. O imposto, a declaração, a auditoria e o resumo "Sem valores" seguem a base.
 - O link compartilhado mostra só a classe-base, sem o nome criado.
 - Quem lê a API usa `custom_class`, quando houver, no lugar do nome da classe.

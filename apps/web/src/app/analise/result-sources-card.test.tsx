@@ -5,7 +5,7 @@ import { ResultBreakdown } from "./result-sources-card";
 
 const row = (ticker: string, gain: string) => ({
   ticker,
-  asset_class: "acoes",
+  asset_class: "acoes" as const,
   start: "0.00",
   end: "0.00",
   money_in: "0.00",

@@ -18,8 +18,11 @@ export type Classed = {
 export const classKey = (item: Classed): ClassKey => item.custom_class?.id ?? item.asset_class;
 export const classNameOf = (item: Classed): string =>
   item.custom_class?.name ?? CLASS_LABEL[item.asset_class];
-/** A cor é a da classe-base: a criada aparece ao lado dela, com o próprio nome. */
-export const classColor = (item: Classed): string => CLASS_COLOR[item.asset_class];
+/** A criada usa um tom mais escuro (claro, no tema escuro) da cor da base: parentes, mas distintas. */
+export const classColor = (item: Classed): string => {
+  const base = CLASS_COLOR[item.asset_class];
+  return item.custom_class ? `color-mix(in oklab, ${base} 55%, var(--ink))` : base;
+};
 
 /** Todas as classes da moeda, cada criada logo depois da classe-base dela. */
 export function classOptions(

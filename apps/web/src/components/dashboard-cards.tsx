@@ -72,7 +72,8 @@ export function TopOpportunitiesCard({
 }: {
   positions: Position[];
   watch: WatchItem[];
-  currency: CurrencyCode;
+  /** `null` = as duas moedas; cada linha mostra a sua. */
+  currency: CurrencyCode | null;
   hidden: boolean;
   quotes: boolean;
   limits: Limits;
@@ -80,7 +81,7 @@ export function TopOpportunitiesCard({
 }) {
   const rows = homeOpportunities(
     positions,
-    watch.filter((w) => w.currency === currency),
+    watch.filter((w) => currency === null || w.currency === currency),
     limits,
   ).slice(0, TOP);
   return (

@@ -348,3 +348,60 @@ def test_the_account_can_be_deleted_with_classes_in_use(api: TestClient) -> None
     gone = api.post("/account/delete", json=body, headers=WEB)
 
     assert gone.status_code == 204, gone.text
+
+
+def test_reports_split_the_custom_class_from_its_base(api: TestClient) -> None:
+    login(api)
+    class_id = create(api)
+    assign(api, class_id)
+
+    def invested(query: str) -> str:
+        body = api.get(f"/portfolio/value-history?currency=USD{query}", headers=WEB).json()
+        return str(body["points"][-1]["invested"])
+
+    base = "&asset_class=etfs_exterior"
+    assert invested("") == "1000.00"
+    assert invested(base) == "500.00"  # só VOO: SGOV foi para a classe criada
+    assert invested(f"{base}&custom_class={class_id}") == "500.00"
+    rows = api.get("/portfolio/snapshot?currency=USD&day=2026-04-01", headers=WEB).json()["assets"]
+    names = {r["ticker"]: (r["custom_class"] or {}).get("name") for r in rows}
+    assert names == {"SGOV": "Renda fixa EUA", "VOO": None}
+
+
+def test_value_history_checks_the_custom_class(api: TestClient) -> None:
+    login(api)
+    class_id = create(api)
+    url = "/portfolio/value-history?currency=USD"
+    base = "&asset_class=etfs_exterior"
+
+    assert api.get(f"{url}&custom_class={class_id}", headers=WEB).status_code == 422
+    unknown = api.get(f"{url}{base}&custom_class={uuid.uuid4()}", headers=WEB)
+    assert unknown.status_code == 404
+    login(api, "bia@example.com")
+    assert api.get(f"{url}{base}&custom_class={class_id}", headers=WEB).status_code == 404
+
+
+def test_income_analysis_groups_and_filters_by_the_custom_class(api: TestClient) -> None:
+    login(api)
+    class_id = create(api)
+    assign(api, class_id)
+    for ticker in ("SGOV", "VOO"):
+        paid = api.post(
+            "/income",
+            json={
+                "ticker": ticker,
+                "kind": "dividendo",
+                "pay_date": "2026-05-10",
+                "amount": "10.00",
+                "currency": "USD",
+            },
+            headers=WEB,
+        )
+        assert paid.status_code == 201, paid.text
+
+    url = "/income/analysis?start=2026-05&end=2026-05"
+    everything = api.get(url, headers=WEB).json()
+    assert {g["key"] for g in everything["by_class"]} == {"etfs_exterior", class_id}
+    assert class_id in everything["available_classes"]
+    mine = api.get(f"{url}&custom_class={class_id}", headers=WEB).json()
+    assert [g["key"] for g in mine["by_ticker"]] == ["SGOV"]

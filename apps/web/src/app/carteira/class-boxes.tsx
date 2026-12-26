@@ -72,6 +72,7 @@ function useBookValues(positions: Position[], quotes: boolean) {
  * O cabeçalho traz os totais da classe, e a lista recolhe (também lembrado no navegador).
  */
 export function ClassBoxes({
+  tips = true,
   positions,
   holdings,
   classes,
@@ -84,6 +85,8 @@ export function ClassBoxes({
   email,
   custom = [],
 }: {
+  /** Só a primeira parte da tela explica como arrastar e ordenar. */
+  tips?: boolean;
   /** Já filtradas (moeda, classe e busca). */
   positions: Position[];
   holdings: Holding[];
@@ -156,7 +159,7 @@ export function ClassBoxes({
             {allClosed ? "Abrir todas" : "Recolher todas"}
           </button>
         )}
-        <p className="text-muted flex-1 text-sm">
+        <p className={tips ? "text-muted flex-1 text-sm" : "hidden"}>
           Arraste uma caixa pelo título, ou use as setas, para mudar a ordem.
           <span className="hidden md:inline">
             {" "}

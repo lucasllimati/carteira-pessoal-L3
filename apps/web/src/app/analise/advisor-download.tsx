@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { Modal } from "@/components/modal";
 import type { Portfolio, WatchItem } from "@/lib/api";
-import { advisorSummary, downloadAdvisorSummary } from "@/lib/advisor";
+import { advisorFile, downloadAdvisorSummary } from "@/lib/advisor";
 import type { CurrencyCode } from "@/lib/format";
 import { BTN_PRIMARY, BTN_SECONDARY } from "@/components/ui";
 
@@ -21,7 +21,8 @@ export function AdvisorDownload({
 }: {
   portfolio: Portfolio;
   watch: WatchItem[];
-  currency: CurrencyCode;
+  /** `null` = as duas moedas, uma ao lado da outra no arquivo. */
+  currency: CurrencyCode | null;
 }) {
   const [open, setOpen] = useState(false);
   const [withValues, setWithValues] = useState(false);
@@ -29,7 +30,7 @@ export function AdvisorDownload({
   function download() {
     const now = new Date();
     downloadAdvisorSummary(
-      advisorSummary(portfolio, watch, currency, now.toISOString(), { withValues }),
+      advisorFile(portfolio, watch, currency, now.toISOString(), { withValues }),
       now,
     );
     setOpen(false);
@@ -44,9 +45,9 @@ export function AdvisorDownload({
         <div className="flex flex-col gap-4 text-sm">
           <p>
             Gera um arquivo no seu computador com a carteira em{" "}
-            {currency === "BRL" ? "reais" : "dólares"}, para pedir uma análise ao assistente de IA
-            (o comando <code>/assessor</code>, usado por quem administra o app). O download não
-            passa pelo servidor.
+            {currency === null ? "reais e em dólares" : currency === "BRL" ? "reais" : "dólares"},
+            para pedir uma análise ao assistente de IA (o comando <code>/assessor</code>, usado por
+            quem administra o app). O download não passa pelo servidor.
           </p>
           <p className="bg-warn-bg text-warn-ink rounded-xl p-3">
             Ao usar o arquivo com o assistente, o conteúdo vai para a Anthropic (a empresa da IA

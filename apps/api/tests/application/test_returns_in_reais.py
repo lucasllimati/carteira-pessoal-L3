@@ -36,6 +36,12 @@ class Assets:
     def classes(self, user_id: uuid.UUID) -> dict[str, str]:
         return {}
 
+    def custom_rows(self, user_id: uuid.UUID) -> list[object]:
+        return []
+
+    def assigned_custom(self, user_id: uuid.UUID) -> dict[str, uuid.UUID]:
+        return {}
+
 
 class Income:
     def list_events(self, user_id: uuid.UUID) -> list[object]:

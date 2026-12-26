@@ -3,14 +3,15 @@
  * (`GET /portfolio/snapshot`). Compara tamanho e forma, não ganho: o dinheiro novo está
  * dentro. Dinheiro em centavos (`decimal.ts`).
  */
-import type { AssetClass, Snapshot } from "./api";
-import { CLASS_LABEL } from "./classes";
+import type { Snapshot } from "./api";
+import { type ClassKey, classKey, classNameOf } from "./class-key";
 import { percentOf, sumMoney, toCents } from "./decimal";
 
 export type SnapshotAsset = Snapshot["assets"][number];
 
 export type ClassChange = {
-  assetClass: AssetClass;
+  assetClass: ClassKey;
+  name: string;
   then: string;
   now: string;
   /** Parte da carteira em cada data, em % (nula quando a carteira estava vazia). */
@@ -40,22 +41,23 @@ const descending = (a: string, b: string) => {
 /** Com valores ocultos, a ordem é a do nome: a do valor diria quem é maior. */
 export function snapshotSummary(
   assets: SnapshotAsset[],
-  assetClass: AssetClass | null,
+  assetClass: ClassKey | null,
   hidden = false,
 ): SnapshotSummary {
-  const rows = assetClass === null ? assets : assets.filter((a) => a.asset_class === assetClass);
+  const rows = assetClass === null ? assets : assets.filter((a) => classKey(a) === assetClass);
   const before = rows.filter((a) => held(a.then.quantity));
   const after = rows.filter((a) => held(a.now.quantity));
   const both = before.filter((a) => held(a.now.quantity));
   const change = (a: SnapshotAsset) => Number(a.now.quantity) - Number(a.then.quantity);
   const then = sumMoney(before.map((a) => a.then.value));
   const now = sumMoney(after.map((a) => a.now.value));
-  const classes = [...new Set(rows.map((a) => a.asset_class))].map((cls) => {
-    const inClass = rows.filter((a) => a.asset_class === cls);
+  const classes = [...new Set(rows.map(classKey))].map((cls) => {
+    const inClass = rows.filter((a) => classKey(a) === cls);
     const classThen = sumMoney(inClass.map((a) => a.then.value));
     const classNow = sumMoney(inClass.map((a) => a.now.value));
     return {
       assetClass: cls,
+      name: classNameOf(inClass[0]),
       then: classThen,
       now: classNow,
       thenShare: percentOf(classThen, then, 2),
@@ -68,9 +70,7 @@ export function snapshotSummary(
     then: { total: then, count: before.length },
     now: { total: now, count: after.length },
     byClass: classes.sort((a, b) =>
-      hidden
-        ? CLASS_LABEL[a.assetClass].localeCompare(CLASS_LABEL[b.assetClass])
-        : descending(a.now, b.now),
+      hidden ? a.name.localeCompare(b.name, "pt-BR") : descending(a.now, b.now),
     ),
     entered: after.filter((a) => !held(a.then.quantity)).sort(order("now")),
     left: before.filter((a) => !held(a.now.quantity)).sort(order("then")),

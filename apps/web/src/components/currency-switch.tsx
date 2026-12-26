@@ -2,7 +2,9 @@
 
 import type { CurrencyCode } from "@/lib/format";
 
-const LABEL: Record<CurrencyCode, string> = { BRL: "Reais", USD: "Dólares" };
+import type { MoneyChoice, MoneyView } from "./use-money-view";
+
+const LABEL: Record<MoneyChoice, string> = { ALL: "Tudo", BRL: "Reais", USD: "Dólares" };
 
 const TONES = {
   // Sobre o painel verde do patrimônio.
@@ -10,26 +12,48 @@ const TONES = {
     track: "bg-panel-line/60",
     idle: "text-on-panel-muted hover:text-on-panel",
     focus: "focus-visible:outline-accent",
+    note: "text-on-panel-muted",
   },
   // Sobre cartões claros (gráficos e listas).
   surface: {
     track: "bg-mist",
     idle: "text-muted hover:text-ink",
     focus: "focus-visible:outline-brand",
+    note: "text-muted",
   },
 } as const;
+type Tone = keyof typeof TONES;
 
-/** Chave entre as moedas da carteira (cada moeda é um patrimônio separado, sem conversão). */
-export function CurrencySwitch({
+/**
+ * O filtro de moeda das telas: "Tudo" (o padrão), Reais ou Dólares, com a cotação usada logo
+ * abaixo. Some quando só há uma moeda.
+ */
+export function MoneyFilter({ view, tone = "surface" }: { view: MoneyView; tone?: Tone }) {
+  if (view.options.length < 2) return null;
+  return (
+    <div className="flex flex-col items-start gap-1 sm:items-end">
+      <CurrencySwitch
+        options={view.options}
+        value={view.value}
+        onChange={view.choose}
+        tone={tone}
+      />
+      {view.note && <p className={`${TONES[tone].note} text-xs`}>{view.note}</p>}
+    </div>
+  );
+}
+
+/** Chave entre moedas; para o filtro de uma tela, com "Tudo", use `MoneyFilter`. */
+export function CurrencySwitch<T extends MoneyChoice = CurrencyCode>({
   options,
   value,
   onChange,
   tone = "panel",
 }: {
-  options: CurrencyCode[];
-  value: CurrencyCode;
-  onChange: (currency: CurrencyCode) => void;
-  tone?: keyof typeof TONES;
+  options: T[];
+  value: T;
+  onChange: (choice: T) => void;
+  tone?: Tone;
 }) {
   if (options.length < 2) return null;
   const style = TONES[tone];

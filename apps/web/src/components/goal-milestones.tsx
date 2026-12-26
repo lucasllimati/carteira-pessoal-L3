@@ -22,13 +22,13 @@ const names = (tickers: string[]) =>
  * Aviso da Visão geral quando um ativo alcança a meta ou o número mágico (média do ano).
  * É um extra: enquanto carrega, se falhar ou sem nada alcançado, não ocupa espaço.
  */
-export function GoalMilestones({ currency }: { currency: CurrencyCode }) {
+export function GoalMilestones({ currency }: { currency: CurrencyCode | null }) {
   const { quotes } = usePortfolio();
   const load = useCallback(() => whenFree(() => api.getMagicNumber(quotes)), [quotes]);
   const { state } = useResource(load);
   if (state.kind !== "ready") return null;
   const reached = milestones(
-    state.data.assets.filter((a) => a.currency === currency),
+    state.data.assets.filter((a) => currency === null || a.currency === currency),
     "year_average",
   );
   if (reached.goalsDone.length === 0 && reached.magicReached.length === 0) return null;

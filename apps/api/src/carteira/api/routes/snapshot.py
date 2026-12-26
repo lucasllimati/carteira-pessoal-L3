@@ -13,6 +13,7 @@ from carteira.adapters.persistence.repositories import (
     LedgerRepository,
     PriceHistoryRepository,
 )
+from carteira.api.custom_class_out import CustomClassRef, custom_ref
 from carteira.api.deps import (
     CurrentUserId,
     Today,
@@ -44,6 +45,7 @@ class HoldingOnDayOut(BaseModel):
 class SnapshotAssetOut(BaseModel):
     ticker: str
     asset_class: str
+    custom_class: CustomClassRef | None = None
     then: HoldingOnDayOut
     now: HoldingOnDayOut
 
@@ -122,6 +124,7 @@ def portfolio_snapshot(
             SnapshotAssetOut(
                 ticker=r.row.ticker,
                 asset_class=r.asset_class.value,
+                custom_class=custom_ref(r.asset_class),
                 then=_out(r.row.then),
                 now=_out(r.row.now),
             )

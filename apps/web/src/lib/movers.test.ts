@@ -4,6 +4,7 @@ import { dayMovers } from "./movers";
 
 const row = (ticker: string, day_change: string | null, day_change_pct: string | null) => ({
   ticker,
+  currency: "BRL" as const,
   day_change,
   day_change_pct,
 });
@@ -19,6 +20,16 @@ describe("dayMovers", () => {
     const rows = [row("SEM", null, null), row("PCT", null, "5.00"), row("REAIS", "0.10", "0.01")];
 
     expect(dayMovers(rows).map((r) => r.ticker)).toEqual(["REAIS", "PCT"]);
-    expect(dayMovers(rows, 1)).toHaveLength(1);
+    expect(dayMovers(rows, null, 1)).toHaveLength(1);
+  });
+
+  it("compares dollars in reais when both currencies are together", () => {
+    const rows = [
+      row("REAIS", "300.00", "1.00"),
+      { ...row("DOLAR", "100.00", "1.00"), currency: "USD" as const },
+    ];
+
+    expect(dayMovers(rows).map((r) => r.ticker)).toEqual(["REAIS", "DOLAR"]);
+    expect(dayMovers(rows, "5.00").map((r) => r.ticker)).toEqual(["DOLAR", "REAIS"]);
   });
 });

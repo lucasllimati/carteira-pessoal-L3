@@ -38,7 +38,13 @@ export function PortfolioComposition({
   hidden: boolean;
 }) {
   const open = positions.filter((p) => toChartNumber(p.market_value ?? p.total_cost) > 0);
-  const groups: TreemapGroup[] = classOptions(currency, custom, CLASS_ORDER)
+  // As classes das duas moedas: em "Tudo", ações e stocks aparecem lado a lado.
+  const options = new Map(
+    (["BRL", "USD"] as const)
+      .flatMap((each) => classOptions(each, custom, CLASS_ORDER))
+      .map((c) => [classKey(c), c]),
+  );
+  const groups: TreemapGroup[] = [...options.values()]
     .filter((c) => open.some((p) => classKey(p) === classKey(c)))
     .map((c) => ({
       key: classKey(c),

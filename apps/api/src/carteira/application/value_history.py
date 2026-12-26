@@ -36,15 +36,15 @@ from carteira.adapters.persistence.repositories import (
     IncomeRepository,
     LedgerRepository,
 )
-from carteira.application.allocation import resolve_classes
+from carteira.application.allocation import load_classes, resolve_keys
 from carteira.application.price_history import PriceStore, closes_for
 from carteira.domain.calendar import YearMonth
 from carteira.domain.errors import DomainError
 from carteira.domain.ledger import CorporateEvent, LedgerEntry, Trade
 from carteira.domain.market import PriceHistoryProvider, QuoteProvider
 from carteira.domain.money import Currency, Money
-from carteira.domain.portfolio.classes import AssetClass
 from carteira.domain.portfolio.contribution import Contribution, contributions
+from carteira.domain.portfolio.custom_classes import ClassKey
 from carteira.domain.portfolio.position import build_portfolio
 from carteira.domain.portfolio.snapshot import SnapshotRow, compare_dates
 from carteira.domain.portfolio.value_history import (
@@ -80,16 +80,17 @@ def load_value_history(
     user_id: uuid.UUID,
     *,
     currency: Currency,
-    asset_class: AssetClass | None,
+    asset_class: ClassKey | None,
     today: date,
     max_stale_days: int | None = MAX_STALE_DAYS,
     ticker: str | None = None,
 ) -> list[ValuePoint]:
     """`max_stale_days=None` (rentabilidade): o último fechamento vale por mais velho
-    que seja, sem cair para o custo (ADR 0015)."""
+    que seja, sem cair para o custo (ADR 0015). Uma classe criada pela pessoa conta separada
+    da classe-base dela, como em Posições (ADR 0035)."""
     every_entry = sources.ledger.list_ledger(user_id)
     first, last = _dates(every_entry, currency)
-    classes = resolve_classes(((t, currency) for t in first), sources.assets.classes(user_id))
+    classes = resolve_keys(((t, currency) for t in first), load_classes(sources.assets, user_id))
     chosen = {
         t
         for t in first
@@ -138,7 +139,7 @@ def load_value_history(
 @dataclass(frozen=True, slots=True)
 class AssetContribution:
     contribution: Contribution
-    asset_class: AssetClass
+    asset_class: ClassKey
 
 
 def load_contributions(
@@ -180,7 +181,7 @@ def load_contributions(
 @dataclass(frozen=True, slots=True)
 class AssetSnapshot:
     row: SnapshotRow
-    asset_class: AssetClass
+    asset_class: ClassKey
 
 
 def load_snapshot(
@@ -209,7 +210,7 @@ class _Base:
     """Lançamentos dos ativos da moeda, com a classe, os fechamentos e a cotação deles."""
 
     entries: list[LedgerEntry]
-    classes: dict[str, AssetClass]
+    classes: dict[str, ClassKey]
     closes: dict[str, dict[date, Decimal]]
     live: dict[str, Money]
 
@@ -230,7 +231,7 @@ def _load_base(
         return None
     if len(first) > MAX_SERIES_TICKERS:
         raise TooManyAssetsError(f"A conta aceita até {MAX_SERIES_TICKERS} ativos.")
-    classes = resolve_classes(((t, currency) for t in first), sources.assets.classes(user_id))
+    classes = resolve_keys(((t, currency) for t in first), load_classes(sources.assets, user_id))
     entries = [entry for entry in every_entry if entry.ticker in first]
     open_now = {
         ticker

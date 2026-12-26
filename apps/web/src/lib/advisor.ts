@@ -122,6 +122,21 @@ export function advisorSummary(
   };
 }
 
+/**
+ * O conteúdo do arquivo: o resumo de uma moeda ou, em "Tudo", os das duas em `carteiras` (cada
+ * uma com os seus pesos e metas, sem somar).
+ */
+export function advisorFile(
+  portfolio: Portfolio,
+  watch: WatchItem[],
+  currency: CurrencyCode | null,
+  generatedAt: string,
+  options: { withValues: boolean },
+) {
+  const one = (each: CurrencyCode) => advisorSummary(portfolio, watch, each, generatedAt, options);
+  return currency === null ? { carteiras: [one("BRL"), one("USD")] } : one(currency);
+}
+
 /** `resumo-carteira-AAAA-MM-DD.json` com a data local (não a UTC, que vira o dia às 21h). */
 export function advisorFileName(at: Date): string {
   const pad = (n: number) => String(n).padStart(2, "0");
@@ -129,7 +144,7 @@ export function advisorFileName(at: Date): string {
 }
 
 /** Baixa o resumo como arquivo no computador da pessoa. */
-export function downloadAdvisorSummary(summary: AdvisorSummary, at: Date): void {
+export function downloadAdvisorSummary(summary: ReturnType<typeof advisorFile>, at: Date): void {
   const blob = new Blob([JSON.stringify(summary, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");

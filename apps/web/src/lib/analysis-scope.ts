@@ -3,7 +3,8 @@
  * filtra os gráficos (no servidor); a busca só recorta as listas e os totais feitos aqui,
  * porque os pesos e as metas vêm da carteira toda.
  */
-import type { AssetClass, Position, WatchItem } from "./api";
+import type { Position, WatchItem } from "./api";
+import { type ClassKey, classKey } from "./class-key";
 import type { CurrencyCode } from "./format";
 import { matchesSearch } from "./positions";
 
@@ -22,17 +23,18 @@ export type AnalysisScope = {
 export function analysisScope(
   positions: Position[],
   watch: WatchItem[],
-  filter: { currency: CurrencyCode; assetClass: AssetClass | null; search: string },
+  /** `currency` nula = as duas moedas. */
+  filter: { currency: CurrencyCode | null; assetClass: ClassKey | null; search: string },
 ): AnalysisScope {
   const searching = filter.search.trim() !== "";
+  const inCurrency = (item: { currency: CurrencyCode }) =>
+    filter.currency === null || item.currency === filter.currency;
   const inClass = positions.filter(
-    (p) =>
-      p.currency === filter.currency &&
-      (filter.assetClass === null || p.asset_class === filter.assetClass),
+    (p) => inCurrency(p) && (filter.assetClass === null || classKey(p) === filter.assetClass),
   );
   const held = inClass.filter((p) => matchesSearch(filter.search, p.ticker, p.name));
   const watched = watch.filter(
-    (item) => item.currency === filter.currency && matchesSearch(filter.search, item.ticker),
+    (item) => inCurrency(item) && matchesSearch(filter.search, item.ticker),
   );
   return {
     positions: held,

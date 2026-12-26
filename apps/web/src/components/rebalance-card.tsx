@@ -26,7 +26,8 @@ export function RebalanceCard({
   hidden,
 }: {
   classes: ClassSlice[];
-  currency: CurrencyCode;
+  /** `null` = as metas das duas moedas. */
+  currency: CurrencyCode | null;
   hidden: boolean;
 }) {
   const { state, reload } = useResource(api.getRebalanceReminder);
@@ -178,11 +179,15 @@ export function ReminderStatus({
 }: {
   reminder: RebalanceReminder;
   classes: ClassSlice[];
-  currency: CurrencyCode;
+  /** `null` = as metas das duas moedas. */
+  currency: CurrencyCode | null;
   hidden: boolean;
 }) {
-  const far = offTarget(classes, currency, reminder.distance_points);
-  const hasTargets = classes.some((c) => c.currency === currency && c.target_pct !== null);
+  const currencies = currency === null ? (["BRL", "USD"] as const) : [currency];
+  const far = currencies.flatMap((each) =>
+    offTarget(classes, each, reminder.distance_points).map((row) => ({ ...row, currency: each })),
+  );
+  const hasTargets = classes.some((c) => currencies.includes(c.currency) && c.target_pct !== null);
   return (
     <div role="status" className="flex flex-col gap-3 text-sm">
       {reminder.next_on && reminder.reviewed_on && (
@@ -203,8 +208,18 @@ export function ReminderStatus({
         ) : (
           <ul className="divide-line divide-y">
             {far.map((row) => (
-              <li key={row.assetClass} className="flex flex-wrap justify-between gap-3 py-2">
-                <span className="font-semibold">{row.name}</span>
+              <li
+                key={`${row.currency}-${row.assetClass}`}
+                className="flex flex-wrap justify-between gap-3 py-2"
+              >
+                <span className="font-semibold">
+                  {row.name}
+                  {currency === null && (
+                    <span className="text-muted font-normal">
+                      {row.currency === "BRL" ? " em reais" : " em dólares"}
+                    </span>
+                  )}
+                </span>
                 <span className="tabular-nums">
                   {formatShare(row.weight)}{" "}
                   <span className="text-muted">

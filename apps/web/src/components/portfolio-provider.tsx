@@ -41,6 +41,8 @@ type PortfolioContextValue = {
   offline: boolean;
   /** Carteira salva do usuário logado (null até carregar). */
   data: Portfolio | null;
+  /** PTAX de venda mais recente, quando a carteira tem dólar; nula sem dólar ou sem cotação. */
+  dollar: DollarRate | null;
   imports: ImportSummary[];
   lastImport: ImportResult | null;
   hidden: boolean;
@@ -100,6 +102,23 @@ function writeFlag(key: string, value: boolean): void {
   }
 }
 
+export type DollarRate = { rate: string; date: string | null };
+
+const hasDollars = (portfolio: Portfolio) =>
+  [...portfolio.summary, ...portfolio.holdings].some((item) => item.currency === "USD");
+
+const RATE_WAIT_MS = 4000;
+
+/** A cotação do dólar; se falhar ou demorar, a carteira abre sem ela. */
+async function dollarRate(): Promise<DollarRate | null> {
+  const late = new Promise<null>((resolve) => setTimeout(() => resolve(null), RATE_WAIT_MS));
+  const asked = api.getPtax().then(
+    ({ rate, date }) => (rate ? { rate, date } : null),
+    () => null,
+  );
+  return Promise.race([asked, late]);
+}
+
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : "Erro inesperado.";
 }
@@ -109,6 +128,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const [offline, setOffline] = useState(false);
   const [data, setData] = useState<Portfolio | null>(null);
+  const [dollar, setDollar] = useState<DollarRate | null>(null);
   const [imports, setImports] = useState<ImportSummary[]>([]);
   const [lastImport, setLastImport] = useState<ImportResult | null>(null);
   const [hidden, setHidden] = useState(false);
@@ -144,6 +164,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
     setPortfolios([]);
     setSession({ kind: "anonymous" });
     setData(null);
+    setDollar(null);
     setImports([]);
     setLastImport(null);
     setStatus({ kind: "idle" });
@@ -186,7 +207,12 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       });
       try {
         const [portfolio, history, owned] = await Promise.all([
-          api.getPortfolio(withQuotes),
+          api.getPortfolio(withQuotes).then(async (loaded) => {
+            // Antes de mostrar: sem ela, a tela abriria numa moeda e pularia para "Tudo".
+            const rate = hasDollars(loaded) ? await dollarRate() : null;
+            if (started === generation.current && rate) setDollar(rate);
+            return loaded;
+          }),
           api.listImports(),
           api.listPortfolios(),
         ]);
@@ -325,6 +351,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       status,
       offline,
       data,
+      dollar,
       imports,
       lastImport,
       hidden,
@@ -420,6 +447,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       status,
       offline,
       data,
+      dollar,
       imports,
       lastImport,
       hidden,
