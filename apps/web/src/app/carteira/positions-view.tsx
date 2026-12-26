@@ -196,6 +196,7 @@ export function PositionsView() {
                 currency={block.currency}
                 titled={all}
                 first={index === 0}
+                last={index === blocks.length - 1}
                 view={view}
                 chosen={chosen}
                 search={search}
@@ -294,6 +295,7 @@ function CurrencyBlock({
   currency,
   titled,
   first,
+  last,
   view,
   chosen,
   search,
@@ -307,6 +309,7 @@ function CurrencyBlock({
   /** Com as duas moedas na tela, cada parte diz qual é a sua. */
   titled: boolean;
   first: boolean;
+  last: boolean;
   view: View;
   chosen: Classed | null;
   search: string;
@@ -364,6 +367,7 @@ function CurrencyBlock({
           email={session.kind === "signed-in" ? session.account.email : ""}
           custom={data.custom_classes ?? []}
           tips={first}
+          disclaimer={last}
         />
       ) : (
         <>

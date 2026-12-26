@@ -1,4 +1,4 @@
-"""Rentabilidade da carteira contra CDI, IPCA, Ibovespa, dólar e S&P 500 (ADR 0015):
+"""Rentabilidade da carteira contra CDI, Selic, IPCA, Ibovespa, IFIX, dólar e S&P 500 (ADR 0015):
 `GET /portfolio/returns`. Com `combined=true` (em reais), a carteira inteira, com o dólar
 pela PTAX de cada dia (ADR 0019)."""
 
@@ -24,6 +24,7 @@ from carteira.api.deps import (
     get_inflation_provider,
     get_ptax_provider,
     get_rate_provider,
+    get_selic_provider,
     holdings,
     index_rates,
     ledger,
@@ -37,7 +38,7 @@ from carteira.api.routes.portfolio import get_history_provider, get_quote_provid
 from carteira.application import holdings as holdings_cases
 from carteira.application import returns as returns_cases
 from carteira.application import value_history as value_history_cases
-from carteira.domain.benchmark import RateProvider
+from carteira.domain.benchmark import RateProvider, SelicProvider
 from carteira.domain.errors import DomainError
 from carteira.domain.holdings import HoldingMark, value_marks
 from carteira.domain.ledger import normalize_ticker
@@ -57,6 +58,8 @@ class ReturnsPointOut(BaseModel):
     ibovespa: str | None
     dollar: str | None
     sp500: str | None
+    selic: str | None
+    ifix: str | None
 
 
 class ReturnsMonthOut(BaseModel):
@@ -76,6 +79,8 @@ class ReturnsYearOut(BaseModel):
     ibovespa: str | None
     dollar: str | None
     sp500: str | None
+    selic: str | None
+    ifix: str | None
     gain: str
     income: str
 
@@ -144,6 +149,7 @@ def portfolio_returns(
     cdi: Annotated[RateProvider | None, Depends(get_rate_provider)],
     ipca: Annotated[returns_cases.InflationProvider | None, Depends(get_inflation_provider)],
     ptax: Annotated[UsdRateProvider | None, Depends(get_ptax_provider)],
+    selic: Annotated[SelicProvider | None, Depends(get_selic_provider)],
     today: Today,
     quote_provider: Annotated[QuoteProvider, Depends(get_quote_provider)],
     history_provider: Annotated[PriceHistoryProvider, Depends(get_history_provider)],
@@ -181,7 +187,7 @@ def portfolio_returns(
         with gate.slot(user_id):
             result = returns_cases.load_returns(
                 sources,
-                returns_cases.Benchmarks(rates=rates, cdi=cdi, ipca=ipca, ptax=ptax),
+                returns_cases.Benchmarks(rates=rates, cdi=cdi, ipca=ipca, ptax=ptax, selic=selic),
                 user_id,
                 currency=money,
                 today=today,
@@ -221,6 +227,8 @@ def portfolio_returns(
                 ibovespa=index_out(p.ibovespa),
                 dollar=index_out(p.dollar),
                 sp500=index_out(p.sp500),
+                selic=index_out(p.selic),
+                ifix=index_out(p.ifix),
             )
             for p in result.points
         ],
@@ -243,6 +251,8 @@ def portfolio_returns(
                 ibovespa=pct_out(y.ibovespa),
                 dollar=pct_out(y.dollar),
                 sp500=pct_out(y.sp500),
+                selic=pct_out(y.selic),
+                ifix=pct_out(y.ifix),
                 gain=cents(y.gain.gain),
                 income=cents(y.gain.income),
             )

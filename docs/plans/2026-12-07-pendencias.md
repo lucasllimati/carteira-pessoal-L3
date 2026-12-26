@@ -6,13 +6,13 @@ item abaixo, marque-o e registre o PR.
 
 Conferida de novo em 2026-12-18: as decisões D1 a D5 estão tomadas e implementadas; seguem abertos os itens M1 a M9 e as dúvidas fiscais abaixo.
 
-## O que falta, num lugar só (2026-12-25)
+## O que falta, num lugar só (2026-12-26)
 
 O detalhe de cada item está nas tabelas mais abaixo.
 
 **Para continuar o desenvolvimento, nesta ordem (nada depende de você):**
 
-1. O que a revisão geral deixou nas prioridades P2 (telas) e P3 (endereço público) do [roadmap](../roadmap.md).
+1. As prioridades P1 e P2 do [roadmap](../roadmap.md); as ideias estão em [2026-12-26](2026-12-26-novas-ideias.md).
 
 **Só você pode fazer:**
 
@@ -23,7 +23,7 @@ O detalhe de cada item está nas tabelas mais abaixo.
 5. Conferir no extrato da corretora se o rendimento do SGOV cai inteiro ou com 30% a menos, e responder as dúvidas 23, 33 e 34.
 6. Rever o limite por ativo em Análise → Risco: o peso agora é sobre a carteira inteira.
 7. Corrigir `.claude/rules/pipelines.md`, linha 28: ainda diz que day trade é recusado (o arquivo é editado só por você, ADR 0011).
-8. Mandar ou decidir os itens M1 a M9, a preparação do computador (H1 a H7) e o relatório para a família (D3).
+8. Mandar ou decidir os itens M1 a M7 e M9, a preparação do computador (H1 a H7) e o relatório para a família (D3).
 
 **Esperam fonte oficial:** previdência (A8) e calendário do ano (D1). **Com prazo:** o aviso aceito do Pillow vence em 2027-01-21.
 
@@ -48,7 +48,7 @@ O detalhe de cada item está nas tabelas mais abaixo.
 | M5 | Casos reais de IR no exterior | A apuração já existe (aba Exterior, 2026-12-18); falta conferir com um caso seu: dividendos com imposto retido, ganho de capital e REITs | aberto |
 | M6 | Domínio e HTTPS no Cloudflare (necessário para notificações push) | Domínio no Cloudflare, túnel `cloudflared`, `TRUST_CLOUDFLARE_IP=true` antes de expor | aberto |
 | M7 | Pluggy e consentimento para IA | Chaves do Pluggy só no `.env`; envio a terceiros só com opt-in | aberto |
-| M8 | Fonte da série do IFIX | Link público ou arquivo (CSV da B3) | aberto |
+| M8 | Fonte da série do IFIX | Estatísticas públicas da B3 (ADR 0037) | resolvido em 2026-12-26 |
 | M9 | Nota de aluguel real para conferir o aviso "resumo não bate" | Versão anonimizada | aberto |
 
 ## Para quando você testar no celular (revisão de 2026-12-23)

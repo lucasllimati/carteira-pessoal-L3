@@ -7,7 +7,7 @@ campo da vacância (92% num fundo de shoppings cheio). Acima de `DOUBTFUL_VACANC
 afirma nada, só avisa. O corte é nosso, não é regra da CVM.
 """
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import ROUND_HALF_EVEN, Decimal, localcontext
@@ -17,6 +17,13 @@ from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT
 
 DOUBTFUL_VACANCY = Decimal(50)
 _CENT = Decimal("0.01")
+_THOUSANDTH = Decimal("0.001")
+# Fora disso o preço e o valor patrimonial não são da mesma cota (dado errado do informe).
+_PLAUSIBLE = (Decimal("0.1"), Decimal(10))
+# Desdobramento: a cota muda por um número inteiro e o patrimônio do fundo quase não muda.
+_MIN_SPLIT = Decimal("1.8")
+_SPLIT_SLACK = Decimal("0.1")
+_WORTH_SLACK = Decimal("0.2")
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,9 +52,34 @@ class FundReport:
     vacancy: Vacancy | None = None
 
 
+@dataclass(frozen=True, slots=True)
+class MonthlyBook:
+    """O informe de um mês, como o fundo entregou."""
+
+    reference: date
+    book_value: Decimal
+    net_worth: Decimal | None
+    holders: int | None
+
+
+@dataclass(frozen=True, slots=True)
+class FundMonth:
+    """Um mês do histórico, com os preços na cota de hoje (desdobramentos ajustados)."""
+
+    reference: date
+    book_value: Decimal
+    price: Decimal | None  # último fechamento do mês
+    price_to_book: Decimal | None
+    holders: int | None
+
+
 class FundReportProvider(Protocol):
     def reports(self) -> Mapping[str, FundReport]:
         """Código de 4 letras → informe mais recente; vazio quando a CVM não respondeu."""
+        ...
+
+    def histories(self) -> Mapping[str, Sequence[MonthlyBook]]:
+        """Código de 4 letras → informes mensais, do mais antigo ao mais novo."""
         ...
 
 
@@ -66,3 +98,60 @@ def weighted_vacancy(reference: date, buildings: Iterable[Building]) -> Vacancy 
             empty += building.area * building.vacancy
         percent = (100 * empty / area).quantize(_CENT, rounding=ROUND_HALF_EVEN)
     return Vacancy(reference, percent, len(found))
+
+
+def split_ratio(older: MonthlyBook, newer: MonthlyBook) -> Decimal:
+    """Por quanto dividir a cota de `older` para comparar com a de `newer`: 10 num
+    desdobramento de 1 para 10, 1/10 num grupamento, 1 sem nenhum dos dois."""
+    one = Decimal(1)
+    if not older.net_worth or not newer.net_worth:
+        return one
+    if abs(newer.net_worth / older.net_worth - one) > _WORTH_SLACK:
+        return one
+    change = older.book_value / newer.book_value
+    grouped = change < one
+    size = one / change if grouped else change
+    if size < _MIN_SPLIT:
+        return one
+    whole = size.quantize(one, rounding=ROUND_HALF_EVEN)
+    if abs(size / whole - one) > _SPLIT_SLACK:
+        return one
+    return one / whole if grouped else whole
+
+
+def price_to_book_history(
+    books: Sequence[MonthlyBook], closes: Mapping[date, Decimal]
+) -> list[FundMonth]:
+    """Valor patrimonial e P/VP de cada mês. `closes`: primeiro dia do mês → o último
+    fechamento dele, no preço da época (o P/VP compara os dois na cota da época)."""
+    result: list[FundMonth] = []
+    factor = Decimal(1)
+    newer: MonthlyBook | None = None
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        for book in reversed(books):
+            if newer is not None:
+                factor *= split_ratio(book, newer)
+            newer = book
+            close = closes.get(book.reference)
+            ratio = None if close is None else close / book.book_value
+            comparable = ratio is not None and _PLAUSIBLE[0] <= ratio <= _PLAUSIBLE[1]
+            result.append(
+                FundMonth(
+                    reference=book.reference,
+                    book_value=book.book_value / factor,
+                    price=close / factor if close is not None and comparable else None,
+                    price_to_book=ratio.quantize(_THOUSANDTH, rounding=ROUND_HALF_EVEN)
+                    if ratio is not None and comparable
+                    else None,
+                    holders=book.holders,
+                )
+            )
+    return result[::-1]
+
+
+def average_price_to_book(months: Sequence[FundMonth]) -> Decimal | None:
+    known = [m.price_to_book for m in months if m.price_to_book is not None]
+    if not known:
+        return None
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        return (sum(known, Decimal(0)) / len(known)).quantize(_THOUSANDTH, rounding=ROUND_HALF_EVEN)

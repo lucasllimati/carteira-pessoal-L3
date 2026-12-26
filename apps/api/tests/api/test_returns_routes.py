@@ -13,6 +13,7 @@ from carteira.api.deps import (
     get_inflation_provider,
     get_ptax_provider,
     get_rate_provider,
+    get_selic_provider,
     today,
 )
 from carteira.api.routes.portfolio import get_history_provider, get_quote_provider
@@ -35,6 +36,7 @@ class FakeHistory:
         base = {
             "ITSA4": Decimal(10),
             "^BVSP": Decimal(100000),
+            "^IFIX": Decimal(3000),
             "VOO": Decimal(500),
             "BRL=X": Decimal(5),
             "^GSPC": Decimal(4000),
@@ -62,6 +64,11 @@ class FakeCdi:
             for i in range((end - start).days + 1)
             if (start + timedelta(days=i)).weekday() < 5
         }
+
+
+class FakeSelic:
+    def daily_selic(self, start: date, end: date) -> dict[date, Decimal]:
+        return dict.fromkeys(FakeCdi().daily_cdi(start, end), Decimal("0.06"))
 
 
 class FakeIpca:
@@ -97,6 +104,7 @@ def fakes(api: TestClient) -> Iterator[None]:
     overrides[get_history_provider] = FakeHistory
     overrides[get_quote_provider] = NoQuotes
     overrides[get_rate_provider] = FakeCdi
+    overrides[get_selic_provider] = FakeSelic
     overrides[get_inflation_provider] = FakeIpca
     overrides[get_ptax_provider] = FakePtax
     FakePtax.asked = []
@@ -106,6 +114,7 @@ def fakes(api: TestClient) -> Iterator[None]:
         get_history_provider,
         get_quote_provider,
         get_rate_provider,
+        get_selic_provider,
         get_inflation_provider,
         get_ptax_provider,
     ):
@@ -149,7 +158,8 @@ def test_returns_follow_the_price_and_sit_next_to_the_indexes(api: TestClient, f
     assert (totals["portfolio"], totals["ibovespa"]) == ("10.00", "10.00")
     # IPCA de fevereiro e março depois de começar em janeiro
     assert totals["ipca"] == "0.80"
-    assert Decimal(totals["cdi"]) > 0
+    assert Decimal(totals["selic"]) > Decimal(totals["cdi"]) > 0
+    assert totals["ifix"] == "10.00"
     points = result["points"]
     assert isinstance(points, list)
     assert points[0]["portfolio"] == "100.0000"
@@ -165,10 +175,10 @@ def test_each_year_sits_next_to_every_index(api: TestClient, fakes: None) -> Non
 
     assert isinstance(whole, list)
     by_year = {y["year"]: y for y in whole}
-    keys = ("portfolio", "ibovespa", "dollar", "sp500", "ipca")
+    keys = ("portfolio", "ibovespa", "ifix", "dollar", "sp500", "ipca")
     # O S&P 500 em reais junta os 10% dele com os 10% do dólar.
-    assert [by_year[2026][k] for k in keys] == ["10.00", "10.00", "10.00", "21.00", None]
-    assert [by_year[2025][k] for k in keys] == ["0.00", "0.00", "0.00", "0.00", None]
+    assert [by_year[2026][k] for k in keys] == ["10.00", "10.00", "10.00", "10.00", "21.00", None]
+    assert [by_year[2025][k] for k in keys] == ["0.00", "0.00", "0.00", "0.00", "0.00", None]
     # A tabela é do histórico inteiro, qualquer que seja o período do gráfico.
     assert period == whole
 
@@ -239,7 +249,8 @@ def test_in_dollars_there_are_no_brazilian_indexes(api: TestClient, fakes: None)
     totals = returns(api, "currency=USD&quotes=true")["totals"]
 
     assert totals["portfolio"] == "10.00"  # type: ignore[index]
-    assert (totals["cdi"], totals["ipca"], totals["ibovespa"]) == (None, None, None)  # type: ignore[index]
+    brazilian = [totals[k] for k in ("cdi", "selic", "ipca", "ibovespa", "ifix")]  # type: ignore[index]
+    assert brazilian == [None] * 5
 
 
 def test_in_reais_the_dollar_and_the_sp500_converted_are_compared(
@@ -378,7 +389,7 @@ def test_one_returns_per_person_at_a_time(api: TestClient, fakes: None) -> None:
     assert response.status_code == 429
 
 
-@pytest.mark.parametrize("symbol", ["^BVSP", "^GSPC", "BRL=X"])
+@pytest.mark.parametrize("symbol", ["^BVSP", "^IFIX", "^GSPC", "BRL=X"])
 def test_a_trade_cannot_use_the_index_symbol(api: TestClient, fakes: None, symbol: str) -> None:
     """Os índices ficam no cache global de fechamentos; ninguém pode lançar esses códigos."""
     sign_up(api)

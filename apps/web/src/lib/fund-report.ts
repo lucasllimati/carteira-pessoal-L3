@@ -1,6 +1,6 @@
 /** Dados dos FIIs nos informes da CVM: preço sobre o valor patrimonial e o texto da vacância. */
-import type { FundReport, Position } from "./api";
-import { formatShare, toChartNumber } from "./format";
+import type { FundMonth, FundReport, Position } from "./api";
+import { formatPercent, formatShare, toChartNumber } from "./format";
 
 /** Fora disso o preço e o valor patrimonial não são da mesma cota (desdobramento, erro). */
 const COMPARABLE = { min: 0.1, max: 10 };
@@ -49,3 +49,25 @@ export const fundTickers = (positions: Position[]) =>
 
 export const bookValues = (items: FundReport[]) =>
   new Map(items.map((item) => [item.ticker, item.book_value]));
+
+/** Os meses de menor e de maior P/VP (o mais antigo, no empate); `null` sem nenhum P/VP. */
+export function extremes(months: FundMonth[]): { low: FundMonth; high: FundMonth } | null {
+  const known = months.filter((m) => m.price_to_book !== null);
+  if (known.length === 0) return null;
+  const at = (m: FundMonth) => toChartNumber(m.price_to_book ?? "0");
+  return {
+    low: known.reduce((best, m) => (at(m) < at(best) ? m : best)),
+    high: known.reduce((best, m) => (at(m) > at(best) ? m : best)),
+  };
+}
+
+/** Quanto o valor patrimonial mudou contra o mesmo mês do ano anterior; `null` sem esse mês. */
+export function yearChange(months: FundMonth[]): string | null {
+  const last = months.at(-1);
+  if (!last) return null;
+  const yearBefore = `${Number(last.month.slice(0, 4)) - 1}${last.month.slice(4)}`;
+  const before = months.find((m) => m.month === yearBefore);
+  if (!before || toChartNumber(before.book_value) === 0) return null;
+  const pct = (toChartNumber(last.book_value) / toChartNumber(before.book_value) - 1) * 100;
+  return formatPercent(pct.toFixed(2));
+}

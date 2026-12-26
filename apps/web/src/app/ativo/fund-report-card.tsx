@@ -1,22 +1,32 @@
 "use client";
 
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 
 import { Pulse } from "@/components/card";
 import { StatRow, type Stat } from "@/components/charts/stat-row";
 import { LoadError } from "@/components/load-error";
-import { CARD, CARD_TITLE, SUBTITLE } from "@/components/ui";
+import { BTN_SECONDARY, CARD, CARD_TITLE, SUBTITLE } from "@/components/ui";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import { formatPerUnit, formatShare } from "@/lib/format";
 import { formatPriceToBook, priceToBook, priceToBookNote, reportMonth } from "@/lib/fund-report";
 import { count } from "@/lib/plural";
 
+import { FundHistoryBody } from "./fund-history";
+
 /**
  * O que o fundo imobiliário declarou à CVM: valor patrimonial da cota, P/VP com o preço de
  * hoje, vacância e cotistas. Dado público: não usa a quantidade da pessoa.
  */
-export function FundReportCard({ ticker, price }: { ticker: string; price: string | null }) {
+export function FundReportCard({
+  ticker,
+  price,
+  quotes,
+}: {
+  ticker: string;
+  price: string | null;
+  quotes: boolean;
+}) {
   const load = useCallback(() => api.getFundReports([ticker]), [ticker]);
   const { state, reload } = useResource(load);
   return (
@@ -34,10 +44,43 @@ export function FundReportCard({ ticker, price }: { ticker: string; price: strin
       ) : state.kind === "error" ? (
         <LoadError message={state.message} onRetry={reload} />
       ) : (
-        <FundReportBody ticker={ticker} report={state.data.items[0] ?? null} price={price} />
+        <>
+          <FundReportBody ticker={ticker} report={state.data.items[0] ?? null} price={price} />
+          {state.data.items.length > 0 && <History ticker={ticker} quotes={quotes} />}
+        </>
       )}
     </section>
   );
+}
+
+/** Só no clique: a primeira vez do dia baixa seis anos de informes da CVM. */
+function History({ ticker, quotes }: { ticker: string; quotes: boolean }) {
+  const [asked, setAsked] = useState(false);
+  if (asked) return <LoadedHistory ticker={ticker} quotes={quotes} />;
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <button type="button" onClick={() => setAsked(true)} className={BTN_SECONDARY}>
+        Ver histórico mês a mês
+      </button>
+      <p className="text-muted text-sm">
+        {quotes
+          ? "Valor patrimonial da CVM e preço do Yahoo; só o código do fundo sai daqui."
+          : "Só o valor patrimonial: ligue as cotações para ver também o P/VP."}
+      </p>
+    </div>
+  );
+}
+
+function LoadedHistory({ ticker, quotes }: { ticker: string; quotes: boolean }) {
+  const load = useCallback(() => api.getFundHistory(ticker, quotes), [ticker, quotes]);
+  const { state, reload } = useResource(load);
+  if (state.kind === "loading") {
+    return (
+      <Pulse label="Lendo os informes dos últimos anos…" className="bg-mist h-64 rounded-xl" />
+    );
+  }
+  if (state.kind === "error") return <LoadError message={state.message} onRetry={reload} />;
+  return <FundHistoryBody data={state.data} />;
 }
 
 export function FundReportBody({

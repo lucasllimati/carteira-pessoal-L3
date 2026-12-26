@@ -12,7 +12,9 @@ export type Mix = Partial<Record<MixKey, number>>;
 export const MIX_KEY = "carteira:reference-mix";
 export const MIX_NAMES: [MixKey, string][] = [
   ["cdi", "CDI"],
+  ["selic", "Selic"],
   ["ibovespa", "Ibovespa"],
+  ["ifix", "IFIX"],
   ["sp500", "S&P 500"],
   ["ipca", "IPCA"],
   ["dollar", "Dólar"],

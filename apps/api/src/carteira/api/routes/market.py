@@ -14,6 +14,8 @@
 - `GET /market/fund-reports`: valor patrimonial, cotistas e vacância dos FIIs pelos informes
   públicos da CVM (`adapters/market_data/cvm_reports.py`), até 100 códigos. Os arquivos são
   baixados inteiros uma vez por dia: nenhum código sai do computador.
+- `GET /market/fund-history`: valor patrimonial da cota e P/VP mês a mês de um FII (até cinco anos
+  fechados e o atual), pelos mesmos arquivos; com as cotações, o fechamento de cada mês.
 - `GET /market/premises`: CDI recente anualizado e IPCA de 12 meses (Banco Central, as
   mesmas contas da marcação na curva), ponto de partida do simulador. Exige login e o
   header anti-CSRF (pode disparar chamada ao Banco Central); não lê nem devolve nada da
@@ -27,6 +29,7 @@ import datetime as dt
 import re
 import threading
 import uuid
+from collections.abc import Sequence
 from decimal import ROUND_HALF_EVEN, Decimal
 from typing import Annotated, Literal
 
@@ -39,6 +42,7 @@ from carteira.api.close_limit import (
     CloseLookupBusyError,
     CloseLookupLimiter,
     get_close_limiter,
+    get_fund_history_limiter,
     get_history_limiter,
 )
 from carteira.api.deps import (
@@ -65,9 +69,10 @@ from carteira.api.routes.portfolio import get_history_provider, yahoo_provider
 from carteira.application import fixed_income as curve
 from carteira.application.fixed_income_compare import Option, Outcome, compare
 from carteira.application.market import IndicatorValue, latest_usd_rate, market_indicators
-from carteira.application.price_history import HISTORY_START, close_on
+from carteira.application.price_history import HISTORY_START, close_on, closes_for
 from carteira.application.public_history import PublicHistoryProvider, load_history
 from carteira.domain.benchmark import RateProvider, SelicProvider
+from carteira.domain.calendar import YearMonth
 from carteira.domain.errors import DomainError
 from carteira.domain.fixed_income import Indexer, IndexKind
 from carteira.domain.market import (
@@ -76,7 +81,13 @@ from carteira.domain.market import (
     UsdRateProvider,
 )
 from carteira.domain.money import Currency
-from carteira.domain.portfolio.fund_report import FundReport, FundReportProvider
+from carteira.domain.portfolio.fund_report import (
+    FundReport,
+    FundReportProvider,
+    MonthlyBook,
+    average_price_to_book,
+    price_to_book_history,
+)
 from carteira.domain.tax.fixed_income import TaxRegime
 
 router = APIRouter(prefix="/market", tags=["mercado"])
@@ -466,3 +477,91 @@ def fund_reports(
         if report is not None:
             items.append(_report_out(code, report))
     return FundReportsOut(items=items)
+
+
+class FundMonthOut(BaseModel):
+    month: str  # AAAA-MM
+    # Na cota de hoje: desdobramentos e grupamentos já ajustados.
+    book_value: str
+    price: str | None
+    price_to_book: str | None
+    holders: int | None
+
+
+class FundHistoryOut(BaseModel):
+    ticker: str
+    quotes_requested: bool
+    months: list[FundMonthOut]  # vazio: a CVM não tem o fundo
+    average_price_to_book: str | None  # média dos meses com preço
+
+
+def _month_closes(
+    store: PriceHistoryRepository,
+    provider: PriceHistoryProvider,
+    code: str,
+    books: Sequence[MonthlyBook],
+    today: dt.date,
+) -> dict[dt.date, Decimal]:
+    """Primeiro dia do mês → último fechamento do próprio mês, no preço da época."""
+    ends = {b.reference: YearMonth.from_date(b.reference).last_day() for b in books}
+    closes = closes_for(
+        store, provider, {code: (Currency.BRL, None)}, sorted(ends.values()), today
+    ).get(code, {})
+    found: dict[dt.date, Decimal] = {}
+    for first, end in ends.items():
+        days = [day for day in closes if first.replace(day=1) <= day <= end]
+        if days:
+            found[first] = closes[max(days)]
+    return found
+
+
+@router.get("/fund-history", dependencies=[Depends(require_web_client)])
+def fund_history(
+    *,
+    user_id: Annotated[uuid.UUID, Depends(logged_in_user_id)],
+    limiter: Annotated[CloseLookupLimiter, Depends(get_fund_history_limiter)],
+    provider: Annotated[FundReportProvider, Depends(get_fund_report_provider)],
+    prices: Annotated[PriceHistoryRepository, Depends(price_history)],
+    closes: Annotated[PriceHistoryProvider, Depends(get_history_provider)],
+    today: Today,
+    ticker: Annotated[str, Query(min_length=1, max_length=12)],
+    quotes: Annotated[bool, Query(description="Busca preços (envia só o ticker)")] = False,
+) -> FundHistoryOut:
+    """Valor patrimonial da cota e P/VP mês a mês de um FII: os informes da CVM e, com as
+    cotações ligadas, o último fechamento de cada mês. Dado público, sem nada da pessoa."""
+    code = ticker.strip().upper()
+    found = _FII_CODE.fullmatch(code)
+    histories = provider.histories() if found else {}
+    if found and not histories:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "Os dados da CVM não estão disponíveis agora. Tente de novo mais tarde.",
+        )
+    books = histories.get(found.group(1), []) if found else []
+    month_closes: dict[dt.date, Decimal] = {}
+    if quotes and books:
+        try:
+            with limiter.slot(user_id):
+                month_closes = _month_closes(prices, closes, code, books, today)
+        except CloseLookupBusyError:
+            raise HTTPException(
+                status.HTTP_429_TOO_MANY_REQUESTS,
+                "Muitas buscas de histórico seguidas. Aguarde um minuto.",
+            ) from None
+    months = price_to_book_history(books, month_closes)
+    average = average_price_to_book(months)
+    return FundHistoryOut(
+        ticker=code,
+        quotes_requested=quotes,
+        months=[
+            FundMonthOut(
+                month=str(YearMonth.from_date(m.reference)),
+                book_value=str(m.book_value.quantize(_CENT, ROUND_HALF_EVEN)),
+                price=None if m.price is None else str(m.price.quantize(_CENT, ROUND_HALF_EVEN)),
+                price_to_book=None if m.price_to_book is None else str(m.price_to_book),
+                holders=m.holders,
+            )
+            for m in months
+        ],
+        average_price_to_book=None if average is None else str(average),
+    )

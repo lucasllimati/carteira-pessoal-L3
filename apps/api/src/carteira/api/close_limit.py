@@ -62,3 +62,13 @@ _HISTORY_LIMITER = CloseLookupLimiter()
 def get_history_limiter() -> CloseLookupLimiter:
     """Um por processo (substituível nos testes)."""
     return _HISTORY_LIMITER
+
+
+# Histórico do fundo (`GET /market/fund-history`): a página de um FII abre este e o de cima ao
+# mesmo tempo, e no mesmo contador um recusaria o outro.
+_FUND_HISTORY_LIMITER = CloseLookupLimiter()
+
+
+def get_fund_history_limiter() -> CloseLookupLimiter:
+    """Um por processo (substituível nos testes)."""
+    return _FUND_HISTORY_LIMITER

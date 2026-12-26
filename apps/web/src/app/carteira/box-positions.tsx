@@ -13,6 +13,8 @@ import {
   type ClassBox,
   COLUMN_HINT,
   COLUMN_LABEL,
+  columnLabel,
+  weightLabel,
   type ColumnKey,
   DEFAULT_SORT,
   QUOTE_COLUMNS,
@@ -63,12 +65,13 @@ type CellProps = {
 /** Os ativos da caixa: cartões no celular, tabela com cabeçalhos que ordenam a partir de `md`. */
 export function BoxPositions({
   box,
+  currency,
   days,
   showMarket,
   hidden,
   onPrice,
   bookValues,
-}: Omit<CellProps, "row"> & { box: ClassBox }) {
+}: Omit<CellProps, "row"> & { box: ClassBox; currency: CurrencyCode }) {
   const [sort, setSort] = useState<BoxSort>(DEFAULT_SORT);
   const columns = COLUMNS.filter((key) => showMarket || !QUOTE_COLUMNS.has(key));
   const rows = sortRows(box.rows, sort, days);
@@ -90,7 +93,7 @@ export function BoxPositions({
           >
             {columns.map((key) => (
               <option key={key} value={key}>
-                {COLUMN_LABEL[key]}
+                {columnLabel(key, currency)}
               </option>
             ))}
           </select>
@@ -137,7 +140,7 @@ export function BoxPositions({
                       sort.key === key ? "text-ink font-semibold" : ""
                     }`}
                   >
-                    {key === "trend" ? periodLabel(days) : COLUMN_LABEL[key]}
+                    {key === "trend" ? periodLabel(days) : columnLabel(key, currency)}
                     <span aria-hidden="true">
                       {sort.key !== key ? "" : sort.descending ? " ↓" : " ↑"}
                     </span>
@@ -369,7 +372,9 @@ function PositionCard({ row, days, showMarket, hidden, onPrice, bookValues }: Ce
         </div>
         <div className="text-right">
           <p className="font-semibold tabular-nums">{money(p.market_value ?? p.total_cost)}</p>
-          <p className="text-muted text-xs">{formatShare(p.weight_pct, hidden)} da carteira</p>
+          <p className="text-muted text-xs">
+            {formatShare(p.weight_pct, hidden)} {weightLabel(p.currency).slice(2)}
+          </p>
         </div>
       </div>
       {showMarket && (

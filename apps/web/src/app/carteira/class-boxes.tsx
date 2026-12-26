@@ -19,6 +19,7 @@ import {
   saveClassOrder,
   saveClosedClasses,
   sortedClasses,
+  weightLabel,
 } from "@/lib/class-boxes";
 import type { ClassKey } from "@/lib/class-key";
 import type { CurrencyCode } from "@/lib/format";
@@ -73,6 +74,7 @@ function useBookValues(positions: Position[], quotes: boolean) {
  */
 export function ClassBoxes({
   tips = true,
+  disclaimer = true,
   positions,
   holdings,
   classes,
@@ -87,6 +89,8 @@ export function ClassBoxes({
 }: {
   /** Só a primeira parte da tela explica como arrastar e ordenar. */
   tips?: boolean;
+  /** O aviso do "Comprar?" sai uma vez, embaixo da última parte. */
+  disclaimer?: boolean;
   /** Já filtradas (moeda, classe e busca). */
   positions: Position[];
   holdings: Holding[];
@@ -227,6 +231,7 @@ export function ClassBoxes({
               {open && box.rows.length > 0 && (
                 <BoxPositions
                   box={box}
+                  currency={currency}
                   days={drawn}
                   showMarket={showMarket}
                   hidden={hidden}
@@ -241,10 +246,12 @@ export function ClassBoxes({
           </section>
         );
       })}
-      <p className="text-muted text-xs">
-        &quot;Comprar?&quot; usa só o seu peso-alvo, o preço teto e o limite por ativo. Não é
-        recomendação de compra.
-      </p>
+      {disclaimer && (
+        <p className="text-muted text-xs">
+          &quot;Comprar?&quot; usa só o seu peso-alvo, o preço teto e o limite por ativo. Não é
+          recomendação de compra.
+        </p>
+      )}
       <Modal
         open={showing !== null}
         onClose={() => setShowing(null)}
@@ -364,7 +371,8 @@ function BoxHeader({
         )}
         {box.weight !== null && (
           <Total
-            label={box.target === null ? "% na carteira" : "% na carteira / meta"}
+            label={`${weightLabel(currency)}${box.target === null ? "" : " / meta"}`}
+            hint="Parte da classe no que você tem nesta moeda, com a renda fixa e sem a reserva"
             note={box.gap !== null && gapText(box.gap, money)}
           >
             {formatShare(box.weight, hidden)}

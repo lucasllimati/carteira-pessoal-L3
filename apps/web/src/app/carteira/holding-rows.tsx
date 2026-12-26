@@ -3,7 +3,7 @@ import Link from "next/link";
 import { SignedPercent } from "@/components/finance";
 import { BTN_LINK } from "@/components/ui";
 import type { Holding } from "@/lib/api";
-import { COLUMN_LABEL, investedIn } from "@/lib/class-boxes";
+import { COLUMN_LABEL, investedIn, weightLabel } from "@/lib/class-boxes";
 import { percentOf } from "@/lib/decimal";
 import { formatMoney, formatShare } from "@/lib/format";
 
@@ -49,7 +49,7 @@ export function HoldingRows({
                   <SignedPercent value={h.yield_pct} hidden={hidden} />
                 )}
               </Figure>
-              <Figure label={COLUMN_LABEL.weight}>
+              <Figure label={weightLabel(h.currency)}>
                 {weight === null ? <Dash /> : formatShare(weight, hidden)}
               </Figure>
             </li>

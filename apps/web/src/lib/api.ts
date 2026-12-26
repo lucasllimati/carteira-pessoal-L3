@@ -1585,9 +1585,13 @@ export type ReturnsPoint = {
   dollar: string | null;
   /** S&P 500 na moeda da carteira. */
   sp500: string | null;
+  selic: string | null;
+  /** Fundos imobiliários, pela B3. */
+  ifix: string | null;
 };
 
-export type ReturnsBenchmark = "portfolio" | "cdi" | "ipca" | "ibovespa" | "dollar" | "sp500";
+export type ReturnsBenchmark =
+  "portfolio" | "cdi" | "selic" | "ipca" | "ibovespa" | "ifix" | "dollar" | "sp500";
 
 /** Rentabilidade ponderada no tempo (ADR 0015): aportes e vendas não contam como ganho. */
 export type PortfolioReturns = {
@@ -1701,6 +1705,31 @@ export const getAssetPublicHistory = (ticker: string, currency: CurrencyCode) =>
 export const getFundReports = (tickers: string[]) =>
   request<{ items: FundReport[] }>(
     `/market/fund-reports?${new URLSearchParams(tickers.map((t) => ["ticker", t])).toString()}`,
+  );
+
+/** Um mês do fundo, na cota de hoje (desdobramentos já ajustados). */
+export type FundMonth = {
+  /** AAAA-MM. */
+  month: string;
+  book_value: string;
+  /** Último fechamento do mês; `null` sem cotações ou sem preço comparável. */
+  price: string | null;
+  price_to_book: string | null;
+  holders: number | null;
+};
+
+export type FundHistory = {
+  ticker: string;
+  quotes_requested: boolean;
+  /** Vazio: a CVM não tem o fundo. */
+  months: FundMonth[];
+  average_price_to_book: string | null;
+};
+
+/** Valor patrimonial e P/VP mês a mês; só com `quotes` o código sai (Yahoo), para os preços. */
+export const getFundHistory = (ticker: string, quotes: boolean) =>
+  request<FundHistory>(
+    `/market/fund-history?${new URLSearchParams({ ticker, quotes: String(quotes) }).toString()}`,
   );
 
 export type WatchItem = {

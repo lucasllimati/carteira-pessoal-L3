@@ -16,6 +16,7 @@ O que falta, em ordem, está no [roadmap](../roadmap.md).
 | `2026-12-11-padronizacao-e-historia.md` | Padronização visual (cartão, botões, números, estados), menu de 11 itens, uma história por tela, Visão geral só de investimentos e sugestões comparadas ao mercado. | Aberto: entregas 1 e 2 feitas (#249, #250); seção 8 é a lista única do que falta |
 | `2026-12-23-revisao-geral.md` | Revisão por seis papéis (UX, dados, investimentos, usuário final, segurança): o que falta classificado (pedidos, essencial, números, telas, otimização, ideias), top 10, concorrentes e o plano para pôr o app na web sem custo, com o pré-voo de segurança. | Em parte (conferida em 2026-12-24): E1, E4a, E5 a E10, D1 a D4, D6, B4, R1, R4 e R12 feitos; o resto e o caminho de hospedagem seguem abertos |
 | `2026-12-24-novas-ideias.md` | Prioridades atualizadas depois da revisão de 2026-12-23 e ideias novas de investimentos e imposto, controle financeiro, análise de dados e rotina, sem repetir as listas anteriores. | Lista viva; conferida no código em 2026-12-24: o que já existe, o que falta e a ordem estão em `2026-12-07-pendencias.md` |
+| `2026-12-26-novas-ideias.md` | Ideias novas de FIIs, comparação com índices, gastos, relatórios e telas, com o que já está em andamento. |
 
 ## Encerrados
 

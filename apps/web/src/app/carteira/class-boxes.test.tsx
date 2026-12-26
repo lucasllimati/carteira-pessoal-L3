@@ -108,10 +108,14 @@ describe("ClassBoxes", () => {
 
     expect(html).toContain("Ações");
     expect(html).toContain("Renda fixa");
-    expect(html).toContain("% na carteira</dt>");
+    expect(html).toContain("% dos reais</dt>");
     expect(html).toContain("60,00%");
     expect(html).toContain("40,00%");
     expect(html).toContain("110% do CDI");
+  });
+
+  it("em Tudo, o aviso do Comprar? sai só na última parte", () => {
+    expect(render({ disclaimer: false })).not.toContain("Não é recomendação de compra");
   });
 
   it("mostra as colunas pedidas, o gráfico pequeno e o aviso", () => {
@@ -120,7 +124,7 @@ describe("ClassBoxes", () => {
     for (const label of ["Preço médio", "Preço atual", "30 dias", "Variação", "Rentabilidade"]) {
       expect(html).toContain(label);
     }
-    for (const label of ["% na classe", "% na carteira", "Peso-alvo", "Comprar?", "Corretora"]) {
+    for (const label of ["% na classe", "% dos reais", "Peso-alvo", "Comprar?", "Corretora"]) {
       expect(html).toContain(label);
     }
     expect(html).toContain("<polyline");
@@ -182,7 +186,7 @@ describe("ClassBoxes", () => {
       ],
     });
 
-    expect(html).toContain("% na carteira / meta");
+    expect(html).toContain("% dos reais / meta");
     expect(html).toContain("faltam R$ 200,00");
     expect(html).toContain("hoje +0,50%");
     expect(html).toContain("+25,00%");

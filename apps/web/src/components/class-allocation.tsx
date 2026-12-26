@@ -248,10 +248,12 @@ function TargetsForm({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const problem = targetsError(values);
+  const empty = Object.values(values).every((text) => !text?.trim());
+  const hadTargets = Object.values(saved).some((text) => text?.trim());
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
-    if (problem) return;
+    if (problem || (empty && !hadTargets)) return;
     setBusy(true);
     setError(null);
     try {
@@ -299,7 +301,12 @@ function TargetsForm({
           ))}
         </div>
         <p role="status" className={`text-sm ${problem ? "text-accent-ink" : "text-brand"}`}>
-          {problem ?? "Soma 100%. Pronto para salvar."}
+          {problem ??
+            (empty
+              ? hadTargets
+                ? "Sem pesos-alvo: salvar apaga os que existem."
+                : "Preencha o peso-alvo de pelo menos uma classe."
+              : "Soma 100%. Pronto para salvar.")}
         </p>
         {error && (
           <p role="alert" className="text-loss text-sm">
@@ -308,7 +315,7 @@ function TargetsForm({
         )}
         <button
           type="submit"
-          disabled={busy || problem !== null}
+          disabled={busy || problem !== null || (empty && !hadTargets)}
           className={`${PRIMARY} self-start`}
         >
           {busy ? "Salvando…" : "Salvar pesos-alvo"}
