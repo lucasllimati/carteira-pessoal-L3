@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.160.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.159.0...v1.160.0) (2026-12-26)
+
+
+### Features
+
+* acha o ativo de um depósito, lança reembolso de aluguel e compara com um ano atrás ([ab039cc](https://github.com/lucasllimati/carteira-pessoal-L3/commit/ab039cce7c08b8c19ba0701c3e69046c7605330b))
+* acha o ativo de um depósito, lança reembolso de aluguel e compara com um ano atrás ([ef90438](https://github.com/lucasllimati/carteira-pessoal-L3/commit/ef9043821e4af3de4c5c3a1b1cb749f2d5907298))
+
 ## [1.159.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.158.0...v1.159.0) (2026-12-26)
 
 
