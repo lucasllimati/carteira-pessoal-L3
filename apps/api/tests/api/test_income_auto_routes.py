@@ -457,7 +457,7 @@ def test_the_export_carries_the_dismissed_estimates(api: TestClient, b3: FakeB3)
     first, second = body["income_auto_dismissals"]
     for dismissed in (first, second):
         assert set(dismissed) == {"portfolio_id", "key", "created_at"}
-        assert len(dismissed["key"]) == 65
+        assert len(dismissed["key"]) == 64
     assert first["key"] != second["key"]
 
 

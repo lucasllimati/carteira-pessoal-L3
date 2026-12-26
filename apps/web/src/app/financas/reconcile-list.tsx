@@ -243,7 +243,9 @@ export function AllTransactions({
                         </p>
                       </div>
                     )}
-                    <ul className="divide-line divide-y">{group.items.map(row)}</ul>
+                    <ul className={`divide-line divide-y ${group.name === "" ? "" : "pt-3"}`}>
+                      {group.items.map(row)}
+                    </ul>
                   </div>
                 ),
               )}
