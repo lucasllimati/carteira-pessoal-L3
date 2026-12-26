@@ -12,11 +12,10 @@ Os códigos D, T, R e O são da [revisão de 2026-12-23](plans/2026-12-23-revisa
 
 ## P2: melhorias seguintes, na ordem sugerida
 
-1. F3 (FIIs contra o IFIX) e F4 (painel dos FIIs).
-2. T3 (celular: Posições, Proventos e Cadastro).
-3. G1 (relatório do mês em uma página) e G2 (do salário ao investimento).
-4. F6, F7, G3 e G4.
-5. F5, T1, T2 e T5. F8 por último: é a maior.
+1. T3 (celular: Posições, Proventos e Cadastro).
+2. G1 (relatório do mês em uma página) e G2 (do salário ao investimento).
+3. F6, F7, G3 e G4.
+4. F5, T1, T2 e T5. F8 por último: é a maior.
 
 ## P3: endereço público
 

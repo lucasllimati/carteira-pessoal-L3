@@ -1730,6 +1730,24 @@ export type FundHistory = {
   average_price_to_book: string | null;
 };
 
+export type FundAverage = {
+  ticker: string;
+  average_price_to_book: string | null;
+  /** Meses com P/VP que entram na média. */
+  months: number;
+  /** %, sem contar os rendimentos pagos. */
+  book_change_12m: string | null;
+};
+
+/** P/VP médio de vários FIIs (até 60 códigos); os preços só com `quotes`. */
+export const getFundAverages = (tickers: string[], quotes: boolean) =>
+  request<{ items: FundAverage[] }>(
+    `/market/fund-averages?${new URLSearchParams([
+      ...tickers.map((t) => ["ticker", t]),
+      ["quotes", String(quotes)],
+    ]).toString()}`,
+  );
+
 /** Valor patrimonial e P/VP mês a mês; só com `quotes` o código sai (Yahoo), para os preços. */
 export const getFundHistory = (ticker: string, quotes: boolean) =>
   request<FundHistory>(

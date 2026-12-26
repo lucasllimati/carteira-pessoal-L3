@@ -9,6 +9,7 @@ from carteira.domain.portfolio.fund_report import (
     Building,
     MonthlyBook,
     average_price_to_book,
+    book_change,
     price_to_book_history,
     split_ratio,
     weighted_vacancy,
@@ -88,3 +89,12 @@ def test_a_price_of_another_unit_is_left_out() -> None:
     assert (months[0].price, months[0].price_to_book) == (None, None)
     assert average_price_to_book(months) is None
     assert price_to_book_history([], {}) == []
+
+
+def test_book_change_compares_the_same_month_a_year_before_in_todays_units() -> None:
+    older = MonthlyBook(date(2025, 2, 1), Decimal(100), Decimal(1000), 10)
+    months = price_to_book_history([older, book(1, "10.2"), book(2, "10.5")], {})
+
+    assert book_change(months) == Decimal("5.00")  # 100 virou 10 no desdobramento
+    assert book_change(months[1:]) is None
+    assert book_change([]) is None

@@ -16,6 +16,8 @@
   baixados inteiros uma vez por dia: nenhum código sai do computador.
 - `GET /market/fund-history`: valor patrimonial da cota e P/VP mês a mês de um FII (até cinco anos
   fechados e o atual), pelos mesmos arquivos; com as cotações, o fechamento de cada mês.
+- `GET /market/fund-averages`: a média histórica do P/VP e a mudança do valor patrimonial em 12
+  meses de vários FIIs (até 60 códigos), as mesmas contas de `fund-history`, para o painel.
 - `GET /market/premises`: CDI recente anualizado e IPCA de 12 meses (Banco Central, as
   mesmas contas da marcação na curva), ponto de partida do simulador. Exige login e o
   header anti-CSRF (pode disparar chamada ao Banco Central); não lê nem devolve nada da
@@ -29,7 +31,7 @@ import datetime as dt
 import re
 import threading
 import uuid
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from decimal import ROUND_HALF_EVEN, Decimal
 from typing import Annotated, Literal
 
@@ -86,6 +88,7 @@ from carteira.domain.portfolio.fund_report import (
     FundReportProvider,
     MonthlyBook,
     average_price_to_book,
+    book_change,
     price_to_book_history,
 )
 from carteira.domain.tax.fixed_income import TaxRegime
@@ -425,6 +428,7 @@ class FundReportsOut(BaseModel):
 _REPORTS: CvmReportProvider | None = None
 _REPORTS_LOCK = threading.Lock()
 # Cota de FII na B3: quatro letras e 11 (recibos e direitos, 12 a 15, não têm informe).
+_MAX_AVERAGES = 60
 _FII_CODE = re.compile(r"([A-Z]{4})11B?")
 _CENT = Decimal("0.01")
 
@@ -498,15 +502,22 @@ class FundHistoryOut(BaseModel):
 def _month_closes(
     store: PriceHistoryRepository,
     provider: PriceHistoryProvider,
-    code: str,
-    books: Sequence[MonthlyBook],
+    books: Mapping[str, Sequence[MonthlyBook]],
     today: dt.date,
+) -> dict[str, dict[dt.date, Decimal]]:
+    """Por código: primeiro dia do mês → último fechamento do próprio mês, no preço da época."""
+    ends = {
+        YearMonth.from_date(b.reference).last_day() for months in books.values() for b in months
+    }
+    wanted: dict[str, tuple[Currency, dt.date | None]] = dict.fromkeys(books, (Currency.BRL, None))
+    closes = closes_for(store, provider, wanted, sorted(ends), today)
+    return {code: _last_of_month(books[code], closes.get(code, {})) for code in books}
+
+
+def _last_of_month(
+    books: Sequence[MonthlyBook], closes: Mapping[dt.date, Decimal]
 ) -> dict[dt.date, Decimal]:
-    """Primeiro dia do mês → último fechamento do próprio mês, no preço da época."""
     ends = {b.reference: YearMonth.from_date(b.reference).last_day() for b in books}
-    closes = closes_for(
-        store, provider, {code: (Currency.BRL, None)}, sorted(ends.values()), today
-    ).get(code, {})
     found: dict[dt.date, Decimal] = {}
     for first, end in ends.items():
         days = [day for day in closes if first.replace(day=1) <= day <= end]
@@ -542,7 +553,7 @@ def fund_history(
     if quotes and books:
         try:
             with limiter.slot(user_id):
-                month_closes = _month_closes(prices, closes, code, books, today)
+                month_closes = _month_closes(prices, closes, {code: books}, today)[code]
         except CloseLookupBusyError:
             raise HTTPException(
                 status.HTTP_429_TOO_MANY_REQUESTS,
@@ -565,3 +576,64 @@ def fund_history(
         ],
         average_price_to_book=None if average is None else str(average),
     )
+
+
+class FundAverageOut(BaseModel):
+    ticker: str
+    average_price_to_book: str | None
+    months: int  # meses com P/VP que entram na média
+    book_change_12m: str | None  # %, sem contar os rendimentos pagos
+
+
+class FundAveragesOut(BaseModel):
+    quotes_requested: bool
+    items: list[FundAverageOut]  # sem o fundo que a CVM não tem
+
+
+@router.get("/fund-averages", dependencies=[Depends(require_web_client)])
+def fund_averages(
+    *,
+    user_id: Annotated[uuid.UUID, Depends(logged_in_user_id)],
+    limiter: Annotated[CloseLookupLimiter, Depends(get_fund_history_limiter)],
+    provider: Annotated[FundReportProvider, Depends(get_fund_report_provider)],
+    prices: Annotated[PriceHistoryRepository, Depends(price_history)],
+    closes: Annotated[PriceHistoryProvider, Depends(get_history_provider)],
+    today: Today,
+    ticker: Annotated[list[str], Query(min_length=1, max_length=_MAX_AVERAGES)],
+    quotes: Annotated[bool, Query(description="Busca preços (envia só os tickers)")] = False,
+) -> FundAveragesOut:
+    """P/VP médio de cada FII pelos meses da CVM. Dado público, sem nada da pessoa."""
+    histories = provider.histories()
+    if not histories:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "Os dados da CVM não estão disponíveis agora. Tente de novo mais tarde.",
+        )
+    books: dict[str, Sequence[MonthlyBook]] = {}
+    for code in dict.fromkeys(t.strip().upper() for t in ticker):
+        found = _FII_CODE.fullmatch(code)
+        if found and (months := histories.get(found.group(1))):
+            books[code] = months
+    month_closes: dict[str, dict[dt.date, Decimal]] = {}
+    if quotes and books:
+        try:
+            with limiter.slot(user_id):
+                month_closes = _month_closes(prices, closes, books, today)
+        except CloseLookupBusyError:
+            raise HTTPException(
+                status.HTTP_429_TOO_MANY_REQUESTS,
+                "Muitas buscas de histórico seguidas. Aguarde um minuto.",
+            ) from None
+    items: list[FundAverageOut] = []
+    for code, reported in books.items():
+        history = price_to_book_history(reported, month_closes.get(code, {}))
+        average, change = average_price_to_book(history), book_change(history)
+        items.append(
+            FundAverageOut(
+                ticker=code,
+                average_price_to_book=None if average is None else str(average),
+                months=sum(m.price_to_book is not None for m in history),
+                book_change_12m=None if change is None else str(change),
+            )
+        )
+    return FundAveragesOut(quotes_requested=quotes, items=items)
