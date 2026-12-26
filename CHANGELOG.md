@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.157.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.156.0...v1.157.0) (2026-12-26)
+
+
+### Features
+
+* P/L e P/VP das ações pelos balanços da CVM ([6dae23e](https://github.com/lucasllimati/carteira-pessoal-L3/commit/6dae23e4b8559698990b8321601e69c944a2d71f))
+
 ## [1.156.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.155.0...v1.156.0) (2026-12-26)
 
 
