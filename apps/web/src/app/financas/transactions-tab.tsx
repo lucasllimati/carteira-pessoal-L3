@@ -2,22 +2,21 @@
 
 import { useCallback, useId, useState } from "react";
 
-import { MoneyInput } from "@/components/number-input";
 import { LoadError } from "@/components/load-error";
 import { Modal } from "@/components/modal";
 import { RevealGate } from "@/components/reveal-gate";
 import { ShowMore } from "@/components/show-more";
-import { FIELD, LABEL, PRIMARY } from "@/components/trade-form";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
+import { entryName } from "@/lib/entry-name";
 import type { FinanceCategory } from "@/lib/finance";
-import { formatDate, formatMoney } from "@/lib/format";
-import { DECIMAL_HINT, parseDecimalInput, todayIso } from "@/lib/forms";
+import { formatDate, formatDay, formatMoney } from "@/lib/format";
 import { firstPage, limitFor, remaining, showMore } from "@/lib/paging";
 import { count } from "@/lib/plural";
 import { leftOf, missingOf, ownOf } from "@/lib/reconcile";
 import { saveFile } from "@/lib/save-file";
 import {
+  byDay,
   type Filters,
   hasFilter,
   matches,
@@ -29,13 +28,25 @@ import {
 import type { TabName } from "./finance-view";
 import { RecurringEntries } from "./recurring-entries";
 import { SavedFilters } from "./saved-filters";
+import { SignedMoney } from "./resolve-panel";
 import { TagTotals } from "./tag-totals";
+import { CategoryOptions, TransactionForm } from "./transaction-form";
 import { TransactionMarks } from "./transaction-marks";
 import { TransactionReceipts } from "./transaction-receipts";
-import { BTN_SECONDARY, CARD, ROW_LINK, ROW_QUIET } from "@/components/ui";
+import {
+  BTN_PRIMARY,
+  BTN_SECONDARY,
+  CARD,
+  FIELD,
+  FIELD_BASE,
+  ROW_ACTION,
+  ROW_LINK,
+} from "@/components/ui";
 
 const SMALL =
   "border-line bg-bg focus-visible:outline-brand rounded-xl border px-2 py-1 text-sm focus-visible:outline-2";
+
+const PICK = `${FIELD_BASE} min-w-0 max-sm:flex-1 max-sm:basis-36 sm:max-w-52`;
 
 export function TransactionsTab({
   month,
@@ -57,7 +68,6 @@ export function TransactionsTab({
 }) {
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const [marked, setMarked] = useState(0);
-  const [query, setQuery] = useState("");
   // Mês e filtros valem como "escopo": ao mudar, a lista volta à primeira página.
   const scope = [
     month,
@@ -113,67 +123,51 @@ export function TransactionsTab({
         onPosted={refresh}
         onModelsChanged={onRecurringChanged}
       />
-      <div className="flex flex-wrap items-end gap-3">
-        <label className="flex flex-col gap-1 text-xs">
-          <span className="text-muted">Período</span>
+      <div className="flex flex-wrap items-center gap-2">
+        <input
+          type="search"
+          aria-label="Buscar na descrição ou etiqueta"
+          value={filters.q}
+          maxLength={60}
+          onChange={(e) => setFilters({ ...filters, q: e.target.value })}
+          className={`${FIELD} sm:w-56`}
+          placeholder="Buscar nome ou etiqueta"
+        />
+        <select
+          aria-label="Período"
+          value={filters.year ? "year" : "month"}
+          onChange={(e) => setFilters({ ...filters, year: e.target.value === "year" })}
+          className={PICK}
+        >
+          <option value="month">Só o mês</option>
+          <option value="year">{month.slice(0, 4)} inteiro</option>
+        </select>
+        {accounts.length > 1 && (
           <select
-            value={filters.year ? "year" : "month"}
-            onChange={(e) => setFilters({ ...filters, year: e.target.value === "year" })}
-            className={SMALL}
-          >
-            <option value="month">O mês escolhido</option>
-            <option value="year">{month.slice(0, 4)} inteiro</option>
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-xs">
-          <span className="text-muted">Conta</span>
-          <select
+            aria-label="Conta"
             value={filters.account}
             onChange={(e) => setFilters({ ...filters, account: e.target.value })}
-            className={SMALL}
+            className={PICK}
           >
-            <option value="">Todas</option>
+            <option value="">Todas as contas</option>
             {accounts.map((a) => (
               <option key={a.id} value={a.id}>
                 {a.name}
               </option>
             ))}
           </select>
-        </label>
-        <label className="flex flex-col gap-1 text-xs">
-          <span className="text-muted">Categoria</span>
-          <select
-            value={filters.category}
-            onChange={(e) => setFilters({ ...filters, category: e.target.value })}
-            className={SMALL}
-          >
-            <option value="">Todas</option>
-            <option value="none">Sem categoria</option>
-            <CategoryOptions categories={categories} />
-          </select>
-        </label>
-        <form
-          className="flex items-end gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            setFilters({ ...filters, q: query.trim() });
-          }}
+        )}
+        <select
+          aria-label="Categoria"
+          value={filters.category}
+          onChange={(e) => setFilters({ ...filters, category: e.target.value })}
+          className={PICK}
         >
-          <label className="flex flex-col gap-1 text-xs">
-            <span className="text-muted">Buscar na descrição ou etiqueta</span>
-            <input
-              value={query}
-              maxLength={60}
-              onChange={(e) => setQuery(e.target.value)}
-              className={`${SMALL} w-44`}
-              placeholder="mercado, uber…"
-            />
-          </label>
-          <button type="submit" className="text-brand text-sm font-medium hover:underline">
-            Buscar
-          </button>
-        </form>
-        <label className="flex items-center gap-1.5 py-1 text-sm">
+          <option value="">Todas as categorias</option>
+          <option value="none">Sem categoria</option>
+          <CategoryOptions categories={categories} />
+        </select>
+        <label className="flex min-h-11 items-center gap-2 px-1 text-sm">
           <input
             type="checkbox"
             checked={filters.pending}
@@ -182,15 +176,19 @@ export function TransactionsTab({
           />
           Só os não conferidos
         </label>
-        <div className="ml-auto flex flex-wrap gap-2">
-          <button type="button" onClick={() => onOpen("reconcile")} className={BTN_SECONDARY}>
+        <div className="flex w-full gap-2 sm:ml-auto sm:w-auto">
+          <button
+            type="button"
+            onClick={() => onOpen("reconcile")}
+            className={`${BTN_SECONDARY} max-sm:flex-1`}
+          >
             Conciliar
           </button>
           <button
             type="button"
             onClick={() => setEditing("new")}
             disabled={active.length === 0}
-            className={PRIMARY}
+            className={`${BTN_PRIMARY} max-sm:flex-1`}
           >
             Novo lançamento
           </button>
@@ -203,7 +201,6 @@ export function TransactionsTab({
           // A conta ou a categoria guardada pode ter sido apagada depois.
           const category =
             next.category === "none" || categories.some((c) => c.id === next.category);
-          setQuery(next.q);
           setFilters({
             ...next,
             account: names.has(next.account) ? next.account : "",
@@ -225,10 +222,7 @@ export function TransactionsTab({
           <EmptyList
             noAccount={active.length === 0}
             filtered={hasFilter(filters)}
-            onClear={() => {
-              setQuery("");
-              setFilters({ ...NO_FILTERS, year: filters.year });
-            }}
+            onClear={() => setFilters({ ...NO_FILTERS, year: filters.year })}
             onNew={() => setEditing("new")}
             onOpen={onOpen}
           />
@@ -240,7 +234,7 @@ export function TransactionsTab({
                 {totals(shown).map((total) => (
                   <span key={total.currency} className="text-muted">
                     {" "}
-                    · saiu {formatMoney(total.out, total.currency, hidden)}, entrou{" "}
+                    · na conta, saiu {formatMoney(total.out, total.currency, hidden)} e entrou{" "}
                     {formatMoney(total.in, total.currency, hidden)}
                   </span>
                 ))}
@@ -249,24 +243,37 @@ export function TransactionsTab({
                 Baixar CSV
               </button>
             </div>
-            <ul className="bg-surface divide-line divide-y rounded-2xl">
-              {shown.slice(0, limit).map((item) => (
-                <Row
-                  key={item.id}
-                  item={item}
-                  account={names.get(item.account_id) ?? "Conta"}
-                  categories={categories}
-                  hidden={hidden}
-                  onEdit={() => setEditing(item)}
-                  onReload={list.reload}
-                  onChanged={refresh}
-                  onMarked={async () => {
-                    await list.reload();
-                    setMarked((n) => n + 1);
-                  }}
-                />
+            <p className="text-muted -mt-3 text-xs">
+              É o movimento da conta: inclui caixinha, transferências e devoluções. O que é renda e
+              gasto de verdade está no Resumo.
+            </p>
+            <div className="bg-surface rounded-2xl">
+              {byDay(shown.slice(0, limit)).map(({ day, items }) => (
+                <section key={day} aria-label={formatDate(day)}>
+                  <h3 className="border-line text-muted border-b px-4 pt-4 pb-1.5 text-sm font-medium sm:px-5">
+                    {formatDay(day)}
+                  </h3>
+                  <ul className="divide-line divide-y">
+                    {items.map((item) => (
+                      <Row
+                        key={item.id}
+                        item={item}
+                        account={names.get(item.account_id) ?? "Conta"}
+                        categories={categories}
+                        hidden={hidden}
+                        onEdit={() => setEditing(item)}
+                        onReload={list.reload}
+                        onChanged={refresh}
+                        onMarked={async () => {
+                          await list.reload();
+                          setMarked((n) => n + 1);
+                        }}
+                      />
+                    ))}
+                  </ul>
+                </section>
               ))}
-            </ul>
+            </div>
             {shown.length > limit && (
               <>
                 <p className="text-muted text-center text-xs" aria-live="polite">
@@ -307,50 +314,6 @@ export function TransactionsTab({
   );
 }
 
-function CategoryOptions({ categories }: { categories: FinanceCategory[] }) {
-  return (
-    <>
-      <optgroup label="Gastos">
-        {categories
-          .filter((c) => c.kind === "expense")
-          .map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-      </optgroup>
-      <optgroup label="Receitas">
-        {categories
-          .filter((c) => c.kind === "income")
-          .map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-      </optgroup>
-    </>
-  );
-}
-
-function Amount({
-  amount,
-  currency,
-  hidden,
-}: {
-  amount: string;
-  currency: api.FinanceTransaction["currency"];
-  hidden: boolean;
-}) {
-  const out = amount.startsWith("-");
-  return (
-    <span className={`font-semibold tabular-nums ${out ? "text-ink" : "text-gain"}`}>
-      {!hidden && <span aria-hidden="true">{out ? "− " : "+ "}</span>}
-      {formatMoney(out ? amount.slice(1) : amount, currency, hidden)}
-      <span className="sr-only">{out ? " (saída)" : " (entrada)"}</span>
-    </span>
-  );
-}
-
 function Row({
   item,
   account,
@@ -376,6 +339,7 @@ function Row({
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [similar, setSimilar] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const [details, setDetails] = useState(false);
   const selectId = useId();
 
   async function run(action: () => Promise<string | null>, everything = false) {
@@ -406,123 +370,153 @@ function Row({
       return `Regra criada: ${count(result.recategorized, "lançamento parecido também mudou", "lançamentos parecidos também mudaram")}.`;
     });
 
+  const { name, how } = entryName(item.description);
+  const sub = [how, account, item.note, ...item.tags.map((tag) => `#${tag}`)].filter(Boolean);
   return (
-    <li className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4">
-      <div className="min-w-0 flex-1">
-        <p className="truncate font-medium">{item.description}</p>
-        <p className="text-muted text-sm">
-          {formatDate(item.posted_on)} · {account}
-          {item.origin === "ofx" ? " · do extrato" : " · à mão"}
-          {item.note ? ` · ${item.note}` : ""}
-        </p>
-        {item.own_share !== null && (
-          <p className="text-muted text-sm">
-            Dividido: contam {formatMoney(ownOf(item), item.currency, hidden)}
-            {missingOf(item) !== "0.00" &&
-              `; falta receber ${formatMoney(missingOf(item), item.currency, hidden)}`}
-          </p>
-        )}
-        {item.own_share === null && item.reimbursed !== "0.00" && (
-          <p className="text-muted text-sm">
-            {formatMoney(item.reimbursed, item.currency, hidden)} de reembolso:{" "}
-            {leftOf(item) === "0.00"
-              ? "não conta nos totais"
-              : `contam ${formatMoney(leftOf(item), item.currency, hidden)}`}
-          </p>
-        )}
-      </div>
-      <div className="flex flex-wrap items-center gap-3 sm:justify-end">
-        {item.transfer_id ? (
-          <span className="bg-mist text-ink rounded-full px-2 py-0.5 text-xs font-medium">
-            transferência
-          </span>
-        ) : (
-          <>
-            <label htmlFor={selectId} className="sr-only">
-              Categoria de {item.description}
-            </label>
-            <select
-              id={selectId}
-              value={item.category_id ?? ""}
-              disabled={busy}
-              onChange={(e) => void choose(e.target.value)}
-              className={`${SMALL} max-w-48`}
-            >
-              <option value="">Sem categoria</option>
-              <CategoryOptions categories={categories} />
-            </select>
-            {item.category_source === "rule" && (
-              <span className="text-muted text-xs" title="Escolhida por uma regra">
-                pela regra
+    <li className="flex flex-col gap-2 px-4 py-3 sm:px-5">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="min-w-0 flex-1 basis-40">
+          <p className="font-medium break-words">
+            {name}
+            {item.reconciled && (
+              <span className="text-gain ml-1.5" title="Conferido">
+                ✓<span className="sr-only"> conferido</span>
               </span>
             )}
-          </>
-        )}
-        <Amount amount={item.amount} currency={item.currency} hidden={hidden} />
-        {item.origin === "manual" &&
-          (confirming ? (
-            <span className="flex items-center gap-2 text-sm">
-              <span className="text-muted">Excluir?</span>
+          </p>
+          <p className="text-muted text-sm break-words">{sub.join(" · ")}</p>
+          {item.own_share !== null && (
+            <p className="text-sm">
+              Sua parte: {formatMoney(ownOf(item), item.currency, hidden)}
+              {missingOf(item) !== "0.00" &&
+                ` · falta receber ${formatMoney(missingOf(item), item.currency, hidden)}`}
+            </p>
+          )}
+          {item.own_share === null && item.reimbursed !== "0.00" && (
+            <p className="text-sm">
+              {leftOf(item) === "0.00"
+                ? "Devolução: não conta nos totais"
+                : `${formatMoney(item.reimbursed, item.currency, hidden)} de devolução · contam ${formatMoney(leftOf(item), item.currency, hidden)}`}
+            </p>
+          )}
+        </div>
+        <p
+          className={`shrink-0 font-semibold tabular-nums sm:order-last sm:w-32 sm:text-right ${item.amount.startsWith("-") ? "" : "text-gain"}`}
+        >
+          <SignedMoney item={item} hidden={hidden} />
+        </p>
+        <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-end">
+          {item.transfer_id ? (
+            <span className="bg-mist rounded-full px-3 py-1 text-xs font-medium">
+              Transferência
+            </span>
+          ) : (
+            <>
+              <label htmlFor={selectId} className="sr-only">
+                Categoria de {name}
+              </label>
+              <select
+                id={selectId}
+                value={item.category_id ?? ""}
+                disabled={busy}
+                title={item.category_source === "rule" ? "Escolhida por uma regra" : undefined}
+                onChange={(e) => void choose(e.target.value)}
+                className={`${SMALL} w-52 max-w-full min-w-0 max-sm:min-h-11`}
+              >
+                <option value="">Sem categoria</option>
+                <CategoryOptions categories={categories} />
+              </select>
+            </>
+          )}
+          <button
+            type="button"
+            aria-expanded={details}
+            onClick={() => setDetails(!details)}
+            className={ROW_LINK}
+          >
+            {details ? "Fechar" : "Detalhes"}
+            <span className="sr-only"> ({name})</span>
+          </button>
+        </div>
+      </div>
+      {details && (
+        <div className="bg-mist flex flex-col gap-3 rounded-xl p-4 text-sm">
+          <p className="break-words">
+            {item.description}
+            <span className="text-muted">
+              {item.origin === "ofx" ? " · veio do extrato" : " · lançado à mão"}
+              {item.category_source === "rule" && " · categoria escolhida por uma regra"}
+            </span>
+          </p>
+          <TransactionMarks item={item} onSaved={onMarked} />
+          <TransactionReceipts item={item} />
+          <div className="flex flex-wrap items-center gap-2">
+            {item.origin === "manual" &&
+              (confirming ? (
+                <span className="flex items-center gap-2">
+                  <span>Excluir este lançamento?</span>
+                  <button
+                    type="button"
+                    autoFocus
+                    disabled={busy}
+                    onClick={() =>
+                      void run(async () => {
+                        await api.deleteFinanceTransaction(item.id);
+                        return null;
+                      }, true)
+                    }
+                    aria-label={`Sim, excluir ${name}`}
+                    className={`${ROW_ACTION} text-loss`}
+                  >
+                    Sim
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirming(false)}
+                    aria-label={`Não excluir ${name}`}
+                    className={ROW_ACTION}
+                  >
+                    Não
+                  </button>
+                </span>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={onEdit}
+                    aria-label={`Editar ${name}`}
+                    className={ROW_ACTION}
+                  >
+                    Editar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirming(true)}
+                    aria-label={`Excluir ${name}`}
+                    className={ROW_ACTION}
+                  >
+                    Excluir
+                  </button>
+                </>
+              ))}
+            {item.transfer_id && (
               <button
                 type="button"
-                autoFocus
                 disabled={busy}
                 onClick={() =>
                   void run(async () => {
-                    await api.deleteFinanceTransaction(item.id);
-                    return null;
+                    await api.unlinkTransfer(item.transfer_id ?? "");
+                    return "Transferência desfeita: os dois lançamentos voltam a contar.";
                   }, true)
                 }
-                aria-label={`Sim, excluir ${item.description}`}
-                className="text-loss font-semibold hover:underline"
+                className={ROW_ACTION}
               >
-                Sim
+                Não é transferência
               </button>
-              <button
-                type="button"
-                onClick={() => setConfirming(false)}
-                aria-label={`Não excluir ${item.description}`}
-                className="text-muted hover:underline"
-              >
-                Não
-              </button>
-            </span>
-          ) : (
-            <span className="flex items-center gap-1 text-sm">
-              <button
-                type="button"
-                onClick={onEdit}
-                aria-label={`Editar ${item.description}`}
-                className={ROW_LINK}
-              >
-                Editar
-              </button>
-              <button
-                type="button"
-                onClick={() => setConfirming(true)}
-                aria-label={`Excluir ${item.description}`}
-                className={ROW_QUIET}
-              >
-                Excluir
-              </button>
-            </span>
-          ))}
-        {item.transfer_id && (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() =>
-              void run(async () => {
-                await api.unlinkTransfer(item.transfer_id ?? "");
-                return "Transferência desfeita: os dois lançamentos voltam a contar.";
-              }, true)
-            }
-            className="text-muted text-sm hover:underline"
-          >
-            Não é transferência
-          </button>
-        )}
-      </div>
+            )}
+          </div>
+        </div>
+      )}
       {similar && (
         <p className="flex flex-wrap items-center gap-2 text-sm sm:basis-full">
           <span className="text-muted">
@@ -545,8 +539,6 @@ function Row({
           </button>
         </p>
       )}
-      <TransactionMarks item={item} onSaved={onMarked} />
-      <TransactionReceipts item={item} />
       <p
         role="status"
         className={`text-sm empty:hidden sm:basis-full ${message?.ok === false ? "text-loss" : "text-muted"}`}
@@ -554,150 +546,6 @@ function Row({
         {message?.text ?? ""}
       </p>
     </li>
-  );
-}
-
-function TransactionForm({
-  saved,
-  accounts,
-  categories,
-  onSaved,
-}: {
-  saved: api.FinanceTransaction | null;
-  accounts: api.FinanceAccount[];
-  categories: FinanceCategory[];
-  onSaved: () => Promise<void>;
-}) {
-  const [values, setValues] = useState(() => ({
-    account_id: saved?.account_id ?? accounts[0]?.id ?? "",
-    posted_on: saved?.posted_on ?? todayIso(),
-    direction: saved && !saved.amount.startsWith("-") ? "in" : "out",
-    amount: saved ? saved.amount.replace("-", "").replace(".", ",") : "",
-    description: saved?.description ?? "",
-    note: saved?.note ?? "",
-    category_id: saved?.category_id ?? "",
-  }));
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const name = useId();
-  const set = (key: keyof typeof values) => (e: { target: { value: string } }) =>
-    setValues((current) => ({ ...current, [key]: e.target.value }));
-
-  async function submit(event: React.FormEvent) {
-    event.preventDefault();
-    const amount = parseDecimalInput(values.amount, 2);
-    if (amount === null || /^0(\.0*)?$/.test(amount)) {
-      setError(`Informe o valor (${DECIMAL_HINT}).`);
-      return;
-    }
-    if (!values.description.trim()) {
-      setError("Informe uma descrição.");
-      return;
-    }
-    const input: api.FinanceTransactionInput = {
-      account_id: values.account_id,
-      posted_on: values.posted_on,
-      amount: values.direction === "out" ? `-${amount}` : amount,
-      description: values.description.trim(),
-      note: values.note.trim() || null,
-      category_id: values.category_id || null,
-    };
-    setBusy(true);
-    setError(null);
-    try {
-      if (saved) await api.updateFinanceTransaction(saved.id, input);
-      else await api.createFinanceTransaction(input);
-      await onSaved();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Não deu certo.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-4" noValidate>
-      <fieldset className="flex flex-col gap-1.5">
-        <legend className="mb-1.5 text-sm font-medium">Tipo</legend>
-        <div className="bg-mist grid grid-cols-2 rounded-full p-1 text-sm font-semibold">
-          {(["out", "in"] as const).map((direction) => (
-            <label
-              key={direction}
-              className={`has-focus-visible:outline-brand cursor-pointer rounded-full px-4 py-2 text-center has-focus-visible:outline-2 ${
-                values.direction === direction ? "bg-surface text-ink shadow-sm" : "text-muted"
-              }`}
-            >
-              <input
-                type="radio"
-                name={name}
-                value={direction}
-                checked={values.direction === direction}
-                onChange={set("direction")}
-                className="sr-only"
-              />
-              {direction === "out" ? "Saída (gasto)" : "Entrada (receita)"}
-            </label>
-          ))}
-        </div>
-      </fieldset>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label className={LABEL}>
-          Conta
-          <select value={values.account_id} onChange={set("account_id")} className={FIELD}>
-            {accounts.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className={LABEL}>
-          Data
-          <input
-            type="date"
-            value={values.posted_on}
-            onChange={set("posted_on")}
-            className={FIELD}
-          />
-        </label>
-        <label className={LABEL}>
-          Valor
-          <MoneyInput
-            value={values.amount}
-            onChange={set("amount")}
-            placeholder="49,90"
-            className={FIELD}
-          />
-        </label>
-        <label className={LABEL}>
-          Categoria
-          <select value={values.category_id} onChange={set("category_id")} className={FIELD}>
-            <option value="">Pelas regras (ou sem categoria)</option>
-            <CategoryOptions categories={categories} />
-          </select>
-        </label>
-        <label className={`${LABEL} sm:col-span-2`}>
-          Descrição
-          <input
-            value={values.description}
-            maxLength={200}
-            onChange={set("description")}
-            placeholder="Mercado do bairro"
-            className={FIELD}
-          />
-        </label>
-        <label className={`${LABEL} sm:col-span-2`}>
-          Observação (opcional)
-          <input value={values.note} maxLength={500} onChange={set("note")} className={FIELD} />
-        </label>
-      </div>
-      <p role="status" className="text-loss text-sm empty:hidden">
-        {error ?? ""}
-      </p>
-      <button type="submit" disabled={busy} className={`${PRIMARY} self-start`}>
-        {busy ? "Salvando…" : saved ? "Salvar alterações" : "Adicionar lançamento"}
-      </button>
-    </form>
   );
 }
 

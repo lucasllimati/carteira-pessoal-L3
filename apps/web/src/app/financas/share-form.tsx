@@ -51,7 +51,14 @@ export function ShareForm({
             className={FIELD}
           />
         </div>
-        <div role="group" aria-label="Dividir em partes iguais" className="flex flex-wrap gap-2">
+        <div
+          role="group"
+          aria-label="Atalhos: nada é meu, ou dividir em partes iguais"
+          className="flex flex-wrap gap-2"
+        >
+          <button type="button" onClick={() => setText("0,00")} className={ROW_ACTION}>
+            Nada
+          </button>
           {PEOPLE.map((people) => (
             <button
               key={people}

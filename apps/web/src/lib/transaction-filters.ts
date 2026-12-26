@@ -108,3 +108,10 @@ export function transactionsCsv(
     "Data;Descrição;Categoria;Conta;Valor;Moeda;Etiquetas;Anotação;Transferência;Conferido";
   return `\ufeff${[head, ...lines].join("\r\n")}\r\n`;
 }
+
+/** Os lançamentos separados por dia, na ordem recebida. */
+export function byDay(items: FinanceTransaction[]) {
+  const days = new Map<string, FinanceTransaction[]>();
+  for (const item of items) days.set(item.posted_on, [...(days.get(item.posted_on) ?? []), item]);
+  return [...days].map(([day, entries]) => ({ day, items: entries }));
+}

@@ -1,43 +1,20 @@
 "use client";
 
-import { useCallback, useId, useState } from "react";
+import { useCallback, useState } from "react";
 
 import { LoadError } from "@/components/load-error";
-import { MoneyInput } from "@/components/number-input";
-import {
-  BTN_PRIMARY,
-  CARD,
-  CARD_TITLE,
-  FIELD,
-  KPI_2,
-  KPI_LABEL,
-  LABEL,
-  NOTICE,
-  ROW_ACTION,
-  SUBTITLE,
-} from "@/components/ui";
+import { CARD, CARD_TITLE, KPI_2, KPI_LABEL, NOTICE, ROW_ACTION, SUBTITLE } from "@/components/ui";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import { sumMoney } from "@/lib/decimal";
+import { entryName } from "@/lib/entry-name";
 import type { FinanceCategory } from "@/lib/finance";
 import { formatDate, formatMoney, formatMonthLong } from "@/lib/format";
-import { DECIMAL_HINT, parseDecimalInput } from "@/lib/forms";
-import { count } from "@/lib/plural";
-import {
-  leftOf,
-  looseIncome,
-  type MonthMoney,
-  monthMoney,
-  otherSides,
-  ownOf,
-} from "@/lib/reconcile";
+import { looseIncome, type MonthMoney, monthMoney, ownOf } from "@/lib/reconcile";
 
 import { AllTransactions } from "./reconcile-list";
+import type { Run } from "./resolve-panel";
 import { SavingsCard } from "./savings-card";
-
-const MAX_CHOICES = 8;
-
-export type Run = (action: () => Promise<unknown>) => Promise<void>;
 
 /**
  * Conciliar: todas as transações do mês, de qualquer conta ou cartão, e o que cada uma é:
@@ -51,12 +28,14 @@ export function ReconcileTab({
   categories,
   hidden,
   onChanged,
+  onMonth,
 }: {
   month: string;
   accounts: api.FinanceAccount[];
   categories: FinanceCategory[];
   hidden: boolean;
   onChanged: () => Promise<void>;
+  onMonth: (month: string) => void;
 }) {
   const load = useCallback(() => api.getReconciliation(month), [month]);
   const { state, reload } = useResource(load);
@@ -82,8 +61,10 @@ export function ReconcileTab({
       await action();
       // Relê aqui e avisa as outras abas; a lista fica onde está, com os filtros.
       await Promise.all([reload(), onChanged()]);
+      return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Não deu certo.");
+      return false;
     } finally {
       setBusy(false);
     }
@@ -91,12 +72,7 @@ export function ReconcileTab({
 
   return (
     <div className="flex flex-col gap-6">
-      <MonthIncome
-        month={month}
-        rows={monthMoney(data, loose, categories)}
-        entries={loose.length}
-        hidden={hidden}
-      />
+      <MonthIncome month={month} rows={monthMoney(data, loose, categories)} hidden={hidden} />
       <p role="alert" className="text-loss text-sm empty:hidden">
         {error ?? ""}
       </p>
@@ -107,7 +83,9 @@ export function ReconcileTab({
         categories={categories}
         hidden={hidden}
         busy={busy}
+        error={error}
         run={run}
+        onMonth={onMonth}
       />
       <Receivables items={data.receivable} hidden={hidden} />
       <LinkedReimbursements items={data.reimbursements} hidden={hidden} busy={busy} run={run} />
@@ -118,58 +96,58 @@ export function ReconcileTab({
 export function MonthIncome({
   month,
   rows,
-  entries,
   hidden,
 }: {
   month: string;
   rows: MonthMoney[];
-  entries: number;
   hidden: boolean;
 }) {
   return (
     <section aria-labelledby="renda-origem" className={CARD}>
       <div>
         <h2 id="renda-origem" className={CARD_TITLE}>
-          De onde veio a renda de {formatMonthLong(month)}
+          Renda e gastos de {formatMonthLong(month)}
         </h2>
         <p className={SUBTITLE}>
-          Só o que é renda de verdade. Reembolsos ligados e dinheiro da caixinha ficam de fora.
+          Sem contar devoluções, transferências nem o dinheiro da caixinha.
         </p>
       </div>
       {rows.length === 0 && (
-        <p className="text-muted text-sm">
-          Nenhum lançamento neste mês. Importe o extrato ou lance a renda em Lançamentos.
-        </p>
+        <p className="text-muted text-sm">Nenhuma renda nem gasto neste mês.</p>
       )}
       {rows.map((row) => {
         const money = (value: string) => formatMoney(value, row.currency, hidden);
         return (
-          <div key={row.currency} className="flex flex-col gap-4">
-            <dl className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-              <Figure label="Renda com origem" value={money(row.income)} />
-              <Figure label="Entradas sem origem" value={money(row.loose)} />
+          <div key={row.currency} className="flex flex-col gap-3">
+            <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+              <Figure label="Renda" value={money(row.income)} />
               <Figure label="Seus gastos" value={money(row.spent)} />
-              <Figure label="Renda menos gastos" value={money(row.left)} />
+              <Figure label="Sobra" value={money(row.left)} />
             </dl>
             {row.sources.length > 0 && (
-              <ul className="divide-line divide-y text-sm">
-                {row.sources.map((source) => (
-                  <li key={source.key} className="flex justify-between gap-4 py-2">
-                    <span className="min-w-0 break-words">{source.label}</span>
-                    <span className="font-semibold tabular-nums">{money(source.total)}</span>
-                  </li>
-                ))}
-              </ul>
+              <details className="text-sm">
+                <summary className="text-brand focus-visible:outline-brand flex min-h-11 w-fit cursor-pointer items-center font-medium focus-visible:outline-2">
+                  De onde veio a renda
+                </summary>
+                <ul className="divide-line divide-y">
+                  {row.sources.map((source) => (
+                    <li key={source.key} className="flex justify-between gap-4 py-2">
+                      <span className="min-w-0 break-words">{source.label}</span>
+                      <span className="font-semibold tabular-nums">{money(source.total)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+            {row.loose !== "0.00" && (
+              <p className={NOTICE}>
+                Entraram mais <strong className="font-semibold">{money(row.loose)}</strong> que você
+                ainda não disse o que são. Até lá, as outras telas contam como renda.
+              </p>
             )}
           </div>
         );
       })}
-      {entries > 0 && (
-        <p className={NOTICE}>
-          {count(entries, "entrada", "entradas")} sem origem ainda{" "}
-          {entries === 1 ? "soma" : "somam"} como renda nas outras telas. Diga abaixo o que é.
-        </p>
-      )}
     </section>
   );
 }
@@ -180,108 +158,6 @@ function Figure({ label, value }: { label: string; value: string }) {
       <dt className={KPI_LABEL}>{label}</dt>
       <dd className={`${KPI_2} max-sm:text-lg`}>{value}</dd>
     </div>
-  );
-}
-
-export function PickOther({
-  item,
-  candidates,
-  hidden,
-  busy,
-  onLink,
-}: {
-  item: api.FinanceTransaction;
-  candidates: api.FinanceTransaction[];
-  hidden: boolean;
-  busy: boolean;
-  onLink: (otherId: string, amount: string | null) => void;
-}) {
-  const key = useId();
-  const [search, setSearch] = useState("");
-  const [chosen, setChosen] = useState<string | null>(null);
-  const [amount, setAmount] = useState("");
-  const found = otherSides(item, candidates, search);
-  const shown = found.slice(0, MAX_CHOICES);
-  const typed = amount.trim() === "" ? null : parseDecimalInput(amount, 2);
-  const invalid = amount.trim() !== "" && typed === null;
-  // Mudou a busca e o escolhido saiu da lista: não liga um gasto que não se vê.
-  const out = item.amount.startsWith("-");
-  const picked = shown.some((other) => other.id === chosen) ? chosen : null;
-  return (
-    <form
-      className="bg-mist flex flex-col gap-3 rounded-xl p-4"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (picked && !invalid) onLink(picked, typed);
-      }}
-    >
-      <div>
-        <label htmlFor={`${key}-busca`} className={LABEL}>
-          {out ? "Qual entrada devolveu este gasto?" : "Qual gasto essa entrada devolve?"}
-        </label>
-        <input
-          id={`${key}-busca`}
-          type="search"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Busque pelo nome ou valor"
-          className={FIELD}
-        />
-      </div>
-      {shown.length === 0 ? (
-        <p className="text-muted text-sm">
-          {out
-            ? "Nenhuma entrada encontrada neste mês nem nos 90 dias depois dele."
-            : "Nenhum gasto encontrado neste mês nem nos 90 dias antes dele."}
-        </p>
-      ) : (
-        <fieldset className="flex flex-col">
-          <legend className="sr-only">{out ? "Entradas" : "Gastos"}</legend>
-          {shown.map((other) => (
-            <label key={other.id} className="flex min-h-11 items-center gap-3 text-sm">
-              <input
-                type="radio"
-                name={`${key}-gasto`}
-                checked={picked === other.id}
-                onChange={() => setChosen(other.id)}
-                className="accent-brand size-4 shrink-0"
-              />
-              <span className="min-w-0 flex-1 break-words">
-                {other.description}
-                <span className="text-muted"> · {formatDate(other.posted_on)}</span>
-              </span>
-              <span className="tabular-nums">
-                {formatMoney(leftOf(other), other.currency, hidden)}
-              </span>
-            </label>
-          ))}
-          {found.length > shown.length && (
-            <p className="text-muted text-xs">
-              Os {MAX_CHOICES} mais perto da data. Busque para achar os outros.
-            </p>
-          )}
-        </fieldset>
-      )}
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="w-full sm:w-52">
-          <label htmlFor={`${key}-valor`} className={LABEL}>
-            Quanto foi reembolso (opcional)
-          </label>
-          <MoneyInput
-            id={`${key}-valor`}
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-            placeholder="Tudo"
-            aria-invalid={invalid}
-            className={FIELD}
-          />
-        </div>
-        <button type="submit" disabled={busy || !picked || invalid} className={BTN_PRIMARY}>
-          {out ? "Ligar à entrada" : "Ligar ao gasto"}
-        </button>
-      </div>
-      {invalid && <p className="text-loss text-sm">Valor inválido: {DECIMAL_HINT}.</p>}
-    </form>
   );
 }
 
@@ -319,7 +195,7 @@ export function Receivables({
         {items.map(({ expense, missing }) => (
           <li key={expense.id} className="flex items-start justify-between gap-4 py-3">
             <div className="min-w-0">
-              <p className="font-medium break-words">{expense.description}</p>
+              <p className="font-medium break-words">{entryName(expense.description).name}</p>
               <p className="text-muted">
                 {formatDate(expense.posted_on)} · pagou{" "}
                 {formatMoney(expense.amount.replace("-", ""), expense.currency, hidden)}
@@ -351,7 +227,7 @@ export function LinkedReimbursements({
     <section aria-labelledby="reembolsos-ligados" className={CARD}>
       <div>
         <h2 id="reembolsos-ligados" className={CARD_TITLE}>
-          Reembolsos ligados
+          Devoluções já ligadas
         </h2>
         <p className={SUBTITLE}>
           O gasto conta só a sua parte, no mês da compra. O saldo da conta não muda.
@@ -362,8 +238,8 @@ export function LinkedReimbursements({
           <li key={id} className="flex flex-wrap items-center justify-between gap-3 py-3">
             <div className="min-w-0 flex-1 basis-64">
               <p className="font-medium break-words">
-                {formatMoney(amount, income.currency, hidden)} de {income.description} →{" "}
-                {expense.description}
+                {formatMoney(amount, income.currency, hidden)} de{" "}
+                {entryName(income.description).name} → {entryName(expense.description).name}
               </p>
               <p className="text-muted">
                 Pagou {formatMoney(expense.amount.replace("-", ""), expense.currency, hidden)} em{" "}
@@ -377,7 +253,8 @@ export function LinkedReimbursements({
               onClick={() => void run(() => api.unlinkReimbursement(id))}
               className={ROW_ACTION}
             >
-              Desfazer<span className="sr-only"> o reembolso {income.description}</span>
+              Desfazer
+              <span className="sr-only"> o reembolso {entryName(income.description).name}</span>
             </button>
           </li>
         ))}

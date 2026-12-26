@@ -6,12 +6,12 @@ import {
   byCategory,
   filterTransactions,
   leftOf,
+  linkMath,
   looseIncome,
   missingOf,
   monthMoney,
-  otherSides,
+  nextPending,
   ownOf,
-  suggestExpense,
   transferPair,
   whatIs,
 } from "./reconcile";
@@ -74,10 +74,10 @@ describe("conciliar", () => {
         tx({ id: "e", amount: "10.00", account_id: "cartao" }),
       ],
       pending: ["p", "r", "g", "e"],
-      expenses: [],
-      incomes: [],
+      suggestions: [],
       reimbursements: [],
       receivable: [],
+      other_months: [],
     };
 
     const [brl] = monthMoney(data, looseIncome(data, new Set(["cartao"])), categories);
@@ -91,23 +91,15 @@ describe("conciliar", () => {
     ]);
   });
 
-  it("oferece primeiro o gasto pago pouco antes da entrada", () => {
-    const pix = tx({ id: "pix", amount: "500.00", posted_on: "2026-11-12" });
-    const near = tx({ id: "perto" });
-    const old = tx({ id: "antigo", posted_on: "2026-10-01", description: "Padaria São João" });
-    const after = tx({ id: "depois", posted_on: "2026-11-13", amount: "-37.90" });
-    const usd = tx({ id: "dolar", currency: "USD" });
-    const all = [old, after, usd, near];
-
-    expect(otherSides(pix, all, "").map((t) => t.id)).toEqual(["perto", "depois", "antigo"]);
-    expect(otherSides(pix, all, "sao joao").map((t) => t.id)).toEqual(["antigo"]);
-    expect(otherSides(pix, all, "37,9").map((t) => t.id)).toEqual(["depois"]);
-  });
-
-  it("para um gasto, oferece primeiro a entrada que veio logo depois", () => {
-    const pix = (id: string, posted_on: string) => tx({ id, posted_on, amount: "10.00" });
-    const found = otherSides(tx({}), [pix("antes", "2026-11-09"), pix("depois", "2026-11-12")], "");
-    expect(found.map((t) => t.id)).toEqual(["depois", "antes"]);
+  it("o troco de uma devolução já ligada conta como renda, e não como falta", () => {
+    const data = {
+      totals: [{ category_id: "ree", kind: "income", currency: "BRL", total: "0.10", count: 1 }],
+      transactions: [tx({ id: "g", amount: "80.00", reimbursed: "79.90", category_id: "ree" })],
+      pending: [],
+    } as unknown as Reconciliation;
+    const [brl] = monthMoney(data, [], categories);
+    expect(brl.sources.map((s) => [s.label, s.total])).toEqual([["Troco de reembolsos", "0.10"]]);
+    expect([brl.income, brl.loose]).toEqual(["0.10", "0.00"]);
   });
 
   it("reconhece o par de uma transferência entre contas", () => {
@@ -127,8 +119,9 @@ describe("conciliar", () => {
     expect(what({ id: "p" })).toBeNull();
     expect(what({ category_id: "mer" })).toBe("Mercado");
     expect(what({ category_id: "cx", amount: "5.00" })).toContain("fora dos totais");
-    expect(what({ amount: "5.00", reimbursed: "5.00" })).toBe("Reembolso");
-    expect(what({ reimbursed: "1500.00" })).toBe("Reembolsado por inteiro");
+    expect(what({ amount: "5.00", reimbursed: "5.00" })).toBe("Devolução de um gasto");
+    expect(what({ reimbursed: "1500.00" })).toBe("Devolvido por inteiro");
+    expect(what({ own_share: "0.00" })).toBe("De outra pessoa");
     expect(what({ transfer_id: "t" })).toBe("Transferência entre contas");
   });
 
@@ -161,21 +154,27 @@ describe("conciliar", () => {
     expect([missingOf(tx({})), ownOf(tx({}))]).toEqual(["0.00", "1500.00"]);
   });
 
-  it("sugere o gasto que combina com a entrada, e só ele", () => {
-    const pix = (amount: string) => tx({ id: "pix", amount, posted_on: "2026-11-12" });
-    const market = tx({ id: "mercado" });
-    const split = tx({ id: "dividido", posted_on: "2026-09-01", own_share: "500.00" });
-    const dinner = tx({ id: "jantar", amount: "-100.00", posted_on: "2026-11-11" });
-    const pick = (amount: string, items = [market, dinner]) =>
-      suggestExpense(pix(amount), items)?.id ?? null;
-    expect(pick("500.00")).toBe("mercado"); // um terço
-    expect(pick("33.33")).toBe("jantar"); // com um centavo de folga
-    expect(pick("500.00", [market, split])).toBe("dividido"); // metade do que falta
-    expect(pick("480.00")).toBeNull();
-    // Gasto velho sem divisão e gasto depois da entrada não são sugeridos.
-    expect(pick("500.00", [{ ...market, posted_on: "2026-10-01" }])).toBeNull();
-    expect(pick("500.00", [{ ...market, posted_on: "2026-11-13" }])).toBeNull();
-    expect(suggestExpense(market, [dinner])).toBeNull();
+  it("diz quanto liga e o que sobra de cada lado", () => {
+    const pix = tx({ amount: "80.00" });
+    const bill = tx({ amount: "-79.90" });
+    expect(linkMath(pix, bill)).toEqual({
+      linked: "79.90",
+      tooMuch: false,
+      incomeLeft: "0.10",
+      expenseLeft: "0.00",
+    });
+    expect(linkMath(pix, bill, "30.00").expenseLeft).toBe("49.90");
+    expect(linkMath(pix, bill, "80.00").tooMuch).toBe(true);
+    expect(linkMath(pix, bill, "0.00").tooMuch).toBe(true);
+  });
+
+  it("na fila, vai para a próxima que falta e respeita as puladas", () => {
+    const items = [tx({ id: "1" }), tx({ id: "2" }), tx({ id: "3" })];
+    const next = (skipped: string[]) =>
+      nextPending(items, new Set(["1", "3"]), new Set(skipped))?.id ?? null;
+    expect(next([])).toBe("1");
+    expect(next(["1"])).toBe("3");
+    expect(next(["1", "3"])).toBeNull();
   });
 
   it("separa pelas categorias, com as sem categoria primeiro e o total de cada uma", () => {

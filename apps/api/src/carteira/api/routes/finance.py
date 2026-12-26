@@ -50,6 +50,7 @@ from carteira.application.finance import budgets as budget_cases
 from carteira.application.finance import cards as card_cases
 from carteira.application.finance import forecasts as forecast_cases
 from carteira.application.finance import imports as import_cases
+from carteira.application.finance import reconciliation as reconciliation_cases
 from carteira.application.finance import rules as rule_cases
 from carteira.application.finance import suggestions as suggestion_cases
 from carteira.application.finance import summary as summary_cases
@@ -1077,6 +1078,8 @@ class SummaryOut(BaseModel):
     card_credits: list[CardCreditOut]
     # Meses fechados (até `month`) em que pode faltar extrato de alguma conta.
     incomplete: list[IncompleteMonthOut]
+    # Lançamentos do mês que ainda não dizem o que são (aba Conciliar).
+    to_reconcile: int
 
 
 def _incomplete_out(rows: list[summary_cases.IncompleteMonth]) -> list[IncompleteMonthOut]:
@@ -1096,6 +1099,7 @@ def _flow_out(flow: summary_cases.MonthFlow) -> MonthFlowOut:
 def summary(fin: Fin, today: Today, month: Annotated[str, Query(pattern=_MONTH)]) -> SummaryOut:
     with finance_errors():
         result = summary_cases.month_summary(fin, calendar_month(month), today)
+        waiting = reconciliation_cases.count_pending(fin, calendar_month(month))
     return SummaryOut(
         month=str(result.month),
         accounts=[_account_out(item) for item in result.accounts],
@@ -1118,6 +1122,7 @@ def summary(fin: Fin, today: Today, month: Annotated[str, Query(pattern=_MONTH)]
             for c in result.card_credits
         ],
         incomplete=_incomplete_out(result.incomplete),
+        to_reconcile=waiting,
     )
 
 

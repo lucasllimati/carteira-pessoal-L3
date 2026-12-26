@@ -14,14 +14,17 @@ Os lançamentos continuam como vieram do banco; saldo da conta e projeção em c
 valor inteiro.
 """
 
+import re
 import uuid
-from collections.abc import Mapping
+from collections import Counter
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import timedelta
 from decimal import Decimal
 
 from carteira.adapters.persistence.models import FinanceReimbursementRow, FinanceTransactionRow
 from carteira.application.finance.context import (
+    DESCRIPTION,
     Finance,
     FinanceConflictError,
     FinanceNotFoundError,
@@ -32,12 +35,26 @@ from carteira.application.finance.transactions import TransactionView, currencie
 from carteira.application.limits import require_room
 from carteira.domain.calendar import YearMonth
 from carteira.domain.finance.categories import OWED_CATEGORY, REIMBURSED_CATEGORY, CategoryKind
+from carteira.domain.finance.matching import (
+    Reason,
+    Side,
+    Suggestion,
+    distance,
+    is_change,
+    reason_for,
+    suggest,
+)
 from carteira.domain.finance.reimbursements import check_share, reimbursed_amount
+from carteira.domain.finance.rules import strip_numbers
+from carteira.domain.finance.savings import BOX_TEXTS, find_box
+from carteira.domain.finance.text import normalize
 
 MAX_REIMBURSEMENTS = 5000
-# O reembolso chega depois da compra: os gastos oferecidos começam antes do mês e as entradas
-# vão até depois dele.
-WINDOW = timedelta(days=90)
+# De onde saem as sugestões; à mão, a pessoa liga lançamentos de qualquer período.
+WINDOW = timedelta(days=60)
+MAX_MATCHES = 20
+# Sem busca, só os mais perto da data são decifrados.
+NEAREST = 200
 
 
 @dataclass(frozen=True, slots=True)
@@ -61,27 +78,109 @@ class Reconciliation:
     totals: list[CategoryTotal]  # receitas e gastos do mês, já descontados
     transactions: list[TransactionView]  # todas as do mês, de todas as contas e cartões
     pending: list[uuid.UUID]  # as do mês que ainda não dizem o que são
-    expenses: list[TransactionView]  # gastos que ainda podem receber um reembolso
-    incomes: list[TransactionView]  # entradas que ainda podem devolver um gasto
+    suggestions: list[tuple[Suggestion, TransactionView]]  # com o gasto sugerido
     reimbursements: list[Reimbursement]  # os que tocam o mês
     receivable: list[Receivable]  # de todos os meses, o que falta voltar
+    other_months: list[tuple[YearMonth, int]]  # quantas faltam nos outros meses
+
+
+@dataclass(frozen=True, slots=True)
+class Matches:
+    items: list[tuple[TransactionView, Reason | None]]
+    more: bool  # há outros: a busca acha
 
 
 def _left(row: FinanceTransactionRow, linked: Mapping[uuid.UUID, Decimal]) -> Decimal:
     return abs(row.amount + linked.get(row.id, Decimal(0)))
 
 
+def undecided_categories(fin: Finance) -> set[uuid.UUID]:
+    """ "Reembolsos" sem o gasto ligado ainda soma como receita: também espera conferência."""
+    return {
+        c.id
+        for c in fin.repo.categories(fin.user_id)
+        if c.name == REIMBURSED_CATEGORY
+        and c.kind == CategoryKind.INCOME.value
+        and not c.is_neutral
+    }
+
+
+def count_pending(fin: Finance, month: YearMonth) -> int:
+    """Quantas do mês ainda não dizem o que são."""
+    found = fin.repo.undecided(fin.user_id, undecided_categories(fin))
+    return sum(1 for _, on in found if YearMonth.from_date(on) == month)
+
+
+def _text(fin: Finance, row: FinanceTransactionRow) -> str:
+    return strip_numbers(normalize(fin.open(DESCRIPTION, row.description)))
+
+
+def _side(row: FinanceTransactionRow, text: str, linked: Mapping[uuid.UUID, Decimal]) -> Side:
+    left = _left(row, linked)
+    missing = Decimal(0) if row.own_share is None else max(left - row.own_share, Decimal(0))
+    return Side(row.id, text, row.posted_on, left, missing)
+
+
+def _habits(fin: Finance, links: Sequence[FinanceReimbursementRow]) -> set[tuple[str, str]]:
+    """Os pares já ligados, dos mais novos: quem devolve e o que devolve."""
+    recent = links[-NEAREST:]
+    ids = {link.income_id for link in recent} | {link.expense_id for link in recent}
+    texts = {row.id: _text(fin, row) for row in fin.repo.transactions_by_ids(fin.user_id, ids)}
+    return {
+        (texts[link.income_id], texts[link.expense_id])
+        for link in recent
+        if link.income_id in texts and link.expense_id in texts
+    }
+
+
+def _open_side(
+    rows: Iterable[FinanceTransactionRow],
+    linked: Mapping[uuid.UUID, Decimal],
+    neutral: set[uuid.UUID],
+) -> list[FinanceTransactionRow]:
+    """Os que ainda podem entrar num reembolso."""
+    return [
+        row
+        for row in rows
+        if row.transfer_id is None and row.category_id not in neutral and _left(row, linked) > 0
+    ]
+
+
+def _suggestions(
+    fin: Finance,
+    rows: Sequence[FinanceTransactionRow],
+    pending: set[uuid.UUID],
+    linked: Mapping[uuid.UUID, Decimal],
+    links: Sequence[FinanceReimbursementRow],
+) -> list[Suggestion]:
+    """Para as entradas por resolver. Caixinha fica fora: tem o cartão dela."""
+    money = currencies(fin)
+    incomes: list[tuple[FinanceTransactionRow, Side]] = []
+    expenses: list[tuple[FinanceTransactionRow, Side]] = []
+    for row in rows:
+        if row.amount > 0 and row.id not in pending:
+            continue
+        text = _text(fin, row)
+        if find_box(BOX_TEXTS, text, row.amount) is None:
+            (incomes if row.amount > 0 else expenses).append((row, _side(row, text, linked)))
+    if not incomes:
+        return []
+    habits = _habits(fin, links)
+    found = []
+    for currency in {money[row.account_id] for row, _ in incomes}:
+        found += suggest(
+            [side for row, side in incomes if money[row.account_id] is currency],
+            [side for row, side in expenses if money[row.account_id] is currency],
+            habits,
+        )
+    return found
+
+
 def reconciliation(fin: Finance, month: YearMonth) -> Reconciliation:
     first, last = month.first_day(), month.last_day()
     money, linked = currencies(fin), fin.repo.linked_amounts(fin.user_id)
-    categories = fin.repo.categories(fin.user_id)
-    neutral = {c.id for c in categories if c.is_neutral}
-    # "Reembolsos" sem o gasto ligado ainda soma como receita: também espera conferência.
-    undecided = {None} | {
-        c.id
-        for c in categories
-        if c.name == REIMBURSED_CATEGORY and c.kind == CategoryKind.INCOME.value
-    }
+    neutral = {c.id for c in fin.repo.categories(fin.user_id) if c.is_neutral}
+    links = fin.repo.reimbursements(fin.user_id)
     rows = {
         row.id: row
         for row in fin.repo.transactions(fin.user_id, start=first - WINDOW, end=last + WINDOW)
@@ -91,23 +190,11 @@ def reconciliation(fin: Finance, month: YearMonth) -> Reconciliation:
         return view(fin, row, money[row.account_id], linked)
 
     in_month = [row for row in rows.values() if first <= row.posted_on <= last]
-    pending = [
-        row.id
-        for row in in_month
-        if row.transfer_id is None
-        and row.category_id in undecided
-        and row.category_id not in neutral
-        and _left(row, linked) > 0
-    ]
-    open_rows = [
-        row
-        for row in rows.values()
-        if row.transfer_id is None and row.category_id not in neutral and _left(row, linked) > 0
-    ]
-    expenses = [shown(r) for r in open_rows if r.amount < 0 and r.posted_on <= last]
-    incomes = [shown(r) for r in open_rows if r.amount > 0 and r.posted_on >= first]
+    undecided = fin.repo.undecided(fin.user_id, undecided_categories(fin))
+    waiting = {key for key, on in undecided if first <= on <= last}
+    others = Counter(YearMonth.from_date(on) for key, on in undecided if key not in waiting)
     found = []
-    for link in fin.repo.reimbursements(fin.user_id):
+    for link in links:
         if link.expense_id not in rows and link.income_id not in rows:
             continue
         expense = rows.get(link.expense_id) or fin.repo.transaction(fin.user_id, link.expense_id)
@@ -116,18 +203,76 @@ def reconciliation(fin: Finance, month: YearMonth) -> Reconciliation:
             continue
         if first <= expense.posted_on <= last or first <= income.posted_on <= last:
             found.append(Reimbursement(link.id, shown(expense), shown(income), link.amount))
+    near = _open_side(rows.values(), linked, neutral)
     return Reconciliation(
-        category_totals(fin, month),
-        [shown(row) for row in in_month],
-        pending,
-        expenses,
-        incomes,
-        found,
-        [
+        totals=category_totals(fin, month),
+        transactions=[shown(row) for row in in_month],
+        pending=[row.id for row in in_month if row.id in waiting],
+        suggestions=[
+            (s, shown(rows[s.expense_id])) for s in _suggestions(fin, near, waiting, linked, links)
+        ],
+        reimbursements=found,
+        receivable=[
             Receivable(shown(row), missing)
             for row in fin.repo.shared_expenses(fin.user_id)
             if (missing := _left(row, linked) - (row.own_share or Decimal(0))) > 0
         ],
+        other_months=sorted(others.items()),
+    )
+
+
+def matches(fin: Finance, transaction_id: uuid.UUID, search: str) -> Matches:
+    """O outro lado de um reembolso, de qualquer período: os gastos que uma entrada pode
+    devolver ou as entradas que podem devolver um gasto. A busca olha o texto e o valor."""
+    item = _pick(fin, transaction_id)
+    money, linked = currencies(fin), fin.repo.linked_amounts(fin.user_id)
+    neutral = {c.id for c in fin.repo.categories(fin.user_id) if c.is_neutral}
+    accounts = {key for key, currency in money.items() if currency is money[item.account_id]}
+    is_income = item.amount > 0
+    links = fin.repo.reimbursements(fin.user_id)
+    already = {
+        link.expense_id if is_income else link.income_id
+        for link in links
+        if item.id in {link.expense_id, link.income_id}
+    }
+    rows = [
+        row
+        for row in _open_side(
+            fin.repo.transactions(fin.user_id, account_ids=accounts), linked, neutral
+        )
+        if (row.amount < 0) == is_income and row.id not in already
+    ]
+
+    def gap(row: FinanceTransactionRow) -> tuple[int, bool]:
+        return (
+            distance(item.posted_on, row.posted_on)
+            if is_income
+            else distance(row.posted_on, item.posted_on)
+        )
+
+    rows.sort(key=gap)
+    wanted = normalize(search)
+    # Só números: compara com o começo do valor, com ou sem os centavos.
+    digits = re.sub(r"\D", "", search) if re.fullmatch(r"[\d.,\s]+", search) else ""
+    considered = rows if wanted else rows[:NEAREST]
+    habits = _habits(fin, links)
+    mine = _side(item, _text(fin, item), linked)
+    found = []
+    for row in considered:
+        full = normalize(fin.open(DESCRIPTION, row.description))
+        value = f"{abs(row.amount):.2f}".replace(".", "")
+        if wanted and wanted not in full and not (digits and value.startswith(digits)):
+            continue
+        other = _side(row, strip_numbers(full), linked)
+        reason = reason_for(mine, other, habits) if is_income else reason_for(other, mine, habits)
+        found.append((row, reason))
+    found.sort(key=lambda pair: pair[1] is None)
+    return Matches(
+        [
+            (view(fin, row, money[row.account_id], linked), reason)
+            for row, reason in found[:MAX_MATCHES]
+        ],
+        len(found) > MAX_MATCHES or len(considered) < len(rows),
     )
 
 
@@ -156,14 +301,19 @@ def link_reimbursement(
         raise FinanceConflictError("Esses dois lançamentos já estão ligados.")
     require_room(len(links), 1, MAX_REIMBURSEMENTS)
     linked = fin.repo.linked_amounts(fin.user_id)
+    left = _left(income, linked)
+    value = reimbursed_amount(_left(expense, linked), left, amount)
     row = fin.repo.add_reimbursement(
         FinanceReimbursementRow(
-            user_id=fin.user_id,
-            expense_id=expense_id,
-            income_id=income_id,
-            amount=reimbursed_amount(_left(expense, linked), _left(income, linked), amount),
+            user_id=fin.user_id, expense_id=expense_id, income_id=income_id, amount=value
         )
     )
+    change = left - value
+    if income.category_id is None and change > 0 and is_change(income.amount, change):
+        # O troco fica em "Reembolsos", para não virar uma entrada sem origem.
+        home = next(iter(undecided_categories(fin)), None)
+        if home is not None:
+            fin.repo.set_category(fin.user_id, [income.id], home, "manual")
     fin.audit.record(fin.user_id, "finance.reimbursement_linked", "reembolso ligado ao gasto")
     return row.id
 

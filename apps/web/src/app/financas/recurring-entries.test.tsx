@@ -135,7 +135,7 @@ describe("OccurrenceList", () => {
   it("sem nada neste mês, convida a cadastrar", () => {
     const html = list([]);
     expect(html).toContain("Nada recorrente previsto para este mês.");
-    expect(html).toContain("Cadastrar um recorrente");
+    expect(html).toContain("Ver ou cadastrar recorrentes");
   });
 
   it("conta o que falta resolver, no singular e no plural", () => {

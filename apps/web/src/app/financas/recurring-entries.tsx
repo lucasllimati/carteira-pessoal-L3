@@ -159,15 +159,26 @@ export function RecurringEntries({
       return `${item.description} voltou para a lista.`;
     });
 
+  const empty = due.state.kind === "ready" && due.state.data.length === 0;
   return (
-    <section aria-labelledby={headingId} className={`${CARD} gap-3`}>
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+    // Sem nenhum previsto, uma linha só: o que importa na tela é a lista de baixo.
+    <section
+      aria-labelledby={headingId}
+      className={empty ? "flex flex-col gap-2" : `${CARD} gap-3`}
+    >
+      <div
+        className={
+          empty ? "sr-only" : "flex flex-wrap items-center justify-between gap-x-3 gap-y-1"
+        }
+      >
         <h2 id={headingId} className={CARD_TITLE}>
           Recorrentes do mês
         </h2>
-        <button type="button" onClick={() => setManaging(true)} className={BTN_LINK}>
-          Gerenciar
-        </button>
+        {!empty && (
+          <button type="button" onClick={() => setManaging(true)} className={BTN_LINK}>
+            Gerenciar
+          </button>
+        )}
       </div>
 
       {due.state.kind === "loading" && (
@@ -243,7 +254,7 @@ export function OccurrenceList({
       <p className="text-muted text-sm">
         Nada recorrente previsto para este mês.{" "}
         <button type="button" onClick={onManage} className="text-brand font-medium hover:underline">
-          Cadastrar um recorrente
+          Ver ou cadastrar recorrentes
         </button>
       </p>
     );
