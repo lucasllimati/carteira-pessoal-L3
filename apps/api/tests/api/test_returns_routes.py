@@ -584,3 +584,60 @@ def test_another_person_never_sees_my_asset_return(api: TestClient, fakes: None)
     sign_up(api, "bia@example.com")
 
     assert returns(api, "quotes=true&ticker=ITSA4")["points"] == []
+
+
+def test_one_class_has_its_own_return(api: TestClient, fakes: None) -> None:
+    sign_up(api)
+    buy(api, "2026-01-12", "ITSA4", "100", "10.00")  # sobe 10%
+    buy(api, "2026-01-12", "MXRF11", "100", "1.00")
+    buy(api, "2026-03-02", "MXRF11", "100", "1.10")  # compra nova não é ganho
+    buy(api, "2026-01-12", "VOO", "1", "500.00", currency="USD")  # sobe 10% e o dólar, 10%
+
+    funds = returns(api, "quotes=true&asset_class=fiis")
+
+    assert funds["totals"]["portfolio"] == "10.00"  # type: ignore[index]
+    assert funds["totals"]["ifix"] == "10.00"  # type: ignore[index]
+    assert funds["period_gain"]["gain"] == "10.00"  # type: ignore[index]
+    FakePtax.asked = []
+    same = returns(api, "quotes=true&combined=true&asset_class=fiis")
+    assert (same["combined"], same["totals"]) == (False, funds["totals"])
+    assert FakePtax.asked == []  # a classe não tem dólar
+    abroad = returns(api, "quotes=true&combined=true&asset_class=etfs_exterior")
+    assert abroad["combined"] is True
+    assert abroad["totals"]["portfolio"] == "21.00"  # type: ignore[index]
+    assert returns(api, "quotes=true&asset_class=etfs")["points"] == []
+
+
+def test_a_class_i_created_is_apart_from_its_base(api: TestClient, fakes: None) -> None:
+    sign_up(api)
+    buy(api, "2026-01-12", "MXRF11", "100", "1.00")
+    created = api.post(
+        "/allocation/classes",
+        json={"name": "Papel", "currency": "BRL", "base_class": "fiis"},
+        headers=WEB,
+    ).json()["id"]
+    body = {"asset_class": "fiis", "custom_class_id": created}
+    assert api.put("/assets/MXRF11", json=body, headers=WEB).status_code == 200
+    url = f"quotes=true&asset_class=fiis&custom_class={created}"
+
+    assert returns(api, "quotes=true&asset_class=fiis")["points"] == []
+    assert returns(api, url)["totals"]["portfolio"] == "10.00"  # type: ignore[index]
+    assert returns(api, f"{url}&combined=true")["totals"]["portfolio"] == "10.00"  # type: ignore[index]
+    sign_up(api, "bia@example.com")
+    assert api.get(f"/portfolio/returns?{url}", headers=WEB).status_code == 404
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "asset_class=stocks",
+        "asset_class=fiis&fixed_income=true",
+        "asset_class=fiis&ticker=MXRF11",
+        "asset_class=nada",
+        "custom_class=6f1c2a52-8f5e-4c4b-9a55-0a6f3a0b7c11",
+    ],
+)
+def test_a_class_that_does_not_fit_is_refused(api: TestClient, fakes: None, query: str) -> None:
+    sign_up(api)
+
+    assert api.get(f"/portfolio/returns?{query}", headers=WEB).status_code == 422

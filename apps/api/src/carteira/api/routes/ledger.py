@@ -28,6 +28,7 @@ from carteira.adapters.persistence.repositories import (
     LedgerRepository,
     PriceHistoryRepository,
 )
+from carteira.api.class_filter import chosen_class
 from carteira.api.custom_class_out import CustomClassRef, custom_ref
 from carteira.api.deps import (
     CurrentUserId,
@@ -73,8 +74,6 @@ from carteira.domain.errors import DomainError
 from carteira.domain.ledger import normalize_ticker
 from carteira.domain.market import PriceHistoryProvider, QuoteProvider
 from carteira.domain.money import Currency, Money
-from carteira.domain.portfolio.classes import AssetClass, classes_for
-from carteira.domain.portfolio.custom_classes import ClassKey, ClassNotFoundError
 from carteira.domain.portfolio.issues import CONFIRMABLE, fingerprint
 
 router = APIRouter(tags=["carteira"])
@@ -332,20 +331,7 @@ def value_history(
     agora no último ponto; sem, nem o cache é lido (vale o custo).
     """
     money = Currency(currency)
-    chosen: ClassKey | None = None if asset_class is None else AssetClass(asset_class)
-    if chosen is not None and chosen not in classes_for(money):
-        raise _unprocessable("Essa classe não existe nessa moeda.")
-    if custom_class is not None:
-        if asset_class is None:
-            raise _unprocessable("Informe a classe-base da classe criada.")
-        try:
-            chosen = load_classes(asset_repo, user_id).require(
-                custom_class, AssetClass(asset_class), money
-            )
-        except ClassNotFoundError as exc:
-            raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from None
-        except DomainError as exc:
-            raise _unprocessable(str(exc)) from None
+    chosen = chosen_class(asset_repo, user_id, asset_class, custom_class, [money])
     try:
         code = None if ticker is None else normalize_ticker(ticker)
     except DomainError as exc:

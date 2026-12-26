@@ -1638,8 +1638,12 @@ export const getReturns = (
   combined = false,
   fixedIncome = false,
   ticker: string | null = null,
+  /** Só uma classe (a criada pela pessoa conta separada da base). */
+  of: { asset_class: AssetClass; custom_class?: { id: string } | null } | null = null,
 ) => {
   const params = new URLSearchParams({ currency });
+  if (of) params.set("asset_class", of.asset_class);
+  if (of?.custom_class) params.set("custom_class", of.custom_class.id);
   if (ticker) params.set("ticker", ticker);
   if (quotes) params.set("quotes", "true");
   if (since) params.set("since", since);

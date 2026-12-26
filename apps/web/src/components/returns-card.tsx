@@ -9,6 +9,7 @@ import { LoadError } from "@/components/load-error";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
+import { type Classed, classKey, classNameOf } from "@/lib/class-key";
 import { returnStats } from "@/lib/chart-stats";
 import {
   formatDate,
@@ -87,7 +88,7 @@ export function ReturnsCard({
   combined = false,
   onOnlyReais,
   ticker = null,
-  fund = false,
+  assetClass = null,
 }: {
   currency: CurrencyCode;
   /** "Tudo": a bolsa inteira em reais, com o dólar pela PTAX de cada dia (ADR 0019). */
@@ -95,13 +96,21 @@ export function ReturnsCard({
   /** Troca o filtro da tela para Reais (quando falta a cotação do dólar de algum dia). */
   onOnlyReais?: () => void;
   ticker?: string | null;
-  /** O ativo é um fundo imobiliário: começa contra o IFIX. */
-  fund?: boolean;
+  /**
+   * Na Análise, só essa classe, contra os mesmos índices. Na tela do ativo, a classe dele. Um
+   * fundo imobiliário começa contra o IFIX.
+   */
+  assetClass?: Classed | null;
 }) {
   const { quotes, hidden } = usePortfolio();
   const [period, setPeriod] = useState<ReturnsPeriod>("12m");
   const [fixedIncome, setFixedIncome] = useState(false);
   const [picked, setPicked] = useState<Partial<Record<CurrencyCode, api.ReturnsBenchmark[]>>>({});
+  const fund = assetClass?.asset_class === "fiis";
+  const only = ticker === null ? assetClass : null;
+  // Textos, e não o objeto: a tela monta outro a cada render, e a série seria pedida de novo.
+  const base = only?.asset_class ?? null;
+  const customId = only?.custom_class?.id ?? null;
   const compared = picked[currency] ?? (fund ? FIRST_SHOWN_FUND : FIRST_SHOWN[currency]);
   const compare = (key: api.ReturnsBenchmark) =>
     setPicked({
@@ -112,9 +121,17 @@ export function ReturnsCard({
   const load = useCallback(
     () =>
       whenFree(() =>
-        api.getReturns(currency, quotes, since, combined, fixedIncome && !ticker, ticker),
+        api.getReturns(
+          currency,
+          quotes,
+          since,
+          combined,
+          fixedIncome && !ticker && !base,
+          ticker,
+          base && { asset_class: base, custom_class: customId === null ? null : { id: customId } },
+        ),
       ),
-    [currency, quotes, since, combined, fixedIncome, ticker],
+    [currency, quotes, since, combined, fixedIncome, ticker, base, customId],
   );
 
   return (
@@ -127,12 +144,14 @@ export function ReturnsCard({
           <p className="text-muted max-w-prose text-sm">
             {ticker
               ? `Só ${ticker}, desde a primeira compra dentro do período.`
-              : fixedIncome
-                ? "A bolsa com a renda fixa, contra os índices."
-                : "Só o que está na bolsa, contra os índices."}
+              : only
+                ? `Só ${classNameOf(only)}, contra os índices.`
+                : fixedIncome
+                  ? "A bolsa com a renda fixa, contra os índices."
+                  : "Só o que está na bolsa, contra os índices."}
           </p>
         </div>
-        {ticker === null && (
+        {ticker === null && only === null && (
           <Segmented
             label="O que a rentabilidade soma"
             value={fixedIncome ? "both" : "stocks"}
@@ -155,9 +174,9 @@ export function ReturnsCard({
       </div>
       {quotes ? (
         <ReturnsBody
-          key={`${currency}-${since}-${combined}-${fixedIncome}-${ticker}`}
+          key={`${currency}-${since}-${combined}-${fixedIncome}-${ticker}-${only && classKey(only)}`}
           load={load}
-          mainName={ticker}
+          mainName={ticker ?? (only && classNameOf(only))}
           hidden={hidden}
           compared={compared}
           onCompare={compare}
@@ -171,6 +190,7 @@ export function ReturnsCard({
       )}
       <HowItWorks>
         {ticker === null &&
+          only === null &&
           (fixedIncome
             ? "Entram a bolsa (ações, FIIs, ETFs e BDRs), a renda fixa, o Tesouro e os outros investimentos acompanhados pelo valor, fora a reserva de emergência; o rendimento deles entra no dia do saldo informado. "
             : "Entram ações, FIIs, ETFs e BDRs: renda fixa, Tesouro e outros investimentos pelo valor ficam de fora. ")}
@@ -194,7 +214,7 @@ function ReturnsBody({
   onOnlyReais,
 }: {
   load: () => Promise<api.PortfolioReturns>;
-  /** Nome da série principal no lugar de "Bolsa" (o código, na tela do ativo). */
+  /** Nome da série principal no lugar de "Bolsa": o código do ativo ou a classe filtrada. */
   mainName: string | null;
   hidden: boolean;
   compared: api.ReturnsBenchmark[];
