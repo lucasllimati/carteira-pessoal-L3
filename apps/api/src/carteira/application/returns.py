@@ -145,6 +145,21 @@ def _window_start(today: date) -> date:
     return YearMonth.from_date(today).shift(-value_history_cases.MAX_SERIES_MONTHS).first_day()
 
 
+def cdi_and_ipca(
+    rates: IndexRateRepository,
+    cdi: RateProvider | None,
+    ipca: InflationProvider | None,
+    currency: Currency,
+    today: date,
+) -> tuple[dict[date, Decimal], dict[YearMonth, Decimal]]:
+    """O CDI e o IPCA da janela fixa, para comparar valores em reais."""
+    if currency is not Currency.BRL:
+        return {}, {}
+    start = _window_start(today)
+    monthly = ipca.monthly_ipca(start, today) if ipca is not None else {}
+    return benchmark.cdi_rates(rates, cdi, start, today, today), monthly
+
+
 def _benchmark_rates(
     benchmarks: Benchmarks, currency: Currency, today: date
 ) -> tuple[dict[date, Decimal], dict[date, Decimal], dict[YearMonth, Decimal]]:
@@ -153,8 +168,7 @@ def _benchmark_rates(
     if currency is not Currency.BRL:
         return {}, {}, {}
     start = _window_start(today)
-    ipca = benchmarks.ipca.monthly_ipca(start, today) if benchmarks.ipca is not None else {}
-    cdi = benchmark.cdi_rates(benchmarks.rates, benchmarks.cdi, start, today, today)
+    cdi, ipca = cdi_and_ipca(benchmarks.rates, benchmarks.cdi, benchmarks.ipca, currency, today)
     selic = benchmark.selic_rates(benchmarks.rates, benchmarks.selic, start, today, today)
     return cdi, selic, ipca
 

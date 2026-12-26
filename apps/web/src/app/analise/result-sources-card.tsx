@@ -10,7 +10,12 @@ import * as api from "@/lib/api";
 import { reportYears } from "@/lib/annual-report";
 import { contributionsIn } from "@/lib/both-currencies";
 import { type ClassKey, classNameOf } from "@/lib/class-key";
-import { barWidth, contributionSummary, type ContributionRow } from "@/lib/result-sources";
+import {
+  barWidth,
+  contributionSummary,
+  gainAbove,
+  type ContributionRow,
+} from "@/lib/result-sources";
 import type { CurrencyCode } from "@/lib/format";
 import { formatDate } from "@/lib/format";
 import { todayIso } from "@/lib/forms";
@@ -122,6 +127,7 @@ export function ResultBreakdown({
   since: string | null;
 }) {
   const summary = contributionSummary(assets, assetClass, hidden);
+  const above = gainAbove(assets, assetClass);
   const signed = (amount: string) => (
     <SignedMoney
       amount={amount}
@@ -142,6 +148,28 @@ export function ResultBreakdown({
         </span>
         <span className="text-xl">{signed(summary.total)}</span>
       </p>
+      {above && (
+        <div className="text-sm">
+          <dl className="flex flex-wrap gap-x-6 gap-y-1">
+            {above.cdi !== null && (
+              <div className="flex gap-2">
+                <dt className="text-muted">Além do CDI</dt>
+                <dd>{signed(above.cdi)}</dd>
+              </div>
+            )}
+            {above.ipca !== null && (
+              <div className="flex gap-2">
+                <dt className="text-muted">Além da inflação</dt>
+                <dd>{signed(above.ipca)}</dd>
+              </div>
+            )}
+          </dl>
+          <p className="text-muted mt-1 max-w-prose text-xs">
+            O ganho menos o que o mesmo dinheiro, nos mesmos dias, renderia no CDI ou no IPCA
+            {above.partial && ". Só os ativos em reais com a comparação"}.
+          </p>
+        </div>
+      )}
 
       {assetClass === null && summary.byClass.length > 1 && (
         <div className="flex flex-col gap-2">
@@ -218,7 +246,14 @@ function Movers({
                 <span className="font-semibold">{row.ticker}</span>{" "}
                 <span className="text-muted text-xs">{classNameOf(row)}</span>
               </span>
-              <span className="whitespace-nowrap">{signed(row.gain)}</span>
+              <span className="text-right whitespace-nowrap">
+                {signed(row.gain)}
+                {row.above_cdi != null && (
+                  <span className="text-muted block text-xs">
+                    além do CDI: {signed(row.above_cdi)}
+                  </span>
+                )}
+              </span>
             </li>
           ))}
         </ol>

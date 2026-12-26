@@ -10,6 +10,8 @@ Pedido do dono em 2026-12-26: atualizar roadmap, pendências e ideias, e deixar 
 - **F2:** IFIX e Selic na comparação de rentabilidade.
 - **F3:** rentabilidade de uma classe só, com os FIIs contra o IFIX.
 - **F4:** painel dos FIIs, na aba FIIs da Análise.
+- **F6:** ganho além do CDI e da inflação, por ativo e classe, em "De onde veio o resultado".
+- **F7:** "A renda cresceu de verdade?", em Proventos.
 - **G1:** o Fechamento do mês já tinha tudo; agora a impressão é compacta (uma folha no uso comum).
 - **G2:** "Do salário ao investimento", no Fechamento do mês.
 - **G3:** gastos fixos e variáveis, em Finanças, Tendências.
@@ -22,8 +24,6 @@ Pedido do dono em 2026-12-26: atualizar roadmap, pendências e ideias, e deixar 
 | # | Ideia | O que mostra | Esf. |
 | --- | --- | --- | --- |
 | F5 | **Avisos do fundo** | Valor patrimonial caiu, vacância subiu, rendimento foi cortado ou o informe atrasou | M |
-| F6 | **Ganho acima do CDI e do IPCA** | Para cada ativo e classe, quanto rendeu além do CDI e da inflação, em reais e em % | M |
-| F7 | **Rendimento real da renda por FIIs e ações** | Proventos por mês descontada a inflação: a renda cresceu de verdade? | P |
 | F8 | **P/L e P/VP das ações** | Lucro e patrimônio por ação dos balanços na CVM | G |
 
 ## Relatórios e telas

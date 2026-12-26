@@ -10,8 +10,7 @@ Nada aberto: o próximo é o primeiro item do P2.
 
 ## P2: melhorias seguintes, na ordem sugerida
 
-1. F6 e F7.
-2. F5, T1, T2 e T5. F8 por último: é a maior.
+1. F5, T1, T2 e T5. F8 por último: é a maior.
 
 ## P3: endereço público
 

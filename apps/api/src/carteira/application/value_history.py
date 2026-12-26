@@ -26,10 +26,11 @@ valor da pessoa é gravado (ADR 0006).
 """
 
 import uuid
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
+from types import MappingProxyType
 
 from carteira.adapters.persistence.repositories import (
     AssetRepository,
@@ -43,9 +44,10 @@ from carteira.domain.errors import DomainError
 from carteira.domain.ledger import CorporateEvent, LedgerEntry, Trade
 from carteira.domain.market import PriceHistoryProvider, QuoteProvider
 from carteira.domain.money import Currency, Money
-from carteira.domain.portfolio.contribution import Contribution, contributions
+from carteira.domain.portfolio.contribution import Contribution, contributions, gain_above
 from carteira.domain.portfolio.custom_classes import ClassKey
 from carteira.domain.portfolio.position import build_portfolio
+from carteira.domain.portfolio.returns import monthly_index, rate_index
 from carteira.domain.portfolio.snapshot import SnapshotRow, compare_dates
 from carteira.domain.portfolio.value_history import (
     MAX_STALE_DAYS,
@@ -57,6 +59,8 @@ from carteira.domain.portfolio.value_history import (
 
 MAX_SERIES_MONTHS = 300
 MAX_SERIES_TICKERS = 300
+_NO_RATES: Mapping[date, Decimal] = MappingProxyType({})
+_NO_IPCA: Mapping[YearMonth, Decimal] = MappingProxyType({})
 
 
 class TooManyAssetsError(DomainError):
@@ -140,6 +144,9 @@ def load_value_history(
 class AssetContribution:
     contribution: Contribution
     asset_class: ClassKey
+    # Ganho acima do CDI e do IPCA, em dinheiro (nulo sem o índice).
+    above_cdi: Decimal | None = None
+    above_ipca: Decimal | None = None
 
 
 def load_contributions(
@@ -150,8 +157,11 @@ def load_contributions(
     start: date | None,
     end: date,
     today: date,
+    rates: Mapping[date, Decimal] = _NO_RATES,
+    ipca: Mapping[YearMonth, Decimal] = _NO_IPCA,
 ) -> list[AssetContribution]:
-    """Ganho de cada ativo da moeda entre o fim de `start` (ou do zero) e `end`.
+    """Ganho de cada ativo da moeda entre o fim de `start` (ou do zero) e `end`, e quanto passou
+    do CDI (`rates`) e do IPCA.
 
     A cotação de agora só entra quando o período termina hoje.
     """
@@ -175,7 +185,27 @@ def load_contributions(
         income=[e for e in sources.income.list_events(user_id) if e.pay_date <= today],
         live=base.live,
     )
-    return [AssetContribution(row, base.classes[row.ticker]) for row in rows]
+    until = min(end, today)
+    above_cdi = _above(rows, rates, rate_index, start, until)
+    above_ipca = _above(rows, ipca, monthly_index, start, until)
+    return [
+        AssetContribution(
+            row, base.classes[row.ticker], above_cdi.get(row.ticker), above_ipca.get(row.ticker)
+        )
+        for row in rows
+    ]
+
+
+def _above[K](
+    rows: Sequence[Contribution],
+    data: Mapping[K, Decimal],
+    index: Callable[[Sequence[date], Mapping[K, Decimal]], Sequence[Decimal | None]],
+    start: date | None,
+    end: date,
+) -> dict[str, Decimal | None]:
+    if not data or not rows:
+        return {}
+    return gain_above(rows, lambda days: index(days, data), start=start, end=end)
 
 
 @dataclass(frozen=True, slots=True)

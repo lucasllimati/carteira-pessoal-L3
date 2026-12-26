@@ -42,6 +42,7 @@ from carteira.api.deps import (
     asset_profiles,
     assets,
     audit,
+    get_inflation_provider,
     get_session_factory,
     income,
     ledger,
@@ -65,6 +66,7 @@ from carteira.application import income_check as check_cases
 from carteira.application import income_estimates as estimate_cases
 from carteira.application.allocation import load_classes, resolve_keys
 from carteira.application.asset_groups import CodePart, income_groups
+from carteira.application.fixed_income import IPCA_START, InflationProvider
 from carteira.application.imports import load_portfolio
 from carteira.core import plural
 from carteira.core.config import Settings
@@ -466,6 +468,46 @@ def overview(
     user_id: CurrentUserId, repo: Ledger, income_repo: Income, group_repo: Groups, today: Today
 ) -> IncomeOverviewOut:
     return build_overview(repo, income_repo, group_repo, user_id, today)
+
+
+class RealGrowthOut(BaseModel):
+    # Os 12 meses de agora (AAAA-MM); os outros são os 12 anteriores.
+    first: str
+    last: str
+    before: str
+    now: str
+    pct: str
+    # Corrigidos pelo IPCA para os preços de `last`.
+    before_real: str
+    now_real: str
+    real_pct: str
+
+
+@router.get("/real-growth")
+def real_growth(
+    user_id: CurrentUserId,
+    repo: Ledger,
+    income_repo: Income,
+    today: Today,
+    ipca: Annotated[InflationProvider | None, Depends(get_inflation_provider)],
+) -> RealGrowthOut | None:
+    """Os proventos em reais de 12 meses contra os 12 anteriores, descontada a inflação. Nulo
+    sem 24 meses de proventos ou sem o IPCA."""
+    monthly = {} if ipca is None else ipca.monthly_ipca(IPCA_START, today)
+    events = [view.event for view in income_cases.list_income(income_repo, repo, user_id)]
+    found = income_cases.real_growth(events, monthly, today)
+    if found is None:
+        return None
+    return RealGrowthOut(
+        first=str(found.first),
+        last=str(found.last),
+        before=f"{found.before:.2f}",
+        now=f"{found.now:.2f}",
+        pct=f"{found.pct:.1f}",
+        before_real=f"{found.before_real:.2f}",
+        now_real=f"{found.now_real:.2f}",
+        real_pct=f"{found.real_pct:.1f}",
+    )
 
 
 def build_overview(

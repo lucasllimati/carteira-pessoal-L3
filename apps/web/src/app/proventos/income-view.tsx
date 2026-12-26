@@ -21,6 +21,7 @@ import { useResource } from "@/components/use-resource";
 import { IncomeSearchPanel } from "./income-search";
 import { IncomeAnalysisCard } from "./income-analysis";
 import { BillsCard } from "./bills-card";
+import { RealGrowthCard } from "./real-growth-card";
 import { AnnouncedList } from "./announced-list";
 import { OutlookCard } from "./outlook-card";
 import * as api from "@/lib/api";
@@ -430,6 +431,7 @@ function IncomeDashboard({
             )}
           />
 
+          {currency === "BRL" && <RealGrowthCard hidden={hidden} />}
           {activePortfolio?.is_main && currency === "BRL" && (
             <BillsCard
               lastTwelve={data.summary.find((s) => s.currency === "BRL")?.last_12_months ?? "0.00"}

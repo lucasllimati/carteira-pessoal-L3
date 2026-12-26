@@ -9,7 +9,7 @@
 """
 
 import uuid
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, datetime
 from decimal import Decimal
@@ -34,6 +34,7 @@ from carteira.application.ticker_aliases import renamed
 from carteira.domain.asset_group import grouped
 from carteira.domain.calendar import YearMonth, month_range
 from carteira.domain.errors import DomainError
+from carteira.domain.finance.inflation import WINDOW, at_prices_of, change_pct
 from carteira.domain.income import (
     IncomeEvent,
     IncomeKind,
@@ -426,3 +427,54 @@ def delete_income(
     else:
         income_repo.delete(user_id, event_id)
     audit.record(user_id, "income.deleted", _income_summary(row, to_income_event(row)))
+
+
+@dataclass(frozen=True, slots=True)
+class RealGrowth:
+    """12 meses de proventos em reais contra os 12 anteriores, também a preços do fim."""
+
+    first: YearMonth  # os 12 meses de agora: de `first` a `last`
+    last: YearMonth
+    before: Decimal
+    now: Decimal
+    pct: Decimal
+    before_real: Decimal
+    now_real: Decimal
+    real_pct: Decimal
+
+
+def real_growth(
+    events: Iterable[IncomeEvent], monthly: Mapping[YearMonth, Decimal], today: date
+) -> RealGrowth | None:
+    """`None` sem IPCA ou sem proventos nos dois períodos inteiros."""
+    last = YearMonth.from_date(today).previous()
+    # O IPCA do mês sai por volta do dia 10 do seguinte: até lá, vale o mês anterior.
+    if last not in monthly:
+        last = last.previous()
+    if last not in monthly:
+        return None
+    first = last.shift(1 - WINDOW)
+    begin = first.shift(-WINDOW)
+    paid = [
+        (YearMonth.from_date(e.pay_date), e.amount.amount)
+        for e in events
+        if e.amount.currency is Currency.BRL
+    ]
+    # Quem começou no meio do período anterior pareceria ter crescido muito.
+    if not paid or min(month for month, _ in paid) > begin:
+        return None
+    old: dict[YearMonth, Decimal] = {}
+    new: dict[YearMonth, Decimal] = {}
+    for month, amount in paid:
+        if begin <= month <= last:
+            period = new if month >= first else old
+            period[month] = period.get(month, Decimal(0)) + amount
+    before, now = sum(old.values(), Decimal(0)), sum(new.values(), Decimal(0))
+    before_real = at_prices_of(old, monthly, last)
+    now_real = at_prices_of(new, monthly, last)
+    if before_real is None or now_real is None:
+        return None
+    pct, real_pct = change_pct(before, now), change_pct(before_real, now_real)
+    if pct is None or real_pct is None:
+        return None
+    return RealGrowth(first, last, before, now, pct, before_real, now_real, real_pct)
