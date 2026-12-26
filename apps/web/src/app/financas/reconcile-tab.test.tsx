@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { FinanceAccount, FinanceTransaction } from "@/lib/api";
 
 import { AllTransactions } from "./reconcile-list";
-import { LinkedReimbursements, MonthIncome } from "./reconcile-tab";
+import { LinkedReimbursements, MonthIncome, Receivables } from "./reconcile-tab";
 import { SavingsFound } from "./savings-card";
 import { LooseIncomeNote } from "./summary-tab";
 
@@ -20,6 +20,7 @@ const tx = (over: Partial<FinanceTransaction>) =>
     description: "Supermercado",
     amount: "-1500.00",
     reimbursed: "0.00",
+    own_share: null,
     ...over,
   }) as FinanceTransaction;
 const run = vi.fn();
@@ -52,6 +53,7 @@ describe("Conciliar", () => {
           expenses: [],
           incomes: [],
           reimbursements: [],
+          receivable: [],
         }}
         accounts={
           [
@@ -133,5 +135,17 @@ describe("Conciliar", () => {
       );
     expect(note(null)).toContain("2 entradas sem origem somam");
     expect(note("sal")).toBe("");
+  });
+
+  it("o gasto dividido aparece no que falta receber e na linha", () => {
+    const split = tx({ id: "1", account_id: "a", own_share: "500.00", reimbursed: "400.00" });
+    const missing = (hidden: boolean) =>
+      text(<Receivables items={[{ expense: split, missing: "600.00" }]} hidden={hidden} />);
+    expect(missing(false)).toContain("600,00");
+    expect(missing(true)).not.toContain("600,00");
+    expect(text(<Receivables items={[]} hidden={false} />)).toBe("");
+    expect(list([split], ["1"])).toMatch(
+      /Dividido: sua parte é R\$\s500,00 ; falta receber R\$\s600,00|Dividido: sua parte é R\$\s500,00; falta receber R\$\s600,00/,
+    );
   });
 });

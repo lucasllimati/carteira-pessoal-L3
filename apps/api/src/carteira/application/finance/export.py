@@ -147,6 +147,7 @@ def export_finance(fin: Finance) -> dict[str, Json]:
                 "transfer_id": _plain(t.transfer_id),
                 "tags": list(t.tags),
                 "reconciled": t.reconciled,
+                "own_share": _plain(t.own_share),
             }
             for t in all_transactions(fin)
         ],

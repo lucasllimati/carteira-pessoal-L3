@@ -5,6 +5,7 @@
   reembolsos já ligados.
 - `POST /finance/reimbursements` e `DELETE /finance/reimbursements/{id}`: liga e desfaz.
 - `PUT /finance/reconciliation/{id}/own-money`: é dinheiro da pessoa que mudou de lugar.
+- `PUT /finance/reconciliation/{id}/share`: a parte da pessoa num gasto dividido.
 - `GET`/`POST /finance/savings`: os movimentos de caixinha achados e a confirmação deles.
 
 Lançamento de outra pessoa = 404. Anti-CSRF no roteador inteiro.
@@ -58,6 +59,11 @@ class ReimbursementOut(BaseModel):
     amount: str
 
 
+class ReceivableOut(BaseModel):
+    expense: TransactionOut
+    missing: str
+
+
 class ReconciliationOut(BaseModel):
     totals: list[CategoryTotalOut]
     transactions: list[TransactionOut]
@@ -66,6 +72,8 @@ class ReconciliationOut(BaseModel):
     expenses: list[TransactionOut]
     incomes: list[TransactionOut]
     reimbursements: list[ReimbursementOut]
+    # De todos os meses: gastos divididos que ainda não voltaram inteiros.
+    receivable: list[ReceivableOut]
 
 
 class ReimbursementIn(BaseModel):
@@ -73,6 +81,11 @@ class ReimbursementIn(BaseModel):
     income_id: uuid.UUID
     # Sem valor: o maior possível (o que sobra do gasto ou da entrada).
     amount: Annotated[Decimal, Field(gt=0, max_digits=15, decimal_places=2)] | None = None
+
+
+class ShareIn(BaseModel):
+    # Nulo desfaz a divisão.
+    own_share: Annotated[Decimal, Field(ge=0, max_digits=15, decimal_places=2)] | None
 
 
 class MovedOut(BaseModel):
@@ -128,6 +141,10 @@ def reconciliation(fin: Fin, month: Month) -> ReconciliationOut:
             )
             for r in found.reimbursements
         ],
+        receivable=[
+            ReceivableOut(expense=transaction_out(r.expense), missing=f"{r.missing:.2f}")
+            for r in found.receivable
+        ],
     )
 
 
@@ -135,6 +152,15 @@ def reconciliation(fin: Fin, month: Month) -> ReconciliationOut:
 def mark_own_money(transaction_id: str, fin: Fin) -> Response:
     with _errors():
         cases.mark_own_money(fin, finance_id(transaction_id, "Lançamento não encontrado."))
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.put("/reconciliation/{transaction_id}/share", status_code=status.HTTP_204_NO_CONTENT)
+def share_expense(transaction_id: str, body: ShareIn, fin: Fin) -> Response:
+    with _errors():
+        cases.share_expense(
+            fin, finance_id(transaction_id, "Lançamento não encontrado."), body.own_share
+        )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

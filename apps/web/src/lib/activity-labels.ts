@@ -103,6 +103,7 @@ export const ACTION_LABEL: Record<string, string> = {
   "finance.transfer_unlinked": "Transferência desligada",
   "finance.reimbursement_linked": "Reembolso ligado ao gasto",
   "finance.reimbursement_unlinked": "Reembolso desligado do gasto",
+  "finance.expense_shared": "Divisão de um gasto",
   "finance.savings_left_out": "Caixinha fora dos totais",
   "finance.attachment_added": "Anexo adicionado",
   "finance.attachment_deleted": "Anexo removido",

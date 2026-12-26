@@ -18,11 +18,19 @@ import {
 } from "@/components/ui";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
+import { sumMoney } from "@/lib/decimal";
 import type { FinanceCategory } from "@/lib/finance";
 import { formatDate, formatMoney, formatMonthLong } from "@/lib/format";
 import { DECIMAL_HINT, parseDecimalInput } from "@/lib/forms";
 import { count } from "@/lib/plural";
-import { leftOf, looseIncome, type MonthMoney, monthMoney, otherSides } from "@/lib/reconcile";
+import {
+  leftOf,
+  looseIncome,
+  type MonthMoney,
+  monthMoney,
+  otherSides,
+  ownOf,
+} from "@/lib/reconcile";
 
 import { AllTransactions } from "./reconcile-list";
 import { SavingsCard } from "./savings-card";
@@ -101,6 +109,7 @@ export function ReconcileTab({
         busy={busy}
         run={run}
       />
+      <Receivables items={data.receivable} hidden={hidden} />
       <LinkedReimbursements items={data.reimbursements} hidden={hidden} busy={busy} run={run} />
     </div>
   );
@@ -276,6 +285,56 @@ export function PickOther({
   );
 }
 
+/** Gastos divididos que ainda não voltaram inteiros, de todos os meses. */
+export function Receivables({
+  items,
+  hidden,
+}: {
+  items: api.Reconciliation["receivable"];
+  hidden: boolean;
+}) {
+  if (items.length === 0) return null;
+  const currencies = [...new Set(items.map((item) => item.expense.currency))];
+  return (
+    <section aria-labelledby="falta-receber" className={CARD}>
+      <div>
+        <h2 id="falta-receber" className={CARD_TITLE}>
+          Falta receber
+        </h2>
+        <p className={SUBTITLE}>
+          O que ainda não voltou dos gastos que você dividiu, de todos os meses. Quando o dinheiro
+          entrar, ligue a entrada ao gasto.
+        </p>
+      </div>
+      {currencies.map((currency) => (
+        <p key={currency} className={KPI_2}>
+          {formatMoney(
+            sumMoney(items.filter((i) => i.expense.currency === currency).map((i) => i.missing)),
+            currency,
+            hidden,
+          )}
+        </p>
+      ))}
+      <ul className="divide-line divide-y text-sm">
+        {items.map(({ expense, missing }) => (
+          <li key={expense.id} className="flex items-start justify-between gap-4 py-3">
+            <div className="min-w-0">
+              <p className="font-medium break-words">{expense.description}</p>
+              <p className="text-muted">
+                {formatDate(expense.posted_on)} · pagou{" "}
+                {formatMoney(expense.amount.replace("-", ""), expense.currency, hidden)}
+              </p>
+            </div>
+            <p className="font-semibold tabular-nums">
+              {formatMoney(missing, expense.currency, hidden)}
+            </p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export function LinkedReimbursements({
   items,
   hidden,
@@ -309,7 +368,7 @@ export function LinkedReimbursements({
               <p className="text-muted">
                 Pagou {formatMoney(expense.amount.replace("-", ""), expense.currency, hidden)} em{" "}
                 {formatDate(expense.posted_on)}; sua parte agora é{" "}
-                {formatMoney(leftOf(expense), expense.currency, hidden)}
+                {formatMoney(ownOf(expense), expense.currency, hidden)}
               </p>
             </div>
             <button

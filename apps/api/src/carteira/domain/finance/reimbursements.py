@@ -10,6 +10,14 @@ class InvalidReimbursementError(ValueError):
     """Mensagem em português, pronta para a tela."""
 
 
+def check_share(paid: Decimal, own_share: Decimal) -> None:
+    """A parte da pessoa num gasto dividido: de zero (tudo dos outros) a menos que o total."""
+    if own_share < 0 or own_share != round(own_share, 2):
+        raise InvalidReimbursementError("Sua parte: zero ou mais, até 2 casas.")
+    if own_share >= paid:
+        raise InvalidReimbursementError("Sua parte precisa ser menor que o valor do gasto.")
+
+
 def reimbursed_amount(
     expense_left: Decimal, income_left: Decimal, wanted: Decimal | None
 ) -> Decimal:

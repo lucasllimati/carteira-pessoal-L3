@@ -4,7 +4,15 @@ import { useId, useState } from "react";
 
 import { Segmented } from "@/components/segmented";
 import { ShowMore } from "@/components/show-more";
-import { BTN_SECONDARY, CARD, CARD_TITLE, FIELD, LABEL, SUBTITLE } from "@/components/ui";
+import {
+  BTN_PRIMARY,
+  BTN_SECONDARY,
+  CARD,
+  CARD_TITLE,
+  FIELD,
+  LABEL,
+  SUBTITLE,
+} from "@/components/ui";
 import * as api from "@/lib/api";
 import type { FinanceCategory } from "@/lib/finance";
 import { formatDate, formatMoney } from "@/lib/format";
@@ -13,13 +21,18 @@ import { count } from "@/lib/plural";
 import {
   filterTransactions,
   leftOf,
+  missingOf,
+  ownOf,
   type ReconcileFilter,
+  suggestExpense,
   transferPair,
   whatIs,
 } from "@/lib/reconcile";
 
+import { ShareForm } from "./share-form";
 import { PickOther, type Run } from "./reconcile-tab";
 
+type Similar = { id: string; category: string; name: string; description: string };
 type Common = { hidden: boolean; busy: boolean; run: Run };
 
 /** Todas as transações do mês, sem separar por conta nem categoria, e o que falta resolver. */
@@ -33,6 +46,7 @@ export function AllTransactions({
   accounts: api.FinanceAccount[];
   categories: FinanceCategory[];
 } & Common) {
+  const { busy, run } = common;
   const key = useId();
   const pending = new Set(data.pending);
   const [filter, setFilter] = useState<ReconcileFilter>({
@@ -42,6 +56,9 @@ export function AllTransactions({
   });
   const scope = `${filter.show}|${filter.account}|${filter.search}`;
   const [paging, setPaging] = useState(() => firstPage(scope));
+  // Depois de uma categoria, a oferta de usar a mesma nas parecidas.
+  const [similar, setSimilar] = useState<Similar | null>(null);
+  const [changed, setChanged] = useState<number | null>(null);
   const total = data.transactions.length;
   const done = total - pending.size;
   const found = filterTransactions(data.transactions, pending, filter);
@@ -126,6 +143,36 @@ export function AllTransactions({
               />
             </div>
           </div>
+          {similar && (
+            <div className="bg-mist flex flex-wrap items-center gap-3 rounded-xl p-4 text-sm">
+              <p className="min-w-0 flex-1 basis-64 break-words">
+                Usar <strong className="font-semibold">{similar.name}</strong> em todas as parecidas
+                com “{similar.description}”, agora e nos próximos extratos?
+              </p>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  void run(async () => {
+                    const done = await api.createRuleFrom(similar.id, similar.category);
+                    setChanged(done.recategorized);
+                    setSimilar(null);
+                  })
+                }
+                className={BTN_PRIMARY}
+              >
+                Usar nas parecidas
+              </button>
+              <button type="button" onClick={() => setSimilar(null)} className={BTN_SECONDARY}>
+                Só nesta
+              </button>
+            </div>
+          )}
+          <p role="status" className="text-muted text-sm empty:hidden">
+            {changed === null
+              ? ""
+              : `Regra criada: ${count(changed, "transação parecida também mudou", "transações parecidas também mudaram")}.`}
+          </p>
           {shown.length === 0 ? (
             <p className="text-muted text-sm">
               {filter.show === "pending" && filter.account === "" && filter.search.trim() === ""
@@ -136,14 +183,23 @@ export function AllTransactions({
             <ul className="divide-line divide-y">
               {shown.map((item) => (
                 <TransactionRow
-                  // Resolvida, a linha volta fechada.
-                  key={`${item.id}-${pending.has(item.id)}`}
+                  // Resolvida ou dividida, a linha volta ao começo.
+                  key={`${item.id}-${pending.has(item.id)}-${item.own_share}`}
                   item={item}
                   what={whatIs(item, pending, byId)}
                   account={accounts.find((a) => a.id === item.account_id)}
                   pair={transferPair(item, data.transactions)}
                   candidates={item.amount.startsWith("-") ? data.incomes : data.expenses}
                   categories={categories}
+                  onCategory={(category) => {
+                    setChanged(null);
+                    setSimilar({
+                      id: item.id,
+                      category,
+                      name: byId.get(category)?.name ?? "",
+                      description: item.description,
+                    });
+                  }}
                   {...common}
                 />
               ))}
@@ -165,6 +221,7 @@ function TransactionRow({
   pair,
   candidates,
   categories,
+  onCategory,
   hidden,
   busy,
   run,
@@ -176,6 +233,7 @@ function TransactionRow({
   pair: api.FinanceTransaction | null;
   candidates: api.FinanceTransaction[];
   categories: FinanceCategory[];
+  onCategory: (category: string) => void;
 } & Common) {
   const [open, setOpen] = useState(what === null);
   const out = item.amount.startsWith("-");
@@ -192,7 +250,13 @@ function TransactionRow({
           <p className={`text-sm ${what === null ? "text-warn-ink font-medium" : "text-muted"}`}>
             {what ?? "Falta dizer o que é"}
           </p>
-          {item.reimbursed !== "0.00" && (
+          {item.own_share !== null && (
+            <p className="text-muted text-sm">
+              Dividido: sua parte é {money(ownOf(item))}
+              {missingOf(item) !== "0.00" && `; falta receber ${money(missingOf(item))}`}
+            </p>
+          )}
+          {item.own_share === null && item.reimbursed !== "0.00" && (
             <p className="text-muted text-sm">
               {out
                 ? `${money(item.reimbursed)} devolvidos: sua parte é ${money(leftOf(item))}`
@@ -236,6 +300,7 @@ function TransactionRow({
           pair={pair}
           candidates={candidates}
           categories={categories}
+          onCategory={onCategory}
           hidden={hidden}
           busy={busy}
           run={run}
@@ -251,6 +316,7 @@ function Answers({
   pair,
   candidates,
   categories,
+  onCategory,
   hidden,
   busy,
   run,
@@ -260,8 +326,10 @@ function Answers({
   pair: api.FinanceTransaction | null;
   candidates: api.FinanceTransaction[];
   categories: FinanceCategory[];
+  onCategory: (category: string) => void;
 } & Common) {
-  const [linking, setLinking] = useState(false);
+  const [panel, setPanel] = useState<"link" | "share" | null>(null);
+  const suggested = pair === null ? suggestExpense(item, candidates) : null;
   const out = item.amount.startsWith("-");
   // No cartão, o que entra é estorno: abate a categoria do gasto.
   const asExpense = out || isCard;
@@ -274,6 +342,11 @@ function Answers({
     : isCard
       ? "É estorno: escolha a categoria"
       : "É renda: escolha a origem";
+  const categorize = (category: string) =>
+    run(async () => {
+      await api.categorizeFinanceTransaction(item.id, { category_id: category });
+      onCategory(category);
+    });
   const spoken = <span className="sr-only"> ({item.description})</span>;
   return (
     <>
@@ -282,11 +355,7 @@ function Answers({
           aria-label={`${ask} (${item.description})`}
           value={current}
           disabled={busy}
-          onChange={(e) =>
-            void run(() =>
-              api.categorizeFinanceTransaction(item.id, { category_id: e.target.value }),
-            )
-          }
+          onChange={(e) => void categorize(e.target.value)}
           className={`${FIELD} sm:w-64`}
         >
           <option value="" disabled>
@@ -302,11 +371,23 @@ function Answers({
           <button
             type="button"
             disabled={busy}
-            aria-expanded={linking}
-            onClick={() => setLinking(!linking)}
+            aria-expanded={panel === "link"}
+            onClick={() => setPanel(panel === "link" ? null : "link")}
             className={BTN_SECONDARY}
           >
             {out ? "Me devolveram" : "É reembolso"}
+            {spoken}
+          </button>
+        )}
+        {out && (
+          <button
+            type="button"
+            disabled={busy}
+            aria-expanded={panel === "share"}
+            onClick={() => setPanel(panel === "share" ? null : "share")}
+            className={BTN_SECONDARY}
+          >
+            Dividi com alguém
             {spoken}
           </button>
         )}
@@ -336,7 +417,32 @@ function Answers({
           </button>
         )}
       </div>
-      {linking && (
+      {suggested && (
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+          <span className="min-w-0 break-words">
+            Parece reembolso de “{suggested.description}”, {formatDate(suggested.posted_on)},{" "}
+            {formatMoney(suggested.amount.replace("-", ""), suggested.currency, hidden)}.
+          </span>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void run(() => api.linkReimbursement(suggested.id, item.id, null))}
+            className={BTN_SECONDARY}
+          >
+            Sim, ligar
+            {spoken}
+          </button>
+        </p>
+      )}
+      {panel === "share" && (
+        <ShareForm
+          item={item}
+          hidden={hidden}
+          busy={busy}
+          onSave={(own) => void run(() => api.shareExpense(item.id, own))}
+        />
+      )}
+      {panel === "link" && (
         <PickOther
           item={item}
           candidates={candidates}

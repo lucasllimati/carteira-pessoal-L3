@@ -127,7 +127,8 @@ EXPORT_FORMAT: Final = "carteira-export"
 # v62: + aparelhos que recebem avisos (`phone_devices`: nome, desde quando, preços).
 # v63: + por que comprei (`purchase_reasons`) e garantias em Finanças (`finance.warranties`).
 # v64: + reembolsos ligados aos gastos (`finance.reimbursements`).
-EXPORT_VERSION: Final = 64
+# v65: + a parte da pessoa no gasto dividido (`finance.transactions[].own_share`).
+EXPORT_VERSION: Final = 65
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 

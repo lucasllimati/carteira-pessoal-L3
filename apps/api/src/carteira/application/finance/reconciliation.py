@@ -31,8 +31,8 @@ from carteira.application.finance.summary import CategoryTotal, category_totals
 from carteira.application.finance.transactions import TransactionView, currencies, view
 from carteira.application.limits import require_room
 from carteira.domain.calendar import YearMonth
-from carteira.domain.finance.categories import REIMBURSED_CATEGORY, CategoryKind
-from carteira.domain.finance.reimbursements import reimbursed_amount
+from carteira.domain.finance.categories import OWED_CATEGORY, REIMBURSED_CATEGORY, CategoryKind
+from carteira.domain.finance.reimbursements import check_share, reimbursed_amount
 
 MAX_REIMBURSEMENTS = 5000
 # O reembolso chega depois da compra: os gastos oferecidos começam antes do mês e as entradas
@@ -49,6 +49,14 @@ class Reimbursement:
 
 
 @dataclass(frozen=True, slots=True)
+class Receivable:
+    """Gasto dividido que ainda não voltou inteiro."""
+
+    expense: TransactionView
+    missing: Decimal
+
+
+@dataclass(frozen=True, slots=True)
 class Reconciliation:
     totals: list[CategoryTotal]  # receitas e gastos do mês, já descontados
     transactions: list[TransactionView]  # todas as do mês, de todas as contas e cartões
@@ -56,6 +64,7 @@ class Reconciliation:
     expenses: list[TransactionView]  # gastos que ainda podem receber um reembolso
     incomes: list[TransactionView]  # entradas que ainda podem devolver um gasto
     reimbursements: list[Reimbursement]  # os que tocam o mês
+    receivable: list[Receivable]  # de todos os meses, o que falta voltar
 
 
 def _left(row: FinanceTransactionRow, linked: Mapping[uuid.UUID, Decimal]) -> Decimal:
@@ -114,6 +123,11 @@ def reconciliation(fin: Finance, month: YearMonth) -> Reconciliation:
         expenses,
         incomes,
         found,
+        [
+            Receivable(shown(row), missing)
+            for row in fin.repo.shared_expenses(fin.user_id)
+            if (missing := _left(row, linked) - (row.own_share or Decimal(0))) > 0
+        ],
     )
 
 
@@ -159,6 +173,26 @@ def unlink_reimbursement(fin: Finance, reimbursement_id: uuid.UUID) -> None:
     if not fin.repo.delete_reimbursement(fin.user_id, reimbursement_id):
         raise FinanceNotFoundError("Reembolso não encontrado.")
     fin.audit.record(fin.user_id, "finance.reimbursement_unlinked", "reembolso desfeito")
+
+
+def share_expense(fin: Finance, transaction_id: uuid.UUID, own_share: Decimal | None) -> None:
+    """Dividi com alguém: só `own_share` conta como gasto, desde já. Nulo desfaz."""
+    fin.repo.lock_user(fin.user_id)
+    row = _pick(fin, transaction_id)
+    if own_share is not None:
+        if row.amount >= 0:
+            raise FinanceConflictError("Só um gasto pode ser dividido.")
+        check_share(-row.amount, own_share)
+        if any(
+            c.id == row.category_id and c.name == OWED_CATEGORY
+            for c in fin.repo.categories(fin.user_id)
+        ):
+            raise FinanceConflictError(
+                f'O gasto está em "{OWED_CATEGORY}", que já é todo de outra pessoa. '
+                "Mude a categoria antes de dividir."
+            )
+    row.own_share = own_share
+    fin.audit.record(fin.user_id, "finance.expense_shared", "divisão de um gasto")
 
 
 def mark_own_money(fin: Finance, transaction_id: uuid.UUID) -> None:

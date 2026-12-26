@@ -418,6 +418,8 @@ class TransactionOut(BaseModel):
     reconciled: bool
     # Quanto deste lançamento está ligado a um reembolso ("0.00" = nada).
     reimbursed: str
+    # Gasto dividido: a parte da pessoa, sem sinal (nulo = não dividido).
+    own_share: str | None
 
 
 def transaction_out(item: tx_cases.TransactionView) -> TransactionOut:
@@ -437,6 +439,7 @@ def transaction_out(item: tx_cases.TransactionView) -> TransactionOut:
         tags=list(item.tags),
         reconciled=item.reconciled,
         reimbursed=f"{item.reimbursed:.2f}",
+        own_share=None if item.own_share is None else f"{item.own_share:.2f}",
     )
 
 

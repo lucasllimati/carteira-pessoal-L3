@@ -118,8 +118,14 @@ def _linked(user_id: uuid.UUID) -> Subquery:
 
 
 def _own(linked: Subquery) -> ColumnElement[Decimal]:
-    """O valor que é da pessoa: o do banco menos o que foi devolvido."""
-    return FinanceTransactionRow.amount + func.coalesce(linked.c.delta, 0)
+    """O valor que é da pessoa: o do banco menos o que foi devolvido ou, no gasto dividido, o
+    que ainda vão devolver (o maior dos dois)."""
+    row = FinanceTransactionRow
+    returned = func.coalesce(linked.c.delta, 0)
+    return row.amount + case(
+        (row.own_share.is_not(None), func.greatest(returned, -row.amount - row.own_share)),
+        else_=returned,
+    )
 
 
 class PostedEntry(NamedTuple):
@@ -1070,10 +1076,32 @@ class FinanceRepository:
     # --- Reembolsos ligados ---------------------------------------------------------
 
     def linked_amounts(self, user_id: uuid.UUID) -> dict[uuid.UUID, Decimal]:
-        """Por lançamento, o que somar ao valor do banco para sobrar a parte da pessoa."""
+        """Por lançamento, o que os reembolsos ligados somam ao valor do banco."""
         linked = _linked(user_id)
         found = self._session.execute(select(linked.c.id, linked.c.delta)).all()
         return {key: Decimal(delta) for key, delta in found}
+
+    def own_adjustments(self, user_id: uuid.UUID) -> dict[uuid.UUID, Decimal]:
+        """Por lançamento, o que somar ao valor do banco para sobrar a parte da pessoa: os
+        reembolsos ligados e a divisão."""
+        row, linked = FinanceTransactionRow, _linked(user_id)
+        found = self._session.execute(
+            select(row.id, _own(linked) - row.amount)
+            .outerjoin(linked, linked.c.id == row.id)
+            .where(
+                row.user_id == user_id, or_(linked.c.id.is_not(None), row.own_share.is_not(None))
+            )
+        ).all()
+        return {key: Decimal(delta) for key, delta in found}
+
+    def shared_expenses(self, user_id: uuid.UUID) -> Sequence[FinanceTransactionRow]:
+        """Os gastos divididos, do mais novo para o mais antigo."""
+        row = FinanceTransactionRow
+        return self._session.scalars(
+            select(row)
+            .where(row.user_id == user_id, row.own_share.is_not(None), row.transfer_id.is_(None))
+            .order_by(row.posted_on.desc(), row.created_at.desc(), row.id)
+        ).all()
 
     def reimbursements(self, user_id: uuid.UUID) -> Sequence[FinanceReimbursementRow]:
         row = FinanceReimbursementRow

@@ -3047,6 +3047,8 @@ export type FinanceTransaction = {
   reconciled: boolean;
   /** Quanto está ligado a um reembolso, sem sinal ("0.00" = nada). */
   reimbursed: string;
+  /** Gasto dividido: a parte da pessoa, sem sinal; `null` = não dividido. */
+  own_share: string | null;
 };
 
 export type TagTotal = {
@@ -4232,6 +4234,8 @@ export type Reconciliation = {
   /** Entradas (do mês e dos 90 dias depois) que ainda podem devolver um gasto. */
   incomes: FinanceTransaction[];
   reimbursements: Reimbursement[];
+  /** De todos os meses: gastos divididos que ainda não voltaram inteiros. */
+  receivable: { expense: FinanceTransaction; missing: string }[];
 };
 export const getReconciliation = (month: string) =>
   request<Reconciliation>(`/finance/reconciliation?month=${encodeURIComponent(month)}`);
@@ -4240,6 +4244,9 @@ export const linkReimbursement = (expense_id: string, income_id: string, amount:
   postJson<{ id: string }>("/finance/reimbursements", { expense_id, income_id, amount });
 export const unlinkReimbursement = (reimbursementId: string) =>
   jsonRequest<void>(`/finance/reimbursements/${id(reimbursementId)}`, "DELETE");
+/** Gasto dividido: quanto é da pessoa (`null` desfaz). */
+export const shareExpense = (transactionId: string, own_share: string | null) =>
+  jsonRequest<void>(`/finance/reconciliation/${id(transactionId)}/share`, "PUT", { own_share });
 /** É dinheiro da pessoa que mudou de lugar (caixinha): fora dos totais. */
 export const markOwnMoney = (transactionId: string) =>
   jsonRequest<void>(`/finance/reconciliation/${id(transactionId)}/own-money`, "PUT");

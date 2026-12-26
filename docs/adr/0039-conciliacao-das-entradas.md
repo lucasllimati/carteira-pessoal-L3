@@ -12,7 +12,8 @@ Toda entrada na conta somava como renda. Quem paga 1.500 no mercado e recebe 1.0
 1. **Reembolso é uma ligação com valor** (`finance_reimbursements`: gasto, entrada, quanto). Um gasto aceita vários reembolsos e uma entrada pode devolver vários gastos; nenhum dos lados passa do próprio valor.
 2. **O lançamento nunca muda.** Os totais (resumo, orçamento, tendências, calendário, etiquetas, visão da família) somam a parte da pessoa: o valor do banco menos o que está ligado, cada lado no seu mês. Saldo da conta, fatura e projeção em caixa usam o valor inteiro.
 3. **Caixinha usa as categorias fora dos totais** que já existiam, com uma regra por texto do extrato. O app sugere; só a pessoa confirma.
-4. Entrada sem origem continua somando como renda até a pessoa dizer o que é, com aviso no Resumo: tirar sozinho esconderia renda de verdade.
+4. **Gasto dividido** (`own_share`): a pessoa diz a parte dela na hora da compra, e os totais contam só isso desde já. Conforme os reembolsos são ligados, o que falta receber cai. Se devolverem mais que o combinado, o gasto diminui mais.
+5. Entrada sem origem continua somando como renda até a pessoa dizer o que é, com aviso no Resumo: tirar sozinho esconderia renda de verdade.
 
 ## Consequências
 

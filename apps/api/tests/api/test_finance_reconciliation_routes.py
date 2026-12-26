@@ -248,3 +248,58 @@ def test_a_session_and_the_app_are_required(api: TestClient) -> None:
     api.cookies.clear()
     assert api.get(URL, headers=WEB).status_code == 401
     assert api.get(f"/finance/savings?month={MONTH}", headers=WEB).status_code == 401
+
+
+def share(api: TestClient, expense: str, own: str | None) -> int:
+    url = f"/finance/reconciliation/{expense}/share"
+    return api.put(url, json={"own_share": own}, headers=WEB).status_code
+
+
+def test_a_split_expense_counts_my_share_before_the_money_comes_back(api: TestClient) -> None:
+    account = sign_up(api)
+    market = spend(api, account, "-1500.00", "Supermercado", "Mercado", day="2026-10-20")
+
+    assert share(api, market, "500.00") == 204
+
+    assert flow(api, "2026-10") == ("0.00", "500.00")
+    # O que falta receber aparece também nos outros meses, e diminui a cada Pix ligado.
+    seen = api.get(URL, headers=WEB).json()["receivable"]
+    assert [(r["expense"]["own_share"], r["missing"]) for r in seen] == [("500.00", "1000.00")]
+    first = spend(api, account, "400.00", "Pix")
+    assert link(api, market, first).status_code == 201
+    assert api.get(URL, headers=WEB).json()["receivable"][0]["missing"] == "600.00"
+    assert flow(api, "2026-10") == ("0.00", "500.00")
+    totals = api.get("/finance/reconciliation?month=2026-10", headers=WEB).json()["totals"]
+    assert [(t["kind"], t["total"]) for t in totals] == [("expense", "500.00")]
+    # Devolveram mais que o combinado: o gasto cai junto, e nada falta.
+    second = spend(api, account, "700.00", "Pix")
+    assert link(api, market, second).status_code == 201
+    assert flow(api, "2026-10") == ("0.00", "400.00")
+    assert api.get(URL, headers=WEB).json()["receivable"] == []
+
+    assert share(api, market, None) == 204
+    assert flow(api, "2026-10") == ("0.00", "400.00")
+
+
+def test_what_cannot_be_split(api: TestClient) -> None:
+    account = sign_up(api)
+    bought = spend(api, account, "-100.00", "Compra")
+    pix = spend(api, account, "80.00", "Pix")
+    lent = spend(api, account, "-90.00", "Amigo", "Para terceiros (a receber)")
+
+    assert share(api, bought, "100.00") == 422
+    assert share(api, bought, "-1.00") == 422
+    assert share(api, pix, "10.00") == 409
+    assert share(api, lent, "10.00") == 409
+    assert share(api, bought, "0.00") == 204
+    assert flow(api) == ("80.00", "0.00")
+    change = {
+        "account_id": account,
+        "posted_on": "2026-11-10",
+        "amount": "-10.00",
+        "description": "Compra",
+    }
+    assert api.put(f"/finance/transactions/{bought}", json=change, headers=WEB).status_code == 409
+
+    sign_up(api, "bia@example.com")
+    assert share(api, bought, "10.00") == 404

@@ -38,6 +38,7 @@ Por pessoa (não pela carteira de investimentos em uso). Contas e categorias sã
 | `reconcile-tab.tsx` | Aba Conciliar (`?aba=conciliar`): renda por origem, todas as transações do mês e os reembolsos ligados. |
 | `reconcile-list.tsx` | "Todas as transações" do Conciliar: contas e cartões juntos, o que falta resolver, filtros e as respostas de cada linha (categoria, reembolso, caixinha, transferência). |
 | `reconcile-tab.test.tsx` | Testes da aba Conciliar, do cartão de caixinhas e do aviso no Resumo. |
+| `share-form.tsx` | "Dividi com alguém" no Conciliar: a parte da pessoa num gasto, com atalhos para dividir em partes iguais. |
 | `savings-card.tsx` | Caixinhas: o que o app achou no extrato, a confirmação e o texto escrito pela pessoa. |
 | `loan-form.tsx` | Cadastro do contrato e, se quiser, o saldo que o banco mostra. |
 | `loan-details.tsx` | Simulação de adiantar (acabar antes, parcela menor, comparação com um investimento) e a tabela de parcelas. |

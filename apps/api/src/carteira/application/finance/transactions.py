@@ -68,6 +68,7 @@ class TransactionView:
     tags: tuple[str, ...] = ()
     reconciled: bool = False
     reimbursed: Decimal = Decimal(0)  # positivo: quanto está ligado a um reembolso
+    own_share: Decimal | None = None  # gasto dividido: a parte da pessoa, positiva
 
 
 @dataclass(frozen=True, slots=True)
@@ -135,6 +136,7 @@ def view(
         tags=tuple(row.tags or ()),
         reconciled=bool(row.reconciled),
         reimbursed=abs((linked or {}).get(row.id, Decimal(0))),
+        own_share=row.own_share,
     )
 
 
@@ -248,6 +250,7 @@ def update_transaction(fin: Finance, transaction_id: uuid.UUID, data: Transactio
         raise FinanceConflictError("A conta nova tem outra moeda: lance de novo nela.")
     if data.amount != row.amount:
         refuse_if_reimbursed(fin, [row.id], "mudar o valor")
+        refuse_if_shared([row], "mudar o valor")
     changes: dict[str, object] = {
         "account_id": data.account_id,
         "posted_on": data.posted_on,
@@ -362,7 +365,10 @@ def suggested_pairs(
     rows = {
         row.id: row
         for row in fin.repo.transactions(fin.user_id, start=start, end=end)
-        if row.transfer_id is None and row.category_source != "manual" and row.id not in linked
+        if row.transfer_id is None
+        and row.category_source != "manual"
+        and row.id not in linked
+        and row.own_share is None
     }
     movements = [
         Movement(r.id, r.account_id, r.posted_on, r.amount, money[r.account_id].value)
@@ -399,6 +405,11 @@ def refuse_if_reimbursed(fin: Finance, ids: Iterable[uuid.UUID], action: str) ->
         raise FinanceConflictError(f"Desfaça o reembolso ligado antes de {action}.")
 
 
+def refuse_if_shared(rows: Iterable[FinanceTransactionRow], action: str) -> None:
+    if any(row.own_share is not None for row in rows):
+        raise FinanceConflictError(f"Desfaça a divisão do gasto antes de {action}.")
+
+
 def link_transfer(fin: Finance, first: uuid.UUID, second: uuid.UUID) -> uuid.UUID:
     fin.repo.lock_user(fin.user_id)
     a, b = _row_or_raise(fin, first), _row_or_raise(fin, second)
@@ -415,6 +426,7 @@ def link_transfer(fin: Finance, first: uuid.UUID, second: uuid.UUID) -> uuid.UUI
     if a.transfer_id is not None or b.transfer_id is not None:
         raise FinanceConflictError("Um dos lançamentos já é de uma transferência.")
     refuse_if_reimbursed(fin, [a.id, b.id], "marcar como transferência")
+    refuse_if_shared([a, b], "marcar como transferência")
     group = fin.repo.link_transfer(fin.user_id, [a.id, b.id])
     fin.audit.record(fin.user_id, "finance.transfer_linked", "transferência")
     return group

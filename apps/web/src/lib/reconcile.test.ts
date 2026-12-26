@@ -6,8 +6,11 @@ import {
   filterTransactions,
   leftOf,
   looseIncome,
+  missingOf,
   monthMoney,
   otherSides,
+  ownOf,
+  suggestExpense,
   transferPair,
   whatIs,
 } from "./reconcile";
@@ -28,6 +31,7 @@ const tx = (over: Partial<FinanceTransaction>): FinanceTransaction => ({
   tags: [],
   reconciled: false,
   reimbursed: "0.00",
+  own_share: null,
   ...over,
 });
 const category = (id: string, kind: "income" | "expense", name: string) =>
@@ -72,6 +76,7 @@ describe("conciliar", () => {
       expenses: [],
       incomes: [],
       reimbursements: [],
+      receivable: [],
     };
 
     const [brl] = monthMoney(data, looseIncome(data, new Set(["cartao"])), categories);
@@ -145,5 +150,30 @@ describe("conciliar", () => {
     expect(ids({ account: "b" })).toEqual(["in"]);
     expect(ids({ search: "sao" })).toEqual(["x"]);
     expect(ids({ search: "37,9" })).toEqual(["x"]);
+  });
+
+  it("no gasto dividido, diz a parte da pessoa e o que falta voltar", () => {
+    const split = (reimbursed: string) => tx({ own_share: "500.00", reimbursed });
+    expect([missingOf(split("0.00")), ownOf(split("0.00"))]).toEqual(["1000.00", "500.00"]);
+    expect([missingOf(split("400.00")), ownOf(split("400.00"))]).toEqual(["600.00", "500.00"]);
+    expect([missingOf(split("1100.00")), ownOf(split("1100.00"))]).toEqual(["0.00", "400.00"]);
+    expect([missingOf(tx({})), ownOf(tx({}))]).toEqual(["0.00", "1500.00"]);
+  });
+
+  it("sugere o gasto que combina com a entrada, e só ele", () => {
+    const pix = (amount: string) => tx({ id: "pix", amount, posted_on: "2026-11-12" });
+    const market = tx({ id: "mercado" });
+    const split = tx({ id: "dividido", posted_on: "2026-09-01", own_share: "500.00" });
+    const dinner = tx({ id: "jantar", amount: "-100.00", posted_on: "2026-11-11" });
+    const pick = (amount: string, items = [market, dinner]) =>
+      suggestExpense(pix(amount), items)?.id ?? null;
+    expect(pick("500.00")).toBe("mercado"); // um terço
+    expect(pick("33.33")).toBe("jantar"); // com um centavo de folga
+    expect(pick("500.00", [market, split])).toBe("dividido"); // metade do que falta
+    expect(pick("480.00")).toBeNull();
+    // Gasto velho sem divisão e gasto depois da entrada não são sugeridos.
+    expect(pick("500.00", [{ ...market, posted_on: "2026-10-01" }])).toBeNull();
+    expect(pick("500.00", [{ ...market, posted_on: "2026-11-13" }])).toBeNull();
+    expect(suggestExpense(market, [dinner])).toBeNull();
   });
 });

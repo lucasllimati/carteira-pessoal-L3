@@ -15,7 +15,7 @@ import { formatDate, formatMoney } from "@/lib/format";
 import { DECIMAL_HINT, parseDecimalInput, todayIso } from "@/lib/forms";
 import { firstPage, limitFor, remaining, showMore } from "@/lib/paging";
 import { count } from "@/lib/plural";
-import { leftOf } from "@/lib/reconcile";
+import { leftOf, missingOf, ownOf } from "@/lib/reconcile";
 import { saveFile } from "@/lib/save-file";
 import {
   type Filters,
@@ -410,7 +410,14 @@ function Row({
           {item.origin === "ofx" ? " · do extrato" : " · à mão"}
           {item.note ? ` · ${item.note}` : ""}
         </p>
-        {item.reimbursed !== "0.00" && (
+        {item.own_share !== null && (
+          <p className="text-muted text-sm">
+            Dividido: contam {formatMoney(ownOf(item), item.currency, hidden)}
+            {missingOf(item) !== "0.00" &&
+              `; falta receber ${formatMoney(missingOf(item), item.currency, hidden)}`}
+          </p>
+        )}
+        {item.own_share === null && item.reimbursed !== "0.00" && (
           <p className="text-muted text-sm">
             {formatMoney(item.reimbursed, item.currency, hidden)} de reembolso:{" "}
             {leftOf(item) === "0.00"

@@ -1116,6 +1116,10 @@ class FinanceTransactionRow(_Timestamps, Base):
         CheckConstraint("amount <> 0", name="amount_not_zero"),
         CheckConstraint("origin IN ('manual', 'ofx', 'table')", name="origin_valid"),
         CheckConstraint(
+            "own_share IS NULL OR (amount < 0 AND own_share >= 0 AND own_share < -amount)",
+            name="own_share_of_expense",
+        ),
+        CheckConstraint(
             "category_source IS NULL OR category_source IN ('rule', 'manual')",
             name="category_source_valid",
         ),
@@ -1146,6 +1150,8 @@ class FinanceTransactionRow(_Timestamps, Base):
     category_id: Mapped[uuid.UUID | None] = mapped_column()
     category_source: Mapped[str | None] = mapped_column(String(6))
     origin: Mapped[str] = mapped_column(String(6))
+    # Gasto dividido: a parte da pessoa, positiva; o resto alguém vai devolver.
+    own_share: Mapped[Decimal | None] = mapped_column(Numeric(20, 2))
     dedupe_key: Mapped[str] = mapped_column(String(64))
     transfer_id: Mapped[uuid.UUID | None] = mapped_column()
     # Etiquetas escolhidas pela pessoa e a marca de "conferi com o banco".

@@ -3,7 +3,7 @@
  * texto decimal; o que decide os totais é a API.
  */
 import type { FinanceTransaction, Reconciliation } from "./api";
-import { subtractMoney, sumMoney } from "./decimal";
+import { divideMoney, subtractMoney, sumMoney, toCents } from "./decimal";
 import { barsTotal, categoryBars, type CategoryBar, type FinanceCategory } from "./finance";
 import type { CurrencyCode } from "./format";
 
@@ -12,6 +12,16 @@ const positive = (value: string) => value.replace(/^-/, "");
 /** O que sobra de um lançamento depois dos reembolsos ligados, sem sinal. */
 export const leftOf = (item: Pick<FinanceTransaction, "amount" | "reimbursed">) =>
   subtractMoney(positive(item.amount), item.reimbursed);
+
+/** Num gasto dividido, o que ainda vão devolver; "0.00" se já voltou ou não foi dividido. */
+export function missingOf(item: FinanceTransaction): string {
+  if (item.own_share === null) return "0.00";
+  const missing = subtractMoney(leftOf(item), item.own_share);
+  return missing.startsWith("-") ? "0.00" : missing;
+}
+
+/** Quanto do gasto conta: a parte da pessoa, ou menos se devolveram mais que o combinado. */
+export const ownOf = (item: FinanceTransaction) => subtractMoney(leftOf(item), missingOf(item));
 
 export type MonthMoney = {
   currency: CurrencyCode;
@@ -92,6 +102,45 @@ export function otherSides(
     .sort((a, b) => distance(a) - distance(b));
 }
 
+const MAX_PEOPLE = 6;
+const SUGGEST_DAYS = 15;
+
+/** `amount` é `total` dividido por 1 a 6 pessoas, com um centavo de folga? */
+function isPart(amount: string, total: string, from: number): boolean {
+  for (let people = from; people <= MAX_PEOPLE; people += 1) {
+    const gap = toCents(subtractMoney(amount, divideMoney(total, people)));
+    if (gap >= BigInt(-1) && gap <= BigInt(1)) return true;
+  }
+  return false;
+}
+
+/**
+ * O gasto que combina com uma entrada: primeiro um dividido em que ela é o que falta (ou uma
+ * parte igual do que falta); depois um gasto dos 15 dias antes de que ela é o valor inteiro ou
+ * uma parte igual. É só sugestão: quem liga é a pessoa.
+ */
+export function suggestExpense(
+  income: FinanceTransaction,
+  expenses: FinanceTransaction[],
+): FinanceTransaction | null {
+  if (income.amount.startsWith("-")) return null;
+  const amount = leftOf(income);
+  if (toCents(amount) <= BigInt(0)) return null;
+  const before = otherSides(income, expenses, "").filter((e) => e.posted_on <= income.posted_on);
+  const shared = before.find((e) => {
+    const missing = missingOf(e);
+    return missing !== "0.00" && isPart(amount, missing, 1);
+  });
+  if (shared) return shared;
+  const recent = (e: FinanceTransaction) =>
+    day(income.posted_on) - day(e.posted_on) <= SUGGEST_DAYS * 86_400_000;
+  return (
+    before.find(
+      (e) => e.own_share === null && recent(e) && isPart(amount, positive(e.amount), 1),
+    ) ?? null
+  );
+}
+
 const TRANSFER_DAYS = 3;
 
 /** O mesmo valor no sentido contrário, em outra conta e em até 3 dias: parece transferência. */
@@ -99,7 +148,7 @@ export function transferPair(
   item: FinanceTransaction,
   all: FinanceTransaction[],
 ): FinanceTransaction | null {
-  if (item.transfer_id || item.reimbursed !== "0.00") return null;
+  if (item.transfer_id || item.reimbursed !== "0.00" || item.own_share !== null) return null;
   const wanted = item.amount.startsWith("-") ? positive(item.amount) : `-${item.amount}`;
   const gap = (other: FinanceTransaction) => Math.abs(day(other.posted_on) - day(item.posted_on));
   const found = all
@@ -110,6 +159,7 @@ export function transferPair(
         other.account_id !== item.account_id &&
         !other.transfer_id &&
         other.reimbursed === "0.00" &&
+        other.own_share === null &&
         gap(other) <= TRANSFER_DAYS * 86_400_000,
     )
     .sort((a, b) => gap(a) - gap(b));
