@@ -19,9 +19,9 @@ import {
   type CategoryBar,
   type FinanceCategory,
 } from "@/lib/finance";
+import { entryName } from "@/lib/entry-name";
 import { formatDate, formatMoney, type CurrencyCode } from "@/lib/format";
 import { activeMonths, averageIncome, closedMonths } from "@/lib/insights";
-import { count } from "@/lib/plural";
 import { workTime } from "@/lib/work-hours";
 
 import { financeStory } from "@/lib/screen-stories";
@@ -33,7 +33,7 @@ import { MonthCalendar, SpendingHistory } from "./history";
 import { IncompleteMonths } from "./incomplete-months";
 import { UnusualSpending } from "./unusual-spending";
 import { useWorkHours, WorkHoursOption } from "./work-hours";
-import { BTN_SECONDARY, CARD } from "@/components/ui";
+import { BTN_PRIMARY, BTN_SECONDARY, CARD } from "@/components/ui";
 
 export function SummaryTab({
   month,
@@ -93,6 +93,8 @@ export function SummaryTab({
 
       <Story text={financeStory(data, categories, currentMonth(), hidden)} />
 
+      <ToReconcileNote waiting={data.to_reconcile} onReconcile={() => onOpen("reconcile")} />
+
       <section aria-label="O mês em números">
         <MonthNumbers summary={data} hidden={hidden} />
       </section>
@@ -107,12 +109,6 @@ export function SummaryTab({
       )}
 
       <UnusualSpending month={month} categories={categories} hidden={hidden} />
-
-      <LooseIncomeNote
-        totals={data.totals}
-        hidden={hidden}
-        onReconcile={() => onOpen("reconcile")}
-      />
 
       <CardCreditsNote credits={data.card_credits} hidden={hidden} />
 
@@ -131,38 +127,41 @@ export function SummaryTab({
         </section>
       )}
 
-      <section aria-labelledby="fin-accounts" className="flex flex-col gap-3">
-        <h2 id="fin-accounts" className="font-display text-lg font-semibold">
-          Contas
-        </h2>
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {active.map((account) => {
-            const gap = balanceGap(account.balance, account.bank_balance);
-            return (
-              <li key={account.id} className="bg-surface rounded-2xl p-5 sm:p-6">
-                <p className="text-muted text-sm">
-                  {institutionLabel(account.institution)}
-                  {account.last4 ? ` · final ${account.last4}` : ""}
-                </p>
-                <p className="font-semibold">{account.name}</p>
-                <p className="mt-1 text-xl font-semibold tabular-nums">
-                  {formatMoney(account.balance, account.currency, hidden)}
-                </p>
-                {gap && account.bank_balance && (
-                  <p className="text-muted mt-1 text-xs">
-                    O banco informou {formatMoney(account.bank_balance, account.currency, hidden)}
-                    {account.bank_balance_date
-                      ? ` em ${formatDate(account.bank_balance_date)}`
-                      : ""}
-                    : diferença de {formatMoney(gap, account.currency, hidden)}. Confira o saldo
-                    inicial ou lançamentos faltando.
+      {/* Uma conta só, sem diferença do banco: o saldo já está nos números do topo. */}
+      {(active.length > 1 || active.some((a) => balanceGap(a.balance, a.bank_balance))) && (
+        <section aria-labelledby="fin-accounts" className="flex flex-col gap-3">
+          <h2 id="fin-accounts" className="font-display text-lg font-semibold">
+            Contas
+          </h2>
+          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {active.map((account) => {
+              const gap = balanceGap(account.balance, account.bank_balance);
+              return (
+                <li key={account.id} className="bg-surface rounded-2xl p-5 sm:p-6">
+                  <p className="text-muted text-sm">
+                    {institutionLabel(account.institution)}
+                    {account.last4 ? ` · final ${account.last4}` : ""}
                   </p>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      </section>
+                  <p className="font-semibold">{account.name}</p>
+                  <p className="mt-1 text-xl font-semibold tabular-nums">
+                    {formatMoney(account.balance, account.currency, hidden)}
+                  </p>
+                  {gap && account.bank_balance && (
+                    <p className="text-muted mt-1 text-xs">
+                      O banco informou {formatMoney(account.bank_balance, account.currency, hidden)}
+                      {account.bank_balance_date
+                        ? ` em ${formatDate(account.bank_balance_date)}`
+                        : ""}
+                      : diferença de {formatMoney(gap, account.currency, hidden)}. Confira o saldo
+                      inicial ou lançamentos faltando.
+                    </p>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
 
       {data.transfer_suggestions > 0 && <Transfers hidden={hidden} onChanged={onChanged} />}
 
@@ -180,7 +179,7 @@ export function SummaryTab({
       ))}
 
       {currencies.map((currency) => (
-        <div key={currency} className="grid gap-6 lg:grid-cols-2">
+        <div key={currency} className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <Bars
             title={currencies.length > 1 ? `Gastos do mês (${currency})` : "Gastos do mês"}
             bars={categoryBars(data.totals, categories, "expense", currency)}
@@ -300,8 +299,7 @@ function Bars({
       )}
       {uncategorized !== null && (
         <p className="text-sm">
-          {uncategorized}% dos gastos estão sem categoria. Em Lançamentos, filtre por &quot;Sem
-          categoria&quot; para saber para onde foi.
+          {uncategorized}% dos gastos estão sem categoria. Em Conciliar, diga para onde foi cada um.
         </p>
       )}
       {owed && (
@@ -315,32 +313,27 @@ function Bars({
   );
 }
 
-/** Entradas sem origem somam como renda: podem ser um reembolso ou a caixinha voltando. */
-export function LooseIncomeNote({
-  totals,
-  hidden,
+/** Enquanto faltar resolver, devolução e caixinha podem contar como renda ou gasto. */
+export function ToReconcileNote({
+  waiting,
   onReconcile,
 }: {
-  totals: api.FinanceSummary["totals"];
-  hidden: boolean;
+  waiting: number;
   onReconcile: () => void;
 }) {
-  const loose = totals.filter((t) => t.kind === "income" && t.category_id === null);
-  if (loose.length === 0) return null;
-  const entries = loose.reduce((total, t) => total + t.count, 0);
+  if (waiting === 0) return null;
   return (
     <section
-      aria-label="Entradas sem origem"
+      aria-label="Falta conciliar"
       className="border-line bg-mist flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4 text-sm"
     >
       <p className="min-w-0 flex-1 basis-64">
         <strong className="font-semibold">
-          {count(entries, "entrada sem origem soma", "entradas sem origem somam")}{" "}
-          {loose.map((t) => formatMoney(t.total, t.currency, hidden)).join(" e ")} como renda.
+          {waiting === 1 ? "Falta 1 transação" : `Faltam ${waiting} transações`} para conciliar.
         </strong>{" "}
-        Foi reembolso ou dinheiro da caixinha? Diga qual é, para a renda ficar certa.
+        Até lá, os números abaixo podem contar devolução ou caixinha como renda e gasto.
       </p>
-      <button type="button" onClick={onReconcile} className={BTN_SECONDARY}>
+      <button type="button" onClick={onReconcile} className={BTN_PRIMARY}>
         Conciliar
       </button>
     </section>
@@ -388,7 +381,8 @@ function Transfers({ hidden, onChanged }: { hidden: boolean; onChanged: () => Pr
               <span className="font-semibold tabular-nums">
                 {formatMoney(incoming.amount, incoming.currency, hidden)}
               </span>{" "}
-              em {formatDate(outgoing.posted_on)}: {outgoing.description} → {incoming.description}
+              em {formatDate(outgoing.posted_on)}: {entryName(outgoing.description).name} →{" "}
+              {entryName(incoming.description).name}
             </span>
             <button
               type="button"

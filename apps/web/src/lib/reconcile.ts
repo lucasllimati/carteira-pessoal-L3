@@ -3,7 +3,7 @@
  * texto decimal; o que decide os totais é a API.
  */
 import type { FinanceTransaction, Reconciliation } from "./api";
-import { divideMoney, subtractMoney, sumMoney, toCents } from "./decimal";
+import { subtractMoney, sumMoney, toCents } from "./decimal";
 import { barsTotal, categoryBars, type CategoryBar, type FinanceCategory } from "./finance";
 import type { CurrencyCode } from "./format";
 
@@ -55,11 +55,27 @@ export function monthMoney(
   return currencies.map((currency) => {
     const loose = sumMoney(unknown.filter((t) => t.currency === currency).map(leftOf));
     const bars = categoryBars(data.totals, categories, "income", currency);
-    // "Reembolsos" sem o gasto ligado está entre as soltas, não é uma origem.
-    const undecided = new Set<string>(["none"]);
+    // "Reembolsos" sem o gasto ligado não é uma origem; o troco dos já ligados é.
+    const refunds = new Set<string>(["none"]);
     for (const c of categories)
-      if (c.kind === "income" && c.name === "Reembolsos") undecided.add(c.id);
-    const sources = bars.filter((bar) => !undecided.has(bar.key));
+      if (c.kind === "income" && c.name === "Reembolsos") refunds.add(c.id);
+    const change = subtractMoney(
+      barsTotal(bars.filter((bar) => refunds.has(bar.key))),
+      sumMoney(
+        unknown
+          .filter((t) => t.currency === currency && refunds.has(t.category_id ?? "none"))
+          .map(leftOf),
+      ),
+    );
+    const sources = bars.filter((bar) => !refunds.has(bar.key));
+    if (toCents(change) > BigInt(0))
+      sources.push({
+        key: "change",
+        label: "Troco de reembolsos",
+        total: change,
+        count: 0,
+        width: 0,
+      });
     const income = barsTotal(sources);
     const spent = barsTotal(categoryBars(data.totals, categories, "expense", currency));
     return { currency, sources, income, loose, spent, left: subtractMoney(income, spent) };
@@ -73,73 +89,6 @@ const plain = (text: string) =>
     .toLowerCase();
 
 const day = (iso: string) => Date.parse(`${iso}T00:00:00Z`);
-
-/**
- * O outro lado de um reembolso: os gastos que uma entrada pode devolver ou as entradas que
- * podem devolver um gasto. Da mesma moeda, os mais perto primeiro (na ordem natural, o gasto
- * antes da entrada, vem na frente). A busca olha o texto e o valor.
- */
-export function otherSides(
-  item: FinanceTransaction,
-  candidates: FinanceTransaction[],
-  search: string,
-): FinanceTransaction[] {
-  const wanted = plain(search.trim());
-  const at = day(item.posted_on);
-  const order = item.amount.startsWith("-") ? -1 : 1;
-  const distance = (other: FinanceTransaction) => {
-    const gap = (at - day(other.posted_on)) * order;
-    return gap >= 0 ? gap : -gap * 10;
-  };
-  return candidates
-    .filter(
-      (other) =>
-        other.currency === item.currency &&
-        (wanted === "" ||
-          plain(other.description).includes(wanted) ||
-          other.amount.replace(".", ",").includes(wanted.replace(/\./g, ""))),
-    )
-    .sort((a, b) => distance(a) - distance(b));
-}
-
-const MAX_PEOPLE = 6;
-const SUGGEST_DAYS = 15;
-
-/** `amount` é `total` dividido por 1 a 6 pessoas, com um centavo de folga? */
-function isPart(amount: string, total: string, from: number): boolean {
-  for (let people = from; people <= MAX_PEOPLE; people += 1) {
-    const gap = toCents(subtractMoney(amount, divideMoney(total, people)));
-    if (gap >= BigInt(-1) && gap <= BigInt(1)) return true;
-  }
-  return false;
-}
-
-/**
- * O gasto que combina com uma entrada: primeiro um dividido em que ela é o que falta (ou uma
- * parte igual do que falta); depois um gasto dos 15 dias antes de que ela é o valor inteiro ou
- * uma parte igual. É só sugestão: quem liga é a pessoa.
- */
-export function suggestExpense(
-  income: FinanceTransaction,
-  expenses: FinanceTransaction[],
-): FinanceTransaction | null {
-  if (income.amount.startsWith("-")) return null;
-  const amount = leftOf(income);
-  if (toCents(amount) <= BigInt(0)) return null;
-  const before = otherSides(income, expenses, "").filter((e) => e.posted_on <= income.posted_on);
-  const shared = before.find((e) => {
-    const missing = missingOf(e);
-    return missing !== "0.00" && isPart(amount, missing, 1);
-  });
-  if (shared) return shared;
-  const recent = (e: FinanceTransaction) =>
-    day(income.posted_on) - day(e.posted_on) <= SUGGEST_DAYS * 86_400_000;
-  return (
-    before.find(
-      (e) => e.own_share === null && recent(e) && isPart(amount, positive(e.amount), 1),
-    ) ?? null
-  );
-}
 
 const TRANSFER_DAYS = 3;
 
@@ -166,6 +115,28 @@ export function transferPair(
   return found[0] ?? null;
 }
 
+/** O próximo da fila "resolver uma por uma": o primeiro que falta, fora os pulados. */
+export function nextPending(
+  order: FinanceTransaction[],
+  pending: ReadonlySet<string>,
+  skipped: ReadonlySet<string>,
+): FinanceTransaction | null {
+  return order.find((item) => pending.has(item.id) && !skipped.has(item.id)) ?? null;
+}
+
+/** Ligando os dois, quanto é reembolso, quanto sobra da entrada e quanto fica com a pessoa. */
+export function linkMath(income: FinanceTransaction, expense: FinanceTransaction, part?: string) {
+  const [has, owes] = [leftOf(income), leftOf(expense)];
+  const most = toCents(has) < toCents(owes) ? has : owes;
+  const linked = part ?? most;
+  return {
+    linked,
+    tooMuch: toCents(linked) > toCents(most) || toCents(linked) <= BigInt(0),
+    incomeLeft: subtractMoney(has, linked),
+    expenseLeft: subtractMoney(owes, linked),
+  };
+}
+
 /** O que a transação é, numa palavra; `null` quando ainda falta dizer. */
 export function whatIs(
   item: FinanceTransaction,
@@ -174,9 +145,9 @@ export function whatIs(
 ): string | null {
   if (item.transfer_id) return "Transferência entre contas";
   if (pending.has(item.id)) return null;
-  if (!item.amount.startsWith("-") && leftOf(item) === "0.00") return "Reembolso";
+  if (!item.amount.startsWith("-") && leftOf(item) === "0.00") return "Devolução de um gasto";
   const category = item.category_id ? categories.get(item.category_id) : undefined;
-  if (!category) return "Reembolsado por inteiro";
+  if (!category) return item.own_share === "0.00" ? "De outra pessoa" : "Devolvido por inteiro";
   if (category.neutral) return `${category.name} (fora dos totais)`;
   return category.name;
 }
@@ -214,7 +185,7 @@ export type CategoryGroup = {
   totals: { currency: FinanceTransaction["currency"]; total: string }[];
 };
 
-const NO_CATEGORY = "Sem categoria";
+export const NO_CATEGORY = "Sem categoria";
 
 /** As transações pelas categorias da pessoa: primeiro as sem categoria, depois em ordem
  * alfabética. Dentro de cada uma, a ordem recebida. */

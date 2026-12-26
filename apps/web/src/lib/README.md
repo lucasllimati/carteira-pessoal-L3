@@ -153,7 +153,9 @@
 | `table-csv.test.ts` | Testes de `table-csv.ts`. |
 | `chart-table.ts` | A tabela de um gráfico: total e média do rodapé e as colunas do arquivo, a partir dos textos já formatados, em centavos exatos. |
 | `chart-table.test.ts` | Testes de `chart-table.ts`. |
-| `reconcile.ts` | Conciliar: renda por origem, o que sobra de um lançamento e os gastos que uma entrada pode devolver. |
+| `entry-name.ts` | Nome curto de um texto de extrato (`entryName`): quem é e como foi pago, sem CPF, banco e conta. |
+| `entry-name.test.ts` | Testes de `entry-name.ts`. |
+| `reconcile.ts` | Conciliar: renda por origem, o que sobra de um lançamento, a conta de uma ligação e a fila do que falta. |
 | `reconcile.test.ts` | Testes de `reconcile.ts`. |
 | `tabs.ts` | `moveTab`: teclado das abas (setas em ciclo, Home e End), usado nas abas de Finanças e de Imposto. |
 | `tabs.test.ts` | Testes Vitest de `moveTab`: setas em ciclo, pontas, tecla sem efeito. |

@@ -255,7 +255,7 @@ export function YearOverYear({
           Sem lançamentos nesse período do ano passado para comparar.
         </p>
       ) : (
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           {(["expense", "income"] as const).map((kind) => (
             <Changes
               key={`${span}-${kind}`}
@@ -344,7 +344,7 @@ export function RhythmCard({ rhythm, hidden }: { rhythm: api.Rhythm | null; hidd
           grande, como o aluguel, pesa no dia em que vence.
         </p>
       </div>
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <div>
           <h3 className="mb-2 font-semibold">Dia da semana</h3>
           <ul className="flex flex-col gap-2.5 text-sm">

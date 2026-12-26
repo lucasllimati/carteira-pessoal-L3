@@ -1,8 +1,9 @@
 """Conciliar, sempre da pessoa da sessão.
 
 - `GET /finance/reconciliation`: a renda por origem, todas as transações do mês (de qualquer
-  conta ou cartão), as que faltam resolver, os gastos e as entradas que podem ser ligados e os
-  reembolsos já ligados.
+  conta ou cartão), as que faltam resolver (também nos outros meses), as sugestões de reembolso e
+  os já ligados.
+- `GET /finance/reconciliation/{id}/matches`: o outro lado de um reembolso, de qualquer período.
 - `POST /finance/reimbursements` e `DELETE /finance/reimbursements/{id}`: liga e desfaz.
 - `PUT /finance/reconciliation/{id}/own-money`: é dinheiro da pessoa que mudou de lugar.
 - `PUT /finance/reconciliation/{id}/share`: a parte da pessoa num gasto dividido.
@@ -35,6 +36,7 @@ from carteira.api.routes.finance import (
 )
 from carteira.application.finance import reconciliation as cases
 from carteira.application.finance import savings as savings_cases
+from carteira.domain.finance.matching import Reason
 from carteira.domain.finance.reimbursements import InvalidReimbursementError
 from carteira.domain.finance.rules import MAX_PATTERN
 
@@ -64,16 +66,38 @@ class ReceivableOut(BaseModel):
     missing: str
 
 
+class SuggestionOut(BaseModel):
+    income_id: uuid.UUID
+    expense: TransactionOut
+    reason: Reason
+
+
+class OtherMonthOut(BaseModel):
+    month: str
+    count: int
+
+
+class MatchOut(BaseModel):
+    transaction: TransactionOut
+    reason: Reason | None
+
+
+class MatchesOut(BaseModel):
+    items: list[MatchOut]
+    more: bool
+
+
 class ReconciliationOut(BaseModel):
     totals: list[CategoryTotalOut]
     transactions: list[TransactionOut]
     # Ids de `transactions` que ainda não dizem o que são.
     pending: list[uuid.UUID]
-    expenses: list[TransactionOut]
-    incomes: list[TransactionOut]
+    suggestions: list[SuggestionOut]
     reimbursements: list[ReimbursementOut]
     # De todos os meses: gastos divididos que ainda não voltaram inteiros.
     receivable: list[ReceivableOut]
+    # Quantas faltam resolver nos outros meses, do mais antigo para o mais novo.
+    other_months: list[OtherMonthOut]
 
 
 class ReimbursementIn(BaseModel):
@@ -130,8 +154,10 @@ def reconciliation(fin: Fin, month: Month) -> ReconciliationOut:
         ],
         transactions=[transaction_out(item) for item in found.transactions],
         pending=found.pending,
-        expenses=[transaction_out(item) for item in found.expenses],
-        incomes=[transaction_out(item) for item in found.incomes],
+        suggestions=[
+            SuggestionOut(income_id=s.income_id, expense=transaction_out(expense), reason=s.reason)
+            for s, expense in found.suggestions
+        ],
         reimbursements=[
             ReimbursementOut(
                 id=r.id,
@@ -145,6 +171,26 @@ def reconciliation(fin: Fin, month: Month) -> ReconciliationOut:
             ReceivableOut(expense=transaction_out(r.expense), missing=f"{r.missing:.2f}")
             for r in found.receivable
         ],
+        other_months=[OtherMonthOut(month=str(m), count=n) for m, n in found.other_months],
+    )
+
+
+@router.get("/reconciliation/{transaction_id}/matches")
+def matches(
+    transaction_id: str,
+    fin: Fin,
+    gate: SavingsGate,
+    search: Annotated[str, Query(max_length=60)] = "",
+) -> MatchesOut:
+    key = finance_id(transaction_id, "Lançamento não encontrado.")
+    with finance_slot(gate, fin.user_id), _errors():
+        found = cases.matches(fin, key, search)
+    return MatchesOut(
+        items=[
+            MatchOut(transaction=transaction_out(item), reason=reason)
+            for item, reason in found.items
+        ],
+        more=found.more,
     )
 
 

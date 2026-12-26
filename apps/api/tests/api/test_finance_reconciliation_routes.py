@@ -116,7 +116,9 @@ def test_a_reimbursed_purchase_counts_only_my_share(api: TestClient) -> None:
     assert flow(api) == ("4000.00", "1500.00")
     before = api.get(URL, headers=WEB).json()
     assert set(before["pending"]) == set(pix)
-    assert [t["id"] for t in before["expenses"]] == [market]
+    assert {(x["income_id"], x["expense"]["id"]) for x in before["suggestions"]} == {
+        (income, market) for income in pix
+    }
 
     links = [link(api, market, income) for income in pix]
 
@@ -212,15 +214,13 @@ def test_every_account_and_card_is_listed_with_what_is_left_to_say(api: TestClie
     bought = spend(api, str(created.json()["id"]), "-90.00", "Compra no cartão")
     refund = spend(api, str(created.json()["id"]), "10.00", "Estorno")
     known = spend(api, account, "-20.00", "Padaria", "Mercado")
-    old = spend(api, account, "-1.00", "Mês passado", day="2026-10-31")
-    late = spend(api, account, "5.00", "Pix do mês seguinte", day="2026-12-03")
+    spend(api, account, "-1.00", "Mês passado", day="2026-10-31")
+    spend(api, account, "5.00", "Pix do mês seguinte", day="2026-12-03")
 
     seen = api.get(URL, headers=WEB).json()
 
     assert {t["id"] for t in seen["transactions"]} == {bought, refund, known}
     assert set(seen["pending"]) == {bought, refund}
-    assert {t["id"] for t in seen["expenses"]} == {bought, known, old}
-    assert {t["id"] for t in seen["incomes"]} == {refund, late}
 
 
 def test_another_person_sees_and_links_nothing(api: TestClient) -> None:
@@ -236,7 +236,7 @@ def test_another_person_sees_and_links_nothing(api: TestClient) -> None:
     assert api.delete(f"/finance/reimbursements/{linked}", headers=WEB).status_code == 404
     assert api.put(f"/finance/reconciliation/{pix}/own-money", headers=WEB).status_code == 404
     seen = api.get(URL, headers=WEB).json()
-    assert (seen["expenses"], seen["reimbursements"]) == ([], [])
+    assert (seen["suggestions"], seen["reimbursements"]) == ([], [])
     assert [t["id"] for t in seen["transactions"]] == [own]
     assert api.get(f"/finance/savings?month={MONTH}", headers=WEB).json()["found"] == []
 
@@ -303,3 +303,96 @@ def test_what_cannot_be_split(api: TestClient) -> None:
 
     sign_up(api, "bia@example.com")
     assert share(api, bought, "10.00") == 404
+
+
+def matches(api: TestClient, item: str, search: str = "") -> list[tuple[str, str | None]]:
+    response = api.get(
+        f"/finance/reconciliation/{item}/matches", params={"search": search}, headers=WEB
+    )
+    assert response.status_code == 200
+    return [(m["transaction"]["description"], m["reason"]) for m in response.json()["items"]]
+
+
+def test_the_other_side_can_be_from_any_period(api: TestClient) -> None:
+    account = sign_up(api)
+    old = spend(api, account, "-79.90", "Internet", day="2026-01-05")
+    spend(api, account, "-300.00", "Curso", day="2026-12-20")
+    pix = spend(api, account, "80.00", "Pix do vizinho", day="2026-11-07")
+
+    assert [name for name, _ in matches(api, pix)] == ["Curso", "Internet"]
+    assert [name for name, _ in matches(api, pix, "79,9")] == ["Internet"]
+    assert [name for name, _ in matches(api, pix, "íntern")] == ["Internet"]
+    assert [name for name, _ in matches(api, old)] == ["Pix do vizinho"]
+    assert link(api, old, pix).status_code == 201
+    assert matches(api, pix) == [("Curso", None)]
+
+
+def test_the_change_of_a_reimbursement_does_not_stay_pending(api: TestClient) -> None:
+    account = sign_up(api)
+    bill = spend(api, account, "-79.90", "Internet", "Moradia")
+    pix = spend(api, account, "80.00", "Pix do vizinho")
+    seen = api.get(URL, headers=WEB).json()
+    assert [(s["income_id"], s["expense"]["id"], s["reason"]) for s in seen["suggestions"]] == [
+        (pix, bill, "amount")
+    ]
+
+    assert link(api, bill, pix).status_code == 201
+
+    seen = api.get(URL, headers=WEB).json()
+    assert seen["pending"] == []
+    assert seen["suggestions"] == []
+    # Os 10 centavos entraram de verdade: contam, em "Reembolsos".
+    assert flow(api) == ("0.10", "0.00")
+    summary = api.get("/finance/summary?month=2026-11", headers=WEB).json()
+    assert summary["to_reconcile"] == 0
+
+
+def test_last_month_teaches_this_month(api: TestClient) -> None:
+    account = sign_up(api)
+    before = spend(api, account, "-79.90", "Telecom", day="2026-10-05")
+    paid = spend(api, account, "80.00", "Pix do vizinho", day="2026-10-07")
+    assert link(api, before, paid).status_code == 201
+    now = spend(api, account, "-91.50", "Telecom", day="2026-11-05")
+    pix = spend(api, account, "85.00", "Pix do vizinho", day="2026-11-07")
+
+    seen = api.get(URL, headers=WEB).json()
+
+    assert [(s["income_id"], s["expense"]["id"], s["reason"]) for s in seen["suggestions"]] == [
+        (pix, now, "habit")
+    ]
+    assert matches(api, pix)[0] == ("Telecom", "habit")
+
+
+def test_the_other_months_say_how_many_are_left(api: TestClient) -> None:
+    account = sign_up(api)
+    spend(api, account, "-10.00", "Um", day="2026-09-05")
+    spend(api, account, "-10.00", "Dois", day="2026-12-05")
+    spend(api, account, "-10.00", "Três", day="2026-12-06")
+    spend(api, account, "-10.00", "Quatro", "Mercado", day="2026-12-07")
+    spend(api, account, "-10.00", "Cinco")
+
+    seen = api.get(URL, headers=WEB).json()
+
+    assert seen["other_months"] == [
+        {"month": "2026-09", "count": 1},
+        {"month": "2026-12", "count": 2},
+    ]
+    assert len(seen["pending"]) == 1
+    assert api.get("/finance/summary?month=2026-12", headers=WEB).json()["to_reconcile"] == 2
+
+
+def test_the_box_is_never_a_suggested_reimbursement(api: TestClient) -> None:
+    account = sign_up(api)
+    spend(api, account, "-40.00", "Barbeiro")
+    spend(api, account, "40.00", "Resgate RDB")
+
+    assert api.get(URL, headers=WEB).json()["suggestions"] == []
+
+
+def test_another_person_finds_no_match(api: TestClient) -> None:
+    account = sign_up(api)
+    pix = spend(api, account, "80.00", "Pix")
+    sign_up(api, "bia@example.com")
+
+    url = f"/finance/reconciliation/{pix}/matches"
+    assert api.get(url, headers=WEB).status_code == 404

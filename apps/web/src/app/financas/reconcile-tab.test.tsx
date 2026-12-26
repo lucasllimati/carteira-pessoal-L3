@@ -5,8 +5,9 @@ import type { FinanceAccount, FinanceTransaction } from "@/lib/api";
 
 import { AllTransactions } from "./reconcile-list";
 import { LinkedReimbursements, MonthIncome, Receivables } from "./reconcile-tab";
+import { choicesFor } from "./resolve-panel";
 import { SavingsFound } from "./savings-card";
-import { LooseIncomeNote } from "./summary-tab";
+import { ToReconcileNote } from "./summary-tab";
 
 const text = (node: React.ReactElement) =>
   renderToStaticMarkup(node)
@@ -35,12 +36,10 @@ describe("Conciliar", () => {
       spent: "500.00",
       left: "500.00",
     };
-    const shown = text(<MonthIncome month="2026-11" rows={[row]} entries={1} hidden={false} />);
+    const shown = text(<MonthIncome month="2026-11" rows={[row]} hidden={false} />);
     expect(shown).toContain("Salário");
-    expect(shown).toContain("1 entrada sem origem ainda soma");
-    expect(text(<MonthIncome month="2026-11" rows={[row]} entries={0} hidden />)).not.toMatch(
-      /1\.000|sem origem ainda/,
-    );
+    expect(shown).toMatch(/Entraram mais R\$\s250,00 que você/);
+    expect(text(<MonthIncome month="2026-11" rows={[row]} hidden />)).not.toMatch(/1\.000|250/);
   });
 
   const list = (items: FinanceTransaction[], pending: string[], hidden = false) =>
@@ -50,10 +49,10 @@ describe("Conciliar", () => {
           totals: [],
           transactions: items,
           pending,
-          expenses: [],
-          incomes: [],
+          suggestions: [],
           reimbursements: [],
           receivable: [],
+          other_months: [{ month: "2026-10", count: 2 }],
         }}
         accounts={
           [
@@ -64,11 +63,13 @@ describe("Conciliar", () => {
         categories={[]}
         hidden={hidden}
         busy={false}
+        error={null}
         run={run}
+        onMonth={run}
       />,
     );
 
-  it("a lista junta contas e cartões, e cada lado tem as suas respostas", () => {
+  it("a lista junta contas e cartões, e diz o que falta, também nos outros meses", () => {
     const items = [
       tx({ id: "1", account_id: "a", description: "Pix da Bia", amount: "500.00" }),
       tx({ id: "2", account_id: "c", description: "Loja" }),
@@ -77,18 +78,28 @@ describe("Conciliar", () => {
     ];
     const shown = list(items, ["1", "2", "3"]);
     for (const part of [
-      "1 de 4 transações resolvidas",
+      "Faltam 3 de 4 transações",
       "Cartão azul",
-      "É renda: escolha a origem",
-      "É dinheiro meu que voltou",
-      "É gasto: escolha a categoria",
-      "Me devolveram",
-      "É estorno: escolha a categoria",
+      "Resolver uma por uma",
+      "Novo lançamento",
+      "outubro de 2026 (2)",
     ])
       expect(shown).toContain(part);
     // Abre no que falta; o resto fica em "Todas".
     expect(shown).not.toContain("Já resolvida");
     expect(list(items, ["1"], true)).not.toContain("500,00");
+  });
+
+  it("cada lado tem as suas respostas, e o cartão não tem caixinha", () => {
+    const titles = (out: boolean, card: boolean) => choicesFor(out, card).map((c) => c.title);
+    expect(titles(false, false)).toEqual(["É renda", "Estão me devolvendo", "Já era meu"]);
+    expect(titles(true, false)).toEqual([
+      "É gasto meu",
+      "Paguei por outra pessoa",
+      "Continua sendo meu",
+    ]);
+    expect(titles(false, true)).toEqual(["É estorno", "Estão me devolvendo"]);
+    expect(titles(true, true)).toEqual(["É gasto meu", "Paguei por outra pessoa"]);
   });
 
   it("com tudo resolvido, a lista mostra o que cada uma é", () => {
@@ -127,14 +138,11 @@ describe("Conciliar", () => {
     expect(shown(true)).not.toContain("1.500");
   });
 
-  it("o Resumo só avisa quando há entrada sem origem", () => {
-    const total = { kind: "income" as const, currency: "BRL" as const, total: "80.00", count: 2 };
-    const note = (category_id: string | null) =>
-      text(
-        <LooseIncomeNote totals={[{ ...total, category_id }]} hidden={false} onReconcile={run} />,
-      );
-    expect(note(null)).toContain("2 entradas sem origem somam");
-    expect(note("sal")).toBe("");
+  it("o Resumo avisa quando falta conciliar", () => {
+    const note = (waiting: number) => text(<ToReconcileNote waiting={waiting} onReconcile={run} />);
+    expect(note(2)).toContain("Faltam 2 transações");
+    expect(note(1)).toContain("Falta 1 transação");
+    expect(note(0)).toBe("");
   });
 
   it("o gasto dividido aparece no que falta receber e na linha", () => {
@@ -144,8 +152,6 @@ describe("Conciliar", () => {
     expect(missing(false)).toContain("600,00");
     expect(missing(true)).not.toContain("600,00");
     expect(text(<Receivables items={[]} hidden={false} />)).toBe("");
-    expect(list([split], ["1"])).toMatch(
-      /Dividido: sua parte é R\$\s500,00 ; falta receber R\$\s600,00|Dividido: sua parte é R\$\s500,00; falta receber R\$\s600,00/,
-    );
+    expect(list([split], ["1"])).toMatch(/Sua parte: R\$\s500,00 · falta receber R\$\s600,00/);
   });
 });

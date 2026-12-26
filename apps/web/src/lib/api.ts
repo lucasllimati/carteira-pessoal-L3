@@ -3091,6 +3091,8 @@ export type IncompleteMonth = { month: string; accounts: string[] };
 export type FinanceSummary = {
   /** Saldo de "Para terceiros (a receber)" em todo o histórico, em reais. */
   owed: string;
+  /** Lançamentos do mês que ainda não dizem o que são (aba Conciliar). */
+  to_reconcile: number;
   month: string;
   accounts: FinanceAccount[];
   totals: import("./finance").CategoryTotal[];
@@ -4222,6 +4224,14 @@ export type Reimbursement = {
   income: FinanceTransaction;
   amount: string;
 };
+/** Por que os dois combinam: o que falta de um gasto dividido, o costume ou o valor. */
+export type MatchReason = "shared" | "habit" | "amount";
+export type Matches = {
+  items: { transaction: FinanceTransaction; reason: MatchReason | null }[];
+  /** Há outros: a busca acha. */
+  more: boolean;
+};
+
 export type Reconciliation = {
   /** Receitas e gastos do mês, já sem o que foi devolvido. */
   totals: import("./finance").CategoryTotal[];
@@ -4229,13 +4239,13 @@ export type Reconciliation = {
   transactions: FinanceTransaction[];
   /** Ids das do mês que ainda não dizem o que são. */
   pending: string[];
-  /** Gastos (do mês e dos 90 dias antes) que ainda podem receber um reembolso. */
-  expenses: FinanceTransaction[];
-  /** Entradas (do mês e dos 90 dias depois) que ainda podem devolver um gasto. */
-  incomes: FinanceTransaction[];
+  /** O gasto que cada entrada por resolver parece devolver, para a pessoa confirmar. */
+  suggestions: { income_id: string; expense: FinanceTransaction; reason: MatchReason }[];
   reimbursements: Reimbursement[];
   /** De todos os meses: gastos divididos que ainda não voltaram inteiros. */
   receivable: { expense: FinanceTransaction; missing: string }[];
+  /** Quantas faltam resolver nos outros meses, do mais antigo para o mais novo. */
+  other_months: { month: string; count: number }[];
 };
 export const getReconciliation = (month: string) =>
   request<Reconciliation>(`/finance/reconciliation?month=${encodeURIComponent(month)}`);
@@ -4244,6 +4254,11 @@ export const linkReimbursement = (expense_id: string, income_id: string, amount:
   postJson<{ id: string }>("/finance/reimbursements", { expense_id, income_id, amount });
 export const unlinkReimbursement = (reimbursementId: string) =>
   jsonRequest<void>(`/finance/reimbursements/${id(reimbursementId)}`, "DELETE");
+/** O outro lado de um reembolso, de qualquer período. */
+export const getMatches = (transactionId: string, search: string) =>
+  request<Matches>(
+    `/finance/reconciliation/${id(transactionId)}/matches?search=${encodeURIComponent(search)}`,
+  );
 /** Gasto dividido: quanto é da pessoa (`null` desfaz). */
 export const shareExpense = (transactionId: string, own_share: string | null) =>
   jsonRequest<void>(`/finance/reconciliation/${id(transactionId)}/share`, "PUT", { own_share });

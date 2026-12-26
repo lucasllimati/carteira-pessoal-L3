@@ -154,10 +154,12 @@ export function FinanceView() {
     <div className="flex flex-col gap-6">
       <h1 className="sr-only">Finanças</h1>
       <div className="flex flex-col gap-4">
-        <p className="text-muted max-w-prose text-sm">
-          Importe o extrato do banco ou lance à mão as contas, os gastos e as receitas do dia a dia.
-          As categorias aprendem com as suas correções, e as descrições ficam cifradas.
-        </p>
+        {accounts.state.kind === "ready" && accounts.state.data.length === 0 && (
+          <p className="text-muted max-w-prose text-sm">
+            Importe o extrato do banco ou lance à mão as contas, os gastos e as receitas do dia a
+            dia. As categorias aprendem com as suas correções, e as descrições ficam cifradas.
+          </p>
+        )}
         <Segmented
           label="Tipo de tela"
           value={group}
@@ -220,8 +222,6 @@ export function FinanceView() {
         {group === "daily" && tab !== "loans" && tab !== "warranties" && (
           <MonthNav month={month} onChange={setMonth} />
         )}
-
-        <Glossary />
 
         {failed && (
           <LoadError
@@ -293,6 +293,7 @@ export function FinanceView() {
                 categories={categories.state.data}
                 hidden={hidden}
                 onChanged={changed}
+                onMonth={setMonth}
               />
             )}
             {tab === "budget" && (
@@ -357,6 +358,7 @@ export function FinanceView() {
             )}
           </>
         )}
+        <Glossary />
       </div>
     </div>
   );

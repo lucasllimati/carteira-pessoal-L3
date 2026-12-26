@@ -40,6 +40,19 @@ export function formatCompactQuantity(quantity: number, hidden = false): string 
   return compactQuantityFormatter.format(quantity);
 }
 
+const dayFormat = new Intl.DateTimeFormat("pt-BR", {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  timeZone: "UTC",
+});
+
+/** Título de um dia numa lista: "Sexta-feira, 18 de dezembro". */
+export function formatDay(isoDate: string): string {
+  const text = dayFormat.format(new Date(`${isoDate}T00:00:00Z`));
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 /** "2026-01-15" → "15/01/2026" (data de negócio, sem fuso). */
 export function formatDate(isoDate: string): string {
   return dateFormatter.format(new Date(`${isoDate}T00:00:00Z`));

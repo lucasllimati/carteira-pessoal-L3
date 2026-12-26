@@ -17,7 +17,7 @@ import { formatMoney } from "@/lib/format";
 import { count } from "@/lib/plural";
 import { whenFree } from "@/lib/when-free";
 
-import type { Run } from "./reconcile-tab";
+import type { Run } from "./resolve-panel";
 
 /** Caixinha, cofrinho, porquinho: guardar e tirar não é gasto nem renda. */
 export function SavingsCard({
@@ -80,29 +80,42 @@ export function SavingsFound({
   busy: boolean;
   onLeaveOut: (patterns: string[]) => void;
 }) {
-  const key = useId();
   const [skipped, setSkipped] = useState<string[]>([]);
-  const [text, setText] = useState("");
   const chosen = data.found.map((box) => box.pattern).filter((p) => !skipped.includes(p));
   const brl = (value: string) => formatMoney(value, "BRL", hidden);
+  const form = (
+    <WriteBox
+      hint={data.found.length > 0 ? "Falta alguma? " : ""}
+      busy={busy}
+      onLeaveOut={onLeaveOut}
+    />
+  );
+  if (data.found.length === 0)
+    return (
+      <details className="bg-surface rounded-2xl px-5 py-3 text-sm sm:px-6">
+        <summary className="focus-visible:outline-brand min-h-11 cursor-pointer py-2.5 focus-visible:outline-2">
+          <strong className="font-semibold">Caixinha</strong>
+          <span className="text-muted">
+            {" "}
+            ·{" "}
+            {data.month.count > 0
+              ? `guardou ${brl(data.month.stored)} e tirou ${brl(data.month.taken)}, fora da renda e dos gastos`
+              : "nada encontrado neste mês"}
+          </span>
+        </summary>
+        {form}
+      </details>
+    );
   return (
     <section aria-labelledby="caixinhas" className={CARD}>
       <div>
         <h2 id="caixinhas" className={CARD_TITLE}>
-          Caixinhas
+          Achamos dinheiro de caixinha
         </h2>
         <p className={SUBTITLE}>
-          Guardar dinheiro e tirar depois não é gasto nem renda: é o mesmo dinheiro mudando de
-          lugar.
+          Guardar e tirar depois não é gasto nem renda: é o mesmo dinheiro mudando de lugar.
         </p>
       </div>
-      {data.month.count > 0 && (
-        <p className="text-sm">
-          Neste mês você guardou <strong className="font-semibold">{brl(data.month.stored)}</strong>{" "}
-          e tirou <strong className="font-semibold">{brl(data.month.taken)}</strong>. Isso já está
-          fora da renda e dos gastos.
-        </p>
-      )}
       {data.found.length > 0 && (
         <form
           className="bg-mist flex flex-col gap-3 rounded-xl p-4"
@@ -112,7 +125,7 @@ export function SavingsFound({
           }}
         >
           <fieldset className="flex flex-col">
-            <legend className="font-semibold">Isto parece dinheiro de caixinha</legend>
+            <legend className="sr-only">Textos do extrato</legend>
             {data.found.map((box) => (
               <label key={box.pattern} className="flex min-h-11 items-center gap-3 text-sm">
                 <input
@@ -152,42 +165,52 @@ export function SavingsFound({
           </button>
         </form>
       )}
-      <details className="text-sm">
-        <summary className="text-brand focus-visible:outline-brand flex min-h-11 cursor-pointer items-center font-medium focus-visible:outline-2">
-          {data.found.length > 0
-            ? "Falta alguma? Escreva o texto do extrato"
-            : "Não achou a sua? Escreva o texto do extrato"}
-        </summary>
-        <form
-          className="flex flex-wrap items-end gap-3 pt-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            onLeaveOut([text.trim()]);
-          }}
-        >
-          <div className="min-w-0 flex-1 basis-56">
-            <label htmlFor={key} className={LABEL}>
-              Um pedaço do texto que só aparece na caixinha
-            </label>
-            <input
-              id={key}
-              value={text}
-              minLength={3}
-              maxLength={60}
-              onChange={(e) => setText(e.target.value)}
-              className={FIELD}
-            />
-          </div>
-          <button type="submit" disabled={busy || text.trim().length < 3} className={BTN_SECONDARY}>
-            Não contar
-          </button>
-          <p className="text-muted basis-full text-xs">
-            Tudo que tiver esse texto sai da renda e dos gastos. Para desfazer, apague a regra em
-            Configurar → Regras. O saldo guardado só aparece no patrimônio se a caixinha estiver em
-            Renda fixa.
-          </p>
-        </form>
-      </details>
+      {form}
     </section>
+  );
+}
+
+/** O texto que o app não reconheceu: a pessoa escreve um pedaço dele. */
+function WriteBox({
+  hint,
+  busy,
+  onLeaveOut,
+}: {
+  hint: string;
+  busy: boolean;
+  onLeaveOut: (patterns: string[]) => void;
+}) {
+  const key = useId();
+  const [text, setText] = useState("");
+  return (
+    <form
+      className="flex flex-wrap items-end gap-3 pt-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onLeaveOut([text.trim()]);
+      }}
+    >
+      <div className="min-w-0 flex-1 basis-56">
+        <label htmlFor={key} className={LABEL}>
+          {hint}Escreva um pedaço do texto que só aparece na caixinha
+        </label>
+        <input
+          id={key}
+          value={text}
+          minLength={3}
+          maxLength={60}
+          onChange={(e) => setText(e.target.value)}
+          className={FIELD}
+        />
+      </div>
+      <button type="submit" disabled={busy || text.trim().length < 3} className={BTN_SECONDARY}>
+        Não contar
+      </button>
+      <p className="text-muted basis-full text-xs">
+        Tudo que tiver esse texto sai da renda e dos gastos. Para desfazer, apague a regra em
+        Configurar → Regras. O saldo guardado só aparece no patrimônio se a caixinha estiver em
+        Renda fixa.
+      </p>
+    </form>
   );
 }

@@ -36,7 +36,10 @@ Por pessoa (não pela carteira de investimentos em uso). Contas e categorias sã
 | `loans-tab.tsx` | Dívidas: os totais, um cartão por dívida (saldo, parcelas, juros) e as ações "Vale adiantar?", "Ver parcelas" e "Editar"; oculto, sem valor, taxa nem ação. |
 | `warranties-tab.tsx` | Aba Garantias (`?aba=garantias`): o que comprou, até quando a garantia vale e a nota (PDF ou foto, até 2 MB, cifrada). |
 | `reconcile-tab.tsx` | Aba Conciliar (`?aba=conciliar`): renda por origem, todas as transações do mês e os reembolsos ligados. |
-| `reconcile-list.tsx` | "Todas as transações" do Conciliar: contas e cartões juntos, o que falta resolver, filtros e as respostas de cada linha (categoria, reembolso, caixinha, transferência). |
+| `resolve-panel.tsx` | "O que é este dinheiro?": a janela do Conciliar, com uma pergunta e as respostas de cada lado (renda, gasto, devolução, já era meu). |
+| `match-picker.tsx` | O outro lado de uma devolução, de qualquer período: busca, mostra a conta e cria o lançamento que falta. |
+| `transaction-form.tsx` | Formulário do lançamento à mão e as opções de categoria, usados em Lançamentos e Conciliar. |
+| `reconcile-list.tsx` | "Transações do mês" do Conciliar: uma linha e um botão por transação, sugestões, filtros, a fila "uma por uma" e os outros meses com pendência. |
 | `reconcile-tab.test.tsx` | Testes da aba Conciliar, do cartão de caixinhas e do aviso no Resumo. |
 | `share-form.tsx` | "Dividi com alguém" no Conciliar: a parte da pessoa num gasto, com atalhos para dividir em partes iguais. |
 | `savings-card.tsx` | Caixinhas: o que o app achou no extrato, a confirmação e o texto escrito pela pessoa. |

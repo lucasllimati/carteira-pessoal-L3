@@ -51,6 +51,7 @@ from carteira.adapters.persistence.models import (
 )
 from carteira.adapters.persistence.repositories import LedgerRepository
 from carteira.domain.finance.coverage import ImportedMonth
+from carteira.domain.finance.matching import CHANGE_LIMIT, CHANGE_SHARE
 
 _BATCH = 1000
 
@@ -1036,6 +1037,17 @@ class FinanceRepository:
                 .execution_options(synchronize_session="fetch")
             )
 
+    def transactions_by_ids(
+        self, user_id: uuid.UUID, ids: Collection[uuid.UUID]
+    ) -> Sequence[FinanceTransactionRow]:
+        if not ids:
+            return []
+        return self._session.scalars(
+            select(FinanceTransactionRow).where(
+                FinanceTransactionRow.user_id == user_id, FinanceTransactionRow.id.in_(list(ids))
+            )
+        ).all()
+
     def transactions_where(
         self,
         user_id: uuid.UUID,
@@ -1080,6 +1092,30 @@ class FinanceRepository:
         linked = _linked(user_id)
         found = self._session.execute(select(linked.c.id, linked.c.delta)).all()
         return {key: Decimal(delta) for key, delta in found}
+
+    def undecided(
+        self, user_id: uuid.UUID, categories: Collection[uuid.UUID]
+    ) -> list[tuple[uuid.UUID, date]]:
+        """Os lançamentos que ainda não dizem o que são, de qualquer mês, conta ou cartão: sem
+        categoria (ou numa de `categories`), fora de transferência e com valor a explicar. O
+        troco de um reembolso já ligado não conta (`domain/finance/matching.is_change`)."""
+        row, linked = FinanceTransactionRow, _linked(user_id)
+        left = func.abs(row.amount + func.coalesce(linked.c.delta, 0))
+        change = func.least(CHANGE_LIMIT, func.abs(row.amount) * CHANGE_SHARE)
+        found = self._session.execute(
+            select(row.id, row.posted_on)
+            .outerjoin(linked, linked.c.id == row.id)
+            .where(
+                row.user_id == user_id,
+                row.transfer_id.is_(None),
+                or_(row.category_id.is_(None), row.category_id.in_(list(categories))),
+                left > 0,
+                or_(linked.c.id.is_(None), left > change),
+                # Dividido sem parte da pessoa: não há o que categorizar.
+                or_(row.own_share.is_(None), row.own_share > 0),
+            )
+        ).all()
+        return [(key, on) for key, on in found]
 
     def own_adjustments(self, user_id: uuid.UUID) -> dict[uuid.UUID, Decimal]:
         """Por lançamento, o que somar ao valor do banco para sobrar a parte da pessoa: os
