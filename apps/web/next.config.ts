@@ -18,9 +18,9 @@ const CONTENT_SECURITY_POLICY = [
   "base-uri 'self'",
   "form-action 'self'",
   "object-src 'none'",
-  // PWA sem service worker: o manifest só da própria origem e nenhum worker.
+  // Manifest e service worker só da própria origem; o worker só mostra avisos (ADR 0038).
   "manifest-src 'self'",
-  "worker-src 'none'",
+  "worker-src 'self'",
 ].join("; ");
 
 const SECURITY_HEADERS = [
@@ -74,6 +74,7 @@ const nextConfig: NextConfig = {
         "simulator-scenarios",
         "admin",
         "net-worth",
+        "phone-notices",
         "contribution-plan",
         "corporate-events",
         "finance",
@@ -87,7 +88,11 @@ const nextConfig: NextConfig = {
     ];
   },
   async headers() {
-    return [{ source: "/:path*", headers: SECURITY_HEADERS }];
+    return [
+      { source: "/:path*", headers: SECURITY_HEADERS },
+      // Sempre conferido: uma correção no worker não pode esperar o cache do navegador.
+      { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache" }] },
+    ];
   },
 };
 

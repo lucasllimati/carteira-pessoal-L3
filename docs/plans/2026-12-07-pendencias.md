@@ -16,7 +16,7 @@ O detalhe de cada item está nas tabelas mais abaixo.
 
 **Só você pode fazer:**
 
-1. Atualizar o banco, com o Docker ligado: `uv run alembic -c apps/api/alembic.ini upgrade head` (entram todas as migrações que ainda não rodaram; a última é a 0083).
+1. Atualizar o banco, com o Docker ligado: `uv run alembic -c apps/api/alembic.ini upgrade head` (entram todas as migrações que ainda não rodaram; a última é a 0084).
 2. Informar a corretora nas compras que aparecem como "Sem corretora" (Lançamentos, preenchimento em lote).
 3. Criar a chave gratuita da Massive e pôr `MASSIVE_API_KEY` no `.env`, para o dia do pagamento dos proventos dos EUA.
 4. Completar o CNPJ do TRXF11 no cadastro: 28.548.288/0001-52.

@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field
 from carteira.adapters import postgres_backup
 from carteira.adapters.persistence.finance import FinanceRepository
 from carteira.adapters.persistence.passkeys import PasskeyRepository
+from carteira.adapters.persistence.phones import PhoneRepository
 from carteira.adapters.persistence.portfolios import PortfolioRepository
 from carteira.adapters.persistence.repositories import (
     AllocationRepository,
@@ -140,6 +141,7 @@ def _account_data(user_repo: Users, session_repo: Sessions, db: DbSession) -> ac
         concentration=ConcentrationRepository(db),
         rebalance=RebalanceRepository(db),
         passkeys=PasskeyRepository(db),
+        phones=PhoneRepository(db),
         two_factor=TwoFactorRepository(db),
         portfolios=PortfolioRepository(db),
         profiles=AssetProfileRepository(db),

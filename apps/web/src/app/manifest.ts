@@ -3,7 +3,7 @@ import type { MetadataRoute } from "next";
 import { APP_BACKGROUND } from "@/lib/theme";
 
 // Web app manifest (convenção do Next: vira /manifest.webmanifest com o <link> no <head>).
-// Sem service worker: o app instalado não guarda nada offline (docs/security/threat-model.md).
+// O service worker só mostra avisos: o app instalado não guarda nada offline (threat-model.md).
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Carteira Pessoal",

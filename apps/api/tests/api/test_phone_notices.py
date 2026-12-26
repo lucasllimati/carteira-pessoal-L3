@@ -1,0 +1,350 @@
+"""Avisos no celular: ligar, conferir uma vez por dia, não repetir e não vazar valores."""
+
+from collections.abc import Iterator, Mapping
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
+from uuid import UUID
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from sqlalchemy import select, update
+from sqlalchemy.orm import Session, sessionmaker
+
+from carteira.adapters.persistence.models import SessionRow
+from carteira.adapters.persistence.phones import PhoneRepository
+from carteira.adapters.persistence.repositories import UserRepository
+from carteira.adapters.push import Delivery
+from carteira.api.routes.phone_notices import get_push_sender
+from carteira.application import phone_notices as cases
+from carteira.core.crypto import Keys
+from carteira.domain.market import Quote
+from carteira.domain.money import Currency, Money
+from carteira.domain.portfolio.company_report import CompanyReport
+from carteira.domain.portfolio.fund_report import FundReport
+
+WEB = {"x-carteira-client": "web"}
+PHONE = "https://fcm.googleapis.com/fcm/send/phone"
+LAPTOP = "https://updates.push.services.mozilla.com/wpush/v2/laptop"
+KEYS = Keys(master="a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s=", hashing="")
+MORNING = datetime(2026, 12, 28, 9, 30, tzinfo=UTC)
+
+
+class FakePush:
+    def __init__(self) -> None:
+        self.sent: list[str] = []
+        self.answers: dict[str, Delivery] = {}
+
+    def send(self, endpoint: str) -> Delivery:
+        self.sent.append(endpoint)
+        return self.answers.get(endpoint, Delivery.SENT)
+
+
+class FakeMarket:
+    """Cotações e balanços: HGLG11 a 95 com cota patrimonial de 100, PETR4 a 30 contra 25."""
+
+    def __init__(self) -> None:
+        self.asked: list[str] = []
+        self.as_of = MORNING
+
+    def get_quotes(self, tickers: Mapping[str, Currency]) -> dict[str, Quote]:
+        self.asked += tickers
+        prices = {"HGLG11": "95", "PETR4": "30"}
+        return {
+            code: Quote(code, Money(Decimal(prices[code]), Currency.BRL), None, self.as_of)
+            for code in tickers
+            if code in prices
+        }
+
+
+class Funds:
+    def reports(self) -> Mapping[str, FundReport]:
+        return {"HGLG": FundReport(date(2026, 11, 1), Decimal(100), None, None)}
+
+
+class Companies:
+    def reports(self) -> Mapping[str, CompanyReport]:
+        return {"PETR": CompanyReport(date(2026, 9, 30), Decimal(25), None)}
+
+
+@pytest.fixture
+def push(api: TestClient) -> Iterator[FakePush]:
+    fake = FakePush()
+    app = api.app
+    assert isinstance(app, FastAPI)
+    app.dependency_overrides[get_push_sender] = lambda: fake
+    yield fake
+    del app.dependency_overrides[get_push_sender]
+
+
+def sign_up(api: TestClient, email: str = "ana@example.com") -> None:
+    body = {"email": email, "password": "uma-senha-bem-longa"}
+    assert api.post("/auth/register", json=body, headers=WEB).status_code == 201
+
+
+def turn_on(api: TestClient, endpoint: str = PHONE, *, prices: bool = False) -> bool:
+    body = {"endpoint": endpoint, "prices": prices}
+    response = api.put("/phone-notices/device", json=body, headers=WEB)
+    assert response.status_code == 200, response.text
+    delivered: bool = response.json()["delivered"]
+    return delivered
+
+
+def devices(api: TestClient) -> list[dict[str, str]]:
+    found: list[dict[str, str]] = api.get("/phone-notices", headers=WEB).json()["devices"]
+    return found
+
+
+def check(
+    factory: sessionmaker[Session],
+    push: FakePush,
+    now: datetime = MORNING,
+    market: FakeMarket | None = None,
+) -> int:
+    prices = cases.Prices(market or FakeMarket(), Funds(), Companies())
+    return cases.run(factory, push, prices, KEYS, now)
+
+
+def titles(factory: sessionmaker[Session], now: datetime = MORNING) -> list[str]:
+    with factory() as session:
+        user = UserRepository(session).get_by_email("ana@example.com")
+        assert user is not None
+        rows = PhoneRepository(session).latest(user.id, now - timedelta(hours=1))
+        return [row.title for row in rows]
+
+
+def card_with_bill(api: TestClient, *, due_day: int, amount: str = "-250.00") -> None:
+    card = {
+        "name": "Nubank",
+        "institution": "nubank",
+        "kind": "credit_card",
+        "opening_balance": "0.00",
+        "opening_date": "2026-10-01",
+        "closing_day": 20,
+        "due_day": due_day,
+    }
+    created = api.post("/finance/accounts", json=card, headers=WEB)
+    assert created.status_code == 201, created.text
+    spent = {
+        "account_id": created.json()["id"],
+        "posted_on": "2026-12-10",
+        "amount": amount,
+        "description": "Mercado",
+    }
+    assert api.post("/finance/transactions", json=spent, headers=WEB).status_code == 201
+
+
+def test_turning_on_sends_a_test_and_lists_the_device(api: TestClient, push: FakePush) -> None:
+    sign_up(api)
+
+    assert turn_on(api)
+    assert turn_on(api, prices=True)  # de novo só muda a escolha
+
+    found = devices(api)
+    assert [(d["prices"], len(d["fingerprint"])) for d in found] == [(True, 64)]
+    assert PHONE not in api.get("/phone-notices", headers=WEB).text
+    latest = api.get("/phone-notices/latest", headers=WEB).json()
+    assert latest == [{"title": "Avisos ligados neste aparelho", "url": "/conta"}]
+
+
+def test_an_address_outside_the_list_is_refused(api: TestClient, push: FakePush) -> None:
+    sign_up(api)
+    body = {"endpoint": "https://127.0.0.1/admin", "prices": False}
+    assert api.put("/phone-notices/device", json=body, headers=WEB).status_code == 422
+    assert push.sent == []
+
+
+def test_there_is_a_limit_of_devices(api: TestClient, push: FakePush) -> None:
+    sign_up(api)
+    for index in range(cases.MAX_DEVICES):
+        turn_on(api, f"{PHONE}{index}")
+    body = {"endpoint": PHONE, "prices": False}
+    assert api.put("/phone-notices/device", json=body, headers=WEB).status_code == 422
+    turn_on(api, f"{PHONE}0")  # quem já está na lista continua podendo mudar
+
+
+def test_another_person_does_not_see_nor_turn_off_my_device(
+    api: TestClient, push: FakePush
+) -> None:
+    sign_up(api)
+    turn_on(api)
+    mine = devices(api)[0]["id"]
+
+    sign_up(api, "bia@example.com")
+
+    assert devices(api) == []
+    assert api.get("/phone-notices/latest", headers=WEB).json() == []
+    assert api.delete(f"/phone-notices/device/{mine}", headers=WEB).status_code == 404
+    turn_on(api)  # o mesmo navegador passa para a conta nova
+    api.post("/auth/logout", headers=WEB)
+    login = {"email": "ana@example.com", "password": "uma-senha-bem-longa"}
+    assert api.post("/auth/login", json=login, headers=WEB).status_code == 200
+    assert devices(api) == []
+
+
+def test_a_bill_about_to_expire_is_told_once_without_the_amount(
+    api: TestClient, push: FakePush, session_factory: sessionmaker[Session]
+) -> None:
+    sign_up(api)
+    card_with_bill(api, due_day=30)
+    turn_on(api)
+    turn_on(api, LAPTOP)
+    push.sent.clear()
+
+    assert check(session_factory, push) == 2
+    assert sorted(push.sent) == sorted([PHONE, LAPTOP])
+    assert titles(session_factory) == ["Fatura Nubank vence em 2 dias"]
+
+    assert check(session_factory, push, MORNING + timedelta(hours=2)) == 0  # já viu hoje
+    assert check(session_factory, push, MORNING + timedelta(days=1)) == 0  # já avisou
+    due_day = MORNING + timedelta(days=2)
+    assert check(session_factory, push, due_day) == 2
+    assert titles(session_factory, due_day) == ["Fatura Nubank vence hoje"]
+    late = MORNING + timedelta(days=3)
+    assert check(session_factory, push, late) == 2
+    assert titles(session_factory, late) == ["Fatura Nubank venceu em 30/12"]
+
+
+def test_a_darf_about_to_expire_is_told(
+    api: TestClient, push: FakePush, session_factory: sessionmaker[Session]
+) -> None:
+    sign_up(api)
+    for side, day, price in (("buy", "2026-10-05", "10"), ("sell", "2026-11-10", "30")):
+        trade = {
+            "ticker": "PETR4",
+            "side": side,
+            "quantity": "1000",
+            "unit_price": price,
+            "trade_date": day,
+            "fees": "0",
+            "currency": "BRL",
+        }
+        assert api.post("/trades", json=trade, headers=WEB).status_code == 201
+    turn_on(api)
+
+    assert check(session_factory, push) == 1
+    [title] = titles(session_factory)
+    assert title.startswith("DARF de 11/2026 vence")
+
+
+def test_nothing_before_nine_nor_without_something_to_say(
+    api: TestClient, push: FakePush, session_factory: sessionmaker[Session]
+) -> None:
+    sign_up(api)
+    turn_on(api)
+    push.sent.clear()
+
+    assert check(session_factory, push, MORNING.replace(hour=8)) == 0
+    assert check(session_factory, push) == 0
+    assert push.sent == []
+
+
+def test_when_no_device_got_it_tries_again_tomorrow_and_drops_the_dead_one(
+    api: TestClient, push: FakePush, session_factory: sessionmaker[Session]
+) -> None:
+    sign_up(api)
+    card_with_bill(api, due_day=31)
+    turn_on(api)
+    turn_on(api, LAPTOP)
+    push.answers = {PHONE: Delivery.FAILED, LAPTOP: Delivery.GONE}
+
+    assert check(session_factory, push) == 0
+    assert len(devices(api)) == 1
+
+    push.answers = {}
+    assert check(session_factory, push, MORNING + timedelta(days=1)) == 1
+
+
+def watch(api: TestClient, ticker: str, ceiling: str | None, book: str | None) -> None:
+    body = {"currency": "BRL", "ceiling_price": ceiling, "max_price_to_book": book, "note": None}
+    assert api.put(f"/watchlist/{ticker}", json=body, headers=WEB).status_code == 200
+
+
+def test_prices_only_leave_for_who_asked(
+    api: TestClient, push: FakePush, session_factory: sessionmaker[Session]
+) -> None:
+    sign_up(api)
+    watch(api, "HGLG11", "96", "0.95")
+    watch(api, "PETR4", None, "1.19")  # 30 / 25 = 1,20: ainda acima
+    watch(api, "VALE3", None, None)  # sem limite, nem pergunta a cotação
+    turn_on(api)
+    market = FakeMarket()
+
+    assert check(session_factory, push, market=market) == 0
+    assert market.asked == []
+
+    turn_on(api, prices=True)
+    tomorrow = MORNING + timedelta(days=1)
+    assert check(session_factory, push, tomorrow, market) == 1
+    assert sorted(market.asked) == ["HGLG11", "PETR4"]
+    assert titles(session_factory, tomorrow) == [
+        "HGLG11 chegou ao preço teto e ao P/VP que você definiu"
+    ]
+    assert check(session_factory, push, tomorrow + timedelta(days=1), market) == 0
+
+
+def test_an_old_quote_says_nothing(
+    api: TestClient, push: FakePush, session_factory: sessionmaker[Session]
+) -> None:
+    sign_up(api)
+    watch(api, "HGLG11", "96", None)
+    turn_on(api, prices=True)
+    market = FakeMarket()
+    market.as_of = MORNING - timedelta(days=8)
+
+    assert check(session_factory, push, market=market) == 0
+
+
+def test_the_trouble_of_one_person_does_not_silence_the_other(
+    api: TestClient,
+    push: FakePush,
+    session_factory: sessionmaker[Session],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    sign_up(api, "bia@example.com")
+    turn_on(api, LAPTOP)
+    with session_factory() as session:
+        bia = UserRepository(session).get_by_email("bia@example.com")
+        assert bia is not None
+        broken = bia.id
+    sign_up(api)
+    card_with_bill(api, due_day=30)
+    turn_on(api)
+    real = cases.due_notices
+
+    def due(session: Session, keys: Keys, user_id: UUID, today: date) -> list[cases.Notice]:
+        if user_id == broken:
+            raise RuntimeError
+        return real(session, keys, user_id, today)
+
+    monkeypatch.setattr(cases, "due_notices", due)
+
+    assert check(session_factory, push) == 1
+
+
+def test_reading_the_notice_does_not_keep_a_forgotten_session_alive(
+    api: TestClient, push: FakePush, session_factory: sessionmaker[Session]
+) -> None:
+    sign_up(api)
+    old = datetime.now(UTC) - timedelta(days=2)
+    with session_factory.begin() as session:
+        session.execute(update(SessionRow).values(last_seen_at=old))
+
+    def seen() -> datetime | None:
+        with session_factory() as session:
+            return session.scalar(select(SessionRow.last_seen_at))
+
+    assert api.get("/phone-notices/latest", headers=WEB).status_code == 200
+    assert seen() == old
+    assert api.get("/phone-notices", headers=WEB).status_code == 200
+    assert seen() != old
+
+
+def test_the_export_tells_the_device_but_not_its_address(api: TestClient, push: FakePush) -> None:
+    sign_up(api)
+    turn_on(api, prices=True)
+    body = {"password": "uma-senha-bem-longa"}
+    exported = api.post("/account/export", json=body, headers=WEB)
+    assert exported.status_code == 200, exported.text
+    assert exported.json()["phone_devices"][0]["prices"] is True
+    assert PHONE not in exported.text

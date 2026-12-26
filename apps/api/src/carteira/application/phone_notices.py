@@ -1,0 +1,280 @@
+"""O que avisar no celular (ADR 0038): DARF e fatura perto de vencer, e os ativos acompanhados
+que chegaram ao preço teto ou ao P/VP que a pessoa definiu.
+
+Uma conferência por dia. Cada aviso tem uma chave e sai uma vez só: três dias antes, no dia e
+logo depois de vencer; o preço, uma vez por mês. O texto nunca leva valores, porque aparece
+com o celular bloqueado.
+"""
+
+import logging
+import re
+import uuid
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
+from datetime import UTC, date, datetime, time, timedelta
+from decimal import ROUND_HALF_UP, Decimal, localcontext
+from typing import Protocol
+
+from sqlalchemy.orm import Session, sessionmaker
+
+from carteira.adapters.persistence.db import transaction
+from carteira.adapters.persistence.finance import FinanceRepository
+from carteira.adapters.persistence.phones import PhoneRepository
+from carteira.adapters.persistence.portfolios import PortfolioRepository
+from carteira.adapters.persistence.repositories import (
+    AssetRepository,
+    AuditRepository,
+    LedgerRepository,
+    TaxRepository,
+    UserRepository,
+    WatchlistRepository,
+)
+from carteira.adapters.push import Delivery
+from carteira.application import watchlist
+from carteira.application.darf_payments import DarfStatus, darf_status, payments_by_month
+from carteira.application.finance.cards import invoice
+from carteira.application.finance.context import Finance
+from carteira.application.tax import tax_report
+from carteira.core.crypto import DecryptionError, Keys
+from carteira.domain.calendar import YearMonth
+from carteira.domain.errors import DomainError
+from carteira.domain.market import Quote, QuoteProvider
+from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT, Currency
+from carteira.domain.portfolio.company_report import CompanyReportProvider, shares_in
+from carteira.domain.portfolio.fund_report import FundReportProvider
+
+logger = logging.getLogger(__name__)
+
+MAX_DEVICES = 10
+START = time(9)  # antes disso ninguém quer o celular tocando
+RECENT = timedelta(hours=36)
+TEST_KEY = "test"
+_BEFORE, _AFTER = 3, 5  # dias antes e depois do vencimento
+_KEEP = timedelta(days=180)
+_STALE_QUOTE = timedelta(days=7)  # a mesma regra das telas
+_CENT = Decimal("0.01")
+_FUND = re.compile(r"([A-Z]{4})11B?")
+_SHARE = re.compile(r"([A-Z][A-Z0-9]{3})[0-9]{1,2}")
+
+
+@dataclass(frozen=True, slots=True)
+class Notice:
+    key: str
+    title: str
+    url: str
+
+
+class Sender(Protocol):
+    def send(self, endpoint: str) -> Delivery: ...
+
+
+@dataclass(frozen=True, slots=True)
+class Prices:
+    """De onde vêm os preços e os balanços, só para quem pediu os avisos de preço."""
+
+    quotes: QuoteProvider
+    funds: FundReportProvider
+    companies: CompanyReportProvider
+
+
+def _due(key: str, name: str, due: date, today: date, url: str) -> Notice | None:
+    days = (due - today).days
+    if not -_AFTER <= days <= _BEFORE:
+        return None
+    if days < 0:
+        return Notice(f"{key}:late", f"{name} venceu em {due:%d/%m}", url)
+    if days == 0:
+        return Notice(f"{key}:today", f"{name} vence hoje", url)
+    when = "amanhã" if days == 1 else f"em {days} dias"
+    return Notice(f"{key}:soon", f"{name} vence {when}", url)
+
+
+def _darfs(session: Session, user_id: uuid.UUID, today: date) -> list[Notice]:
+    tax = TaxRepository(session)
+    main = PortfolioRepository(session).main(user_id).id  # o imposto é o da principal (ADR 0009)
+    report = tax_report(LedgerRepository(session, main), AssetRepository(session), tax, user_id)
+    payments = payments_by_month(tax, user_id)
+    found: list[Notice | None] = []
+    for item in report.months:
+        status = darf_status(item.darf.amount, item.due_date, payments.get(item.month), today)
+        if item.due_date is None or status not in {DarfStatus.DUE, DarfStatus.OVERDUE}:
+            continue
+        name = f"DARF de {item.month.month:02d}/{item.month.year}"
+        found.append(_due(f"darf:{item.month}", name, item.due_date, today, "/imposto"))
+    return [notice for notice in found if notice]
+
+
+def _invoices(session: Session, keys: Keys, user_id: uuid.UUID, today: date) -> list[Notice]:
+    fin = Finance(
+        FinanceRepository(session), UserRepository(session), AuditRepository(session), keys, user_id
+    )
+    months = sorted(
+        {YearMonth.from_date(today + timedelta(days=shift)) for shift in (-_AFTER, 0, _BEFORE)}
+    )
+    found: list[Notice | None] = []
+    for card in fin.repo.accounts(user_id):
+        if card.kind != "credit_card" or card.is_archived:
+            continue
+        for month in months:
+            item = invoice(fin, card.id, month.year, month.month, today)
+            if item.total > item.paid:
+                name = f"Fatura {card.name[:60]}"
+                found.append(_due(f"invoice:{card.id}:{month}", name, item.due, today, "/financas"))
+    return [notice for notice in found if notice]
+
+
+def due_notices(session: Session, keys: Keys, user_id: uuid.UUID, today: date) -> list[Notice]:
+    """DARF e faturas. Uma conta que não fecha não cala a outra."""
+    sources: tuple[Callable[[], list[Notice]], ...] = (
+        lambda: _darfs(session, user_id, today),
+        lambda: _invoices(session, keys, user_id, today),
+    )
+    found: list[Notice] = []
+    for source in sources:
+        try:
+            found += source()
+        except (DomainError, ArithmeticError, DecryptionError) as exc:
+            logger.warning("notice source failed error=%s", type(exc).__name__)
+    return found
+
+
+def _book_values(codes: Sequence[str], prices: Prices) -> dict[str, Decimal]:
+    """Valor patrimonial por cota ou por ação; o fundo manda, como nas telas."""
+    if not codes:
+        return {}
+    funds, companies = prices.funds.reports(), prices.companies.reports()
+    found: dict[str, Decimal] = {}
+    for code in codes:
+        fund, share, shares = _FUND.fullmatch(code), _SHARE.fullmatch(code), shares_in(code)
+        if fund and (report := funds.get(fund.group(1))):
+            found[code] = report.book_value
+        elif share and shares is not None and (company := companies.get(share.group(1))):
+            found[code] = company.book_value * shares
+    return found
+
+
+def price_notices(
+    items: Sequence[watchlist.WatchItem], quotes: Mapping[str, Quote], prices: Prices, now: datetime
+) -> list[Notice]:
+    fresh = {
+        item.ticker: quote
+        for item in items
+        if (quote := quotes.get(item.ticker)) is not None
+        and quote.price.currency is item.currency
+        and quote.as_of >= now - _STALE_QUOTE
+    }
+    asked = [
+        item.ticker
+        for item in items
+        if item.max_price_to_book is not None
+        and item.currency is Currency.BRL
+        and item.ticker in fresh
+    ]
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        books = _book_values(asked, prices)
+        found: list[Notice] = []
+        for item in items:
+            if (quote := fresh.get(item.ticker)) is None:
+                continue
+            price, book = quote.price.amount, books.get(item.ticker)
+            reached = []
+            if item.ceiling is not None and price <= item.ceiling.amount:
+                reached.append("preço teto")
+            if (
+                item.max_price_to_book is not None
+                and book is not None
+                and book > 0
+                and (price / book).quantize(_CENT, ROUND_HALF_UP) <= item.max_price_to_book
+            ):
+                reached.append("P/VP")
+            if reached:
+                found.append(
+                    Notice(
+                        f"price:{item.ticker}:{now:%Y-%m}",
+                        f"{item.ticker} chegou ao {' e ao '.join(reached)} que você definiu",
+                        "/analise/oportunidades",
+                    )
+                )
+    return found
+
+
+def deliver(
+    factory: sessionmaker[Session],
+    sender: Sender,
+    user_id: uuid.UUID,
+    notices: Sequence[Notice],
+    now: datetime,
+    *,
+    only: str | None = None,
+) -> int:
+    """Grava os avisos novos e chama os aparelhos (só `only`, se vier). Grava antes: o aparelho
+    pergunta o texto assim que recebe. Se nenhum recebeu, esquece, e amanhã tenta de novo."""
+    with transaction(factory) as session:
+        phones = PhoneRepository(session)
+        sent = phones.sent_keys(user_id)
+        fresh = [n for n in notices if n.key == TEST_KEY or n.key not in sent]
+        if not fresh:
+            return 0
+        for notice in fresh:
+            phones.record(user_id, notice.key, notice.title, notice.url, now)
+        devices = [
+            (row.id, row.endpoint)
+            for row in phones.list_for(user_id)
+            if only is None or row.endpoint == only
+        ]
+    results = [(device_id, sender.send(endpoint)) for device_id, endpoint in devices]
+    received = sum(result is Delivery.SENT for _, result in results)
+    with transaction(factory) as session:
+        phones = PhoneRepository(session)
+        for device_id, result in results:
+            if result is Delivery.GONE:
+                phones.remove(user_id, device_id)
+        if received == 0:
+            phones.forget(user_id, [n.key for n in fresh])
+    return received
+
+
+def _check(  # noqa: PLR0917 - os mesmos da rodada, mais a pessoa
+    factory: sessionmaker[Session],
+    sender: Sender,
+    prices: Prices,
+    keys: Keys,
+    user_id: uuid.UUID,
+    now: datetime,
+) -> int:
+    with transaction(factory) as session:
+        notices = due_notices(session, keys, user_id, now.date())
+        wanted = any(row.prices for row in PhoneRepository(session).list_for(user_id))
+        items = watchlist.list_items(WatchlistRepository(session), user_id) if wanted else []
+    limited = [i for i in items if i.ceiling is not None or i.max_price_to_book is not None]
+    if limited:  # fora da transação: a rede não segura uma conexão do banco
+        quotes = prices.quotes.get_quotes({i.ticker: i.currency for i in limited})
+        notices += price_notices(limited, quotes, prices, now)
+    return deliver(factory, sender, user_id, notices, now.astimezone(UTC))
+
+
+def run(
+    factory: sessionmaker[Session],
+    sender: Sender,
+    prices: Prices,
+    keys: Keys,
+    now: datetime,
+) -> int:
+    """A conferência do dia, das 9h em diante (`now` no fuso do app). Devolve quantos
+    aparelhos receberam. O erro de uma pessoa não cala os avisos das outras."""
+    if now.time() < START:
+        return 0
+    with transaction(factory) as session:
+        phones = PhoneRepository(session)
+        people = phones.claim(now.date())
+        if people:
+            phones.forget_before(now - _KEEP)
+    received = 0
+    for user_id in people:
+        try:
+            received += _check(factory, sender, prices, keys, user_id, now)
+        except Exception as exc:
+            logger.warning("phone notices failed error=%s", type(exc).__name__)
+    if people:
+        logger.info("phone notices checked people=%d received=%d", len(people), received)
+    return received

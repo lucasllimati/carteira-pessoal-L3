@@ -213,6 +213,11 @@ _BEFORE_TWO_FACTOR = frozenset(
 )
 
 
+# O aparelho busca o texto do aviso sozinho: isso não é a pessoa usando o app, e contar como
+# uso manteria aberta uma sessão esquecida.
+_NOT_A_USE = "/phone-notices/latest"
+
+
 def _check_second_step(request: Request, db: Session, user_id: uuid.UUID) -> None:
     settings: Settings = request.app.state.settings
     if not settings.two_factor_required:
@@ -236,7 +241,8 @@ def current_user_id(
         found = open_session(SessionRepository(db), carteira_session, now)
         if found is not None:
             _check_second_step(request, db, found.user_id)
-            _touch_if_stale(factory, carteira_session, found, now)
+            if request.url.path != _NOT_A_USE:
+                _touch_if_stale(factory, carteira_session, found, now)
             return found.user_id
     raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Faça login para continuar.")
 
@@ -591,14 +597,18 @@ def import_repositories(db: DbSession, portfolio_id: CurrentPortfolio) -> Reposi
 _BRAZIL_FALLBACK = timezone(timedelta(hours=-3))
 
 
-def today(request: Request) -> date:
-    """Data de hoje no fuso do app (America/Sao_Paulo por padrão); substituível nos testes."""
-    settings: Settings = request.app.state.settings
+def local_now(settings: Settings) -> datetime:
+    """Agora no fuso do app (America/Sao_Paulo por padrão)."""
     try:
         zone: ZoneInfo | timezone = ZoneInfo(settings.app_timezone)
     except ZoneInfoNotFoundError:
         zone = _BRAZIL_FALLBACK
-    return datetime.now(UTC).astimezone(zone).date()
+    return datetime.now(UTC).astimezone(zone)
+
+
+def today(request: Request) -> date:
+    """Data de hoje no fuso do app; substituível nos testes."""
+    return local_now(app_settings(request)).date()
 
 
 Today = Annotated[date, Depends(today)]

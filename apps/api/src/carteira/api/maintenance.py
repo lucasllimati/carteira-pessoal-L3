@@ -4,6 +4,9 @@ A limpeza do que venceu na autenticação e da auditoria fora da retenção
 (`AUDIT_RETENTION_DAYS`, padrão 730), a cada `AUTH_CLEANUP_INTERVAL_MINUTES` (0 desliga).
 Roda uma vez ao subir e depois no intervalo, numa thread para não travar o event loop.
 Com vários processos (workers), cada um roda a sua: o DELETE é idempotente.
+
+Os avisos no celular (ADR 0038) andam junto: a cada 15 minutos vê quem ainda não foi
+conferido no dia, das 9h em diante. Sem aparelho ligado, é uma consulta só.
 """
 
 import asyncio
@@ -16,11 +19,16 @@ from fastapi import FastAPI
 from sqlalchemy.orm import Session, sessionmaker
 
 from carteira.adapters.persistence.db import transaction
-from carteira.api.deps import get_session_factory
+from carteira.api.deps import get_session_factory, local_now
+from carteira.api.routes import market, phone_notices, portfolio
 from carteira.application import maintenance
+from carteira.application import phone_notices as notices
 from carteira.application.maintenance import PurgeResult
+from carteira.core.config import Settings
+from carteira.core.crypto import master_key_ready
 
 logger = logging.getLogger(__name__)
+_NOTICES_SECONDS = 15 * 60
 
 
 def purge_expired_auth(
@@ -42,6 +50,23 @@ def purge_expired_auth(
     return result
 
 
+def send_phone_notices(factory: sessionmaker[Session], settings: Settings) -> int:
+    """Uma rodada dos avisos no celular; sem a chave do servidor não há o que assinar."""
+    if not master_key_ready(settings.hash_key):
+        return 0
+    return notices.run(
+        factory,
+        phone_notices.push_sender(settings.hash_key),
+        notices.Prices(
+            quotes=portfolio.get_quote_provider(),
+            funds=market.get_fund_report_provider(),
+            companies=market.get_company_report_provider(),
+        ),
+        settings.keys,
+        local_now(settings),
+    )
+
+
 async def run_every(
     job: Callable[[], object], *, interval_seconds: float, stop: asyncio.Event
 ) -> None:
@@ -59,7 +84,7 @@ async def run_every(
 
 
 def lifespan_for(
-    interval_minutes: int, *, audit_days: int
+    interval_minutes: int, *, audit_days: int, settings: Settings
 ) -> Callable[[FastAPI], AbstractAsyncContextManager[None]]:
     """Lifespan que liga a limpeza periódica. Usa a fábrica de sessões do app (inclusive a
     trocada pelos testes em `dependency_overrides`)."""
@@ -73,17 +98,20 @@ def lifespan_for(
             return
         provider = app.dependency_overrides.get(get_session_factory, get_session_factory)
         stop = asyncio.Event()
-        task = asyncio.create_task(
-            run_every(
-                lambda: purge_expired_auth(provider(), audit_days=audit_days),
-                interval_seconds=interval_minutes * 60,
-                stop=stop,
+        tasks = [
+            asyncio.create_task(run_every(job, interval_seconds=seconds, stop=stop))
+            for job, seconds in (
+                (
+                    lambda: purge_expired_auth(provider(), audit_days=audit_days),
+                    interval_minutes * 60,
+                ),
+                (lambda: send_phone_notices(provider(), settings), _NOTICES_SECONDS),
             )
-        )
+        ]
         try:
             yield
         finally:
             stop.set()
-            await task
+            await asyncio.gather(*tasks)
 
     return lifespan

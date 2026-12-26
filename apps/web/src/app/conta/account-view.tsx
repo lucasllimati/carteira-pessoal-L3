@@ -20,6 +20,7 @@ import { StartScreenPicker } from "@/components/start-screen";
 import { ThemePicker } from "@/components/theme-picker";
 
 import { InstallCard } from "./install-card";
+import { PhoneNoticesCard } from "./phone-notices-card";
 import { PrivacyCard } from "./privacy-card";
 import { PasskeysCard } from "./passkeys-card";
 import { TwoFactorCard } from "./two-factor-card";
@@ -512,6 +513,7 @@ export function AccountView() {
         <ThemePicker />
         <StartScreenPicker />
         <PrivacyCard />
+        <PhoneNoticesCard />
         <InstallCard />
       </Panel>
       <Panel value="dados" tab={tab}>

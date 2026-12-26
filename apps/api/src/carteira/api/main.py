@@ -53,6 +53,7 @@ from carteira.api.routes import (
     net_worth,
     objectives,
     passkeys,
+    phone_notices,
     portfolio,
     portfolio_sheet,
     portfolios,
@@ -154,7 +155,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         redoc_url="/redoc" if docs_enabled else None,
         openapi_url="/openapi.json" if docs_enabled else None,
         lifespan=maintenance.lifespan_for(
-            settings.auth_cleanup_interval_minutes, audit_days=settings.audit_retention_days
+            settings.auth_cleanup_interval_minutes,
+            audit_days=settings.audit_retention_days,
+            settings=settings,
         ),
     )
 
@@ -311,6 +314,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         reserve,
         goals,
         net_worth,
+        phone_notices,
         objectives,
         simulator_scenarios,
         corporate_events,

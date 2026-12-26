@@ -58,8 +58,28 @@ O dono mandou fazer tudo que não está impedido (26/12/2026). Entregues na sequ
 2. **"E se pagassem mais uma?"**, em Proventos, no cartão das contas: quanto falta investir e em quanto tempo.
 3. **De qual ativo é este dinheiro?**, em Proventos: acha o ativo pelo dia e pelo valor, inclusive só a parte alugada.
 4. **Reembolso de ação alugada:** o extrato da B3 traz e o app lança como provento, no lugar do estimado.
+5. **Avisos no celular** (ADR 0038), em Conta: DARF, fatura e, se a pessoa quiser, preço teto e P/VP, com o app fechado e sem valores.
 
-Em andamento: **aviso no celular** (DARF, fatura e P/VP no limite, com o app fechado).
+## Mais ideias (26/12/2026, para o dono escolher)
+
+Conferidas no código: nenhuma existe hoje.
+
+| #   | Ideia                                  | O que mostra                                                                                    | Esf. |
+| --- | -------------------------------------- | ----------------------------------------------------------------------------------------------- | ---- |
+| H1  | **E se a bolsa cair 30%?**             | O patrimônio com uma queda da bolsa, do dólar ou dos dois, e quantos meses de reserva sobram    | P    |
+| H2  | **O que mudou desde a última visita**  | Proventos que caíram, faturas que fecharam e preços que chegaram ao limite                      | P    |
+| H3  | **Aviso de entrada nova na conta**     | No celular, quando alguém entra na conta por outro aparelho                                     | P    |
+| H4  | **Aviso de backup atrasado**           | No celular, quando a cópia passa de uma semana                                                  | P    |
+| H5  | **Resumo do mês no celular**           | No dia 1º, um aviso que abre o Fechamento                                                       | P    |
+| H6  | **Ganho do ativo e ganho do dólar**    | Em cada ativo do exterior, quanto veio do preço e quanto do câmbio, e o dólar médio das compras | M    |
+| H7  | **Dois ativos lado a lado**            | P/L, P/VP, proventos, rentabilidade e peso de dois ativos na mesma tela                         | M    |
+| H8  | **O lucro da empresa em 5 anos**       | Lucro e patrimônio por ação, ano a ano, dos balanços da CVM                                     | M    |
+| H9  | **Vale a pena alugar?**                | Quanto o aluguel de cada ação rendeu no ano, com a taxa, e os reembolsos recebidos              | M    |
+| H10 | **Por que comprei**                    | O motivo de cada compra e um lembrete para reler em seis meses                                  | M    |
+| H11 | **À vista ou parcelado?**              | Qual sai mais barato, com o desconto e o rendimento do dinheiro                                 | P    |
+| H12 | **Garantias e notas**                  | Foto da nota de uma compra e aviso antes de a garantia acabar                                   | M    |
+| H13 | **Enviar o extrato direto do celular** | No Android, "Compartilhar" no app do banco e escolher a Carteira                                | M    |
+| H14 | **Folha para a família**               | Onde está cada conta e investimento, para imprimir e guardar, sem senhas                        | M    |
 
 ## Cuidados
 
