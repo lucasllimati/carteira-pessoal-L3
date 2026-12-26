@@ -34,9 +34,15 @@ describe("rascunho do cadastro com CNPJ", () => {
 
 describe("draftInput", () => {
   it("campo vazio apaga e região automática vai como null", () => {
-    const draft = { ...savedDraft(ITEM), sector: "  Bancos ", segment: " " };
+    const draft = {
+      ...savedDraft(ITEM),
+      sector: "  Bancos ",
+      segment: " ",
+      category: " Tecnologia ",
+    };
 
     expect(draftInput(draft)).toEqual({
+      category: "Tecnologia",
       sector: "Bancos",
       segment: null,
       manager: null,

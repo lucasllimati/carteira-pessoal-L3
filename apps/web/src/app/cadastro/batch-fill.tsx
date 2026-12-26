@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 
 import { BTN_PRIMARY, BTN_SECONDARY, FIELD_BASE, LABEL } from "@/components/ui";
 import type { AssetProfile } from "@/lib/api";
+import { categoryOptions, MAX_CATEGORY } from "@/lib/asset-category";
 import { count } from "@/lib/plural";
 import { BATCH_FIELDS, type BatchField, batchTargets } from "@/lib/profile-batch";
 
@@ -29,9 +30,11 @@ export function BatchFill({
   const known =
     field === "region"
       ? []
-      : [...new Set(profiles.map((p) => p[field]).filter((v): v is string => Boolean(v)))].sort(
-          (a, b) => a.localeCompare(b, "pt-BR"),
-        );
+      : field === "category"
+        ? categoryOptions(profiles)
+        : [...new Set(profiles.map((p) => p[field]).filter((v): v is string => Boolean(v)))].sort(
+            (a, b) => a.localeCompare(b, "pt-BR"),
+          );
   const ready = targets.length > 0 && value.trim() !== "";
   return (
     <form
@@ -85,7 +88,7 @@ export function BatchFill({
           <>
             <input
               value={value}
-              maxLength={60}
+              maxLength={field === "category" ? MAX_CATEGORY : 60}
               list={listId}
               onChange={(event) => setValue(event.target.value)}
               className={FIELD_BASE}

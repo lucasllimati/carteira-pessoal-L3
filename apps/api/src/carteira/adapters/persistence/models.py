@@ -355,6 +355,8 @@ class AssetProfileRow(_Timestamps, Base):
     ticker: Mapped[str] = mapped_column(String(12), primary_key=True)
     sector: Mapped[str | None] = mapped_column(String(60))
     segment: Mapped[str | None] = mapped_column(String(60))
+    # Categoria da pessoa (nome livre): só agrupa a distribuição. Imposto e metas seguem a classe.
+    category: Mapped[str | None] = mapped_column(String(40))
     manager: Mapped[str | None] = mapped_column(String(80))
     # Administrador (fundos): da CVM (ADR 0012) ou digitado.
     administrator: Mapped[str | None] = mapped_column(String(80))

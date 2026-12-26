@@ -64,6 +64,7 @@ from carteira.domain.errors import DomainError
 from carteira.domain.portfolio.classes import AssetClass
 from carteira.domain.portfolio.profile import (
     MAX_ADMINISTRATOR,
+    MAX_CATEGORY,
     MAX_LEGAL_NAME,
     MAX_MANAGER,
     MAX_SECTOR,
@@ -102,6 +103,7 @@ class ProfileOut(BaseModel):
     legal_name: str | None = None
     notes: str | None = None  # anotação livre da tela do ativo
     annual_fee_pct: str | None = None  # taxa de administração ao ano, digitada
+    category: str | None = None  # nome livre da pessoa; não muda imposto nem metas
 
 
 class NotesIn(BaseModel):
@@ -121,6 +123,7 @@ class ProfileIn(BaseModel):
     region: RegionName | None = None  # nulo = automática
     cnpj: str | None = Field(default=None, max_length=40)
     legal_name: str | None = Field(default=None, max_length=MAX_LEGAL_NAME * 2)
+    category: str | None = Field(default=None, max_length=MAX_CATEGORY * 2)
 
     def to_input(self, ticker: str) -> cases.ProfileInput:
         return cases.ProfileInput(
@@ -132,6 +135,9 @@ class ProfileIn(BaseModel):
             region=Region(self.region) if self.region else None,
             cnpj=self.cnpj,
             legal_name=self.legal_name,
+            category=self.category,
+            # Tela antiga aberta, que não conhece o campo: a categoria salva fica.
+            keep_category="category" not in self.model_fields_set,
         )
 
 
@@ -167,6 +173,7 @@ def _out(view: cases.ProfileView) -> ProfileOut:
         legal_name=view.legal_name,
         notes=view.notes,
         annual_fee_pct=None if view.annual_fee_pct is None else plain(view.annual_fee_pct),
+        category=view.category,
     )
 
 

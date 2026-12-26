@@ -37,6 +37,7 @@ from carteira.domain.portfolio.known_assets import FUND_CNPJS, known_asset
 from carteira.domain.portfolio.position import build_portfolio
 from carteira.domain.portfolio.profile import (
     MAX_ADMINISTRATOR,
+    MAX_CATEGORY,
     MAX_LEGAL_NAME,
     MAX_MANAGER,
     MAX_SECTOR,
@@ -70,6 +71,7 @@ class ProfileView:
     legal_name: str | None = None
     notes: str | None = None
     annual_fee_pct: Decimal | None = None
+    category: str | None = None  # nome livre da pessoa
 
 
 MAX_NOTES = 1000
@@ -88,6 +90,8 @@ class ProfileInput:
     region: Region | None = None  # nula = automática
     cnpj: str | None = None
     legal_name: str | None = None
+    category: str | None = None
+    keep_category: bool = False  # o pedido veio sem o campo: não mexe no que está salvo
 
 
 MAX_BATCH = 300
@@ -138,6 +142,7 @@ def _view(
         legal_name=row.legal_name if row else None,
         notes=row.notes if row else None,
         annual_fee_pct=row.annual_fee_pct if row else None,
+        category=row.category if row else None,
     )
 
 
@@ -217,12 +222,13 @@ def _cleaned(item: ProfileInput) -> dict[str, str | None]:
     texts = {
         "Setor": clean_label(item.sector, MAX_SECTOR),
         "Segmento": clean_label(item.segment, MAX_SEGMENT),
+        "Categoria": clean_label(item.category, MAX_CATEGORY),
         "Gestora": clean_label(item.manager, MAX_MANAGER),
         "Administrador": clean_label(item.administrator, MAX_ADMINISTRATOR),
         "Razão social": clean_label(item.legal_name, MAX_LEGAL_NAME),
     }
     for field_name, value in texts.items():
-        if value and looks_like_account(value):
+        if value and looks_like_account(value.replace("_", " ")):
             msg = f"{code}, {field_name}: não use número de conta, cartão ou CPF."
             raise InvalidProfileError(msg)
     try:
@@ -264,7 +270,7 @@ def save_profiles(
         if ledger.currency_of(user_id, values["ticker"] or "") is None:
             msg = f"{values['ticker']}: ativo não encontrado na sua carteira."
             raise AssetNotFoundError(msg)
-    for values in cleaned:
+    for item, values in zip(items, cleaned, strict=True):
         profiles.save(
             user_id,
             values["ticker"] or "",
@@ -275,6 +281,8 @@ def save_profiles(
             region=values["region"],
             cnpj=values["CNPJ"],
             legal_name=values["Razão social"],
+            category=values["Categoria"],
+            keep_category=item.keep_category,
         )
     codes = [values["ticker"] or "" for values in cleaned]
     if codes:

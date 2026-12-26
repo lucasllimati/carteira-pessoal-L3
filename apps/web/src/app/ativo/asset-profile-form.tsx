@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useState } from "react";
+import { useCallback, useId, useState } from "react";
 
 import { Pulse } from "@/components/card";
 import { BrokerSelect } from "@/components/broker-select";
@@ -11,6 +11,7 @@ import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import type { AssetProfile, TradeItem } from "@/lib/api";
 import { type AssetBrokers, assetBrokers, joinNames } from "@/lib/brokers";
+import { categoryOptions, MAX_CATEGORY, sameCategory } from "@/lib/asset-category";
 import { fieldApplies } from "@/lib/distribution";
 import { count } from "@/lib/plural";
 
@@ -45,6 +46,8 @@ export function AssetProfileForm({
 }) {
   const load = useCallback(() => loadProfile(ticker), [ticker]);
   const profile = useResource(load);
+  // Só para sugerir as categorias que já existem: se falhar, o campo continua livre.
+  const others = useResource(api.getAssetProfiles);
 
   if (profile.state.kind === "loading") {
     return <Pulse label="Carregando o cadastro…" className="bg-mist h-40 rounded-xl" />;
@@ -69,9 +72,10 @@ export function AssetProfileForm({
       // Pelo código: remontar depois de salvar apagaria o "Cadastro salvo.".
       key={item.ticker}
       item={item}
+      others={others.state.kind === "ready" ? others.state.data : []}
       trades={trades}
       onSaved={async () => {
-        await Promise.all([profile.reload(), onSaved()]);
+        await Promise.all([profile.reload(), others.reload(), onSaved()]);
       }}
       onBroker={onBroker}
     />
@@ -90,11 +94,14 @@ export async function loadProfile(ticker: string): Promise<AssetProfile | null> 
 
 function ProfileFields({
   item,
+  others,
   trades,
   onSaved,
   onBroker,
 }: {
   item: AssetProfile;
+  /** O cadastro dos ativos abertos, para sugerir as categorias já usadas. */
+  others: AssetProfile[];
   /** Os lançamentos da carteira; `null` enquanto não chegam (ou se a leitura falhar). */
   trades: TradeItem[] | null;
   onSaved: () => Promise<void>;
@@ -102,6 +109,7 @@ function ProfileFields({
 }) {
   const own = trades === null ? null : assetBrokers(trades, item.ticker);
   // `null` = a pessoa não mexeu: salvar o cadastro não toca nos lançamentos.
+  const categoryId = useId();
   const [broker, setBroker] = useState<string | null>(null);
   const [onlyMissing, setOnlyMissing] = useState(false);
   const [draft, setDraft] = useState<Draft>(() => savedDraft(item));
@@ -113,7 +121,12 @@ function ProfileFields({
     setBusy(true);
     setMessage(null);
     try {
-      await api.saveAssetProfile(item.ticker, draftInput(draft));
+      const category = sameCategory(
+        draft.category,
+        others.filter((other) => other.ticker !== item.ticker),
+      );
+      await api.saveAssetProfile(item.ticker, draftInput({ ...draft, category }));
+      setDraft((current) => ({ ...current, category }));
       const name = broker?.trim();
       if (name && own) {
         const updated = await api.setTradesBroker(onlyMissing ? own.missing : own.ids, name);
@@ -141,6 +154,29 @@ function ProfileFields({
   return (
     <form onSubmit={save} className="flex flex-col gap-4">
       <div className="grid gap-4 sm:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-1 sm:col-span-2">
+          <label className={LABEL}>
+            Categoria (sua)
+            <input
+              value={draft.category}
+              maxLength={MAX_CATEGORY}
+              list={`${categoryId}-lista`}
+              aria-describedby={`${categoryId}-ajuda`}
+              placeholder="Escolha ou escreva uma nova"
+              onChange={(event) => setDraft({ ...draft, category: event.target.value })}
+              className={FIELD}
+            />
+          </label>
+          <datalist id={`${categoryId}-lista`}>
+            {categoryOptions(others).map((name) => (
+              <option key={name} value={name} />
+            ))}
+          </datalist>
+          <p id={`${categoryId}-ajuda`} className="text-muted text-xs">
+            O nome que você quiser, para agrupar os ativos em Análise → Risco. O imposto e as metas
+            continuam seguindo a classe.
+          </p>
+        </div>
         {TEXT_FIELDS.filter(
           ([field]) =>
             (field !== "manager" && field !== "administrator") ||

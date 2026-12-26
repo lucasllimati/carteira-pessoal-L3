@@ -222,8 +222,8 @@ function AssetPage({ code }: { code: string }) {
             Cadastro
           </h2>
           <p className={SUBTITLE}>
-            Classe, setor, segmento, gestora, administrador e CNPJ (usados na distribuição e na
-            ficha do IRPF) e a corretora das compras e vendas.{" "}
+            Classe, categoria, setor, segmento, gestora, administrador e CNPJ (usados na
+            distribuição e na ficha do IRPF) e a corretora das compras e vendas.{" "}
             <Link
               href={`/imposto?aba=irpf#ficha-${code}`}
               className="text-brand font-semibold underline"

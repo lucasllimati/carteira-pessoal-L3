@@ -2638,8 +2638,11 @@ export type AssetProfile = {
   notes?: string | null;
   /** Taxa de administração ao ano (%), digitada pela pessoa. */
   annual_fee_pct?: string | null;
+  /** Categoria com o nome que a pessoa quiser: só agrupa a distribuição (imposto e metas seguem a classe). */
+  category?: string | null;
 };
 export type AssetProfileInput = {
+  category: string | null;
   sector: string | null;
   segment: string | null;
   manager: string | null;

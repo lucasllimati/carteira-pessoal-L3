@@ -1672,6 +1672,7 @@ class TickerAliasRepository:
         fields = (
             "sector",
             "segment",
+            "category",
             "manager",
             "administrator",
             "region",
@@ -1821,8 +1822,11 @@ class AssetProfileRepository:
         region: str | None,
         cnpj: str | None = None,
         legal_name: str | None = None,
+        category: str | None = None,
+        keep_category: bool = False,
     ) -> None:
         values = {
+            "category": category,
             "sector": sector,
             "segment": segment,
             "manager": manager,
@@ -1831,6 +1835,8 @@ class AssetProfileRepository:
             "cnpj": cnpj,
             "legal_name": legal_name,
         }
+        if keep_category:
+            del values["category"]
         self._session.execute(
             insert(AssetProfileRow)
             .values(user_id=user_id, ticker=ticker, **values)
@@ -1895,8 +1901,13 @@ class AssetProfileRepository:
         )
 
     def delete(self, user_id: uuid.UUID, ticker: str) -> bool:
-        """Apaga o cadastro; com anotação ou taxa, só limpa os campos, e elas ficam."""
-        mine = AssetProfileRow.notes.is_not(None) | AssetProfileRow.annual_fee_pct.is_not(None)
+        """Apaga o cadastro; com anotação, taxa ou categoria (só da pessoa), limpa o resto e
+        elas ficam."""
+        mine = (
+            AssetProfileRow.notes.is_not(None)
+            | AssetProfileRow.annual_fee_pct.is_not(None)
+            | AssetProfileRow.category.is_not(None)
+        )
         where = (AssetProfileRow.user_id == user_id, AssetProfileRow.ticker == ticker)
         removed = self._session.scalars(
             delete(AssetProfileRow).where(*where, ~mine).returning(AssetProfileRow.ticker)

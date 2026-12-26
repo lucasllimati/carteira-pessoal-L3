@@ -229,6 +229,38 @@ describe("filtro por classe e lista completa", () => {
   });
 });
 
+describe("categoria da pessoa", () => {
+  const positions = ["SGOV", "MSFT", "AAPL"].map((ticker) => ({
+    ticker,
+    market_value: "100.00",
+    total_cost: "90.00",
+    currency: "BRL" as const,
+    asset_class: "acoes" as const,
+  }));
+  const view = (profiles: Parameters<typeof distribution>[0]["profiles"]) =>
+    distribution({ ...base, holdings: [], positions, dimension: "categoria", profiles }).parts;
+  const named = (category: string | null) => ({
+    sector: null,
+    segment: null,
+    manager: null,
+    category,
+  });
+
+  it("junta pelo nome que a pessoa deu, e o resto fica Sem categoria", () => {
+    const parts = view({ MSFT: named("Tecnologia"), AAPL: named("Tecnologia") });
+
+    expect(parts.map((p) => [p.label, p.amount])).toEqual([
+      ["Tecnologia", "200.00"],
+      ["Sem categoria", "100.00"],
+    ]);
+    expect(saysSomething(parts)).toBe(true);
+  });
+
+  it("o gráfico só aparece depois da primeira categoria", () => {
+    expect(saysSomething(view({ MSFT: named(null) }))).toBe(false);
+  });
+});
+
 describe("distributionBasis", () => {
   it("diz por qual valor os ativos entraram", () => {
     expect(distributionBasis({ quoted: 3, atCost: 0 })).toBe("Ativos pelo valor de mercado.");

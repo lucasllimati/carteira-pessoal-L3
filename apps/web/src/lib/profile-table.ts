@@ -21,6 +21,8 @@ export type TableRow = {
   percent: number;
   sector: string | null;
   segment: string | null;
+  /** Opcional: nunca conta como "falta". */
+  category: string | null;
   manager: string | null;
   administrator: string | null;
   region: "nacional" | "internacional";
@@ -82,6 +84,7 @@ export function profileRows({
         percent: sharePercent(p.total_cost, total),
         sector: item?.sector ?? null,
         segment: item?.segment ?? null,
+        category: item?.category ?? null,
         manager: item?.manager ?? null,
         administrator: item?.administrator ?? null,
         region: item?.region ?? "nacional",

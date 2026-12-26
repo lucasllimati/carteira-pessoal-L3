@@ -8,6 +8,7 @@ import type { Resource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import type { AssetProfile } from "@/lib/api";
 import { CLASS_LABEL } from "@/lib/classes";
+import { categoryOptions, MAX_CATEGORY, sameCategory } from "@/lib/asset-category";
 import { fieldApplies } from "@/lib/distribution";
 import { missingFields } from "@/lib/profile-table";
 import { parseProfilesCsv, profilesCsv } from "@/lib/profile-csv";
@@ -38,6 +39,8 @@ const FII_SEGMENTS = [
 
 export type RegionChoice = "auto" | "nacional" | "internacional";
 export type Draft = {
+  /** Nome livre da pessoa: só agrupa a distribuição. */
+  category: string;
   sector: string;
   segment: string;
   manager: string;
@@ -49,6 +52,7 @@ export type Draft = {
 export type Drafts = Record<string, Draft>;
 
 const TEXT_FIELDS = [
+  ["category", "Categoria (sua)", "categoria", MAX_CATEGORY],
   ["sector", "Setor", "setor", 60],
   ["segment", "Segmento", "segmento", 60],
   ["manager", "Gestora", "gestora", 80],
@@ -59,6 +63,7 @@ const TEXT_FIELDS = [
 
 export function savedDraft(item: AssetProfile): Draft {
   return {
+    category: item.category ?? "",
     sector: item.sector ?? "",
     segment: item.segment ?? "",
     manager: item.manager ?? "",
@@ -72,6 +77,7 @@ export function savedDraft(item: AssetProfile): Draft {
 /** O que vai para a API: campo vazio apaga; região "auto" volta para a regra automática. */
 export function draftInput(draft: Draft): api.AssetProfileInput {
   return {
+    category: draft.category.trim() || null,
     sector: draft.sector.trim() || null,
     segment: draft.segment.trim() || null,
     manager: draft.manager.trim() || null,
@@ -199,9 +205,14 @@ export function ProfileEditor({
   const save = async () => {
     setBusy("save");
     setMessage(null);
+    const editing = new Set(pending.map(([item]) => item.ticker));
+    const others = items.filter((item) => !editing.has(item.ticker));
     try {
       await api.saveAssetProfiles(
-        pending.map(([item, draft]) => ({ ticker: item.ticker, ...draftInput(draft) })),
+        pending.map(([item, draft]) => ({
+          ticker: item.ticker,
+          ...draftInput({ ...draft, category: sameCategory(draft.category, others) }),
+        })),
       );
       setDrafts({});
       setMessage({
@@ -222,6 +233,7 @@ export function ProfileEditor({
       if (!draft) return item;
       return {
         ...item,
+        category: draft.category || null,
         sector: draft.sector || null,
         segment: draft.segment || null,
         manager: draft.manager || null,
@@ -262,6 +274,7 @@ export function ProfileEditor({
       }
       const base = next[row.ticker] ?? savedDraft(item);
       next[row.ticker] = {
+        category: row.category === undefined ? base.category : (row.category ?? ""),
         sector: row.sector === undefined ? base.sector : (row.sector ?? ""),
         segment: row.segment === undefined ? base.segment : (row.segment ?? ""),
         manager: row.manager === undefined ? base.manager : (row.manager ?? ""),
@@ -465,6 +478,11 @@ export function ProfileEditor({
       )}
       <TickerAliases onChanged={reload} />
       <AssetGroups />
+      <datalist id={`${listId}-categoria`}>
+        {categoryOptions(items).map((v) => (
+          <option key={v} value={v} />
+        ))}
+      </datalist>
       <datalist id={`${listId}-setor`}>
         {known((i) => i.sector, FII_SECTORS).map((v) => (
           <option key={v} value={v} />
