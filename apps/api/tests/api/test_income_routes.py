@@ -296,3 +296,39 @@ def test_real_growth_needs_two_years_and_is_only_mine(api: TestClient) -> None:
         assert api.get("/income/real-growth").json() is None
     finally:
         overrides.pop(get_inflation_provider, None)
+
+
+def test_income_cuts_compare_the_last_month_with_the_usual_one(api: TestClient) -> None:
+    assert api.get("/income/cuts").status_code == 401
+    login_as(api, "ana@example.com")
+    trade = {
+        "ticker": "MXRF11",
+        "side": "buy",
+        "quantity": "100",
+        "unit_price": "10.00",
+        "trade_date": "2026-01-05",
+        "fees": "0",
+    }
+    assert api.post("/trades", json=trade, headers=WEB).status_code == 201
+    for month, amount in ((8, "10.00"), (9, "10.00"), (10, "10.00"), (11, "7.00")):
+        body = {
+            "ticker": "MXRF11",
+            "kind": "rendimento",
+            "pay_date": f"2026-{month:02d}-10",
+            "amount": amount,
+        }
+        assert api.post("/income", json=body, headers=WEB).status_code == 201
+
+    assert api.get("/income/cuts").json() == {
+        "items": [
+            {
+                "ticker": "MXRF11",
+                "month": "2026-11",
+                "paid": "0.0700",
+                "usual": "0.1000",
+                "pct": "-30.0",
+            }
+        ]
+    }
+    login_as(api, "bia@example.com")
+    assert api.get("/income/cuts").json() == {"items": []}

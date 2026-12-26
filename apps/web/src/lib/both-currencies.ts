@@ -4,14 +4,13 @@
  * monta um relatório por pessoa de cada vez.
  */
 import * as api from "./api";
-import type { Classed } from "./class-key";
+import type { ClassInCurrency } from "./class-key";
 import { CLASSES_BY_CURRENCY } from "./classes";
 import type { CurrencyCode } from "./format";
 import { contributionsInReais, snapshotInReais, valueHistoryInReais } from "./in-reais";
 import { whenFree } from "./when-free";
 
-/** A classe escolhida; a criada pela pessoa é de uma moeda só. */
-export type ClassInCurrency = Classed & { currency?: CurrencyCode };
+export type { ClassInCurrency } from "./class-key";
 
 async function both<T>(
   currency: CurrencyCode,

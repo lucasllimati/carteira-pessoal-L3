@@ -876,7 +876,15 @@ export type MonthFlow = {
   invested: string;
 };
 
-export const getHistory = () => request<MonthFlow[]>("/portfolio/history");
+/** `of`: só os ativos de uma classe. */
+export const getHistory = (
+  of: { asset_class: AssetClass; custom_class?: { id: string } | null } | null = null,
+) => {
+  const params = new URLSearchParams();
+  if (of) params.set("asset_class", of.asset_class);
+  if (of?.custom_class) params.set("custom_class", of.custom_class.id);
+  return request<MonthFlow[]>(`/portfolio/history${of ? `?${params.toString()}` : ""}`);
+};
 
 // --- Proventos -------------------------------------------------------------------
 
@@ -1059,6 +1067,17 @@ export type RealGrowth = {
 };
 
 export const getRealGrowth = () => request<RealGrowth | null>("/income/real-growth");
+
+/** Fundo cujo último rendimento por cota ficou bem abaixo do de costume (mediana). */
+export type IncomeCut = {
+  ticker: string;
+  month: string;
+  paid: string;
+  usual: string;
+  pct: string;
+};
+
+export const getIncomeCuts = () => request<{ items: IncomeCut[] }>("/income/cuts");
 
 /** Provento anunciado na B3, guardado na última busca (valor em reais). */
 export type IncomeAnnounced = {
@@ -1713,8 +1732,20 @@ export type FundReport = {
   net_worth: string | null;
   holders: number | null;
   /** `null`: sem imóvel pronto para renda (fundo de papel) ou sem o dado. */
-  vacancy: { reference: string; percent: string; buildings: number; doubtful: boolean } | null;
+  vacancy: FundVacancy | null;
+  /** A do trimestre anterior; `null` sem ela. */
+  vacancy_before: FundVacancy | null;
 };
+
+export type FundVacancy = {
+  reference: string;
+  percent: string;
+  buildings: number;
+  doubtful: boolean;
+};
+
+/** `usual_month`: o do informe mais novo da maioria dos fundos; antes dele, atrasou. */
+export type FundReports = { items: FundReport[]; usual_month: string | null };
 
 /** Só o código do ativo sai (Yahoo): chame com as cotações ligadas ou num clique. */
 export const getAssetPublicHistory = (ticker: string, currency: CurrencyCode) =>
@@ -1724,7 +1755,7 @@ export const getAssetPublicHistory = (ticker: string, currency: CurrencyCode) =>
 
 /** Informes dos FIIs na CVM (até 100 códigos). Nenhum código sai do computador da API. */
 export const getFundReports = (tickers: string[]) =>
-  request<{ items: FundReport[] }>(
+  request<FundReports>(
     `/market/fund-reports?${new URLSearchParams(tickers.map((t) => ["ticker", t])).toString()}`,
   );
 

@@ -183,6 +183,26 @@ def test_history_has_monthly_flows_until_today(api: TestClient) -> None:
     assert usd[-1]["invested"] == "500.00"
 
 
+def test_history_of_one_class(api: TestClient) -> None:
+    login_with_portfolio(api)
+
+    def bought(query: str) -> dict[str, Decimal]:
+        found: dict[str, Decimal] = {}
+        for month in api.get(f"/portfolio/history{query}").json():
+            currency = month["currency"]
+            found[currency] = found.get(currency, Decimal(0)) + Decimal(month["bought"])
+        return found
+
+    whole, stocks = bought(""), bought("?asset_class=acoes")
+    funds = bought("?asset_class=fiis")
+
+    assert stocks["BRL"] > 0
+    assert funds["BRL"] > 0
+    assert stocks["BRL"] + funds["BRL"] == whole["BRL"]
+    assert "USD" not in stocks
+    assert api.get("/portfolio/history?asset_class=nada").status_code == 422
+
+
 def test_users_never_touch_each_others_allocation(api: TestClient) -> None:
     login_with_portfolio(api, "ana@example.com")
     api.put(

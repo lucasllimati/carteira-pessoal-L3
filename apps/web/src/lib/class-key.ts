@@ -53,6 +53,25 @@ export function classOptions(
   ]);
 }
 
+/** A classe escolhida num filtro; a criada pela pessoa é de uma moeda só. */
+export type ClassInCurrency = Classed & { currency?: CurrencyCode };
+
+/** As classes destes itens (`null` = nas duas moedas), cada criada depois da base dela. */
+export function heldClasses(
+  items: readonly (Classed & { currency: CurrencyCode })[],
+  custom: readonly CustomClass[] = [],
+  currency: CurrencyCode | null = null,
+): ClassInCurrency[] {
+  const held = new Set(
+    items.filter((item) => currency === null || item.currency === currency).map(classKey),
+  );
+  const options = (["BRL", "USD"] as const).flatMap((each) =>
+    classOptions(each, custom).map((c) => ({ ...c, currency: each })),
+  );
+  const found = new Map(options.map((c) => [classKey(c), c]));
+  return [...found.values()].filter((c) => held.has(classKey(c)));
+}
+
 /** Sugestões prontas do formulário "Nova classe": nome e classe-base (de qual segue o imposto). */
 export const CLASS_IDEAS: Record<CurrencyCode, { name: string; base: AssetClass }[]> = {
   BRL: [

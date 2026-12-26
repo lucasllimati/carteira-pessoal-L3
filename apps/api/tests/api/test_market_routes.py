@@ -358,8 +358,10 @@ def test_fund_reports_bring_only_what_the_regulator_has(
                     "buildings": 19,
                     "doubtful": True,
                 },
+                "vacancy_before": None,
             }
-        ]
+        ],
+        "usual_month": "2026-11-01",
     }
 
 

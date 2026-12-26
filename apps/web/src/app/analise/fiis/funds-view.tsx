@@ -5,6 +5,7 @@ import { useCallback, useMemo, useState } from "react";
 import { AssetLink } from "@/components/asset-link";
 import { Pulse } from "@/components/card";
 import { EmptyScreen } from "@/components/finance";
+import { FundAlertsCard } from "@/components/fund-alerts-card";
 import { LoadError } from "@/components/load-error";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { QuotesInvite } from "@/components/quotes-invite";
@@ -53,6 +54,7 @@ export function FundsView() {
           reason="Ligue as cotações para ver o P/VP, o rendimento e a rentabilidade."
         />
       )}
+      <FundAlertsCard funds={funds} />
       <FundsCard funds={funds} quotes={quotes} hidden={hidden} />
       <ReturnsCard currency="BRL" assetClass={FUNDS} />
     </div>

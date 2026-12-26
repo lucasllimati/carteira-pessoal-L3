@@ -7,11 +7,13 @@ import pytest
 
 from carteira.domain.portfolio.fund_report import (
     Building,
+    FundReport,
     MonthlyBook,
     average_price_to_book,
     book_change,
     price_to_book_history,
     split_ratio,
+    usual_month,
     weighted_vacancy,
 )
 
@@ -98,3 +100,12 @@ def test_book_change_compares_the_same_month_a_year_before_in_todays_units() -> 
     assert book_change(months) == Decimal("5.00")  # 100 virou 10 no desdobramento
     assert book_change(months[1:]) is None
     assert book_change([]) is None
+
+
+def test_the_usual_month_is_what_most_funds_already_sent() -> None:
+    def sent(month: int) -> FundReport:
+        return FundReport(date(2026, month, 1), Decimal(10), None, None)
+
+    assert usual_month([sent(10), sent(11), sent(11), sent(12)]) == date(2026, 11, 1)
+    assert usual_month([sent(10), sent(11)]) == date(2026, 11, 1)  # empate: o mais novo
+    assert usual_month([]) is None

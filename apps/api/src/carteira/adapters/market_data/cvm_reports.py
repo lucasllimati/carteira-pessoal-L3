@@ -42,6 +42,7 @@ _MAX_DIGITS = 40
 HISTORY_YEARS = 5  # anos fechados do histórico, além do atual
 _LIMIT = Decimal(10) ** 15
 _MIN_BOOK_VALUE = Decimal("0.000001")
+_QUARTER_DAYS = 95  # mais que isso, falta um trimestre no meio
 
 
 def _number(raw: str | None) -> Decimal | None:
@@ -110,7 +111,7 @@ class CvmReportProvider:
         monthly = _monthly(files, year, wanted, vacancies)
         return {code: monthly[cnpj] for code, cnpj in codes.items() if cnpj in monthly}
 
-    def _vacancies(self, files: CvmFiles, wanted: set[str]) -> dict[str, Vacancy]:
+    def _vacancies(self, files: CvmFiles, wanted: set[str]) -> dict[str, list[Vacancy]]:
         for year in (self._year(), self._year() - 1):
             try:
                 return _quarterly(files, year, wanted)
@@ -120,18 +121,21 @@ class CvmReportProvider:
 
 
 def _monthly(
-    files: CvmFiles, year: int, wanted: set[str], vacancies: Mapping[str, Vacancy]
+    files: CvmFiles, year: int, wanted: set[str], vacancies: Mapping[str, list[Vacancy]]
 ) -> dict[str, FundReport]:
-    return {
-        cnpj: FundReport(
-            reference=months[-1].reference,
-            book_value=months[-1].book_value,
-            net_worth=months[-1].net_worth,
-            holders=months[-1].holders,
-            vacancy=vacancies.get(cnpj),
+    found: dict[str, FundReport] = {}
+    for cnpj, months in _books(files, year, wanted).items():
+        now, before = [*vacancies.get(cnpj, []), None, None][:2]
+        last = months[-1]
+        found[cnpj] = FundReport(
+            reference=last.reference,
+            book_value=last.book_value,
+            net_worth=last.net_worth,
+            holders=last.holders,
+            vacancy=now,
+            vacancy_before=before,
         )
-        for cnpj, months in _books(files, year, wanted).items()
-    }
+    return found
 
 
 def _books(files: CvmFiles, year: int, wanted: set[str]) -> dict[str, list[MonthlyBook]]:
@@ -164,9 +168,10 @@ def _books(files: CvmFiles, year: int, wanted: set[str]) -> dict[str, list[Month
     return {cnpj: [months[day][1] for day in sorted(months)] for cnpj, months in best.items()}
 
 
-def _quarterly(files: CvmFiles, year: int, wanted: set[str]) -> dict[str, Vacancy]:
+def _quarterly(files: CvmFiles, year: int, wanted: set[str]) -> dict[str, list[Vacancy]]:
+    """As vacâncias do ano de cada fundo, por trimestre; num reentregue, a maior `Versao`."""
     path = f"FII/DOC/INF_TRIMESTRAL/DADOS/inf_trimestral_fii_{year}.zip"
-    latest: dict[str, tuple[tuple[date, int], list[Building]]] = {}
+    latest: dict[str, dict[date, tuple[int, list[Building]]]] = {}
     for row in files.rows(path, f"inf_trimestral_fii_imovel_{year}.csv"):
         cnpj, day = cnpj_of(row.get("CNPJ_Fundo_Classe")), _day(row.get("Data_Referencia"))
         if (
@@ -176,19 +181,28 @@ def _quarterly(files: CvmFiles, year: int, wanted: set[str]) -> dict[str, Vacanc
             or row.get("Classe") != _READY_TO_RENT
         ):
             continue
-        rank = (day, whole_number(row.get("Versao")) or 0)
-        if cnpj not in latest or rank > latest[cnpj][0]:
-            latest[cnpj] = (rank, [])
-        elif rank < latest[cnpj][0]:
+        version = whole_number(row.get("Versao")) or 0
+        quarters = latest.setdefault(cnpj, {})
+        if day not in quarters or version > quarters[day][0]:
+            quarters[day] = (version, [])
+        elif version < quarters[day][0]:
             continue
         vacancy = _number(row.get("Percentual_Vacancia"))
-        latest[cnpj][1].append(
+        quarters[day][1].append(
             Building(
                 area=_number(row.get("Area")) or Decimal(0),
                 vacancy=vacancy if vacancy is not None and vacancy <= 1 else None,
             )
         )
-    found = {
-        cnpj: weighted_vacancy(day, buildings) for cnpj, ((day, _), buildings) in latest.items()
-    }
-    return {cnpj: vacancy for cnpj, vacancy in found.items() if vacancy is not None}
+    return {cnpj: _recent(quarters) for cnpj, quarters in latest.items()}
+
+
+def _recent(quarters: Mapping[date, tuple[int, list[Building]]]) -> list[Vacancy]:
+    """A do trimestre mais novo e a do anterior a ele. Sem a mais nova, nenhuma: a antiga
+    pareceria a de agora."""
+    days = sorted(quarters, reverse=True)[:2]
+    found = [weighted_vacancy(day, quarters[day][1]) for day in days]
+    if not found or found[0] is None:
+        return []
+    near = len(found) > 1 and (days[0] - days[1]).days <= _QUARTER_DAYS
+    return [found[0], *([found[1]] if near and found[1] is not None else [])]

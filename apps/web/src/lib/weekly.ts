@@ -37,8 +37,11 @@ export function weekStory(input: {
   quotes: boolean;
   belowCeiling: number;
   hidden: boolean;
+  /** Só uma classe: a frase não fala da carteira inteira. */
+  oneClass?: boolean;
 }): string | null {
   const { assets, currency, quotes, belowCeiling, hidden } = input;
+  const what = input.oneClass ? "essa classe" : "sua carteira na bolsa";
   if (assets.length === 0) return null;
   const money = (amount: string) => (hidden ? "" : ` ${formatMoney(amount, currency)}`);
   const income = weekIncome(assets).total;
@@ -50,8 +53,8 @@ export function weekStory(input: {
     const cents = toCents(gain);
     parts.push(
       cents === BigInt(0)
-        ? "sua carteira na bolsa ficou estável"
-        : `sua carteira na bolsa ${cents > BigInt(0) ? "ganhou" : "perdeu"}${money(gain.replace("-", ""))}`,
+        ? `${what} ficou estável`
+        : `${what} ${cents > BigInt(0) ? "ganhou" : "perdeu"}${money(gain.replace("-", ""))}`,
     );
     if (hasIncome) parts[0] += `, já com ${received}`;
   } else if (hasIncome) {

@@ -32,6 +32,8 @@ type FinanceStatus =
   | { kind: "error"; message: string; retry: () => Promise<void> }
   | { kind: "ready"; data: api.FinanceSummary };
 
+const loadHistory = () => api.getHistory();
+
 /**
  * Fechamento do mês (plano 2026-11-30, fase 6): num lugar só, o que aconteceu no mês em
  * reais — aportes e vendas, proventos recebidos, quanto entrou e saiu em Finanças, o
@@ -42,7 +44,7 @@ type FinanceStatus =
 export function MonthCloseView() {
   const { hidden, activePortfolio } = usePortfolio();
   const [month, setMonth] = useState(() => shiftMonth(currentMonth(), -1));
-  const history = useResource(api.getHistory);
+  const history = useResource(loadHistory);
   const income = useResource(api.getIncome);
   const loadContribution = useCallback(
     () => whenFree(() => api.getContributionPlan(month)),

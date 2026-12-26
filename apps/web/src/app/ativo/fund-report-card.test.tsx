@@ -12,6 +12,7 @@ const REPORT: FundReport = {
   net_worth: "1000000.00",
   holders: 1234,
   vacancy: { reference: "2026-09-30", percent: "2.45", buildings: 1, doubtful: false },
+  vacancy_before: null,
 };
 
 const render = (report: FundReport | null, price: string | null = "98.00") =>

@@ -3,11 +3,13 @@
 import Link from "next/link";
 import { useCallback, useState } from "react";
 
+import { ALL_CLASSES, ClassFilter } from "@/components/class-filter";
 import { LoadError } from "@/components/load-error";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { BTN_SECONDARY, CARD, CARD_TITLE } from "@/components/ui";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
+import { type ClassInCurrency, classKey, classNameOf, heldClasses } from "@/lib/class-key";
 import { percentOf, toCents } from "@/lib/decimal";
 import { currentMonth } from "@/lib/finance";
 import { formatMoney, formatPercent, formatShare } from "@/lib/format";
@@ -25,7 +27,10 @@ const STEPS = 5;
 
 /** Revisão do trimestre (ideia D4): cinco passos, cada um com os números e onde agir. */
 export function QuarterView() {
-  const { session } = usePortfolio();
+  const { data, session } = usePortfolio();
+  const [chosen, setChosen] = useState<string | null>(null);
+  const classes = heldClasses(data?.positions ?? [], data?.custom_classes);
+  const assetClass = classes.find((c) => classKey(c) === chosen) ?? null;
   const last = closedQuarter(currentMonth());
   const [quarter, setQuarter] = useState(last);
   const email = session.kind === "signed-in" ? session.account.email : "";
@@ -36,35 +41,55 @@ export function QuarterView() {
         <p className="text-muted max-w-prose text-sm">
           Cinco passos para olhar o trimestre com calma e decidir o que mudar. Leva uns minutos.
         </p>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setQuarter(shiftQuarter(quarter, -1))}
-            aria-label="Trimestre anterior"
-            className={BTN_SECONDARY}
-          >
-            ‹
-          </button>
-          <span aria-live="polite" className="text-sm font-semibold">
-            {quarter.label}
-          </span>
-          <button
-            type="button"
-            disabled={quarter.key === last.key}
-            onClick={() => setQuarter(shiftQuarter(quarter, 1))}
-            aria-label="Próximo trimestre"
-            className={BTN_SECONDARY}
-          >
-            ›
-          </button>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <ClassFilter
+            classes={classes}
+            value={assetClass && classKey(assetClass)}
+            onChange={(next) => setChosen(next === ALL_CLASSES ? null : next)}
+          />
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setQuarter(shiftQuarter(quarter, -1))}
+              aria-label="Trimestre anterior"
+              className={BTN_SECONDARY}
+            >
+              ‹
+            </button>
+            <span aria-live="polite" className="text-sm font-semibold">
+              {quarter.label}
+            </span>
+            <button
+              type="button"
+              disabled={quarter.key === last.key}
+              onClick={() => setQuarter(shiftQuarter(quarter, 1))}
+              aria-label="Próximo trimestre"
+              className={BTN_SECONDARY}
+            >
+              ›
+            </button>
+          </div>
         </div>
       </div>
-      <Steps key={quarter.key} quarter={quarter} email={email} />
+      {assetClass && (
+        <p role="status" className="text-muted -mt-3 text-xs">
+          Os passos 1 e 3 mostram só {classNameOf(assetClass)}; os outros são do dinheiro todo.
+        </p>
+      )}
+      <Steps key={quarter.key} quarter={quarter} email={email} assetClass={assetClass} />
     </div>
   );
 }
 
-function Steps({ quarter, email }: { quarter: ReturnType<typeof closedQuarter>; email: string }) {
+function Steps({
+  quarter,
+  email,
+  assetClass,
+}: {
+  quarter: ReturnType<typeof closedQuarter>;
+  email: string;
+  assetClass: ClassInCurrency | null;
+}) {
   const storageKey = `${DONE_KEY}:${quarter.key}`;
   // A tela só monta com sessão, no navegador.
   const [done, setDone] = useState(
@@ -85,9 +110,9 @@ function Steps({ quarter, email }: { quarter: ReturnType<typeof closedQuarter>; 
           : `${done.size} de ${STEPS} passos conferidos`}
       </p>
       <ol className="flex flex-col gap-4">
-        <ReturnStep quarter={quarter} {...step("retorno")} />
+        <ReturnStep quarter={quarter} assetClass={assetClass} {...step("retorno")} />
         <MoneyStep quarter={quarter} {...step("dinheiro")} />
-        <TargetsStep {...step("metas")} />
+        <TargetsStep assetClass={assetClass} {...step("metas")} />
         <ObjectivesStep {...step("objetivos")} />
         <Step number={5} title="Decida o que mudar" {...step("mudar")}>
           <p>Uma ou duas mudanças pequenas já bastam. Alguns lugares para agir:</p>
@@ -160,14 +185,24 @@ const Loading = () => (
 
 function ReturnStep({
   quarter,
+  assetClass,
   ...state
-}: StepState & { quarter: Parameters<typeof quarterMoney>[1] }) {
+}: StepState & {
+  quarter: Parameters<typeof quarterMoney>[1];
+  assetClass: ClassInCurrency | null;
+}) {
   const { quotes, hidden, data } = usePortfolio();
+  const money = assetClass?.currency ?? "BRL";
   const dollars = data?.summary.some((item) => item.currency === "USD") ?? false;
   const load = useCallback(
     () =>
-      quotes ? whenFree(() => api.getReturns("BRL", true, null, dollars)) : Promise.resolve(null),
-    [quotes, dollars],
+      quotes
+        ? // Uma classe sai na moeda dela: a do exterior em dólar não tem o CDI ao lado.
+          whenFree(() =>
+            api.getReturns(money, true, null, dollars && !assetClass, false, null, assetClass),
+          )
+        : Promise.resolve(null),
+    [quotes, dollars, money, assetClass],
   );
   const returns = useResource(load);
   const found =
@@ -175,7 +210,11 @@ function ReturnStep({
       ? quarterReturn(returns.state.data.months, quarter)
       : null;
   return (
-    <Step number={1} title="Quanto a bolsa rendeu" {...state}>
+    <Step
+      number={1}
+      title={assetClass ? `Quanto rendeu: ${classNameOf(assetClass)}` : "Quanto a bolsa rendeu"}
+      {...state}
+    >
       {!quotes ? (
         <p>Ligue as cotações em Posições para ver a rentabilidade.</p>
       ) : returns.state.kind === "loading" ? (
@@ -190,6 +229,7 @@ function ReturnStep({
           {found.cdi !== null && (
             <> no trimestre, contra {formatPercent(found.cdi, hidden)} do CDI</>
           )}
+          {money === "USD" && " no trimestre, em dólar"}
           {found.months < 3 && ` (só ${found.months === 1 ? "1 mês" : "2 meses"} com bolsa)`}.
         </p>
       )}
@@ -257,13 +297,15 @@ function MoneyStep({
   );
 }
 
-function TargetsStep(state: StepState) {
+function TargetsStep({ assetClass, ...state }: StepState & { assetClass: ClassInCurrency | null }) {
   const { data, hidden } = usePortfolio();
   const reminder = useResource(api.getRebalanceReminder);
   const points =
     (reminder.state.kind === "ready" ? reminder.state.data.distance_points : null) ??
     DEFAULT_POINTS;
-  const classes = data?.classes ?? [];
+  const classes = (data?.classes ?? []).filter(
+    (item) => assetClass === null || classKey(item) === classKey(assetClass),
+  );
   const withTarget = classes.some((item) => item.target_pct !== null);
   const away = (["BRL", "USD"] as const).flatMap((currency) =>
     offTarget(classes, currency, points).map((item) => ({ ...item, currency })),
@@ -273,9 +315,16 @@ function TargetsStep(state: StepState) {
       {!data ? (
         <p>Sem carteira para comparar.</p>
       ) : !withTarget ? (
-        <p>Você ainda não definiu quanto quer em cada classe.</p>
+        <p>
+          {assetClass
+            ? `Você ainda não definiu quanto quer em ${classNameOf(assetClass)}.`
+            : "Você ainda não definiu quanto quer em cada classe."}
+        </p>
       ) : away.length === 0 ? (
-        <p>Sim: nenhuma classe está a mais de {formatShare(points)} da meta.</p>
+        <p>
+          Sim: {assetClass ? `${classNameOf(assetClass)} não está` : "nenhuma classe está"} a mais
+          de {formatShare(points)} da meta.
+        </p>
       ) : (
         <ul className="flex flex-col gap-1">
           {away.map((item) => (

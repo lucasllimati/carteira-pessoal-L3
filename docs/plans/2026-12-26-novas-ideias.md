@@ -10,27 +10,28 @@ Pedido do dono em 2026-12-26: atualizar roadmap, pendências e ideias, e deixar 
 - **F2:** IFIX e Selic na comparação de rentabilidade.
 - **F3:** rentabilidade de uma classe só, com os FIIs contra o IFIX.
 - **F4:** painel dos FIIs, na aba FIIs da Análise.
+- **F5:** avisos dos fundos (rendimento menor, vacância, patrimônio e informe atrasado), na aba FIIs e no Resumo da semana.
 - **F6:** ganho além do CDI e da inflação, por ativo e classe, em "De onde veio o resultado".
 - **F7:** "A renda cresceu de verdade?", em Proventos.
 - **G1:** o Fechamento do mês já tinha tudo; agora a impressão é compacta (uma folha no uso comum).
 - **G2:** "Do salário ao investimento", no Fechamento do mês.
 - **G3:** gastos fixos e variáveis, em Finanças, Tendências.
 - **G4:** contas que os proventos já pagam, em Proventos.
+- **T1:** filtro por classe no relatório anual, no resumo da semana e na revisão do trimestre.
 - **T3:** celular com Posições mais compacta, filtros de Proventos recolhidos e Cadastro em cartões.
 - **T4:** textos dos pesos em Posições.
+- **T5:** Conta em abas; a primeira rentabilidade do dia caiu de uns 28 s para uns 4 s.
 
 ## Investimentos
 
 | # | Ideia | O que mostra | Esf. |
 | --- | --- | --- | --- |
-| F5 | **Avisos do fundo** | Valor patrimonial caiu, vacância subiu, rendimento foi cortado ou o informe atrasou | M |
 | F8 | **P/L e P/VP das ações** | Lucro e patrimônio por ação dos balanços na CVM | G |
 
 ## Relatórios e telas
 
 | # | Ideia | O que mostra | Esf. |
 | --- | --- | --- | --- |
-| T1 | **Filtro por classe nos relatórios** | O mesmo filtro da Análise no relatório anual, no resumo da semana e na revisão do trimestre | M |
 | T2 | **Exportar a tela** | Baixar em planilha o que cada tela mostra, com os filtros usados | M |
 
 ## Cuidados

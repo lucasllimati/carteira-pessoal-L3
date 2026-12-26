@@ -1,6 +1,7 @@
 "use client";
 
 import { type MoneyChoice, useMoneyView } from "@/components/use-money-view";
+import { ClassFilter } from "@/components/class-filter";
 import { MoneyFilter } from "@/components/currency-switch";
 import { useCallback, useMemo, useState } from "react";
 
@@ -11,9 +12,8 @@ import { PortfolioUnavailable } from "@/components/service-status";
 import { useConcentrationLimits } from "@/components/use-concentration-limits";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
-import type { Portfolio, Position } from "@/lib/api";
-import type { ClassInCurrency } from "@/lib/both-currencies";
-import { type ClassKey, classKey, classNameOf, classOptions } from "@/lib/class-key";
+import type { Position } from "@/lib/api";
+import { type ClassKey, classKey, classNameOf, heldClasses } from "@/lib/class-key";
 import { portfolioInReais } from "@/lib/in-reais";
 import { analysisScope } from "@/lib/analysis-scope";
 import { sumMoney } from "@/lib/decimal";
@@ -137,7 +137,7 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
   // "Tudo": os totais usam a carteira já somada em reais; as listas, cada ativo na sua moeda.
   const shown = rate === null ? data : portfolioInReais(data, rate);
   const inCurrency = shown.positions.filter((p) => p.currency === currency);
-  const classes = heldClasses(data, only);
+  const classes = heldClasses(data.positions, data.custom_classes, only);
   const filtersClass = CLASS_FILTER.includes(tab);
   const selected = filtersClass ? (classes.find((c) => classKey(c) === assetClass) ?? null) : null;
   const selectedKey = selected && classKey(selected);
@@ -178,21 +178,7 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
             />
           )}
           {filtersClass && (
-            <label className="flex items-center gap-2 text-sm">
-              <span className="text-muted">Classe</span>
-              <select
-                value={selectedKey ?? "all"}
-                onChange={(event) => setAssetClass(event.target.value)}
-                className={SELECT}
-              >
-                <option value="all">Todas</option>
-                {classes.map((c) => (
-                  <option key={classKey(c)} value={classKey(c)}>
-                    {classNameOf(c)}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <ClassFilter classes={classes} value={selectedKey} onChange={setAssetClass} />
           )}
           <AdvisorDownload portfolio={data} watch={watchItems} currency={only} />
         </div>
@@ -377,18 +363,6 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
       </p>
     </div>
   );
-}
-
-/** As classes com ativo na moeda (`null` = nas duas), cada criada depois da base dela. */
-function heldClasses(data: Portfolio, currency: CurrencyCode | null): ClassInCurrency[] {
-  const held = new Set(
-    data.positions.filter((p) => currency === null || p.currency === currency).map(classKey),
-  );
-  const options = (["BRL", "USD"] as const).flatMap((each) =>
-    classOptions(each, data.custom_classes).map((c) => ({ ...c, currency: each })),
-  );
-  const found = new Map(options.map((c) => [classKey(c), c]));
-  return [...found.values()].filter((c) => held.has(classKey(c)));
 }
 
 const EMPTY_TITLE: Record<AnalysisTab, string> = {

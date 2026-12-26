@@ -187,7 +187,9 @@ def load_contributions(
     )
     until = min(end, today)
     above_cdi = _above(rows, rates, rate_index, start, until)
-    above_ipca = _above(rows, ipca, monthly_index, start, until)
+    # Numa janela curta o IPCA dos meses dela ainda não saiu: contaria como inflação zero.
+    published = start is None or any(month > YearMonth.from_date(start) for month in ipca)
+    above_ipca = _above(rows, ipca if published else {}, monthly_index, start, until)
     return [
         AssetContribution(
             row, base.classes[row.ticker], above_cdi.get(row.ticker), above_ipca.get(row.ticker)

@@ -22,6 +22,7 @@ const REPORT: FundReport = {
   net_worth: null,
   holders: 1234,
   vacancy: { reference: "2026-09-30", percent: "2.45", buildings: 1, doubtful: false },
+  vacancy_before: null,
 };
 const AVERAGE = {
   ticker: "ZZZZ11",

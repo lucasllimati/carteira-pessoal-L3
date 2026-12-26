@@ -90,11 +90,25 @@ def test_latest_report_of_each_fund_with_the_vacancy_weighted_by_area() -> None:
             Decimal(5000),
             50,
             Vacancy(date(2026, 9, 30), Decimal("7.50"), 2),  # 30 de 400 m²
+            Vacancy(date(2026, 6, 30), Decimal("100.00"), 1),
         ),
     }
     cvm.reports()
     assert len(seen) == 2  # os dois arquivos, uma vez por dia
     assert not any("ABCD" in url or "WXYZ" in url for url in seen)
+
+
+def test_the_vacancy_before_needs_the_quarter_right_before() -> None:
+    skipped = [line.replace("2026-06-30", "2026-03-31") for line in IMOVEL]
+    cvm, _ = provider(
+        {
+            "inf_mensal_fii_2026.zip": monthly(),
+            "inf_trimestral_fii_2026.zip": quarterly(skipped),
+        }
+    )
+
+    assert cvm.reports()["WXYZ"].vacancy is not None
+    assert cvm.reports()["WXYZ"].vacancy_before is None
 
 
 def test_last_year_when_this_years_files_are_missing() -> None:
