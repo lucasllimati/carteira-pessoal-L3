@@ -267,7 +267,12 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
             hidden={hidden}
             quotes={quotes}
           />
-          <ReturnsCard currency={currency} combined={all} onOnlyReais={() => view.choose("BRL")} />
+          <ReturnsCard
+            currency={currency}
+            combined={all}
+            assetClass={selected}
+            onOnlyReais={() => view.choose("BRL")}
+          />
           {summary && (
             <PortfolioComposition
               positions={inCurrency}

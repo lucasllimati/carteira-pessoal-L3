@@ -170,6 +170,8 @@
 | `price-trend.test.ts` | Testes de `price-trend.ts`: desenho da linha, preço parado, um ponto só e os textos. |
 | `public-history.ts` | Histórico público do ativo: em que classes existe, a frase do desdobramento ("cada ação virou 4") e os anos do gráfico, com zero no ano sem pagamento. |
 | `public-history.test.ts` | Testes de `public-history.ts`. |
+| `fund-panel.ts` | Painel dos FIIs: `fundRows` (posição + informe da CVM + média do P/VP, rendimento de 12 meses sobre o preço) e `sortFunds` (quem não tem o número fica no fim). |
+| `fund-panel.test.ts` | Testes de `fund-panel.ts`. |
 | `fund-report.ts` | FIIs: `priceToBook` (P/VP; fora de 0,1 a 10 não compara), a frase do P/VP, `dividendYield` (pago em 12 meses sobre o preço) e os códigos a pedir. |
 | `fund-report.test.ts` | Testes de `fund-report.ts`. |
 | `price-range.test.ts` | Testes de `price-range.ts`: períodos, frase, motivos, variação exata (mais de 2 casas, simetria, valores enormes, base inválida) e a trilha (folga, PM e teto fora da faixa, tudo igual). |

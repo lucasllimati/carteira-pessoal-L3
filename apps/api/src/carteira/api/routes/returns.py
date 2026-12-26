@@ -17,6 +17,7 @@ from carteira.adapters.persistence.repositories import (
     LedgerRepository,
     PriceHistoryRepository,
 )
+from carteira.api.class_filter import chosen_class
 from carteira.api.deps import (
     CurrentUserId,
     Today,
@@ -34,6 +35,7 @@ from carteira.api.deps import (
 from carteira.api.deps import income as income_repository
 from carteira.api.formatting import cents, index, index_out, pct_out
 from carteira.api.report_gate import ReportBusyError, ReportGate, get_returns_gate
+from carteira.api.routes.holdings import ClassName
 from carteira.api.routes.portfolio import get_history_provider, get_quote_provider
 from carteira.application import holdings as holdings_cases
 from carteira.application import returns as returns_cases
@@ -120,14 +122,14 @@ def _holding_marks(
     ]
 
 
-def _one_asset(ticker: str | None, *, combined: bool, fixed_income: bool) -> str | None:
-    """O código de `ticker` normalizado; com a carteira inteira ou a renda fixa = 422."""
+def _one_asset(ticker: str | None, *, only_exchange: bool) -> str | None:
+    """O código de `ticker` normalizado; junto com outro recorte = 422."""
     if ticker is None:
         return None
-    if combined or fixed_income:
+    if not only_exchange:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
-            "Um ativo só sai na moeda dele, sem a carteira inteira nem a renda fixa.",
+            "Um ativo só sai na moeda dele, sem a carteira inteira, a renda fixa nem uma classe.",
         )
     try:
         return normalize_ticker(ticker)
@@ -165,6 +167,10 @@ def portfolio_returns(
     ticker: Annotated[
         str | None, Query(min_length=1, max_length=12, description="Só um ativo")
     ] = None,
+    asset_class: Annotated[ClassName | None, Query(description="Só uma classe")] = None,
+    custom_class: Annotated[
+        uuid.UUID | None, Query(description="Classe criada pela pessoa, com a base")
+    ] = None,
 ) -> ReturnsOut:
     """Rentabilidade ponderada no tempo da carteira em uso, com CDI, IPCA e Ibovespa nos
     mesmos dias (real), meses e maior queda. Uma série por pessoa de cada vez. Sem
@@ -174,7 +180,20 @@ def portfolio_returns(
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT, "A carteira inteira só sai em reais."
         )
-    code = _one_asset(ticker, combined=combined, fixed_income=fixed_income)
+    if fixed_income and asset_class is not None:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "Uma classe da bolsa não soma a renda fixa."
+        )
+    code = _one_asset(
+        ticker, only_exchange=not (combined or fixed_income or asset_class is not None)
+    )
+    chosen = chosen_class(
+        asset_repo,
+        user_id,
+        asset_class,
+        custom_class,
+        [Currency.BRL, Currency.USD] if combined else [money],
+    )
     sources = value_history_cases.Sources(
         ledger=repo,
         assets=asset_repo,
@@ -195,6 +214,7 @@ def portfolio_returns(
                 combined=combined,
                 holdings=_holding_marks(holding_repo, user_id, money) if fixed_income else None,
                 ticker=code,
+                asset_class=chosen,
             )
     except ReportBusyError as busy:
         if busy.per_user:

@@ -470,3 +470,31 @@ def test_fund_history_unknown_fund_limit_and_failure(api: TestClient, months: Fa
     assert codes == [200, 200, 429]
     months.books = {}
     assert api.get(FUND_URL, headers=WEB).status_code == 503
+
+
+def test_fund_averages_of_many_funds_in_one_go(api: TestClient, months: FakeMonths) -> None:
+    url = "/market/fund-averages?ticker=zzzz11&ticker=NADA11&ticker=ITSA4&ticker=ZZZZ11"
+    assert api.get(url, headers=WEB).status_code == 401
+    sign_up(api)
+    assert api.get(url).status_code == 403
+
+    without = api.get(url, headers=WEB).json()
+    assert (without["items"][0]["average_price_to_book"], months.asked) == (None, [])
+    assert api.get(f"{url}&quotes=true", headers=WEB).json() == {
+        "quotes_requested": True,
+        "items": [
+            {
+                "ticker": "ZZZZ11",
+                "average_price_to_book": "0.850",
+                "months": 2,
+                "book_change_12m": None,
+            }
+        ],
+    }
+    assert months.asked == ["ZZZZ11"]
+    many = "&".join(["ticker=ZZZZ11"] * 61)
+    assert api.get(f"/market/fund-averages?{many}", headers=WEB).status_code == 422
+    codes = [api.get(f"{url}&quotes=true", headers=WEB).status_code for _ in range(2)]
+    assert codes == [200, 429]
+    months.books = {}
+    assert api.get(url, headers=WEB).status_code == 503

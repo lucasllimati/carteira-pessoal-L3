@@ -85,8 +85,14 @@ describe("sectionTabs", () => {
 });
 
 describe("abas do menu de verdade", () => {
-  it("a Análise tem quatro abas, iguais em todas elas", () => {
-    const tabs = ["/analise", "/analise/oportunidades", "/analise/risco", "/analise/simulador"];
+  it("a Análise tem cinco abas, iguais em todas elas", () => {
+    const tabs = [
+      "/analise",
+      "/analise/oportunidades",
+      "/analise/fiis",
+      "/analise/risco",
+      "/analise/simulador",
+    ];
     for (const href of tabs) {
       expect(sectionTabs(href, SECTIONS)?.map((tab) => tab.href)).toEqual(tabs);
     }

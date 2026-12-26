@@ -8,14 +8,14 @@ Pedido do dono em 2026-12-26: atualizar roadmap, pendências e ideias, e deixar 
 
 - **F1:** histórico do valor patrimonial e do P/VP de cada FII, em Dados do fundo.
 - **F2:** IFIX e Selic na comparação de rentabilidade.
+- **F3:** rentabilidade de uma classe só, com os FIIs contra o IFIX.
+- **F4:** painel dos FIIs, na aba FIIs da Análise.
 - **T4:** textos dos pesos em Posições.
 
 ## Investimentos
 
 | # | Ideia | O que mostra | Esf. |
 | --- | --- | --- | --- |
-| F3 | **Seus FIIs contra o IFIX** | A rentabilidade só dos FIIs (ou de uma classe) contra o índice dela, e não a carteira toda | M |
-| F4 | **Painel dos FIIs** | Todos os seus fundos lado a lado: P/VP de hoje e média histórica, rendimento de 12 meses, vacância, cotistas e segmento, com ordem por coluna | M |
 | F5 | **Avisos do fundo** | Valor patrimonial caiu, vacância subiu, rendimento foi cortado ou o informe atrasou | M |
 | F6 | **Ganho acima do CDI e do IPCA** | Para cada ativo e classe, quanto rendeu além do CDI e da inflação, em reais e em % | M |
 | F7 | **Rendimento real da renda por FIIs e ações** | Proventos por mês descontada a inflação: a renda cresceu de verdade? | P |

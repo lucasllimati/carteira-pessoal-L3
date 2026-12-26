@@ -196,7 +196,7 @@ function AssetPage({ code }: { code: string }) {
 
       <PositionHistoryCard ticker={code} hidden={hidden} version={version} />
 
-      <ReturnsCard currency={currency} ticker={code} fund={position?.asset_class === "fiis"} />
+      <ReturnsCard currency={currency} ticker={code} assetClass={position} />
 
       <AssetIncomeCard ticker={code} hidden={hidden} />
 

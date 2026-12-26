@@ -155,3 +155,23 @@ def average_price_to_book(months: Sequence[FundMonth]) -> Decimal | None:
         return None
     with localcontext(DOMAIN_DECIMAL_CONTEXT):
         return (sum(known, Decimal(0)) / len(known)).quantize(_THOUSANDTH, rounding=ROUND_HALF_EVEN)
+
+
+def book_change(months: Sequence[FundMonth]) -> Decimal | None:
+    """% que o valor patrimonial da cota mudou contra o mesmo mês do ano anterior."""
+    if not months:
+        return None
+    last = months[-1]
+    before = next(
+        (
+            m.book_value
+            for m in months
+            if (m.reference.year, m.reference.month)
+            == (last.reference.year - 1, last.reference.month)
+        ),
+        None,
+    )
+    if before is None:
+        return None
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        return (100 * (last.book_value / before - 1)).quantize(_CENT, rounding=ROUND_HALF_EVEN)

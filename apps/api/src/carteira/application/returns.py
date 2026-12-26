@@ -27,6 +27,7 @@ from typing import Protocol
 from carteira.adapters.persistence.repositories import IndexRateRepository
 from carteira.application import benchmark
 from carteira.application import value_history as value_history_cases
+from carteira.application.allocation import load_classes, resolve_keys
 from carteira.application.price_history import closes_for
 from carteira.domain.benchmark import RateProvider, SelicProvider
 from carteira.domain.calendar import YearMonth
@@ -34,6 +35,7 @@ from carteira.domain.holdings import HoldingMark
 from carteira.domain.ledger import CorporateEvent, LedgerEntry, Trade
 from carteira.domain.market import UsdRateProvider
 from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT, Currency
+from carteira.domain.portfolio.custom_classes import ClassKey
 from carteira.domain.portfolio.returns import (
     Flows,
     ReturnPoint,
@@ -259,6 +261,23 @@ def _in_dollars(entries: list[LedgerEntry]) -> bool:
     )
 
 
+def _of_class(
+    sources: value_history_cases.Sources,
+    user_id: uuid.UUID,
+    entries: list[LedgerEntry],
+    currency: Currency,
+    asset_class: ClassKey | None,
+) -> set[str]:
+    """Os códigos da classe na moeda; sem classe, todos."""
+    tickers = {entry.ticker for entry in entries}
+    if asset_class is None:
+        return tickers
+    classes = resolve_keys(
+        ((ticker, currency) for ticker in tickers), load_classes(sources.assets, user_id)
+    )
+    return {ticker for ticker in tickers if classes[ticker] == asset_class}
+
+
 def _series(
     sources: value_history_cases.Sources,
     benchmarks: Benchmarks,
@@ -269,6 +288,7 @@ def _series(
     today: date,
     combined: bool,
     ticker: str | None = None,
+    asset_class: ClassKey | None = None,
 ) -> tuple[list[ValuePoint], dict[date, Flows]] | None:
     """Pontos e fluxos na moeda; com `combined`, a carteira inteira em reais (`None` sem
     PTAX para algum dia com dólar)."""
@@ -278,12 +298,15 @@ def _series(
             sources,
             user_id,
             currency=money,
-            asset_class=None,
+            asset_class=asset_class,
             today=today,
             max_stale_days=None,
             ticker=ticker,
         )
-        return points, cash_flows(entries, money, include=lambda code: ticker in (None, code))
+        wanted = _of_class(sources, user_id, entries, money, asset_class)
+        return points, cash_flows(
+            entries, money, include=lambda code: ticker in (None, code) and code in wanted
+        )
 
     if not combined:
         return one(currency)
@@ -309,8 +332,10 @@ def load_returns(
     combined: bool = False,
     holdings: Sequence[Sequence[HoldingMark]] | None = None,
     ticker: str | None = None,
+    asset_class: ClassKey | None = None,
 ) -> Returns:
     """`ticker`: só aquele ativo (a tela do ativo), sem `combined` nem `holdings`.
+    `asset_class`: só os ativos daquela classe (FIIs contra o IFIX), sem `holdings`.
 
     `since`: o período recomeça em 100 no primeiro ponto a partir dessa data (pontos,
     totais e queda); a tabela de meses fica com o histórico inteiro. `combined` (só em
@@ -318,7 +343,11 @@ def load_returns(
     marcos dos investimentos acompanhados pelo valor, na moeda da série, somados à bolsa."""
     rates, selic_daily, monthly = _benchmark_rates(benchmarks, currency, today)
     entries = sources.ledger.list_ledger(user_id)
-    combined = combined and currency is Currency.BRL and _in_dollars(entries)
+    if combined and currency is Currency.BRL:
+        abroad = _of_class(sources, user_id, entries, Currency.USD, asset_class)
+        combined = _in_dollars([entry for entry in entries if entry.ticker in abroad])
+    else:
+        combined = False
     series = _series(
         sources,
         benchmarks,
@@ -328,6 +357,7 @@ def load_returns(
         today=today,
         combined=combined,
         ticker=ticker,
+        asset_class=asset_class,
     )
     if series is None:
         return Returns([], [], [], Decimal(0), {}, fx_missing=True, combined=True)
