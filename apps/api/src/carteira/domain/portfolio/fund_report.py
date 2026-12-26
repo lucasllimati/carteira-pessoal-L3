@@ -7,6 +7,7 @@ campo da vacância (92% num fundo de shoppings cheio). Acima de `DOUBTFUL_VACANC
 afirma nada, só avisa. O corte é nosso, não é regra da CVM.
 """
 
+from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
@@ -50,6 +51,7 @@ class FundReport:
     net_worth: Decimal | None
     holders: int | None
     vacancy: Vacancy | None = None
+    vacancy_before: Vacancy | None = None  # a do trimestre anterior, para ver a mudança
 
 
 @dataclass(frozen=True, slots=True)
@@ -81,6 +83,12 @@ class FundReportProvider(Protocol):
     def histories(self) -> Mapping[str, Sequence[MonthlyBook]]:
         """Código de 4 letras → informes mensais, do mais antigo ao mais novo."""
         ...
+
+
+def usual_month(reports: Iterable[FundReport]) -> date | None:
+    """O mês do informe mais recente da maioria dos fundos: quem está antes dele atrasou."""
+    months = Counter(report.reference for report in reports)
+    return max(months, key=lambda month: (months[month], month), default=None)
 
 
 def weighted_vacancy(reference: date, buildings: Iterable[Building]) -> Vacancy | None:

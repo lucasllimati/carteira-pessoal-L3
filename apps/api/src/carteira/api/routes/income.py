@@ -75,6 +75,7 @@ from carteira.domain.errors import DomainError
 from carteira.domain.income import IncomeEvent, IncomeKind
 from carteira.domain.income_auto import AnnouncementProvider
 from carteira.domain.income_check import CheckItem
+from carteira.domain.income_cuts import income_cuts
 from carteira.domain.income_shares import at_today_shares
 from carteira.domain.market import DividendHistoryProvider, PaymentDateProvider
 from carteira.domain.money import Currency, Money
@@ -507,6 +508,45 @@ def real_growth(
         before_real=f"{found.before_real:.2f}",
         now_real=f"{found.now_real:.2f}",
         real_pct=f"{found.real_pct:.1f}",
+    )
+
+
+class IncomeCutOut(BaseModel):
+    ticker: str
+    month: str  # AAAA-MM
+    paid: str  # por cota
+    usual: str  # por cota: mediana de até 6 meses antes
+    pct: str
+
+
+class CutsOut(BaseModel):
+    items: list[IncomeCutOut]
+
+
+@router.get("/cuts")
+def cuts(user_id: CurrentUserId, repo: Ledger, income_repo: Income, today: Today) -> CutsOut:
+    """Fundos da carteira cujo último rendimento por cota ficou bem abaixo do de costume."""
+    try:
+        loaded = load_portfolio(repo, user_id)
+        held = {ticker: position.quantity for ticker, position in loaded.state.positions.items()}
+        events = [view.event for view in income_cases.list_income(income_repo, repo, user_id)]
+        found = income_cuts(at_today_shares(events, loaded.entries, held), held, today)
+    except (DomainError, ArithmeticError):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "Não foi possível comparar os rendimentos com os dados salvos.",
+        ) from None
+    return CutsOut(
+        items=[
+            IncomeCutOut(
+                ticker=cut.ticker,
+                month=str(cut.month),
+                paid=str(cut.paid),
+                usual=str(cut.usual),
+                pct=str(cut.pct),
+            )
+            for cut in found
+        ]
     )
 
 

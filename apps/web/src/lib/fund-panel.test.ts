@@ -21,6 +21,7 @@ const report = (ticker: string, doubtful = false): FundReport => ({
   net_worth: null,
   holders: 10,
   vacancy: { reference: "2026-09-30", percent: "91.00", buildings: 2, doubtful },
+  vacancy_before: null,
 });
 
 describe("fundRows", () => {

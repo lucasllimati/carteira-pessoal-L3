@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 
+import { ALL_CLASSES, ClassFilter } from "@/components/class-filter";
 import { SignedMoney } from "@/components/finance";
 import { LoadError } from "@/components/load-error";
 import { usePortfolio } from "@/components/portfolio-provider";
@@ -9,6 +10,7 @@ import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import { whenFree } from "@/lib/when-free";
 import { annualReport, reportYears, type AnnualReport } from "@/lib/annual-report";
+import { classKey, classNameOf, heldClasses } from "@/lib/class-key";
 import { formatDate, formatMoney, formatPercent } from "@/lib/format";
 import { todayIso } from "@/lib/forms";
 import { BTN_SECONDARY, TILE } from "@/components/ui";
@@ -17,6 +19,8 @@ import { AnnualFinanceSection } from "./annual-finance";
 
 /** O servidor faz um relatório por pessoa: com outro no ar, espera a vez. */
 const loadTax = () => whenFree(api.getMonthlyTax);
+/** A classe de cada ativo em reais, inclusive a do que já foi vendido. */
+const loadClasses = () => whenFree(() => api.getContributions("BRL", null, false));
 
 /**
  * Relatório anual do investidor (plano 2026-12-11, 8.2): o ano da carteira em uso numa
@@ -28,19 +32,42 @@ const loadTax = () => whenFree(api.getMonthlyTax);
  * "Imprimir ou salvar em PDF" como no Fechamento. Respeita "ocultar valores".
  */
 export function AnnualReportView() {
-  const { hidden, quotes, activePortfolio } = usePortfolio();
+  const { data, hidden, quotes, activePortfolio } = usePortfolio();
   const today = todayIso();
-  const history = useResource(api.getHistory);
+  const known = useResource(loadClasses);
+  const assets = known.state.kind === "ready" ? known.state.data.assets : null;
+  const classes = useMemo(
+    () =>
+      heldClasses(
+        (assets ?? []).map((a) => ({ ...a, currency: "BRL" as const })),
+        data?.custom_classes,
+      ),
+    [assets, data?.custom_classes],
+  );
+  const [chosenClass, setChosenClass] = useState<string | null>(null);
+  const assetClass = useMemo(
+    () => classes.find((c) => classKey(c) === chosenClass) ?? null,
+    [classes, chosenClass],
+  );
+  const tickers =
+    assetClass && assets
+      ? new Set(assets.filter((a) => classKey(a) === classKey(assetClass)).map((a) => a.ticker))
+      : null;
+  const loadHistory = useCallback(() => api.getHistory(assetClass), [assetClass]);
+  const history = useResource(loadHistory);
   const income = useResource(api.getIncome);
   const tax = useResource(loadTax);
   const loadValues = useCallback(
-    () => whenFree(() => api.getValueHistory("BRL", null, quotes)),
-    [quotes],
+    () => whenFree(() => api.getValueHistory("BRL", assetClass, quotes)),
+    [quotes, assetClass],
   );
   const values = useResource(loadValues);
   const loadReturns = useCallback(
-    () => (quotes ? whenFree(() => api.getReturns("BRL", true, null)) : Promise.resolve(null)),
-    [quotes],
+    () =>
+      quotes
+        ? whenFree(() => api.getReturns("BRL", true, null, false, false, null, assetClass))
+        : Promise.resolve(null),
+    [quotes, assetClass],
   );
   const returns = useResource(loadReturns);
   const years = history.state.kind === "ready" ? reportYears(history.state.data, today) : [];
@@ -68,6 +95,11 @@ export function AnnualReportView() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3 print:hidden">
+          <ClassFilter
+            classes={classes}
+            value={assetClass && classKey(assetClass)}
+            onChange={(next) => setChosenClass(next === ALL_CLASSES ? null : next)}
+          />
           {years.length > 0 && year !== null && (
             <label className="flex items-center gap-2 text-sm">
               <span className="text-muted">Ano</span>
@@ -92,6 +124,7 @@ export function AnnualReportView() {
           <p className="hidden text-lg font-semibold print:block">
             Relatório de {year}
             {activePortfolio ? ` · ${activePortfolio.name}` : ""}
+            {assetClass ? ` · só ${classNameOf(assetClass)}` : ""}
           </p>
         )}
       </div>
@@ -109,12 +142,15 @@ export function AnnualReportView() {
             today,
             points: values.state.kind === "ready" ? values.state.data.points : [],
             history: history.state.kind === "ready" ? history.state.data : [],
-            income: income.state.kind === "ready" ? income.state.data.events : [],
+            income: (income.state.kind === "ready" ? income.state.data.events : []).filter(
+              (event) => tickers === null || tickers.has(event.ticker),
+            ),
             tax: tax.state.kind === "ready" ? tax.state.data.months : [],
             returns:
               returns.state.kind === "ready" && returns.state.data ? returns.state.data.years : [],
           })}
           quotes={quotes}
+          className={assetClass && classNameOf(assetClass)}
           taxFailed={tax.state.kind === "error"}
           today={today}
           hidden={hidden}
@@ -127,12 +163,15 @@ export function AnnualReportView() {
 function Report({
   report,
   quotes,
+  className,
   taxFailed,
   today,
   hidden,
 }: {
   report: AnnualReport;
   quotes: boolean;
+  /** Só uma classe: sai o que é da pessoa inteira (imposto e Finanças). */
+  className: string | null;
   taxFailed: boolean;
   today: string;
   hidden: boolean;
@@ -149,10 +188,14 @@ function Report({
 
       <section aria-labelledby="ano-valor" className="flex flex-col gap-3">
         <h2 id="ano-valor" className="font-display text-lg font-semibold">
-          De onde a bolsa saiu e aonde chegou
+          {className === null
+            ? "De onde a bolsa saiu e aonde chegou"
+            : `${className}: de onde saiu e aonde chegou`}
         </h2>
         {end === null ? (
-          <p className="text-muted text-sm">Sem investimentos na bolsa em {report.year}.</p>
+          <p className="text-muted text-sm">
+            Sem {className ?? "investimentos na bolsa"} em {report.year}.
+          </p>
         ) : (
           <>
             <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -233,7 +276,7 @@ function Report({
         ) : (
           <dl className="grid grid-cols-2 gap-3">
             <div className={TILE}>
-              <dt className="text-muted text-sm">Bolsa no ano</dt>
+              <dt className="text-muted text-sm">{className ?? "Bolsa"} no ano</dt>
               <dd className="text-xl font-semibold tabular-nums">
                 {formatPercent(returns.pct, hidden)}
               </dd>
@@ -286,42 +329,51 @@ function Report({
         )}
       </section>
 
-      <section aria-labelledby="ano-imposto" className="flex flex-col gap-3">
-        <h2 id="ano-imposto" className="font-display text-lg font-semibold">
-          Imposto de renda
-        </h2>
-        {taxFailed ? (
-          <p className="text-muted text-sm">
-            Não foi possível montar o imposto agora. Veja em Imposto de renda.
-          </p>
-        ) : report.darfMonths === 0 ? (
-          <p className="text-muted text-sm">Nenhum DARF da bolsa em {report.year}.</p>
-        ) : (
-          <dl className="grid grid-cols-2 gap-3">
-            <div className={TILE}>
-              <dt className="text-muted text-sm">DARF do ano</dt>
-              <dd className="text-xl font-semibold tabular-nums">{money(report.darf)}</dd>
-              <dd className="text-muted text-xs">
-                {report.darfMonths} {report.darfMonths === 1 ? "mês" : "meses"} com imposto
-              </dd>
-              {report.darfUncertain && (
-                <dd className="text-warn-ink text-xs font-semibold">
-                  A conferir: falta o custo de alguma venda. Veja em Imposto de renda.
-                </dd>
-              )}
-            </div>
-            <div className={TILE}>
-              <dt className="text-muted text-sm">Pago (informado)</dt>
-              <dd className="text-xl font-semibold tabular-nums">{money(report.darfPaid)}</dd>
-            </div>
-          </dl>
-        )}
-        <p className="text-muted text-xs">
-          O imposto é sempre o da carteira principal, apurado mês a mês.
-        </p>
-      </section>
+      {className === null ? (
+        <>
+          <section aria-labelledby="ano-imposto" className="flex flex-col gap-3">
+            <h2 id="ano-imposto" className="font-display text-lg font-semibold">
+              Imposto de renda
+            </h2>
+            {taxFailed ? (
+              <p className="text-muted text-sm">
+                Não foi possível montar o imposto agora. Veja em Imposto de renda.
+              </p>
+            ) : report.darfMonths === 0 ? (
+              <p className="text-muted text-sm">Nenhum DARF da bolsa em {report.year}.</p>
+            ) : (
+              <dl className="grid grid-cols-2 gap-3">
+                <div className={TILE}>
+                  <dt className="text-muted text-sm">DARF do ano</dt>
+                  <dd className="text-xl font-semibold tabular-nums">{money(report.darf)}</dd>
+                  <dd className="text-muted text-xs">
+                    {report.darfMonths} {report.darfMonths === 1 ? "mês" : "meses"} com imposto
+                  </dd>
+                  {report.darfUncertain && (
+                    <dd className="text-warn-ink text-xs font-semibold">
+                      A conferir: falta o custo de alguma venda. Veja em Imposto de renda.
+                    </dd>
+                  )}
+                </div>
+                <div className={TILE}>
+                  <dt className="text-muted text-sm">Pago (informado)</dt>
+                  <dd className="text-xl font-semibold tabular-nums">{money(report.darfPaid)}</dd>
+                </div>
+              </dl>
+            )}
+            <p className="text-muted text-xs">
+              O imposto é sempre o da carteira principal, apurado mês a mês.
+            </p>
+          </section>
 
-      <AnnualFinanceSection year={report.year} today={today} hidden={hidden} />
+          <AnnualFinanceSection year={report.year} today={today} hidden={hidden} />
+        </>
+      ) : (
+        <p className="text-muted text-xs">
+          O imposto de renda e o dinheiro do dia a dia são da pessoa inteira: escolha todas as
+          classes para ver.
+        </p>
+      )}
     </>
   );
 }

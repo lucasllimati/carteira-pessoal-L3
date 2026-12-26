@@ -66,10 +66,12 @@ type Origin = "all" | "manual" | "import";
 const SELECT =
   "border-line bg-surface focus-visible:outline-brand rounded-full border px-3 py-2 text-sm focus-visible:outline-2";
 
+const loadHistory = () => api.getHistory();
+
 export function EntriesView() {
   const { hidden, refresh } = usePortfolio();
   const trades = useResource(api.listTrades);
-  const history = useResource(api.getHistory);
+  const history = useResource(loadHistory);
   const [editing, setEditing] = useState<TradeItem | null>(null);
   const [creating, setCreating] = useState(false);
   const [repeating, setRepeating] = useState<TradeItem | null>(null);

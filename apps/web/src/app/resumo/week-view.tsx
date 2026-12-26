@@ -4,14 +4,16 @@ import { useMoneyView } from "@/components/use-money-view";
 import { MoneyFilter } from "@/components/currency-switch";
 import { contributionsIn } from "@/lib/both-currencies";
 import { portfolioInReais } from "@/lib/in-reais";
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 import { ResultBreakdown } from "@/app/analise/result-sources-card";
 import { NextDaysCard } from "@/app/next-days-card";
 import { Card, CardHeader, Skeleton } from "@/components/card";
+import { ALL_CLASSES, ClassFilter } from "@/components/class-filter";
 import { DarfAlertCard } from "@/components/darf-attention";
 import { AlertsCard, TopOpportunitiesCard } from "@/components/dashboard-cards";
 import { EmptyScreen } from "@/components/finance";
+import { FundAlertsCard } from "@/components/fund-alerts-card";
 import { LoadError } from "@/components/load-error";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { QuotesInvite } from "@/components/quotes-invite";
@@ -21,6 +23,7 @@ import { useConcentrationLimits } from "@/components/use-concentration-limits";
 import { useResource } from "@/components/use-resource";
 import { allAlerts, belowCeiling, portfolioAlerts } from "@/lib/alerts";
 import * as api from "@/lib/api";
+import { type ClassKey, classKey, heldClasses } from "@/lib/class-key";
 import type { CurrencyCode } from "@/lib/format";
 import { formatDate, formatMoney } from "@/lib/format";
 import { todayIso } from "@/lib/forms";
@@ -43,6 +46,7 @@ export function WeekView() {
     [data],
   );
   const view = useMoneyView(currencies);
+  const [chosen, setChosen] = useState<ClassKey | null>(null);
   const loadWatch = useCallback(() => api.getWatchlist(quotes), [quotes]);
   const watch = useResource(loadWatch);
   const loadIssues = useCallback(() => whenFree(() => api.getPortfolioIssues(quotes)), [quotes]);
@@ -74,7 +78,13 @@ export function WeekView() {
     );
   }
   const { currency, rate } = view;
-  const positions = data.positions.filter((p) => view.all || p.currency === currency);
+  const classes = heldClasses(data.positions, data.custom_classes, view.all ? null : currency);
+  // Trocar de moeda pode tirar a classe da lista: aí valem todas.
+  const assetClass = classes.some((c) => classKey(c) === chosen) ? chosen : null;
+  const positions = data.positions.filter(
+    (p) =>
+      (view.all || p.currency === currency) && (assetClass === null || classKey(p) === assetClass),
+  );
   const watchItems = watch.state.kind === "ready" ? watch.state.data.items : [];
   const alertInput = {
     positions: data.positions,
@@ -96,7 +106,14 @@ export function WeekView() {
             que pede a sua atenção.
           </p>
         </div>
-        <MoneyFilter view={view} />
+        <div className="flex flex-wrap items-center gap-3">
+          <ClassFilter
+            classes={classes}
+            value={assetClass}
+            onChange={(next) => setChosen(next === ALL_CLASSES ? null : next)}
+          />
+          <MoneyFilter view={view} />
+        </div>
       </div>
       <DarfAlertCard />
       {!quotes && (
@@ -111,6 +128,7 @@ export function WeekView() {
         rate={rate}
         hidden={hidden}
         quotes={quotes}
+        assetClass={assetClass}
         belowCeiling={belowCeiling(positions, todayIso()).length}
       />
       <div className="grid items-stretch gap-6 lg:grid-cols-2">
@@ -124,6 +142,7 @@ export function WeekView() {
           limits={limits}
         />
       </div>
+      <FundAlertsCard funds={positions} quiet />
       {toCheck > 0 && (
         <Card labelledBy="conferir">
           <CardHeader
@@ -159,12 +178,14 @@ function WeekResult({
   rate,
   hidden,
   quotes,
+  assetClass,
   belowCeiling: opportunities,
 }: {
   currency: CurrencyCode;
   rate: string | null;
   hidden: boolean;
   quotes: boolean;
+  assetClass: ClassKey | null;
   belowCeiling: number;
 }) {
   const since = weekStart(todayIso());
@@ -180,10 +201,20 @@ function WeekResult({
   if (state.kind === "loading" || state.data.quotes_requested !== quotes) {
     return <Skeleton label="Somando a sua semana…" className="h-72" />;
   }
-  const { assets, start } = state.data;
+  const { start } = state.data;
+  const assets = state.data.assets.filter((a) => assetClass === null || classKey(a) === assetClass);
   return (
     <>
-      <Story text={weekStory({ assets, currency, quotes, belowCeiling: opportunities, hidden })} />
+      <Story
+        text={weekStory({
+          assets,
+          currency,
+          quotes,
+          belowCeiling: opportunities,
+          hidden,
+          oneClass: assetClass !== null,
+        })}
+      />
       <div className={`grid items-stretch gap-6 ${quotes ? "lg:grid-cols-3" : ""}`}>
         {quotes && (
           <Card labelledBy="ganho-semana" className="lg:col-span-2">

@@ -555,7 +555,11 @@ def test_contributions_say_how_much_passed_the_cdi_and_inflation(
     rows = {r["ticker"]: r for r in contributions(api, "year=2026&quotes=true")["assets"]}  # type: ignore[attr-defined]
     dollars = contributions(api, "currency=USD&quotes=true")["assets"]
     cold = contributions(api, "year=2026")["assets"]
+    recent = contributions(api, "since=2026-03-31&quotes=true")["assets"]
 
     assert rows["ITSA4"]["above_ipca"] == rows["ITSA4"]["gain"]  # preços parados
     assert Decimal(0) < Decimal(rows["ITSA4"]["above_cdi"]) < Decimal(rows["ITSA4"]["gain"])
     assert all(r["above_cdi"] is None for r in [*dollars, *cold])  # type: ignore[index]
+    # O IPCA de abril ainda não saiu: sem comparação, em vez de inflação zero.
+    assert recent
+    assert all(r["above_ipca"] is None for r in recent)  # type: ignore[index]

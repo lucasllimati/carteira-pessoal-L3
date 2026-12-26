@@ -524,10 +524,24 @@ def portfolio_contributions(
 
 
 @router.get("/portfolio/history")
-def portfolio_history(user_id: CurrentUserId, repo: Ledger, today: Today) -> list[MonthFlowOut]:
-    """Aportes do mês (compras com custos, vendas líquidas) e valor aplicado, por moeda."""
+def portfolio_history(
+    *,
+    user_id: CurrentUserId,
+    repo: Ledger,
+    asset_repo: Assets,
+    today: Today,
+    asset_class: ClassName | None = None,
+    custom_class: Annotated[
+        uuid.UUID | None, Query(description="Classe criada pela pessoa, com a base")
+    ] = None,
+) -> list[MonthFlowOut]:
+    """Aportes do mês (compras com custos, vendas líquidas) e valor aplicado, por moeda; com
+    `asset_class`, só os ativos dela."""
+    chosen = chosen_class(asset_repo, user_id, asset_class, custom_class, list(Currency))
     try:
-        flows = history.load_history(repo, user_id, today)
+        flows = history.load_history(
+            repo, user_id, today, of=None if chosen is None else (asset_repo, chosen)
+        )
     except (DomainError, ArithmeticError):
         raise _unprocessable("Não foi possível montar a evolução com os dados salvos.") from None
     return [

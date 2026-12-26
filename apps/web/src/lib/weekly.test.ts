@@ -35,6 +35,13 @@ describe("weekStory", () => {
     expect(story({ assets: [row("PETR4", "0.00")] })).toContain("ficou estável");
   });
 
+  it("com uma classe escolhida, não fala da carteira inteira", () => {
+    expect(story({ oneClass: true })).toContain("essa classe ganhou R$ 70,00");
+    expect(story({ oneClass: true, assets: [row("PETR4", "0.00")] })).toContain(
+      "essa classe ficou estável",
+    );
+  });
+
   it("sem cotações fala só dos proventos: o ganho seria pelo custo", () => {
     expect(story({ quotes: false, belowCeiling: 3 })).toBe(
       "Nos últimos 7 dias, você recebeu R$ 20,00 de proventos.",

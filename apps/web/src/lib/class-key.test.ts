@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import type { CustomClass } from "./api";
-import { CLASS_IDEAS, classColor, classKey, classNameOf, classOptions } from "./class-key";
+import {
+  CLASS_IDEAS,
+  classColor,
+  classKey,
+  classNameOf,
+  classOptions,
+  heldClasses,
+} from "./class-key";
 import { CLASS_COLOR, CLASSES_BY_CURRENCY } from "./classes";
 
 const BONDS: CustomClass = {
@@ -46,6 +53,24 @@ describe("classOptions", () => {
       "REITs",
     ]);
     expect(classOptions("BRL", [BONDS])).toHaveLength(CLASSES_BY_CURRENCY.BRL.length);
+  });
+});
+
+describe("heldClasses", () => {
+  const items = [
+    { asset_class: "etfs_exterior", custom_class: { id: "c1", name: "x" }, currency: "USD" },
+    { asset_class: "fiis", currency: "BRL" },
+    { asset_class: "acoes", currency: "BRL" },
+    { asset_class: "fiis", currency: "BRL" },
+  ] as const;
+
+  it("traz só as que têm ativo, sem repetir e na ordem de sempre", () => {
+    expect(heldClasses(items, [BONDS]).map(classNameOf)).toEqual([
+      "Ações",
+      "FIIs",
+      "Renda fixa no exterior",
+    ]);
+    expect(heldClasses(items, [BONDS], "USD").map(classKey)).toEqual(["c1"]);
   });
 });
 

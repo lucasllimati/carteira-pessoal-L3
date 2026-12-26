@@ -87,9 +87,11 @@ from carteira.domain.portfolio.fund_report import (
     FundReport,
     FundReportProvider,
     MonthlyBook,
+    Vacancy,
     average_price_to_book,
     book_change,
     price_to_book_history,
+    usual_month,
 )
 from carteira.domain.tax.fixed_income import TaxRegime
 
@@ -419,10 +421,12 @@ class FundReportOut(BaseModel):
     net_worth: str | None
     holders: int | None
     vacancy: VacancyOut | None
+    vacancy_before: VacancyOut | None  # do trimestre anterior
 
 
 class FundReportsOut(BaseModel):
     items: list[FundReportOut]  # só os encontrados
+    usual_month: dt.date | None  # o do informe mais novo da maioria dos fundos
 
 
 _REPORTS: CvmReportProvider | None = None
@@ -443,7 +447,6 @@ def get_fund_report_provider() -> FundReportProvider:
 
 
 def _report_out(ticker: str, report: FundReport) -> FundReportOut:
-    vacancy = report.vacancy
     worth = report.net_worth
     return FundReportOut(
         ticker=ticker,
@@ -451,14 +454,19 @@ def _report_out(ticker: str, report: FundReport) -> FundReportOut:
         book_value=plain(report.book_value.quantize(Decimal("0.000001"), ROUND_HALF_EVEN)),
         net_worth=None if worth is None else str(worth.quantize(_CENT, ROUND_HALF_EVEN)),
         holders=report.holders,
-        vacancy=None
-        if vacancy is None
-        else VacancyOut(
-            reference=vacancy.reference,
-            percent=str(vacancy.percent),
-            buildings=vacancy.buildings,
-            doubtful=vacancy.doubtful,
-        ),
+        vacancy=_vacancy_out(report.vacancy),
+        vacancy_before=_vacancy_out(report.vacancy_before),
+    )
+
+
+def _vacancy_out(vacancy: Vacancy | None) -> VacancyOut | None:
+    if vacancy is None:
+        return None
+    return VacancyOut(
+        reference=vacancy.reference,
+        percent=str(vacancy.percent),
+        buildings=vacancy.buildings,
+        doubtful=vacancy.doubtful,
     )
 
 
@@ -480,7 +488,7 @@ def fund_reports(
         report = reports.get(found.group(1)) if found else None
         if report is not None:
             items.append(_report_out(code, report))
-    return FundReportsOut(items=items)
+    return FundReportsOut(items=items, usual_month=usual_month(reports.values()))
 
 
 class FundMonthOut(BaseModel):

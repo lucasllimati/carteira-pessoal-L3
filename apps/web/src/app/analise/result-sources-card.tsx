@@ -23,6 +23,8 @@ import { CARD } from "@/components/ui";
 
 const ALL = "tudo";
 
+const loadHistory = () => api.getHistory();
+
 /**
  * De onde veio o resultado (plano 2026-12-11, 8.3): o ganho do período (valorização,
  * resultado das vendas e proventos) por classe e os ativos que mais puxaram para cima e
@@ -44,7 +46,7 @@ export function ResultSourcesCard({
   quotes: boolean;
 }) {
   const today = todayIso();
-  const history = useResource(api.getHistory);
+  const history = useResource(loadHistory);
   // Anos com movimento nesta moeda e o de hoje, do mais recente.
   const years = reportYears(
     history.state.kind === "ready"
