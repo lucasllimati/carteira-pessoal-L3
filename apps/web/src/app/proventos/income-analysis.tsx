@@ -26,7 +26,7 @@ import type { IncomeFilterState, IncomeSplit, PeriodPreset } from "@/lib/income-
 import { analysisQuery, periodRange, toggle } from "@/lib/income-filters";
 import { monthParts, rowsByMonth, splitParts } from "@/lib/income-split";
 import { Pulse } from "@/components/card";
-import { CHIP, CARD } from "@/components/ui";
+import { BTN_SECONDARY, CARD, CHIP } from "@/components/ui";
 import { partsText } from "@/lib/income-groups";
 import { codeChoices, hasSubscriptionCodes, originLabel, originSummary } from "@/lib/income-origin";
 import { SubscriptionNote } from "./subscription-note";
@@ -114,6 +114,8 @@ export function IncomeAnalysisCard({
   const [sectors, setSectors] = useState<string[]>([]);
   const [codes, setCodes] = useState<string[]>([]);
   const [byCode, setByCode] = useState(false);
+  /** Só no celular: os filtros ocupam a tela inteira, então começam fechados. */
+  const [showFilters, setShowFilters] = useState(false);
   const [split, setSplit] = useState<IncomeSplit | null>(null);
   const [loaded, setLoaded] = useState<Loaded>({ kind: "loading" });
   const [showAll, setShowAll] = useState(false);
@@ -150,8 +152,8 @@ export function IncomeAnalysisCard({
   // Filtro trocado ou provento novo: os números na tela ainda são da consulta anterior.
   const updating =
     loaded.kind === "ready" && (loaded.query !== query || loaded.revision !== revision);
-  const filtered =
-    kinds.length + classes.length + tickers.length + sectors.length + codes.length > 0;
+  const chosen = kinds.length + classes.length + tickers.length + sectors.length + codes.length;
+  const filtered = chosen > 0;
   const money = (value: string) => formatMoney(value, currency, hidden);
   const ofCurrency = <T extends { currency: string }>(items: T[]) =>
     items.filter((item) => item.currency === currency);
@@ -263,7 +265,22 @@ export function IncomeAnalysisCard({
           )}
         </div>
         {data && (
-          <>
+          <button
+            type="button"
+            aria-expanded={showFilters}
+            aria-controls={`${id}-filtros`}
+            onClick={() => setShowFilters(!showFilters)}
+            className={`${BTN_SECONDARY} self-start sm:hidden`}
+          >
+            {showFilters ? "Fechar filtros" : "Mais filtros"}
+            {chosen > 0 && ` (${chosen} em uso)`}
+          </button>
+        )}
+        {data && (
+          <div
+            id={`${id}-filtros`}
+            className={`${showFilters ? "flex" : "hidden"} flex-col gap-3 sm:flex`}
+          >
             <ChipGroup
               label="Tipo"
               options={data.available_kinds}
@@ -342,7 +359,7 @@ export function IncomeAnalysisCard({
               name={codeName}
               onToggle={(value) => setCodes(toggle(codes, value))}
             />
-          </>
+          </div>
         )}
       </div>
 

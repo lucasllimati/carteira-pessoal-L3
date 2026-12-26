@@ -10,6 +10,7 @@ Pedido do dono em 2026-12-26: atualizar roadmap, pendências e ideias, e deixar 
 - **F2:** IFIX e Selic na comparação de rentabilidade.
 - **F3:** rentabilidade de uma classe só, com os FIIs contra o IFIX.
 - **F4:** painel dos FIIs, na aba FIIs da Análise.
+- **T3:** celular com Posições mais compacta, filtros de Proventos recolhidos e Cadastro em cartões.
 - **T4:** textos dos pesos em Posições.
 
 ## Investimentos
@@ -36,7 +37,6 @@ Pedido do dono em 2026-12-26: atualizar roadmap, pendências e ideias, e deixar 
 | --- | --- | --- | --- |
 | T1 | **Filtro por classe nos relatórios** | O mesmo filtro da Análise no relatório anual, no resumo da semana e na revisão do trimestre | M |
 | T2 | **Exportar a tela** | Baixar em planilha o que cada tela mostra, com os filtros usados | M |
-| T3 | **Celular** | Posições mais compacta, filtros de Proventos recolhidos e Cadastro em cartões | M |
 | T5 | **Conta em abas e rentabilidade mais rápida** | Conta dividida por assunto; a rentabilidade em menos de meio segundo | M |
 
 ## Cuidados

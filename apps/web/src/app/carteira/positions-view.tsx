@@ -322,7 +322,7 @@ function CurrencyBlock({
   const selected = chosen && classKey(chosen);
   const targetsSum = selected ? tickerTargetsSum(data.ticker_targets, currency, selected) : null;
   return (
-    <section aria-labelledby={titled ? id : "ativos"} className="flex flex-col gap-4">
+    <section aria-labelledby={titled ? id : undefined} className="flex flex-col gap-4">
       {titled && (
         <h3 id={id} className="font-display flex items-baseline gap-2 text-lg font-semibold">
           {currency === "BRL" ? "Em reais" : "Em dólares"}

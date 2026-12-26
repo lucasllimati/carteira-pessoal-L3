@@ -2,11 +2,12 @@
 
 import { useId, useState } from "react";
 
+import { ROW_ACTION } from "@/components/ui";
 import type { AssetClass, AssetProfile, Position } from "@/lib/api";
 import type { CurrencyCode } from "@/lib/format";
 import { formatMoney } from "@/lib/format";
 import type { BatchField } from "@/lib/profile-batch";
-import { profileRows, type TableSort } from "@/lib/profile-table";
+import { profileRows, type TableRow, type TableSort } from "@/lib/profile-table";
 
 import { BatchFill } from "./batch-fill";
 
@@ -77,6 +78,13 @@ export function ProfileTable({
     sort,
   });
   const allRows = profileRows({ positions, profiles, currency, rate, assetClass });
+  const markAll = (on: boolean) => setSelected(new Set(on ? rows.map((r) => r.ticker) : []));
+  const mark = (ticker: string, on: boolean) => {
+    const next = new Set(selected);
+    if (on) next.add(ticker);
+    else next.delete(ticker);
+    setSelected(next);
+  };
   const pending = allRows.filter((row) => row.missing.length > 0).length;
 
   return (
@@ -143,131 +151,231 @@ export function ProfileTable({
           {onlyMissing ? "Nada faltando com estes filtros." : "Nenhum ativo com estes filtros."}
         </p>
       ) : (
-        <div className="relative mt-3 max-w-full overflow-x-auto">
-          <table className="w-full min-w-[64rem] text-left text-sm">
-            <caption className="sr-only">
-              Cadastro dos ativos: valor, classe, categoria, setor, segmento, gestora, administrador
-              e região de cada ativo; &quot;falta&quot; marca o que precisa ser preenchido.
-            </caption>
-            <thead className="text-muted text-xs">
-              <tr className="border-line border-b">
-                <th scope="col" className="py-2 pr-3 font-medium">
-                  <label className="flex min-h-6 items-center gap-2.5">
-                    <input
-                      type="checkbox"
-                      aria-label="Marcar todos os ativos da lista"
-                      checked={rows.every((row) => selected.has(row.ticker))}
-                      onChange={(event) =>
-                        setSelected(new Set(event.target.checked ? rows.map((r) => r.ticker) : []))
-                      }
-                      className="accent-brand size-4"
-                    />
-                    Ativo
-                  </label>
-                </th>
-                <th scope="col" className="py-2 pr-3 text-right font-medium">
-                  Valor aplicado (custo)
-                </th>
-                <th scope="col" className="py-2 pr-3 text-right font-medium">
-                  %
-                </th>
-                <th scope="col" className="py-2 pr-3 font-medium">
-                  Categoria
-                </th>
-                <th scope="col" className="py-2 pr-3 font-medium">
-                  Setor
-                </th>
-                <th scope="col" className="py-2 pr-3 font-medium">
-                  Segmento
-                </th>
-                <th scope="col" className="py-2 pr-3 font-medium">
-                  Gestora
-                </th>
-                <th scope="col" className="py-2 pr-3 font-medium">
-                  Administrador
-                </th>
-                <th scope="col" className="py-2 pr-3 font-medium">
-                  Região
-                </th>
-                <th scope="col" className="py-2 font-medium">
-                  <span className="sr-only">Ação</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-line divide-y">
+        <>
+          <div className="mt-3 md:hidden">
+            <label className="flex min-h-11 items-center gap-2.5 text-sm">
+              <input
+                type="checkbox"
+                checked={rows.every((row) => selected.has(row.ticker))}
+                onChange={(event) => markAll(event.target.checked)}
+                className="accent-brand size-4"
+              />
+              Marcar todos
+            </label>
+            <ul
+              aria-label="Cadastro dos ativos"
+              className="divide-line border-line divide-y border-t"
+            >
               {rows.map((row) => (
-                <tr key={row.ticker} className="align-top">
-                  <th scope="row" className="py-2 pr-3 font-semibold">
-                    <label className="flex items-start gap-2.5">
+                <ProfileCard
+                  key={row.ticker}
+                  row={row}
+                  hidden={hidden}
+                  selected={selected.has(row.ticker)}
+                  onSelect={(on) => mark(row.ticker, on)}
+                  onFix={onFix}
+                />
+              ))}
+            </ul>
+          </div>
+          <div className="relative mt-3 hidden max-w-full overflow-x-auto md:block">
+            <table className="w-full min-w-[64rem] text-left text-sm">
+              <caption className="sr-only">
+                Cadastro dos ativos: valor, classe, categoria, setor, segmento, gestora,
+                administrador e região de cada ativo; &quot;falta&quot; marca o que precisa ser
+                preenchido.
+              </caption>
+              <thead className="text-muted text-xs">
+                <tr className="border-line border-b">
+                  <th scope="col" className="py-2 pr-3 font-medium">
+                    <label className="flex min-h-6 items-center gap-2.5">
                       <input
                         type="checkbox"
-                        aria-label={`Marcar ${row.ticker}`}
-                        checked={selected.has(row.ticker)}
-                        onChange={(event) => {
-                          const next = new Set(selected);
-                          if (event.target.checked) next.add(row.ticker);
-                          else next.delete(row.ticker);
-                          setSelected(next);
-                        }}
-                        className="accent-brand mt-0.5 size-4 shrink-0"
+                        aria-label="Marcar todos os ativos da lista"
+                        checked={rows.every((row) => selected.has(row.ticker))}
+                        onChange={(event) => markAll(event.target.checked)}
+                        className="accent-brand size-4"
                       />
-                      <span>
-                        {row.ticker}
-                        <span className="text-muted block text-xs font-normal">
-                          {row.className}
-                        </span>
-                      </span>
+                      Ativo
                     </label>
                   </th>
-                  <td className="py-2 pr-3 text-right tabular-nums">
-                    {formatMoney(row.amount, row.currency, hidden)}
-                  </td>
-                  <td className="text-muted py-2 pr-3 text-right tabular-nums">
-                    {row.percent.toLocaleString("pt-BR", { minimumFractionDigits: 1 })}%
-                  </td>
-                  <td className="max-w-[12rem] py-2 pr-3">
-                    {row.category ?? <span className="text-muted">Sem categoria</span>}
-                  </td>
-                  <td className="py-2 pr-3">
-                    <Cell value={row.sector} missing={row.missing.includes("setor")} />
-                  </td>
-                  <td className="py-2 pr-3">
-                    <Cell value={row.segment} missing={row.missing.includes("segmento")} />
-                  </td>
-                  <td className="max-w-[12rem] py-2 pr-3">
-                    <Cell
-                      value={row.manager}
-                      missing={row.missing.includes("gestora")}
-                      applies={row.fundFields}
-                    />
-                  </td>
-                  <td className="max-w-[12rem] py-2 pr-3">
-                    <Cell
-                      value={row.administrator}
-                      missing={row.missing.includes("administrador")}
-                      applies={row.administered}
-                    />
-                  </td>
-                  <td className="py-2 pr-3">
-                    {row.region === "nacional" ? "Nacional" : "Internacional"}
-                    {row.regionAuto && <span className="text-muted block text-xs">automática</span>}
-                  </td>
-                  <td className="py-2 text-right">
-                    <button
-                      type="button"
-                      onClick={() => onFix(row.ticker)}
-                      aria-label={`${row.missing.length > 0 ? "Corrigir" : "Editar"} o cadastro de ${row.ticker}`}
-                      className="text-brand focus-visible:outline-brand rounded-sm font-semibold whitespace-nowrap hover:underline focus-visible:outline-2"
-                    >
-                      {row.missing.length > 0 ? "Corrigir" : "Editar"}
-                    </button>
-                  </td>
+                  <th scope="col" className="py-2 pr-3 text-right font-medium">
+                    Valor aplicado (custo)
+                  </th>
+                  <th scope="col" className="py-2 pr-3 text-right font-medium">
+                    %
+                  </th>
+                  <th scope="col" className="py-2 pr-3 font-medium">
+                    Categoria
+                  </th>
+                  <th scope="col" className="py-2 pr-3 font-medium">
+                    Setor
+                  </th>
+                  <th scope="col" className="py-2 pr-3 font-medium">
+                    Segmento
+                  </th>
+                  <th scope="col" className="py-2 pr-3 font-medium">
+                    Gestora
+                  </th>
+                  <th scope="col" className="py-2 pr-3 font-medium">
+                    Administrador
+                  </th>
+                  <th scope="col" className="py-2 pr-3 font-medium">
+                    Região
+                  </th>
+                  <th scope="col" className="py-2 font-medium">
+                    <span className="sr-only">Ação</span>
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-line divide-y">
+                {rows.map((row) => (
+                  <tr key={row.ticker} className="align-top">
+                    <th scope="row" className="py-2 pr-3 font-semibold">
+                      <label className="flex items-start gap-2.5">
+                        <input
+                          type="checkbox"
+                          aria-label={`Marcar ${row.ticker}`}
+                          checked={selected.has(row.ticker)}
+                          onChange={(event) => mark(row.ticker, event.target.checked)}
+                          className="accent-brand mt-0.5 size-4 shrink-0"
+                        />
+                        <span>
+                          {row.ticker}
+                          <span className="text-muted block text-xs font-normal">
+                            {row.className}
+                          </span>
+                        </span>
+                      </label>
+                    </th>
+                    <td className="py-2 pr-3 text-right tabular-nums">
+                      {formatMoney(row.amount, row.currency, hidden)}
+                    </td>
+                    <td className="text-muted py-2 pr-3 text-right tabular-nums">
+                      {row.percent.toLocaleString("pt-BR", { minimumFractionDigits: 1 })}%
+                    </td>
+                    <td className="max-w-[12rem] py-2 pr-3">
+                      {row.category ?? <span className="text-muted">Sem categoria</span>}
+                    </td>
+                    <td className="py-2 pr-3">
+                      <Cell value={row.sector} missing={row.missing.includes("setor")} />
+                    </td>
+                    <td className="py-2 pr-3">
+                      <Cell value={row.segment} missing={row.missing.includes("segmento")} />
+                    </td>
+                    <td className="max-w-[12rem] py-2 pr-3">
+                      <Cell
+                        value={row.manager}
+                        missing={row.missing.includes("gestora")}
+                        applies={row.fundFields}
+                      />
+                    </td>
+                    <td className="max-w-[12rem] py-2 pr-3">
+                      <Cell
+                        value={row.administrator}
+                        missing={row.missing.includes("administrador")}
+                        applies={row.administered}
+                      />
+                    </td>
+                    <td className="py-2 pr-3">
+                      {row.region === "nacional" ? "Nacional" : "Internacional"}
+                      {row.regionAuto && (
+                        <span className="text-muted block text-xs">automática</span>
+                      )}
+                    </td>
+                    <td className="py-2 text-right">
+                      <button
+                        type="button"
+                        onClick={() => onFix(row.ticker)}
+                        aria-label={`${row.missing.length > 0 ? "Corrigir" : "Editar"} o cadastro de ${row.ticker}`}
+                        className="text-brand focus-visible:outline-brand rounded-sm font-semibold whitespace-nowrap hover:underline focus-visible:outline-2"
+                      >
+                        {row.missing.length > 0 ? "Corrigir" : "Editar"}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
     </section>
+  );
+}
+
+/** O ativo no celular: só os campos que valem para ele, com o que falta marcado. */
+function ProfileCard({
+  row,
+  hidden,
+  selected,
+  onSelect,
+  onFix,
+}: {
+  row: TableRow;
+  hidden: boolean;
+  selected: boolean;
+  onSelect: (on: boolean) => void;
+  onFix: (ticker: string) => void;
+}) {
+  const pending = row.missing.length > 0;
+  const fields: [string, React.ReactNode][] = [
+    ["Setor", <Cell key="s" value={row.sector} missing={row.missing.includes("setor")} />],
+    ["Segmento", <Cell key="g" value={row.segment} missing={row.missing.includes("segmento")} />],
+  ];
+  if (row.fundFields) {
+    fields.push([
+      "Gestora",
+      <Cell key="m" value={row.manager} missing={row.missing.includes("gestora")} />,
+    ]);
+  }
+  if (row.administered) {
+    fields.push([
+      "Administrador",
+      <Cell key="a" value={row.administrator} missing={row.missing.includes("administrador")} />,
+    ]);
+  }
+  if (row.category) fields.push(["Categoria", row.category]);
+  fields.push(["Região", row.region === "nacional" ? "Nacional" : "Internacional"]);
+  return (
+    <li className="flex flex-col gap-2 py-3 text-sm">
+      <div className="flex items-start justify-between gap-3">
+        <label className="flex min-h-11 items-start gap-2.5">
+          <input
+            type="checkbox"
+            aria-label={`Marcar ${row.ticker}`}
+            checked={selected}
+            onChange={(event) => onSelect(event.target.checked)}
+            className="accent-brand mt-0.5 size-4 shrink-0"
+          />
+          <span className="font-semibold">
+            {row.ticker}
+            <span className="text-muted block text-xs font-normal">{row.className}</span>
+          </span>
+        </label>
+        <p className="text-right tabular-nums">
+          {formatMoney(row.amount, row.currency, hidden)}
+          <span className="text-muted block text-xs">
+            {row.percent.toLocaleString("pt-BR", { minimumFractionDigits: 1 })}%
+          </span>
+        </p>
+      </div>
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
+        {fields.map(([label, value]) => (
+          <div key={label} className="min-w-0">
+            <dt className="text-muted text-xs">{label}</dt>
+            <dd className="break-words">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <button
+        type="button"
+        onClick={() => onFix(row.ticker)}
+        aria-label={`${pending ? "Corrigir" : "Editar"} o cadastro de ${row.ticker}`}
+        className={`${ROW_ACTION} self-start`}
+      >
+        {pending ? "Corrigir" : "Editar"}
+      </button>
+    </li>
   );
 }
