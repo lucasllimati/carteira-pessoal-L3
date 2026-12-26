@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.158.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.157.0...v1.158.0) (2026-12-26)
+
+
+### Features
+
+* **web:** revisão de todas as telas, com P/L e P/VP em Acompanhar ([50cc102](https://github.com/lucasllimati/carteira-pessoal-L3/commit/50cc10259edf5548483c8d87b797c1f0028db8cc))
+
 ## [1.157.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.156.0...v1.157.0) (2026-12-26)
 
 
