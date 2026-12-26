@@ -15,6 +15,7 @@ import { count, pick } from "@/lib/plural";
 import { whenFree } from "@/lib/when-free";
 
 import type { TabName } from "./finance-view";
+import { CashOrInstallments } from "./cash-or-installments";
 import { RewardsCard } from "./rewards-card";
 import { CARD } from "@/components/ui";
 
@@ -54,6 +55,7 @@ export function CardsTab({
           </button>
         </section>
         <RewardsCard hidden={hidden} />
+        <CashOrInstallments />
       </div>
     );
   }
@@ -82,6 +84,7 @@ export function CardsTab({
         onOpen={onOpen}
       />
       <RewardsCard hidden={hidden} />
+      <CashOrInstallments />
     </div>
   );
 }

@@ -61,6 +61,8 @@ export type AgendaSources = {
     card_id: string;
     card_name: string;
     month: string;
+    /** Dia do fechamento. */
+    closing?: string;
     due: string;
     total: string;
     paid: string;

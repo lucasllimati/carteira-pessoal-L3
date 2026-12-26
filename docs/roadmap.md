@@ -19,4 +19,4 @@ Nada aberto: a próxima revisão das telas traz os próximos.
 ## P4: funcionalidades novas
 
 1. A8 (previdência) e D1 (calendário do ano), das [ideias de 2026-12-24](plans/2026-12-24-novas-ideias.md): esperam fonte oficial.
-2. As ideias novas de [2026-12-26](plans/2026-12-26-novas-ideias.md), no fim da página (H1 a H14): o dono escolhe.
+2. As ideias novas de [2026-12-26](plans/2026-12-26-novas-ideias.md), no fim da página: o dono pediu todas. Faltam H6 a H10 e H12 a H14.

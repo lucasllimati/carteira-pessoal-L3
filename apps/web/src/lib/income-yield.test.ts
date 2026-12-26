@@ -1,12 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  heldIncome,
-  portfolioYield,
-  portfolioYieldOnCost,
-  upcomingByYear,
-  yearOverYear,
-} from "./income-yield";
+import { heldIncome, portfolioYield, portfolioYieldOnCost, yearOverYear } from "./income-yield";
 
 const summary = (market: string | null, withoutQuote = 0) => ({
   market_value: market,
@@ -92,17 +86,4 @@ describe("yearOverYear", () => {
   it("ano anterior sem provento não tem comparação", () => {
     expect(yearOverYear([month("2026-01", "10.00")], "2026-05-01").get("2026")?.change).toBeNull();
   });
-});
-
-it("separa por ano o que ainda vai cair", () => {
-  const events = [
-    { pay_date: "2026-03-10", amount: "10.00" }, // já caiu
-    { pay_date: "2026-03-11", amount: "5.00" },
-    { pay_date: "2026-12-30", amount: "2.50" },
-    { pay_date: "2027-01-05", amount: "1.00" },
-  ];
-  expect([...upcomingByYear(events, "2026-03-10")]).toEqual([
-    ["2026", "7.50"],
-    ["2027", "1.00"],
-  ]);
 });

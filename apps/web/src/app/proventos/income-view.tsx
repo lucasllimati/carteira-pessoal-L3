@@ -26,6 +26,7 @@ import { BillsCard } from "./bills-card";
 import { FindIncome } from "./find-income-card";
 import { RealGrowthCard } from "./real-growth-card";
 import { AnnouncedList } from "./announced-list";
+import { HistoryCard } from "./history-card";
 import { OutlookCard } from "./outlook-card";
 import * as api from "@/lib/api";
 import { paidOnExDate } from "@/lib/income-check";
@@ -40,7 +41,6 @@ import {
   formatQuantity,
   toChartNumber,
 } from "@/lib/format";
-import { subtractMoney, sumMoney } from "@/lib/decimal";
 import { count } from "@/lib/plural";
 import { Story } from "@/components/story";
 import { averageNote, estimatedNote, incomeStory } from "@/lib/income-story";
@@ -49,28 +49,10 @@ import {
   incomeCurrencies,
   portfolioYield,
   portfolioYieldOnCost,
-  upcomingByYear,
-  yearOverYear,
-  type YearChange,
 } from "@/lib/income-yield";
 import { todayIso } from "@/lib/forms";
 import { partsText } from "@/lib/income-groups";
 import { BTN_ACCENT, BTN_PANEL, CARD, ROW_LINK, ROW_QUIET } from "@/components/ui";
-
-const MONTH_NAMES = [
-  "Jan",
-  "Fev",
-  "Mar",
-  "Abr",
-  "Mai",
-  "Jun",
-  "Jul",
-  "Ago",
-  "Set",
-  "Out",
-  "Nov",
-  "Dez",
-];
 
 export function IncomeView() {
   const { hidden, refresh, activePortfolioId } = usePortfolio();
@@ -337,7 +319,6 @@ function IncomeDashboard({
   // Em "Tudo", os totais somam em reais e o extrato mostra cada provento na moeda dele.
   const shown = useMemo(() => (rate ? incomeInReais(data, rate) : data), [data, rate]);
   const summary = shown.summary.find((s) => s.currency === currency);
-  const months = shown.months.filter((m) => m.currency === currency);
   const tickers = shown.tickers.filter((t) => t.currency === currency);
   const events = data.events.filter((e) => all || e.currency === currency);
   const heldPositions = (portfolio?.positions ?? []).filter((p) => all || p.currency === currency);
@@ -476,25 +457,14 @@ function IncomeDashboard({
             </p>
             <TickerRanking tickers={tickers} money={money} hidden={hidden} />
           </section>
-          <section aria-labelledby="historico" className="bg-surface rounded-2xl p-5 sm:p-6">
-            <h2 id="historico" className="font-display mb-1 text-lg font-semibold">
-              Histórico por ano
-            </h2>
-            <p className="text-muted mb-4 text-sm">
-              Quanto mais escuro o mês, mais ele pagou dentro do histórico todo. O ano de hoje é
-              comparado pelos meses já fechados, com os mesmos meses do ano anterior.
-            </p>
-            <YearTable
-              months={months}
-              upcoming={upcomingByYear(
-                shown.events.filter((e) => e.currency === currency),
-                todayIso(),
-              )}
-              money={money}
-              hidden={hidden}
-              today={todayIso()}
-            />
-          </section>
+          <HistoryCard
+            events={shown.events}
+            announced={currency === "BRL" ? data.announced : []}
+            outlook={shown.outlook.filter((m) => m.currency === currency)}
+            tickers={shown.tickers}
+            currency={currency}
+            hidden={hidden}
+          />
 
           <section aria-labelledby="extrato-proventos" className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -607,122 +577,6 @@ function TickerRanking({
         </li>
       ))}
     </ol>
-  );
-}
-
-function YearTable({
-  months,
-  upcoming,
-  money,
-  hidden,
-  today,
-}: {
-  months: IncomeOverview["months"];
-  /** Por ano, o que ainda vai cair: fica fora do total recebido. */
-  upcoming: Map<string, string>;
-  money: (value: string) => string;
-  hidden: boolean;
-  today: string;
-}) {
-  const changes = yearOverYear(months, today);
-  const years = [...new Set(months.map((m) => m.month.slice(0, 4)))].sort().reverse();
-  const value = (year: string, month: number) =>
-    months.find((m) => m.month === `${year}-${String(month).padStart(2, "0")}`)?.amount ?? null;
-  // Mapa de calor de um tom só (skill dataviz: sequencial = um matiz, claro → escuro). O
-  // número continua escrito, então a cor nunca é a única pista; oculto, some o tom.
-  const peak = Math.max(0, ...months.map((m) => toChartNumber(m.amount)));
-  const bare = (amount: string) => money(amount).replace(/^R\$\s?|^US\$\s?/, "");
-  const tint = (amount: string | null) => {
-    const share = amount === null || peak === 0 || hidden ? 0 : toChartNumber(amount) / peak;
-    return share > 0
-      ? {
-          background: `color-mix(in oklab, var(--series-1) ${Math.round(8 + share * 30)}%, transparent)`,
-        }
-      : undefined;
-  };
-  return (
-    <div
-      tabIndex={0}
-      role="region"
-      aria-label="Histórico de proventos por ano (role para os lados)"
-      className="focus-visible:outline-brand -mx-1 overflow-x-auto rounded-lg px-1 focus-visible:outline-2"
-    >
-      <table className="w-full min-w-[44rem] text-sm">
-        <thead className="text-muted text-xs">
-          <tr>
-            <th scope="col" className="py-2 pr-2 text-left font-medium">
-              Ano
-            </th>
-            {MONTH_NAMES.map((name) => (
-              <th key={name} scope="col" className="px-1 py-2 text-right font-medium">
-                {name}
-              </th>
-            ))}
-            <th scope="col" className="py-2 pl-2 text-right font-medium">
-              Recebido
-            </th>
-            <th scope="col" className="py-2 pl-3 text-right font-medium">
-              Contra o ano anterior
-            </th>
-          </tr>
-        </thead>
-        <tbody className="divide-line divide-y">
-          {years.map((year) => (
-            <tr key={year}>
-              <th scope="row" className="py-2.5 pr-2 text-left font-semibold">
-                {year}
-              </th>
-              {MONTH_NAMES.map((name, index) => {
-                const amount = value(year, index + 1);
-                return (
-                  <td
-                    key={name}
-                    style={tint(amount)}
-                    className="text-ink px-1 py-2.5 text-right text-xs tabular-nums first-of-type:rounded-l"
-                  >
-                    {amount === null || toChartNumber(amount) === 0 ? "–" : bare(amount)}
-                  </td>
-                );
-              })}
-              <td className="py-2.5 pl-2 text-right text-sm font-semibold tabular-nums">
-                {bare(
-                  subtractMoney(
-                    sumMoney(
-                      months.filter((m) => m.month.startsWith(`${year}-`)).map((m) => m.amount),
-                    ),
-                    upcoming.get(year) ?? "0.00",
-                  ),
-                )}
-                {upcoming.has(year) && (
-                  <span className="text-muted block font-normal whitespace-nowrap">
-                    + {bare(upcoming.get(year) ?? "0.00")} a receber
-                  </span>
-                )}
-              </td>
-              <td className="py-2.5 pl-3 text-right text-xs whitespace-nowrap tabular-nums">
-                <YearChangeText change={changes.get(year)} hidden={hidden} />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-function YearChangeText({ change, hidden }: { change: YearChange | undefined; hidden: boolean }) {
-  if (!change || change.change === null) return <span className="text-muted">–</span>;
-  const down = change.change.startsWith("-");
-  return (
-    <span className="flex flex-col items-end">
-      <span className={hidden ? "" : down ? "text-loss" : "text-gain"}>
-        {hidden ? "" : <span aria-hidden="true">{down ? "▼ " : "▲ "}</span>}
-        {formatPercent(change.change, hidden)}
-      </span>
-      {change.through !== null && (
-        <span className="text-muted">até {MONTH_NAMES[change.through - 1]}</span>
-      )}
-    </span>
   );
 }
 

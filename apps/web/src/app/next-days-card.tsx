@@ -10,6 +10,7 @@ import { TO_CHECK } from "@/lib/cost-gaps";
 import { todayIso } from "@/lib/forms";
 import { formatDate, formatMoney } from "@/lib/format";
 
+import { LastVisit } from "./last-visit";
 import { loadNextDays } from "./agenda/load";
 
 const DAYS = 7;
@@ -57,6 +58,7 @@ export function NextDaysCard({ hidden }: { hidden: boolean }) {
         title="Próximos 7 dias"
         action={{ label: more > 0 ? `Ver agenda (mais ${more})` : "Ver agenda", href: "/agenda" }}
       />
+      <LastVisit sources={state.data} hidden={hidden} />
       {items.length === 0 ? (
         <p className="text-muted text-sm">Nada vencendo nem para receber nos próximos 7 dias.</p>
       ) : (

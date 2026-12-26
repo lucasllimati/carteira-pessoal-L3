@@ -477,3 +477,14 @@ def test_a_reimbursement_of_lent_shares_is_income_of_that_asset() -> None:
     ]
     # Sem valor, sem código ou pago por quem tomou emprestado: só contados.
     assert sum(result.skipped.values()) == 3
+
+
+def test_the_misspelled_exercise_of_the_real_statement_counts() -> None:
+    """A B3 escreve "Excercído" em parte das linhas dos extratos."""
+    label = "Direitos de Subscrição - Excercído"
+    result = parse_b3_movimentacao(
+        xlsx(["Debito", "05/02/2026", label, "XPML12 - XP MALLS", BROKER, 5, "-", "-"])
+    )
+
+    assert [(m.ticker, m.kind) for m in result.rights] == [("XPML12", RightsMoveKind.EXERCISED)]
+    assert result.skipped == {}
