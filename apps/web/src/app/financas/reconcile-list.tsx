@@ -1,0 +1,356 @@
+"use client";
+
+import { useId, useState } from "react";
+
+import { Segmented } from "@/components/segmented";
+import { ShowMore } from "@/components/show-more";
+import { BTN_SECONDARY, CARD, CARD_TITLE, FIELD, LABEL, SUBTITLE } from "@/components/ui";
+import * as api from "@/lib/api";
+import type { FinanceCategory } from "@/lib/finance";
+import { formatDate, formatMoney } from "@/lib/format";
+import { firstPage, limitFor, remaining, showMore } from "@/lib/paging";
+import { count } from "@/lib/plural";
+import {
+  filterTransactions,
+  leftOf,
+  type ReconcileFilter,
+  transferPair,
+  whatIs,
+} from "@/lib/reconcile";
+
+import { PickOther, type Run } from "./reconcile-tab";
+
+type Common = { hidden: boolean; busy: boolean; run: Run };
+
+/** Todas as transações do mês, sem separar por conta nem categoria, e o que falta resolver. */
+export function AllTransactions({
+  data,
+  accounts,
+  categories,
+  ...common
+}: {
+  data: api.Reconciliation;
+  accounts: api.FinanceAccount[];
+  categories: FinanceCategory[];
+} & Common) {
+  const key = useId();
+  const pending = new Set(data.pending);
+  const [filter, setFilter] = useState<ReconcileFilter>({
+    show: pending.size > 0 ? "pending" : "all",
+    account: "",
+    search: "",
+  });
+  const scope = `${filter.show}|${filter.account}|${filter.search}`;
+  const [paging, setPaging] = useState(() => firstPage(scope));
+  const total = data.transactions.length;
+  const done = total - pending.size;
+  const found = filterTransactions(data.transactions, pending, filter);
+  const shown = found.slice(0, limitFor(paging, scope));
+  const left = remaining(found.length, shown.length);
+  const used = accounts.filter((a) => data.transactions.some((t) => t.account_id === a.id));
+  const byId = new Map(categories.map((c) => [c.id, c]));
+
+  return (
+    <section aria-labelledby={key} className={CARD}>
+      <div>
+        <h2 id={key} className={CARD_TITLE}>
+          Todas as transações
+        </h2>
+        <p className={SUBTITLE}>
+          De todas as contas e cartões. Diga o que é cada uma: renda, gasto, reembolso ou dinheiro
+          seu mudando de lugar.
+        </p>
+      </div>
+      {total === 0 ? (
+        <p className="text-muted text-sm">
+          Nenhuma transação neste mês. Importe o extrato em Configurar → Importar extrato.
+        </p>
+      ) : (
+        <>
+          <div className="flex flex-col gap-2">
+            <p role="status" className="text-sm font-medium">
+              {pending.size === 0
+                ? "Tudo conciliado neste mês."
+                : `${done} de ${count(total, "transação resolvida", "transações resolvidas")}`}
+            </p>
+            <div aria-hidden="true" className="bg-mist h-2 overflow-hidden rounded-full">
+              <div
+                className="bg-brand h-full rounded-full"
+                style={{ width: `${(done / total) * 100}%` }}
+              />
+            </div>
+          </div>
+          <Segmented
+            label="Quais transações mostrar"
+            value={filter.show}
+            onChange={(show) => setFilter({ ...filter, show })}
+            options={[
+              { value: "pending", label: "Falta resolver", count: pending.size },
+              { value: "in", label: "Entradas" },
+              { value: "out", label: "Saídas" },
+              { value: "all", label: "Todas" },
+            ]}
+          />
+          <div className="flex flex-wrap gap-3">
+            {used.length > 1 && (
+              <div className="w-full sm:w-56">
+                <label htmlFor={`${key}-conta`} className={LABEL}>
+                  Conta ou cartão
+                </label>
+                <select
+                  id={`${key}-conta`}
+                  value={filter.account}
+                  onChange={(e) => setFilter({ ...filter, account: e.target.value })}
+                  className={FIELD}
+                >
+                  <option value="">Todas</option>
+                  {used.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+            <div className="w-full sm:w-64">
+              <label htmlFor={`${key}-busca`} className={LABEL}>
+                Buscar
+              </label>
+              <input
+                id={`${key}-busca`}
+                type="search"
+                value={filter.search}
+                onChange={(e) => setFilter({ ...filter, search: e.target.value })}
+                placeholder="Nome ou valor"
+                className={FIELD}
+              />
+            </div>
+          </div>
+          {shown.length === 0 ? (
+            <p className="text-muted text-sm">
+              {filter.show === "pending" && filter.account === "" && filter.search.trim() === ""
+                ? "Nada para resolver aqui."
+                : "Nenhuma transação com esses filtros."}
+            </p>
+          ) : (
+            <ul className="divide-line divide-y">
+              {shown.map((item) => (
+                <TransactionRow
+                  // Resolvida, a linha volta fechada.
+                  key={`${item.id}-${pending.has(item.id)}`}
+                  item={item}
+                  what={whatIs(item, pending, byId)}
+                  account={accounts.find((a) => a.id === item.account_id)}
+                  pair={transferPair(item, data.transactions)}
+                  candidates={item.amount.startsWith("-") ? data.incomes : data.expenses}
+                  categories={categories}
+                  {...common}
+                />
+              ))}
+            </ul>
+          )}
+          {left > 0 && (
+            <ShowMore remaining={left} onClick={() => setPaging(showMore(paging, scope))} />
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+function TransactionRow({
+  item,
+  what,
+  account,
+  pair,
+  candidates,
+  categories,
+  hidden,
+  busy,
+  run,
+}: {
+  item: api.FinanceTransaction;
+  /** `null`: falta dizer o que é. */
+  what: string | null;
+  account: api.FinanceAccount | undefined;
+  pair: api.FinanceTransaction | null;
+  candidates: api.FinanceTransaction[];
+  categories: FinanceCategory[];
+} & Common) {
+  const [open, setOpen] = useState(what === null);
+  const out = item.amount.startsWith("-");
+  const money = (value: string) => formatMoney(value, item.currency, hidden);
+  return (
+    <li className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0">
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <p className="font-medium break-words">{item.description}</p>
+          <p className="text-muted text-sm">
+            {formatDate(item.posted_on)}
+            {account && ` · ${account.name}`}
+          </p>
+          <p className={`text-sm ${what === null ? "text-warn-ink font-medium" : "text-muted"}`}>
+            {what ?? "Falta dizer o que é"}
+          </p>
+          {item.reimbursed !== "0.00" && (
+            <p className="text-muted text-sm">
+              {out
+                ? `${money(item.reimbursed)} devolvidos: sua parte é ${money(leftOf(item))}`
+                : `${money(item.reimbursed)} devolveram um gasto; sobram ${money(leftOf(item))}`}
+            </p>
+          )}
+        </div>
+        <div className="flex shrink-0 flex-col items-end gap-1">
+          <p className={`font-semibold tabular-nums ${out ? "" : "text-gain"}`}>
+            {hidden
+              ? money(item.amount)
+              : `${out ? "−" : "+"}${money(item.amount.replace("-", ""))}`}
+          </p>
+          {what !== null &&
+            (item.transfer_id ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void run(() => api.unlinkTransfer(item.transfer_id ?? ""))}
+                className="text-brand focus-visible:outline-brand min-h-11 text-sm font-medium hover:underline focus-visible:outline-2 sm:min-h-8"
+              >
+                Não é transferência<span className="sr-only"> ({item.description})</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                aria-expanded={open}
+                onClick={() => setOpen(!open)}
+                className="text-brand focus-visible:outline-brand min-h-11 text-sm font-medium hover:underline focus-visible:outline-2 sm:min-h-8"
+              >
+                {open ? "Fechar" : "Mudar"}
+                <span className="sr-only"> ({item.description})</span>
+              </button>
+            ))}
+        </div>
+      </div>
+      {open && !item.transfer_id && (
+        <Answers
+          item={item}
+          isCard={account?.kind === "credit_card"}
+          pair={pair}
+          candidates={candidates}
+          categories={categories}
+          hidden={hidden}
+          busy={busy}
+          run={run}
+        />
+      )}
+    </li>
+  );
+}
+
+function Answers({
+  item,
+  isCard,
+  pair,
+  candidates,
+  categories,
+  hidden,
+  busy,
+  run,
+}: {
+  item: api.FinanceTransaction;
+  isCard: boolean;
+  pair: api.FinanceTransaction | null;
+  candidates: api.FinanceTransaction[];
+  categories: FinanceCategory[];
+} & Common) {
+  const [linking, setLinking] = useState(false);
+  const out = item.amount.startsWith("-");
+  // No cartão, o que entra é estorno: abate a categoria do gasto.
+  const asExpense = out || isCard;
+  const options = categories.filter(
+    (c) => c.kind === (asExpense ? "expense" : "income") && !c.neutral,
+  );
+  const current = options.some((c) => c.id === item.category_id) ? (item.category_id ?? "") : "";
+  const ask = out
+    ? "É gasto: escolha a categoria"
+    : isCard
+      ? "É estorno: escolha a categoria"
+      : "É renda: escolha a origem";
+  const spoken = <span className="sr-only"> ({item.description})</span>;
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-2">
+        <select
+          aria-label={`${ask} (${item.description})`}
+          value={current}
+          disabled={busy}
+          onChange={(e) =>
+            void run(() =>
+              api.categorizeFinanceTransaction(item.id, { category_id: e.target.value }),
+            )
+          }
+          className={`${FIELD} sm:w-64`}
+        >
+          <option value="" disabled>
+            {ask}
+          </option>
+          {options.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+        {leftOf(item) !== "0.00" && (
+          <button
+            type="button"
+            disabled={busy}
+            aria-expanded={linking}
+            onClick={() => setLinking(!linking)}
+            className={BTN_SECONDARY}
+          >
+            {out ? "Me devolveram" : "É reembolso"}
+            {spoken}
+          </button>
+        )}
+        {!isCard && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void run(() => api.markOwnMoney(item.id))}
+            className={BTN_SECONDARY}
+          >
+            {out ? "Guardei na caixinha" : "É dinheiro meu que voltou"}
+            {spoken}
+          </button>
+        )}
+        {pair && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() =>
+              void run(() =>
+                out ? api.linkTransfer(item.id, pair.id) : api.linkTransfer(pair.id, item.id),
+              )
+            }
+            className={BTN_SECONDARY}
+          >
+            É transferência: {out ? "foi para" : "veio de"} “{pair.description}”{spoken}
+          </button>
+        )}
+      </div>
+      {linking && (
+        <PickOther
+          item={item}
+          candidates={candidates}
+          hidden={hidden}
+          busy={busy}
+          onLink={(other, amount) =>
+            void run(() =>
+              out
+                ? api.linkReimbursement(item.id, other, amount)
+                : api.linkReimbursement(other, item.id, amount),
+            )
+          }
+        />
+      )}
+    </>
+  );
+}

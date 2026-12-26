@@ -115,7 +115,7 @@ def test_a_reimbursed_purchase_counts_only_my_share(api: TestClient) -> None:
     pix = [spend(api, account, "500.00", f"Pix recebido {n}") for n in ("Bia", "Caio")]
     assert flow(api) == ("4000.00", "1500.00")
     before = api.get(URL, headers=WEB).json()
-    assert {t["id"] for t in before["loose"]} == set(pix)
+    assert set(before["pending"]) == set(pix)
     assert [t["id"] for t in before["expenses"]] == [market]
 
     links = [link(api, market, income) for income in pix]
@@ -123,7 +123,7 @@ def test_a_reimbursed_purchase_counts_only_my_share(api: TestClient) -> None:
     assert [r.status_code for r in links] == [201, 201]
     assert flow(api) == ("3000.00", "500.00")
     after = api.get(URL, headers=WEB).json()
-    assert after["loose"] == []
+    assert after["pending"] == []
     assert {(t["kind"], t["total"]) for t in after["totals"]} == {
         ("income", "3000.00"),
         ("expense", "500.00"),
@@ -153,7 +153,9 @@ def test_the_reimbursement_of_the_next_month_goes_back_to_the_purchase(api: Test
 
     assert flow(api, "2026-10") == ("0.00", "50.00")
     assert flow(api) == ("100.00", "0.00")
-    assert api.get(URL, headers=WEB).json()["loose"][0]["reimbursed"] == "150.00"
+    seen = api.get(URL, headers=WEB).json()
+    assert seen["pending"] == [pix]
+    assert seen["transactions"][0]["reimbursed"] == "150.00"
     days = api.get("/finance/days?month=2026-10", headers=WEB).json()
     assert [d["expense"] for d in days] == ["50.00"]
 
@@ -186,10 +188,39 @@ def test_money_that_came_back_leaves_the_totals(api: TestClient) -> None:
 
     own = f"/finance/reconciliation/{pix}/own-money"
     assert api.put(own, headers=WEB).status_code == 204
-    assert api.put(own.replace(pix, out), headers=WEB).status_code == 409
-
     assert flow(api) == ("0.00", "5.00")
-    assert api.get(URL, headers=WEB).json()["loose"] == []
+    assert api.get(URL, headers=WEB).json()["pending"] == [out]
+    # A saída para guardar também.
+    assert api.put(own.replace(pix, out), headers=WEB).status_code == 204
+    assert flow(api) == ("0.00", "0.00")
+
+
+def test_every_account_and_card_is_listed_with_what_is_left_to_say(api: TestClient) -> None:
+    account = sign_up(api)
+    card = {
+        "name": "Cartão",
+        "institution": "nubank",
+        "kind": "credit_card",
+        "currency": "BRL",
+        "opening_balance": "0.00",
+        "opening_date": "2026-01-01",
+        "closing_day": 5,
+        "due_day": 12,
+    }
+    created = api.post("/finance/accounts", json=card, headers=WEB)
+    assert created.status_code == 201, created.text
+    bought = spend(api, str(created.json()["id"]), "-90.00", "Compra no cartão")
+    refund = spend(api, str(created.json()["id"]), "10.00", "Estorno")
+    known = spend(api, account, "-20.00", "Padaria", "Mercado")
+    old = spend(api, account, "-1.00", "Mês passado", day="2026-10-31")
+    late = spend(api, account, "5.00", "Pix do mês seguinte", day="2026-12-03")
+
+    seen = api.get(URL, headers=WEB).json()
+
+    assert {t["id"] for t in seen["transactions"]} == {bought, refund, known}
+    assert set(seen["pending"]) == {bought, refund}
+    assert {t["id"] for t in seen["expenses"]} == {bought, known, old}
+    assert {t["id"] for t in seen["incomes"]} == {refund, late}
 
 
 def test_another_person_sees_and_links_nothing(api: TestClient) -> None:
@@ -206,6 +237,7 @@ def test_another_person_sees_and_links_nothing(api: TestClient) -> None:
     assert api.put(f"/finance/reconciliation/{pix}/own-money", headers=WEB).status_code == 404
     seen = api.get(URL, headers=WEB).json()
     assert (seen["expenses"], seen["reimbursements"]) == ([], [])
+    assert [t["id"] for t in seen["transactions"]] == [own]
     assert api.get(f"/finance/savings?month={MONTH}", headers=WEB).json()["found"] == []
 
 

@@ -2,7 +2,15 @@ import { describe, expect, it } from "vitest";
 
 import type { FinanceTransaction, Reconciliation } from "./api";
 import type { FinanceCategory } from "./finance";
-import { expensesFor, leftOf, monthMoney } from "./reconcile";
+import {
+  filterTransactions,
+  leftOf,
+  looseIncome,
+  monthMoney,
+  otherSides,
+  transferPair,
+  whatIs,
+} from "./reconcile";
 
 const tx = (over: Partial<FinanceTransaction>): FinanceTransaction => ({
   id: "t",
@@ -53,12 +61,20 @@ describe("conciliar", () => {
         total(null, "income", "200.00"),
         total("mer", "expense", "500.00"),
       ],
-      loose: [tx({ amount: "200.00" }), tx({ amount: "50.00", category_id: "ree" })],
+      transactions: [
+        tx({ id: "p", amount: "200.00" }),
+        tx({ id: "r", amount: "50.00", category_id: "ree" }),
+        tx({ id: "s", amount: "1000.00", category_id: "sal" }),
+        tx({ id: "g", amount: "-9.00" }),
+        tx({ id: "e", amount: "10.00", account_id: "cartao" }),
+      ],
+      pending: ["p", "r", "g", "e"],
       expenses: [],
+      incomes: [],
       reimbursements: [],
     };
 
-    const [brl] = monthMoney(data, categories);
+    const [brl] = monthMoney(data, looseIncome(data, new Set(["cartao"])), categories);
 
     expect(brl.sources.map((s) => s.label)).toEqual(["Lucros", "Salário"]);
     expect([brl.income, brl.loose, brl.spent, brl.left]).toEqual([
@@ -77,8 +93,57 @@ describe("conciliar", () => {
     const usd = tx({ id: "dolar", currency: "USD" });
     const all = [old, after, usd, near];
 
-    expect(expensesFor(pix, all, "").map((t) => t.id)).toEqual(["perto", "depois", "antigo"]);
-    expect(expensesFor(pix, all, "sao joao").map((t) => t.id)).toEqual(["antigo"]);
-    expect(expensesFor(pix, all, "37,9").map((t) => t.id)).toEqual(["depois"]);
+    expect(otherSides(pix, all, "").map((t) => t.id)).toEqual(["perto", "depois", "antigo"]);
+    expect(otherSides(pix, all, "sao joao").map((t) => t.id)).toEqual(["antigo"]);
+    expect(otherSides(pix, all, "37,9").map((t) => t.id)).toEqual(["depois"]);
+  });
+
+  it("para um gasto, oferece primeiro a entrada que veio logo depois", () => {
+    const pix = (id: string, posted_on: string) => tx({ id, posted_on, amount: "10.00" });
+    const found = otherSides(tx({}), [pix("antes", "2026-11-09"), pix("depois", "2026-11-12")], "");
+    expect(found.map((t) => t.id)).toEqual(["depois", "antes"]);
+  });
+
+  it("reconhece o par de uma transferência entre contas", () => {
+    const out = tx({ id: "sai", amount: "-300.00" });
+    const pair = tx({ id: "entra", amount: "300.00", account_id: "b", posted_on: "2026-11-12" });
+    expect(transferPair(out, [out, pair])?.id).toBe("entra");
+    expect(transferPair(pair, [out, pair])?.id).toBe("sai");
+    expect(transferPair(out, [{ ...pair, account_id: "a" }])).toBeNull();
+    expect(transferPair(out, [{ ...pair, posted_on: "2026-11-14" }])).toBeNull();
+    expect(transferPair(out, [{ ...pair, transfer_id: "t" }])).toBeNull();
+  });
+
+  it("diz o que cada transação é, ou que falta dizer", () => {
+    const names = new Map(categories.map((c) => [c.id, c]));
+    names.set("cx", { ...category("cx", "income", "Retirado da caixinha"), neutral: true });
+    const what = (over: Partial<FinanceTransaction>) => whatIs(tx(over), new Set(["p"]), names);
+    expect(what({ id: "p" })).toBeNull();
+    expect(what({ category_id: "mer" })).toBe("Mercado");
+    expect(what({ category_id: "cx", amount: "5.00" })).toContain("fora dos totais");
+    expect(what({ amount: "5.00", reimbursed: "5.00" })).toBe("Reembolso");
+    expect(what({ reimbursed: "1500.00" })).toBe("Reembolsado por inteiro");
+    expect(what({ transfer_id: "t" })).toBe("Transferência entre contas");
+  });
+
+  it("filtra por situação, sentido, conta e busca", () => {
+    const items = [
+      tx({ id: "p" }),
+      tx({ id: "in", amount: "80.00", account_id: "b" }),
+      tx({ id: "x", description: "Padaria São João", amount: "-37.90" }),
+    ];
+    const ids = (over: object) =>
+      filterTransactions(items, new Set(["p"]), {
+        show: "all",
+        account: "",
+        search: "",
+        ...over,
+      }).map((t) => t.id);
+    expect(ids({ show: "pending" })).toEqual(["p"]);
+    expect(ids({ show: "in" })).toEqual(["in"]);
+    expect(ids({ show: "out" })).toEqual(["p", "x"]);
+    expect(ids({ account: "b" })).toEqual(["in"]);
+    expect(ids({ search: "sao" })).toEqual(["x"]);
+    expect(ids({ search: "37,9" })).toEqual(["x"]);
   });
 });

@@ -1,11 +1,14 @@
-"""Conciliar: dizer o que é cada entrada do mês, para a renda ser só a renda.
+"""Conciliar: dizer o que é cada transação do mês, de qualquer conta ou cartão.
 
 Uma entrada na conta é uma destas três coisas:
 
 - **renda** (salário, pró-labore, lucros): recebe uma categoria de receita, a origem;
 - **reembolso** de um gasto: liga-se ao gasto (`finance_reimbursements`), e os totais
   descontam o valor dos dois lados, no mês do gasto e no da entrada;
-- **dinheiro da própria pessoa que voltou** (caixinha, `savings.py`): fica fora dos totais.
+- **dinheiro da própria pessoa** que mudou de lugar (caixinha, `savings.py`): fora dos totais.
+
+A saída é um gasto (com categoria), pode receber reembolsos ou foi guardada. Transferência entre
+contas já está resolvida.
 
 Os lançamentos continuam como vieram do banco; saldo da conta e projeção em caixa usam o
 valor inteiro.
@@ -28,13 +31,13 @@ from carteira.application.finance.summary import CategoryTotal, category_totals
 from carteira.application.finance.transactions import TransactionView, currencies, view
 from carteira.application.limits import require_room
 from carteira.domain.calendar import YearMonth
-from carteira.domain.finance.accounts import AccountKind
 from carteira.domain.finance.categories import REIMBURSED_CATEGORY, CategoryKind
 from carteira.domain.finance.reimbursements import reimbursed_amount
 
 MAX_REIMBURSEMENTS = 5000
-# O reembolso chega depois da compra: os gastos oferecidos começam antes do mês.
-LOOK_BACK = timedelta(days=90)
+# O reembolso chega depois da compra: os gastos oferecidos começam antes do mês e as entradas
+# vão até depois dele.
+WINDOW = timedelta(days=90)
 
 
 @dataclass(frozen=True, slots=True)
@@ -48,8 +51,10 @@ class Reimbursement:
 @dataclass(frozen=True, slots=True)
 class Reconciliation:
     totals: list[CategoryTotal]  # receitas e gastos do mês, já descontados
-    loose: list[TransactionView]  # entradas do mês sem origem
+    transactions: list[TransactionView]  # todas as do mês, de todas as contas e cartões
+    pending: list[uuid.UUID]  # as do mês que ainda não dizem o que são
     expenses: list[TransactionView]  # gastos que ainda podem receber um reembolso
+    incomes: list[TransactionView]  # entradas que ainda podem devolver um gasto
     reimbursements: list[Reimbursement]  # os que tocam o mês
 
 
@@ -68,33 +73,30 @@ def reconciliation(fin: Finance, month: YearMonth) -> Reconciliation:
         for c in categories
         if c.name == REIMBURSED_CATEGORY and c.kind == CategoryKind.INCOME.value
     }
-    cards = {
-        a.id for a in fin.repo.accounts(fin.user_id) if a.kind == AccountKind.CREDIT_CARD.value
-    }
     rows = {
         row.id: row
-        for row in fin.repo.transactions(fin.user_id, start=first - LOOK_BACK, end=last)
-        if row.transfer_id is None
+        for row in fin.repo.transactions(fin.user_id, start=first - WINDOW, end=last + WINDOW)
     }
 
     def shown(row: FinanceTransactionRow) -> TransactionView:
         return view(fin, row, money[row.account_id], linked)
 
-    loose = [
-        shown(row)
-        for row in rows.values()
-        if row.amount > 0
-        and row.posted_on >= first
+    in_month = [row for row in rows.values() if first <= row.posted_on <= last]
+    pending = [
+        row.id
+        for row in in_month
+        if row.transfer_id is None
         and row.category_id in undecided
         and row.category_id not in neutral
-        and row.account_id not in cards
         and _left(row, linked) > 0
     ]
-    expenses = [
-        shown(row)
+    open_rows = [
+        row
         for row in rows.values()
-        if row.amount < 0 and row.category_id not in neutral and _left(row, linked) > 0
+        if row.transfer_id is None and row.category_id not in neutral and _left(row, linked) > 0
     ]
+    expenses = [shown(r) for r in open_rows if r.amount < 0 and r.posted_on <= last]
+    incomes = [shown(r) for r in open_rows if r.amount > 0 and r.posted_on >= first]
     found = []
     for link in fin.repo.reimbursements(fin.user_id):
         if link.expense_id not in rows and link.income_id not in rows:
@@ -105,7 +107,14 @@ def reconciliation(fin: Finance, month: YearMonth) -> Reconciliation:
             continue
         if first <= expense.posted_on <= last or first <= income.posted_on <= last:
             found.append(Reimbursement(link.id, shown(expense), shown(income), link.amount))
-    return Reconciliation(category_totals(fin, month), loose, expenses, found)
+    return Reconciliation(
+        category_totals(fin, month),
+        [shown(row) for row in in_month],
+        pending,
+        expenses,
+        incomes,
+        found,
+    )
 
 
 def _pick(fin: Finance, transaction_id: uuid.UUID) -> FinanceTransactionRow:
@@ -153,10 +162,9 @@ def unlink_reimbursement(fin: Finance, reimbursement_id: uuid.UUID) -> None:
 
 
 def mark_own_money(fin: Finance, transaction_id: uuid.UUID) -> None:
-    """Esta entrada é dinheiro da pessoa que voltou: fora dos totais, só este lançamento."""
+    """É dinheiro da pessoa que mudou de lugar: fora dos totais, só este lançamento."""
     fin.repo.lock_user(fin.user_id)
     row = _pick(fin, transaction_id)
-    if row.amount <= 0:
-        raise FinanceConflictError("Só uma entrada pode ser dinheiro que voltou.")
-    fin.repo.set_category(fin.user_id, [row.id], own_money_category(fin), "manual")
+    category = own_money_category(fin, "in" if row.amount > 0 else "out")
+    fin.repo.set_category(fin.user_id, [row.id], category, "manual")
     fin.audit.record(fin.user_id, "finance.savings_left_out", "caixinha fora dos totais")

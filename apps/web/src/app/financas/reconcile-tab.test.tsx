@@ -1,9 +1,10 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
-import type { FinanceTransaction } from "@/lib/api";
+import type { FinanceAccount, FinanceTransaction } from "@/lib/api";
 
-import { LinkedReimbursements, LooseEntries, MonthIncome } from "./reconcile-tab";
+import { AllTransactions } from "./reconcile-list";
+import { LinkedReimbursements, MonthIncome } from "./reconcile-tab";
 import { SavingsFound } from "./savings-card";
 import { LooseIncomeNote } from "./summary-tab";
 
@@ -41,19 +42,57 @@ describe("Conciliar", () => {
     );
   });
 
-  it("a entrada solta oferece as três respostas, só com o que sobra dela", () => {
-    const shown = text(
-      <LooseEntries
-        entries={[tx({ description: "Pix da Bia", amount: "500.00", reimbursed: "100.00" })]}
-        expenses={[]}
+  const list = (items: FinanceTransaction[], pending: string[], hidden = false) =>
+    text(
+      <AllTransactions
+        data={{
+          totals: [],
+          transactions: items,
+          pending,
+          expenses: [],
+          incomes: [],
+          reimbursements: [],
+        }}
+        accounts={
+          [
+            { id: "a", name: "Conta", kind: "checking" },
+            { id: "c", name: "Cartão azul", kind: "credit_card" },
+          ] as FinanceAccount[]
+        }
         categories={[]}
-        hidden={false}
+        hidden={hidden}
         busy={false}
         run={run}
       />,
     );
-    for (const part of ["400,00", "É renda", "É reembolso", "É dinheiro meu que voltou"])
+
+  it("a lista junta contas e cartões, e cada lado tem as suas respostas", () => {
+    const items = [
+      tx({ id: "1", account_id: "a", description: "Pix da Bia", amount: "500.00" }),
+      tx({ id: "2", account_id: "c", description: "Loja" }),
+      tx({ id: "3", account_id: "c", description: "Estorno da loja", amount: "7.00" }),
+      tx({ id: "4", account_id: "a", transfer_id: "t", description: "Já resolvida" }),
+    ];
+    const shown = list(items, ["1", "2", "3"]);
+    for (const part of [
+      "1 de 4 transações resolvidas",
+      "Cartão azul",
+      "É renda: escolha a origem",
+      "É dinheiro meu que voltou",
+      "É gasto: escolha a categoria",
+      "Me devolveram",
+      "É estorno: escolha a categoria",
+    ])
       expect(shown).toContain(part);
+    // Abre no que falta; o resto fica em "Todas".
+    expect(shown).not.toContain("Já resolvida");
+    expect(list(items, ["1"], true)).not.toContain("500,00");
+  });
+
+  it("com tudo resolvido, a lista mostra o que cada uma é", () => {
+    const shown = list([tx({ id: "4", account_id: "a", transfer_id: "t" })], []);
+    expect(shown).toContain("Tudo conciliado neste mês");
+    expect(shown).toContain("Transferência entre contas");
   });
 
   it("o reembolso ligado diz a parte que ficou com a pessoa", () => {

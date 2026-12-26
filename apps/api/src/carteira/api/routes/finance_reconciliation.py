@@ -1,9 +1,10 @@
 """Conciliar, sempre da pessoa da sessão.
 
-- `GET /finance/reconciliation`: a renda do mês por origem, as entradas sem origem, os gastos
-  que podem receber um reembolso e os reembolsos já ligados.
+- `GET /finance/reconciliation`: a renda por origem, todas as transações do mês (de qualquer
+  conta ou cartão), as que faltam resolver, os gastos e as entradas que podem ser ligados e os
+  reembolsos já ligados.
 - `POST /finance/reimbursements` e `DELETE /finance/reimbursements/{id}`: liga e desfaz.
-- `PUT /finance/reconciliation/{id}/own-money`: a entrada é dinheiro da pessoa que voltou.
+- `PUT /finance/reconciliation/{id}/own-money`: é dinheiro da pessoa que mudou de lugar.
 - `GET`/`POST /finance/savings`: os movimentos de caixinha achados e a confirmação deles.
 
 Lançamento de outra pessoa = 404. Anti-CSRF no roteador inteiro.
@@ -59,8 +60,11 @@ class ReimbursementOut(BaseModel):
 
 class ReconciliationOut(BaseModel):
     totals: list[CategoryTotalOut]
-    loose: list[TransactionOut]
+    transactions: list[TransactionOut]
+    # Ids de `transactions` que ainda não dizem o que são.
+    pending: list[uuid.UUID]
     expenses: list[TransactionOut]
+    incomes: list[TransactionOut]
     reimbursements: list[ReimbursementOut]
 
 
@@ -111,8 +115,10 @@ def reconciliation(fin: Fin, month: Month) -> ReconciliationOut:
             )
             for t in found.totals
         ],
-        loose=[transaction_out(item) for item in found.loose],
+        transactions=[transaction_out(item) for item in found.transactions],
+        pending=found.pending,
         expenses=[transaction_out(item) for item in found.expenses],
+        incomes=[transaction_out(item) for item in found.incomes],
         reimbursements=[
             ReimbursementOut(
                 id=r.id,

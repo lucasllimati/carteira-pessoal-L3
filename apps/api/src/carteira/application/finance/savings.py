@@ -34,6 +34,7 @@ from carteira.domain.finance.savings import (
     STORED_CATEGORY,
     TAKEN_CATEGORY,
     BoxText,
+    Side,
     box_text,
     find_box,
 )
@@ -137,9 +138,9 @@ def _categories(fin: Finance) -> dict[str, uuid.UUID]:
     return {side: rows[kind.value, name].id for side, (kind, name) in _KINDS.items()}
 
 
-def own_money_category(fin: Finance) -> uuid.UUID:
-    """A categoria fora dos totais do dinheiro que voltou para a conta."""
-    return _categories(fin)["in"]
+def own_money_category(fin: Finance, side: Side) -> uuid.UUID:
+    """A categoria fora dos totais do dinheiro que saiu para guardar ou voltou para a conta."""
+    return _categories(fin)[side]
 
 
 def leave_out(fin: Finance, raw: Sequence[str]) -> int:

@@ -4223,10 +4223,14 @@ export type Reimbursement = {
 export type Reconciliation = {
   /** Receitas e gastos do mês, já sem o que foi devolvido. */
   totals: import("./finance").CategoryTotal[];
-  /** Entradas do mês sem origem. */
-  loose: FinanceTransaction[];
+  /** Todas as do mês, de qualquer conta ou cartão. */
+  transactions: FinanceTransaction[];
+  /** Ids das do mês que ainda não dizem o que são. */
+  pending: string[];
   /** Gastos (do mês e dos 90 dias antes) que ainda podem receber um reembolso. */
   expenses: FinanceTransaction[];
+  /** Entradas (do mês e dos 90 dias depois) que ainda podem devolver um gasto. */
+  incomes: FinanceTransaction[];
   reimbursements: Reimbursement[];
 };
 export const getReconciliation = (month: string) =>
@@ -4236,7 +4240,7 @@ export const linkReimbursement = (expense_id: string, income_id: string, amount:
   postJson<{ id: string }>("/finance/reimbursements", { expense_id, income_id, amount });
 export const unlinkReimbursement = (reimbursementId: string) =>
   jsonRequest<void>(`/finance/reimbursements/${id(reimbursementId)}`, "DELETE");
-/** A entrada é dinheiro da pessoa que voltou: fora dos totais. */
+/** É dinheiro da pessoa que mudou de lugar (caixinha): fora dos totais. */
 export const markOwnMoney = (transactionId: string) =>
   jsonRequest<void>(`/finance/reconciliation/${id(transactionId)}/own-money`, "PUT");
 

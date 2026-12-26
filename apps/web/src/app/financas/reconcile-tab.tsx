@@ -6,7 +6,6 @@ import { LoadError } from "@/components/load-error";
 import { MoneyInput } from "@/components/number-input";
 import {
   BTN_PRIMARY,
-  BTN_SECONDARY,
   CARD,
   CARD_TITLE,
   FIELD,
@@ -23,26 +22,30 @@ import type { FinanceCategory } from "@/lib/finance";
 import { formatDate, formatMoney, formatMonthLong } from "@/lib/format";
 import { DECIMAL_HINT, parseDecimalInput } from "@/lib/forms";
 import { count } from "@/lib/plural";
-import { expensesFor, leftOf, type MonthMoney, monthMoney } from "@/lib/reconcile";
+import { leftOf, looseIncome, type MonthMoney, monthMoney, otherSides } from "@/lib/reconcile";
 
+import { AllTransactions } from "./reconcile-list";
 import { SavingsCard } from "./savings-card";
 
 const MAX_CHOICES = 8;
 
-type Run = (action: () => Promise<unknown>) => Promise<void>;
+export type Run = (action: () => Promise<unknown>) => Promise<void>;
 
 /**
- * Conciliar: cada entrada do mês é uma renda (e a origem dela), o reembolso de um gasto ou
- * dinheiro da própria pessoa que voltou (caixinha). Assim a renda do mês é só a renda, e o
- * gasto dividido conta só a parte de quem usa.
+ * Conciliar: todas as transações do mês, de qualquer conta ou cartão, e o que cada uma é:
+ * renda (com a origem), gasto (com a categoria), reembolso, transferência ou dinheiro da
+ * própria pessoa que mudou de lugar (caixinha). Assim a renda do mês é só a renda, e o gasto
+ * dividido conta só a parte de quem usa.
  */
 export function ReconcileTab({
   month,
+  accounts,
   categories,
   hidden,
   onChanged,
 }: {
   month: string;
+  accounts: api.FinanceAccount[];
   categories: FinanceCategory[];
   hidden: boolean;
   onChanged: () => Promise<void>;
@@ -61,13 +64,16 @@ export function ReconcileTab({
   }
   if (state.kind === "error") return <LoadError message={state.message} onRetry={reload} />;
   const data = state.data;
+  const cards = new Set(accounts.filter((a) => a.kind === "credit_card").map((a) => a.id));
+  const loose = looseIncome(data, cards);
 
   const run: Run = async (action) => {
     setBusy(true);
     setError(null);
     try {
       await action();
-      await onChanged();
+      // Relê aqui e avisa as outras abas; a lista fica onde está, com os filtros.
+      await Promise.all([reload(), onChanged()]);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Não deu certo.");
     } finally {
@@ -79,17 +85,17 @@ export function ReconcileTab({
     <div className="flex flex-col gap-6">
       <MonthIncome
         month={month}
-        rows={monthMoney(data, categories)}
-        entries={data.loose.length}
+        rows={monthMoney(data, loose, categories)}
+        entries={loose.length}
         hidden={hidden}
       />
       <p role="alert" className="text-loss text-sm empty:hidden">
         {error ?? ""}
       </p>
       <SavingsCard month={month} hidden={hidden} busy={busy} run={run} />
-      <LooseEntries
-        entries={data.loose}
-        expenses={data.expenses}
+      <AllTransactions
+        data={data}
+        accounts={accounts}
         categories={categories}
         hidden={hidden}
         busy={busy}
@@ -168,134 +174,30 @@ function Figure({ label, value }: { label: string; value: string }) {
   );
 }
 
-export function LooseEntries({
-  entries,
-  expenses,
-  categories,
-  hidden,
-  busy,
-  run,
-}: {
-  entries: api.FinanceTransaction[];
-  expenses: api.FinanceTransaction[];
-  categories: FinanceCategory[];
-  hidden: boolean;
-  busy: boolean;
-  run: Run;
-}) {
-  const [linking, setLinking] = useState<string | null>(null);
-  const sources = categories.filter((c) => c.kind === "income" && !c.neutral);
-  return (
-    <section aria-labelledby="entradas-soltas" className={CARD}>
-      <div>
-        <h2 id="entradas-soltas" className={CARD_TITLE}>
-          Entradas para conferir
-        </h2>
-        <p className={SUBTITLE}>
-          Diga o que é cada uma: renda, reembolso de um gasto que você pagou ou dinheiro seu que
-          voltou.
-        </p>
-      </div>
-      {entries.length === 0 ? (
-        <p className="text-muted text-sm">Tudo conferido: nenhuma entrada solta neste mês.</p>
-      ) : (
-        <ul className="divide-line divide-y">
-          {entries.map((item) => (
-            <li key={item.id} className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0">
-              <div className="flex items-start justify-between gap-4">
-                <div className="min-w-0">
-                  <p className="font-medium break-words">{item.description}</p>
-                  <p className="text-muted text-sm">
-                    {formatDate(item.posted_on)}
-                    {item.reimbursed !== "0.00" &&
-                      ` · ${formatMoney(item.reimbursed, item.currency, hidden)} já ligados a um gasto`}
-                  </p>
-                </div>
-                <p className="font-semibold tabular-nums">
-                  {formatMoney(leftOf(item), item.currency, hidden)}
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <select
-                  aria-label={`Origem da renda: ${item.description}`}
-                  value=""
-                  disabled={busy}
-                  onChange={(e) =>
-                    void run(() =>
-                      api.categorizeFinanceTransaction(item.id, { category_id: e.target.value }),
-                    )
-                  }
-                  className={`${FIELD} sm:w-56`}
-                >
-                  <option value="" disabled>
-                    É renda: escolha a origem
-                  </option>
-                  {sources.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-                <button
-                  type="button"
-                  disabled={busy}
-                  aria-expanded={linking === item.id}
-                  onClick={() => setLinking(linking === item.id ? null : item.id)}
-                  className={BTN_SECONDARY}
-                >
-                  É reembolso<span className="sr-only"> ({item.description})</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void run(() => api.markOwnMoney(item.id))}
-                  className={BTN_SECONDARY}
-                >
-                  É dinheiro meu que voltou<span className="sr-only"> ({item.description})</span>
-                </button>
-              </div>
-              {linking === item.id && (
-                <PickExpense
-                  income={item}
-                  expenses={expenses}
-                  hidden={hidden}
-                  busy={busy}
-                  onLink={(expense, amount) =>
-                    void run(() => api.linkReimbursement(expense, item.id, amount))
-                  }
-                />
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  );
-}
-
-function PickExpense({
-  income,
-  expenses,
+export function PickOther({
+  item,
+  candidates,
   hidden,
   busy,
   onLink,
 }: {
-  income: api.FinanceTransaction;
-  expenses: api.FinanceTransaction[];
+  item: api.FinanceTransaction;
+  candidates: api.FinanceTransaction[];
   hidden: boolean;
   busy: boolean;
-  onLink: (expenseId: string, amount: string | null) => void;
+  onLink: (otherId: string, amount: string | null) => void;
 }) {
   const key = useId();
   const [search, setSearch] = useState("");
   const [chosen, setChosen] = useState<string | null>(null);
   const [amount, setAmount] = useState("");
-  const found = expensesFor(income, expenses, search);
+  const found = otherSides(item, candidates, search);
   const shown = found.slice(0, MAX_CHOICES);
   const typed = amount.trim() === "" ? null : parseDecimalInput(amount, 2);
   const invalid = amount.trim() !== "" && typed === null;
   // Mudou a busca e o escolhido saiu da lista: não liga um gasto que não se vê.
-  const picked = shown.some((item) => item.id === chosen) ? chosen : null;
+  const out = item.amount.startsWith("-");
+  const picked = shown.some((other) => other.id === chosen) ? chosen : null;
   return (
     <form
       className="bg-mist flex flex-col gap-3 rounded-xl p-4"
@@ -306,7 +208,7 @@ function PickExpense({
     >
       <div>
         <label htmlFor={`${key}-busca`} className={LABEL}>
-          Qual gasto essa entrada devolve?
+          {out ? "Qual entrada devolveu este gasto?" : "Qual gasto essa entrada devolve?"}
         </label>
         <input
           id={`${key}-busca`}
@@ -319,26 +221,28 @@ function PickExpense({
       </div>
       {shown.length === 0 ? (
         <p className="text-muted text-sm">
-          Nenhum gasto encontrado neste mês nem nos 90 dias antes dele.
+          {out
+            ? "Nenhuma entrada encontrada neste mês nem nos 90 dias depois dele."
+            : "Nenhum gasto encontrado neste mês nem nos 90 dias antes dele."}
         </p>
       ) : (
         <fieldset className="flex flex-col">
-          <legend className="sr-only">Gastos</legend>
-          {shown.map((item) => (
-            <label key={item.id} className="flex min-h-11 items-center gap-3 text-sm">
+          <legend className="sr-only">{out ? "Entradas" : "Gastos"}</legend>
+          {shown.map((other) => (
+            <label key={other.id} className="flex min-h-11 items-center gap-3 text-sm">
               <input
                 type="radio"
                 name={`${key}-gasto`}
-                checked={picked === item.id}
-                onChange={() => setChosen(item.id)}
+                checked={picked === other.id}
+                onChange={() => setChosen(other.id)}
                 className="accent-brand size-4 shrink-0"
               />
               <span className="min-w-0 flex-1 break-words">
-                {item.description}
-                <span className="text-muted"> · {formatDate(item.posted_on)}</span>
+                {other.description}
+                <span className="text-muted"> · {formatDate(other.posted_on)}</span>
               </span>
               <span className="tabular-nums">
-                {formatMoney(leftOf(item), item.currency, hidden)}
+                {formatMoney(leftOf(other), other.currency, hidden)}
               </span>
             </label>
           ))}
@@ -364,7 +268,7 @@ function PickExpense({
           />
         </div>
         <button type="submit" disabled={busy || !picked || invalid} className={BTN_PRIMARY}>
-          Ligar ao gasto
+          {out ? "Ligar à entrada" : "Ligar ao gasto"}
         </button>
       </div>
       {invalid && <p className="text-loss text-sm">Valor inválido: {DECIMAL_HINT}.</p>}

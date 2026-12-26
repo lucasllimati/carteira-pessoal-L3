@@ -285,9 +285,11 @@ export function FinanceView() {
               />
             )}
             {tab === "reconcile" && (
+              // Sem a versão na chave: resolver uma transação não fecha os filtros da lista.
               <ReconcileTab
-                key={`${month}-${version}`}
+                key={month}
                 month={month}
+                accounts={accounts.state.data}
                 categories={categories.state.data}
                 hidden={hidden}
                 onChanged={changed}

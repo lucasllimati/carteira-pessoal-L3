@@ -17,7 +17,7 @@ import { formatMoney } from "@/lib/format";
 import { count } from "@/lib/plural";
 import { whenFree } from "@/lib/when-free";
 
-type Run = (action: () => Promise<unknown>) => Promise<void>;
+import type { Run } from "./reconcile-tab";
 
 /** Caixinha, cofrinho, porquinho: guardar e tirar não é gasto nem renda. */
 export function SavingsCard({
@@ -59,7 +59,12 @@ export function SavingsCard({
       data={state.data}
       hidden={hidden}
       busy={busy}
-      onLeaveOut={(patterns) => void run(() => api.leaveSavingsOut(patterns))}
+      onLeaveOut={(patterns) =>
+        void run(async () => {
+          await api.leaveSavingsOut(patterns);
+          await reload();
+        })
+      }
     />
   );
 }
