@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.149.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.148.0...v1.149.0) (2026-12-26)
+
+
+### Features
+
+* telas abrem com reais e dólares somados e a moeda vira filtro ([470d205](https://github.com/lucasllimati/carteira-pessoal-L3/commit/470d205817f364369f0f047267c90a03ba825f29))
+* telas abrem com reais e dólares somados e a moeda vira filtro ([92bd378](https://github.com/lucasllimati/carteira-pessoal-L3/commit/92bd378dad62c9b8627195d3c4768c7d74b6419e))
+
+
+### Bug Fixes
+
+* testes acompanham as classes criadas e elas ganham um tom próprio ([ec770cc](https://github.com/lucasllimati/carteira-pessoal-L3/commit/ec770cc9226e96c912b897bb6299174d164d088a))
+
 ## [1.148.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.147.0...v1.148.0) (2026-12-26)
 
 
