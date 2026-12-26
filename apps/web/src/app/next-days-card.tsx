@@ -8,11 +8,17 @@ import { useResource } from "@/components/use-resource";
 import { buildAgenda, isIncoming, nextDays } from "@/lib/agenda";
 import { TO_CHECK } from "@/lib/cost-gaps";
 import { todayIso } from "@/lib/forms";
-import { formatMoney } from "@/lib/format";
+import { formatDate, formatMoney } from "@/lib/format";
 
 import { loadNextDays } from "./agenda/load";
 
 const DAYS = 7;
+/** O dia e o mês bastam para esta semana; o que venceu em outro ano leva o ano. */
+const day = (iso: string) =>
+  iso.slice(0, 4) === todayIso().slice(0, 4)
+    ? DAY.format(new Date(`${iso}T00:00:00Z`))
+    : formatDate(iso);
+
 const DAY = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "UTC" });
 
 /**
@@ -58,9 +64,7 @@ export function NextDaysCard({ hidden }: { hidden: boolean }) {
           {items.map((item) => (
             <li key={item.id} className="flex items-baseline justify-between gap-3 py-3">
               <span className="min-w-0">
-                <span className="text-muted tabular-nums">
-                  {DAY.format(new Date(`${item.date}T00:00:00Z`))}
-                </span>{" "}
+                <span className="text-muted tabular-nums">{day(item.date)}</span>{" "}
                 <span className="font-medium">{item.title}</span>
                 {item.overdue && (
                   <span className="bg-warn-bg text-warn-ink ml-2 rounded-full px-2 py-0.5 text-xs font-semibold">

@@ -19,4 +19,4 @@ Nada aberto: a próxima revisão das telas traz os próximos.
 ## P4: funcionalidades novas
 
 1. A8 (previdência) e D1 (calendário do ano), das [ideias de 2026-12-24](plans/2026-12-24-novas-ideias.md): esperam fonte oficial.
-2. O que surgir na próxima revisão, escolhido pelo dono.
+2. As quatro ideias da [revisão das telas de 2026-12-26](plans/2026-12-26-novas-ideias.md): o dono escolhe.

@@ -3,6 +3,7 @@
 import { TermHint } from "@/components/term-hint";
 import { useCallback, useState } from "react";
 
+import { IncomeByTicker } from "@/components/income-by-ticker";
 import { SignedMoney } from "@/components/finance";
 import { CardCreditsNote } from "@/components/finance-month";
 import { GoalMilestones } from "@/components/goal-milestones";
@@ -309,16 +310,7 @@ function Report({
         {close.incomeByTicker.length === 0 ? (
           <p className="text-muted text-sm">Nenhum provento caiu em {formatMonthLong(month)}.</p>
         ) : (
-          <ul
-            className={`bg-surface divide-line divide-y rounded-2xl text-sm ${close.incomeByTicker.length > 4 ? "print:columns-2" : ""}`}
-          >
-            {close.incomeByTicker.map((item) => (
-              <li key={item.ticker} className="flex justify-between gap-3 px-4 py-2.5">
-                <span className="font-semibold">{item.ticker}</span>
-                <span className="tabular-nums">{money(item.amount)}</span>
-              </li>
-            ))}
-          </ul>
+          <IncomeByTicker items={close.incomeByTicker} money={money} />
         )}
       </section>
 

@@ -181,6 +181,7 @@ export function FlowChart({
   if (months.length === 0) return null;
   // As médias são dos 12 meses fechados (a mesma base da reserva e da Visão geral).
   const stats = cashflowStats(closedMonths(closed, currency, month));
+  const base = stats ? count(stats.months, "mês fechado", "meses fechados") : "";
   const money = (value: string) => formatMoney(value, currency, hidden);
   // Oculto, nem o desenho aparece: a altura das barras contaria se o gasto passou da receita.
   const chart = hidden ? (
@@ -203,8 +204,8 @@ export function FlowChart({
       {chart === null && stats && (
         <StatRow
           stats={[
-            { label: "Receita média", value: money(stats.income), note: "12 meses fechados" },
-            { label: "Gasto médio", value: money(stats.expense), note: "12 meses fechados" },
+            { label: "Receita média", value: money(stats.income), note: base },
+            { label: "Gasto médio", value: money(stats.expense), note: base },
             { label: "Sobra média", value: money(stats.net), note: "receita menos gasto" },
             {
               label: "Meses no azul",

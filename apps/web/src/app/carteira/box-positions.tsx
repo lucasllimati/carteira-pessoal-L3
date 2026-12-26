@@ -120,7 +120,7 @@ export function BoxPositions({
         tabIndex={0}
         className="focus-visible:outline-brand relative hidden overflow-x-auto rounded-b-2xl focus-visible:outline-2 md:block"
       >
-        <table aria-labelledby={`caixa-${box.assetClass}`} className="w-full text-sm">
+        <table aria-labelledby={`caixa-${currency}-${box.assetClass}`} className="w-full text-sm">
           <thead className="border-line text-muted border-y text-left">
             <tr>
               {columns.map((key) => (
@@ -368,9 +368,6 @@ function PositionCard({ row, days, showMarket, hidden, onPrice, bookValues }: Ce
             {p.cost_pending && <CostPending />}
           </span>
           <AssetName name={p.name} ticker={p.ticker} />
-          <p className="text-muted mt-1 text-sm tabular-nums">
-            {formatQuantity(p.quantity, hidden)} a {money(p.average_cost)}
-          </p>
         </div>
         <div className="text-right">
           <p className="font-semibold tabular-nums">{money(p.market_value ?? p.total_cost)}</p>
@@ -393,6 +390,9 @@ function PositionCard({ row, days, showMarket, hidden, onPrice, bookValues }: Ce
       <details>
         <summary className="text-brand flex min-h-11 cursor-pointer items-center text-sm font-medium">
           Mais<span className="sr-only"> de {p.ticker}</span>
+          <span className="text-muted ml-auto font-normal tabular-nums">
+            {formatQuantity(p.quantity, hidden)} a {money(p.average_cost)}
+          </span>
         </summary>
         <dl className="grid grid-cols-2 gap-3 pb-3 text-sm tabular-nums">
           {showMarket && (

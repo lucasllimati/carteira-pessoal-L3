@@ -19,7 +19,7 @@ export type FlowPart = {
 
 export type MoneyFlow = {
   income: string;
-  /** As maiores categorias e "Outros gastos", que fecha com o total gasto. */
+  /** As maiores categorias e "Outros gastos" (só "Gastos" sem nenhuma), que fecha com o total. */
   spent: FlowPart[];
   /** Dinheiro novo nos investimentos; `null` sem aporte (ou se saiu mais do que entrou). */
   invested: FlowPart | null;
@@ -52,7 +52,9 @@ export function moneyFlow(input: {
     income: input.income,
     spent: [
       ...top.map((c) => part(c.key, c.label, c.total)),
-      ...(toCents(rest) === ZERO ? [] : [part("rest", "Outros gastos", rest)]),
+      ...(toCents(rest) === ZERO
+        ? []
+        : [part("rest", top.length === 0 ? "Gastos" : "Outros gastos", rest)]),
     ],
     invested: invested === null ? null : part("invested", "Virou investimento", invested),
     kept: part("kept", toCents(kept) < ZERO ? "Veio do que você já tinha" : "Ficou na conta", kept),

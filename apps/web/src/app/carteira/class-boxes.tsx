@@ -194,7 +194,7 @@ export function ClassBoxes({
         return (
           <section
             key={box.assetClass}
-            aria-labelledby={`caixa-${box.assetClass}`}
+            aria-labelledby={`caixa-${currency}-${box.assetClass}`}
             onDragOver={(event) => {
               if (dragging !== null && dragging !== box.assetClass) event.preventDefault();
             }}
@@ -227,7 +227,7 @@ export function ClassBoxes({
               next={boxes[index + 1]?.assetClass ?? null}
               onPlace={place}
             />
-            <div id={`lista-${box.assetClass}`} hidden={!open}>
+            <div id={`lista-${currency}-${box.assetClass}`} hidden={!open}>
               {open && box.rows.length > 0 && (
                 <BoxPositions
                   box={box}
@@ -339,8 +339,13 @@ function BoxHeader({
           className="h-8 w-1.5 shrink-0 rounded-full"
           style={{ background: box.color }}
         />
-        <h3 id={`caixa-${box.assetClass}`} className="font-display text-lg font-semibold">
+        <h3
+          id={`caixa-${currency}-${box.assetClass}`}
+          className="font-display text-lg font-semibold"
+        >
           {name}
+          {/* Com "Tudo", a mesma classe pode ter uma caixa em cada moeda. */}
+          {currency === "USD" && <span className="sr-only"> em dólares</span>}
         </h3>
         <span className="text-muted text-sm sm:hidden">
           {count(box.rows.length + box.holdings.length, "ativo")}
@@ -412,7 +417,7 @@ function BoxHeader({
           <button
             type="button"
             aria-expanded={open}
-            aria-controls={`lista-${box.assetClass}`}
+            aria-controls={`lista-${currency}-${box.assetClass}`}
             aria-label={`Lista de ${name}`}
             onClick={onToggle}
             className={ROW_ACTION}

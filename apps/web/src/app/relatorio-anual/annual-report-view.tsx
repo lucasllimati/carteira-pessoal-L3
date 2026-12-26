@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo, useState } from "react";
 
+import { IncomeByTicker } from "@/components/income-by-ticker";
 import { ALL_CLASSES, ClassFilter } from "@/components/class-filter";
 import { SignedMoney } from "@/components/finance";
 import { LoadError } from "@/components/load-error";
@@ -92,11 +93,15 @@ export function AnnualReportView() {
         <div>
           <h1 className="sr-only">Relatório anual</h1>
           <p className="text-muted max-w-prose text-sm">
-            O ano da carteira{activePortfolio ? ` "${activePortfolio.name}"` : ""} numa página para
-            guardar e comparar: a bolsa e o dinheiro do dia a dia, em reais.
+            O ano da carteira em uso numa página para guardar e comparar: a bolsa e o dinheiro do
+            dia a dia, em reais.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3 print:hidden">
+          {/* Guardam o lugar dos filtros, que chegam depois e empurrariam a página. */}
+          {known.state.kind === "loading" && (
+            <span aria-hidden="true" className="bg-surface h-9 w-32 animate-pulse rounded-full" />
+          )}
           <ClassFilter
             classes={classes}
             value={assetClass && classKey(assetClass)}
@@ -118,6 +123,9 @@ export function AnnualReportView() {
               </select>
             </label>
           )}
+          {!ready && years.length === 0 && (
+            <span aria-hidden="true" className="bg-surface h-9 w-28 animate-pulse rounded-full" />
+          )}
           <button type="button" onClick={() => window.print()} className={BTN_SECONDARY}>
             Imprimir ou salvar em PDF
           </button>
@@ -134,7 +142,7 @@ export function AnnualReportView() {
       {failed && failed.state.kind === "error" ? (
         <LoadError message={failed.state.message} onRetry={failed.reload} />
       ) : !ready || year === null ? (
-        <div role="status" className="bg-surface h-48 animate-pulse rounded-2xl">
+        <div role="status" className="bg-surface h-dvh animate-pulse rounded-2xl">
           <span className="sr-only">Montando o relatório…</span>
         </div>
       ) : (
@@ -182,7 +190,7 @@ function Report({
   const { start, end, returns } = report;
   return (
     <>
-      <div className="-mb-3 flex justify-end print:hidden">
+      <div className="flex sm:-mb-3 sm:justify-end print:hidden">
         <TableDownload
           hidden={hidden}
           screen={`relatorio-${report.year}`}
@@ -329,14 +337,7 @@ function Report({
         {report.incomeByTicker.length === 0 ? (
           <p className="text-muted text-sm">Nenhum provento recebido em {report.year}.</p>
         ) : (
-          <ol className="bg-surface divide-line divide-y rounded-2xl text-sm">
-            {report.incomeByTicker.map((item) => (
-              <li key={item.ticker} className="flex justify-between gap-3 px-4 py-2.5">
-                <span className="font-semibold">{item.ticker}</span>
-                <span className="tabular-nums">{money(item.amount)}</span>
-              </li>
-            ))}
-          </ol>
+          <IncomeByTicker items={report.incomeByTicker} money={money} />
         )}
       </section>
 

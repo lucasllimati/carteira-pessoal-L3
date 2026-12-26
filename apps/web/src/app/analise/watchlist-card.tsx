@@ -1,13 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 
 import { PriceInput } from "@/components/number-input";
 import { SignedPercent } from "@/components/finance";
 import { LoadError } from "@/components/load-error";
 import { StaleQuoteNote } from "@/components/stale-quotes";
 import { FIELD, LABEL, PRIMARY } from "@/components/trade-form";
-import type { Resource } from "@/components/use-resource";
+import { type Resource, useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import type { WatchItem } from "@/lib/api";
 import type { CurrencyCode } from "@/lib/format";
@@ -15,6 +15,8 @@ import { formatMoney, formatPercent, isNegative } from "@/lib/format";
 import { DECIMAL_HINT, parseDecimalInput } from "@/lib/forms";
 import { Pulse } from "@/components/card";
 import { CARD } from "@/components/ui";
+
+import { loadWatchReports, multiplesText, watchCodes } from "./watch-multiples";
 
 const REMOVE =
   "text-muted hover:text-loss focus-visible:outline-brand rounded-full px-2 py-1 text-xs font-semibold focus-visible:outline-2";
@@ -37,6 +39,10 @@ export function WatchlistCard({
   hidden: boolean;
 }) {
   const items = state.kind === "ready" ? state.data.items : [];
+  const codes = watchCodes(items).join(",");
+  const reports = useResource(
+    useCallback(() => loadWatchReports(codes === "" ? [] : codes.split(",")), [codes]),
+  );
   return (
     <section aria-labelledby="acompanhar" className={CARD}>
       <div>
@@ -61,9 +67,22 @@ export function WatchlistCard({
       {items.length > 0 && (
         <ul className="divide-line flex flex-col divide-y" aria-label="Ativos acompanhados">
           {items.map((item) => (
-            <WatchRow key={item.ticker} item={item} hidden={hidden} onRemoved={reload} />
+            <WatchRow
+              key={item.ticker}
+              item={item}
+              multiples={
+                reports.state.kind === "ready" ? multiplesText(item, reports.state.data) : null
+              }
+              hidden={hidden}
+              onRemoved={reload}
+            />
           ))}
         </ul>
+      )}
+      {reports.state.kind === "error" && codes !== "" && (
+        <p role="status" className="text-muted text-xs">
+          O P/L e o P/VP não carregaram agora. O resto da lista está completo.
+        </p>
       )}
     </section>
   );
@@ -71,10 +90,13 @@ export function WatchlistCard({
 
 function WatchRow({
   item,
+  multiples,
   hidden,
   onRemoved,
 }: {
   item: WatchItem;
+  /** P/L e P/VP; `null` enquanto carrega ou sem número confiável. */
+  multiples: string | null;
   hidden: boolean;
   onRemoved: () => Promise<void>;
 }) {
@@ -125,6 +147,7 @@ function WatchRow({
             ? ` · ${formatPercent(item.ceiling_gap_pct.replace("-", "")).replace("+", "")} acima do teto`
             : ` · ${formatPercent(item.ceiling_gap_pct).replace("+", "")} abaixo do teto`)}
       </p>
+      {multiples && <p className="text-muted text-xs tabular-nums">{multiples}</p>}
       <StaleQuoteNote quotedOn={item.quote_as_of} />
       {error && (
         <p role="alert" className="text-loss text-xs">
