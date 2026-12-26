@@ -374,6 +374,7 @@ _EDITED_INCOME_COLUMNS = (
     "currency",
     "per_share",
     "gross_amount",
+    "reimbursement",
     "dedupe_key",
     "edited_at",
     "updated_at",
@@ -2466,6 +2467,7 @@ class IncomeRepository(_PortfolioScoped):
                 "origin": "import" if import_id is not None else "manual",
                 "per_share": event.per_share if import_id is None else None,
                 "gross_amount": None if event.gross is None else event.gross.amount,
+                "reimbursement": event.reimbursement,
             }
             for event, key in events
         ]
@@ -2940,6 +2942,8 @@ class IncomeRepository(_PortfolioScoped):
                 "new_currency": event.amount.currency.value,
                 "new_per_share": event.per_share if row.import_id is None else None,
                 "new_gross_amount": kept_gross(row, event, typed=typed),
+                # Planilha e conferência não trazem a marca: fica a de antes.
+                "new_reimbursement": event.reimbursement if typed else row.reimbursement,
                 "new_dedupe_key": new_key or row.dedupe_key,
                 "new_edited_at": now,
                 "new_updated_at": now,
@@ -3838,6 +3842,7 @@ def to_income_event(row: IncomeEventRow) -> IncomeEvent:
         ex_date=row.ex_date,
         quantity=row.quantity,
         per_share=row.per_share,
+        reimbursement=row.reimbursement,
     )
 
 

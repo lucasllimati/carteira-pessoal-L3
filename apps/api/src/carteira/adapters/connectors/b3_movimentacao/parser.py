@@ -5,6 +5,9 @@ O extrato traz tudo que entrou e saiu da custódia. Cada linha vai para o seu de
 
 - **Proventos:** crédito de Dividendo, Juros Sobre Capital Próprio e Rendimento
   (inclusive "- Transferido"), pelo Valor da Operação.
+- **Reembolso** (crédito, com código e valor): o provento de ação alugada, repassado por quem
+  a tomou. Entra como provento marcado; o tipo sai do rótulo ou, sem ele, fica "outro" e a
+  importação o descobre pelo provento do mesmo ativo e dia.
 - **Compras e vendas:** "Transferência - Liquidação" com preço (crédito = compra,
   débito = venda), na data de liquidação, sem custos (o extrato não os traz).
   - Débito **sem** preço = ações saindo para empréstimo (aluguel): continuam suas.
@@ -24,8 +27,8 @@ O extrato traz tudo que entrou e saiu da custódia. Cada linha vai para o seu de
   Atualização (débito). O resto dessas linhas é contado como "Direitos e recibos de
   subscrição".
 - **Corretora** (coluna "Instituição", opcional): vai nas compras e vendas, só para informar.
-- **Ignorado e contado em `skipped`:** empréstimos, reembolsos, transferências de
-  custódia e o que não for reconhecido.
+- **Ignorado e contado em `skipped`:** empréstimos, reembolsos sem código ou valor,
+  transferências de custódia e o que não for reconhecido.
 
 Mesmas defesas do leitor de Negociação (`xlsx.py`): zip inspecionado, `defusedxml`,
 linhas e colunas limitadas e erro genérico de arquivo.
@@ -36,7 +39,7 @@ import re
 from bisect import bisect_left
 from collections import defaultdict
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from decimal import Decimal
 
@@ -83,6 +86,13 @@ _CREDIT = "credito"
 # Prefixos (normalizados) das movimentações que são proventos.
 _INCOME_PREFIXES = (
     ("juros sobre capital proprio", IncomeKind.JCP),
+    ("dividendo", IncomeKind.DIVIDEND),
+    ("rendimento", IncomeKind.FII_INCOME),
+)
+_REIMBURSEMENT = "reembolso"
+# O que o rótulo do reembolso pode dizer do provento original.
+_REIMBURSED_KINDS = (
+    ("juros", IncomeKind.JCP),
     ("dividendo", IncomeKind.DIVIDEND),
     ("rendimento", IncomeKind.FII_INCOME),
 )
@@ -276,6 +286,10 @@ def _route(
     if kind is not None:
         if row.credit:
             result.income.append(_to_income(row, kind))
+        return
+    if row.movement.startswith(_REIMBURSEMENT) and row.credit and row.ticker and row.value:
+        kind = next((k for word, k in _REIMBURSED_KINDS if word in row.movement), IncomeKind.OTHER)
+        result.income.append(replace(_to_income(row, kind), reimbursement=True))
         return
     if _is_rights(row.ticker):
         _rights(row, result)

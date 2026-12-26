@@ -34,6 +34,8 @@ export type Values = {
   quantity: string;
   /** Imposto retido no exterior (só no total em dólar; Lei 14.754/2023, art. 4º). */
   withheld: string;
+  /** Reembolso de ação alugada (só no total em reais). */
+  reimbursement: boolean;
 };
 
 const isZero = (value: string) => /^0(\.0*)?$/.test(value);
@@ -73,6 +75,7 @@ export function toInput(values: Values): IncomeInput | string {
     ex_date: values.ex_date || null,
     quantity,
   };
+  if (values.currency === "BRL" && values.reimbursement) return { ...input, reimbursement: true };
   if (values.currency !== "USD" || values.withheld.trim() === "") return input;
   const withheld = parseDecimalInput(values.withheld, 2);
   if (withheld === null) return `Imposto retido inválido (${DECIMAL_HINT}).`;
@@ -99,6 +102,7 @@ export function initialValues(event: api.IncomeEventItem | null): Values {
     ex_date: event?.ex_date ?? "",
     quantity: event?.quantity ? toField(event.quantity) : "",
     withheld: savedWithheld(event),
+    reimbursement: event?.reimbursement ?? false,
   };
 }
 
@@ -108,12 +112,15 @@ export function initialValues(event: api.IncomeEventItem | null): Values {
  * se for informada, a conferência de quantidade passa a olhar a posição desse dia. */
 export function IncomeForm({
   event: saved = null,
+  preset,
   onSaved,
 }: {
   event?: api.IncomeEventItem | null;
+  /** Campos já preenchidos num registro novo. */
+  preset?: Partial<Values>;
   onSaved: () => Promise<void> | void;
 }) {
-  const [values, setValues] = useState<Values>(() => initialValues(saved));
+  const [values, setValues] = useState<Values>(() => ({ ...initialValues(saved), ...preset }));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const set = (key: keyof Values) => (event: { target: { value: string } }) =>
@@ -276,6 +283,25 @@ export function IncomeForm({
           <span id="income-withheld-hint" className="text-muted text-xs font-normal">
             Está no informe da corretora. Entra no imposto do exterior: o bruto é o recebido mais o
             retido, e o retido pode abater o imposto daqui.
+          </span>
+        </label>
+      )}
+      {!perShare && values.currency === "BRL" && (
+        <label className="flex items-start gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={values.reimbursement}
+            onChange={(event) =>
+              setValues((current) => ({ ...current, reimbursement: event.target.checked }))
+            }
+            className="accent-brand mt-1"
+          />
+          <span>
+            É reembolso de ação alugada
+            <span className="text-muted block">
+              Quem pagou foi quem pegou a ação emprestada. Conta na sua renda e fica fora das linhas
+              do IRPF, com um aviso.
+            </span>
           </span>
         </label>
       )}

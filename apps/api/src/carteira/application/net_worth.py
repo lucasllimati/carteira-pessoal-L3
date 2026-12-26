@@ -1,4 +1,5 @@
-"""Patrimônio em reais ao fim dos últimos 12 meses (`domain/net_worth.py`).
+"""Patrimônio em reais ao fim dos últimos 13 meses (`domain/net_worth.py`): o atual, os 11
+antes dele e o mesmo mês do ano passado, para comparar.
 
 Bolsa e investimentos por valor são os da carteira em uso; contas e cartões são da
 pessoa. Nada é decifrado: só somas e datas.
@@ -16,7 +17,7 @@ from carteira.domain.calendar import YearMonth, month_range
 from carteira.domain.money import Currency
 from carteira.domain.net_worth import AccountHistory, NetWorthPoint, net_worth_by_month
 
-MONTHS = 12
+MONTHS = 13
 
 
 def load_net_worth(

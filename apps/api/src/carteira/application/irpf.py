@@ -135,6 +135,10 @@ FIXED_INCOME_ETF_NOTE = (
 )
 OTHER_INCOME = "Classe sem regra de rendimento aqui: confira no informe de rendimentos."
 FOREIGN_INCOME = "Exterior: Lei 14.754/2023, apuração anual, na aba Exterior."
+REIMBURSEMENT = (
+    "Reembolso de ação alugada, que já vem líquido (Lei 15.265/2025, art. 20): confira no informe "
+    "da corretora ou da B3 em qual ficha entra."
+)
 OTHER_KIND = "Outro tipo: confira no informe de rendimentos."
 # Classes cujos proventos têm código conferido: dividendos e JCP de ações; FII.
 _INCOME_CLASS: dict[IncomeKind, AssetClass] = {
@@ -502,6 +506,8 @@ def _income_reason(event: IncomeEvent, asset_class: AssetClass) -> str | None:
     """Motivo para o provento ficar fora dos códigos; `None` = entra no código dele."""
     if event.amount.currency is not BRL:
         return FOREIGN_INCOME
+    if event.reimbursement:
+        return REIMBURSEMENT
     if event.kind is IncomeKind.OTHER:
         return OTHER_KIND
     if _INCOME_CLASS.get(event.kind) is asset_class:

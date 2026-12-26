@@ -1046,6 +1046,8 @@ export type IncomeEventItem = {
   gross_amount: string | null;
   /** Por cota (ADR 0023 e 0025): o total acompanha a posição na data com. */
   per_share: string | null;
+  /** Provento de ação alugada, repassado por quem a pegou emprestada. */
+  reimbursement: boolean;
   import_file_name: string | null;
   created_at: string;
   /** Provento corrigido pela pessoa. */
@@ -1129,6 +1131,8 @@ export type IncomeInput = {
   quantity?: string | null;
   /** Imposto retido no exterior (só no total em dólar): o bruto = amount + withheld. */
   withheld?: string | null;
+  /** Reembolso de ação alugada (só no total em reais). */
+  reimbursement?: boolean;
 };
 
 export const getIncome = () => request<IncomeOverview>("/income");

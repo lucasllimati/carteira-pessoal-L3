@@ -15,6 +15,7 @@ const base: IncomeEventItem = {
   source: "import",
   gross_amount: null,
   per_share: null,
+  reimbursement: false,
   import_file_name: null,
   created_at: "2026-01-15T12:00:00Z",
   edited_at: null,

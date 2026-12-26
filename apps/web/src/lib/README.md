@@ -82,6 +82,12 @@
 | `money-flow.test.ts` | Testes de `money-flow.ts`. |
 | `fixed-costs.ts` | Gastos fixos (recorrentes) do mês contra os variáveis (`fixedCosts`) e quais contas os proventos já pagam (`monthlyBills`, `coveredBills`). |
 | `fixed-costs.test.ts` | Testes de `fixed-costs.ts`. |
+| `find-income.ts` | `findIncome`: os proventos que explicam um depósito, pelo valor (líquido, bruto, só uma parte das ações ou parecido) e até 5 dias de diferença. |
+| `find-income.test.ts` | Testes de `find-income.ts`. |
+| `income-goal.ts` | `incomeGoal`: quanto falta investir, e em quantos meses, para os proventos pagarem mais uma conta (simulação); `monthsText`. |
+| `income-goal.test.ts` | Testes de `income-goal.ts`. |
+| `year-ago.ts` | `yearAgo`: patrimônio, proventos por mês e taxa de poupança de hoje contra os de um ano atrás. |
+| `year-ago.test.ts` | Testes de `year-ago.ts`. |
 | `month-close.ts` | Fechamento do mês: `monthClose` (compras, vendas, `contribution` = o aporte do mês de `/contribution-plan`, com bolsa e renda fixa, e aplicado no fim do mês em reais; proventos do mês por ativo; entrou, saiu, sobrou, taxa de poupança e quanto da sobra virou aporte, ou `null` sem Finanças no mês). Recebe `today`: provento com pagamento depois de hoje (previsto ou estimado) não entra em "recebidos"; sem "% da sobra virou aporte" quando saiu mais do que entrou nos investimentos; ordem pelo valor em centavos. Também `estimated` e `before` (mês anterior). `categoryChanges` (diferença por categoria). Também `monthSentences`: o mês em frases simples. `uncategorizedShare` (% dos gastos do mês sem categoria, fora "Para terceiros") e `closeReminder` (nos 10 primeiros dias, o mês passado a fechar). |
 | `month-close.test.ts` | Testes Vitest do fechamento: o mês em reais (dólar fora) e sem Finanças no mês. Também: provento ainda a pagar fora, venda maior que a compra, sobra negativa e mês sem receita. Também o % sem categoria e o lembrete dos 10 primeiros dias. |
 | `weights.ts` | `positionValue`: quanto a posição vale (mercado, ou custo sem cotação), usada nas caixas por classe e na distribuição. O peso vem pronto da API (`weight_pct`, sobre a carteira inteira). |

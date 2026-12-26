@@ -25,7 +25,8 @@ As regras saíram da leitura **estrutural** de um extrato real (só tipos de lin
 | APLICAÇÃO, COMPRA / VENDA, Compra (produto sem código de negociação) | Aporte (`FixedIncomeMovement`) | Valor da Operação; classe Tesouro Direto se o produto começa com "Tesouro", senão Renda fixa |
 | VENCIMENTO, RESGATE ANTECIPADO, Resgate (idem) | Resgate | Valor da Operação; **sem valor** (a B3 manda o vencimento zerado) vira encerramento |
 | Códigos de direito ou recibo (finais 1, 2, 9, 10, 12 a 15) | `RightsMove` (ADR 0030), fora do ledger | Direito de Subscrição (crédito) = recebido; liquidação com preço = compra ou venda; Cessão de Direitos (débito) = venda; Direitos de Subscrição - Exercido e - Não Exercido (débito); Recibo de Subscrição (crédito); Atualização (débito) = convertido. O resto dessas linhas (pedidos "Solicitada", transferências, sentido inesperado) é contado como "Direitos e recibos de subscrição" |
-| Fração em Ativos, Empréstimo, Reembolso, Transferência (custódia), Cessão de Direitos e o resto | Nada | Contados por tipo em `skipped` e mostrados no resultado da importação |
+| Reembolso (crédito, com código e valor) | Provento marcado como reembolso de ação alugada | Tipo pelo rótulo; sem ele, o do provento do mesmo ativo e dia. O nome da linha veio da leitura estrutural de um extrato; falta conferir o texto com o dono (dúvida 23) |
+| Fração em Ativos, Empréstimo, Transferência (custódia), Cessão de Direitos e o resto | Nada | Contados por tipo em `skipped` e mostrados no resultado da importação |
 
 **Corretora:** a coluna `Instituição` (opcional) vai nas compras e vendas com o nome curto quando conhecida; só informa, não entra em conta nenhuma.
 
@@ -46,7 +47,7 @@ As regras saíram da leitura **estrutural** de um extrato real (só tipos de lin
 - Células numéricas passam pelos mesmos limites do texto (infinito, NaN e números gigantes viram erro de linha); textos de Produto e Movimentação perdem caracteres invisíveis e de controle antes de virar nome ou chave.
 - Custo de bonificação e subscrição: a pessoa informa em Lançamentos → Eventos.
 - Evento que a pessoa já lançou (à mão ou por "Buscar eventos") não entra de novo quando as ações inteiras são as mesmas: a linha dela ganha a fração do extrato (ADR 0031). Com outra quantidade entram os dois, com aviso.
-- Ainda não entram: aluguel recebido (Empréstimo com valor), reembolsos, resgate de cotas de fundo listado e incorporações. Direitos e recibos entram só na posição de direitos (sem preço médio; a venda de direitos entra no IR mensal, caso direitos-001); o extrato não traz o preço de subscrição.
+- Ainda não entram: aluguel recebido (Empréstimo com valor), reembolso sem código ou valor, resgate de cotas de fundo listado e incorporações. Direitos e recibos entram só na posição de direitos (sem preço médio; a venda de direitos entra no IR mensal, caso direitos-001); o extrato não traz o preço de subscrição.
 - A chave de deduplicação não usa a instituição: exporte o extrato consolidado da B3.
 
 | Arquivo | Para que serve |

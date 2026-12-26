@@ -6,3 +6,5 @@ Rota `/patrimonio` ("Estou ficando mais rico?"), com a aba Objetivos (`/objetivo
 | --- | --- |
 | `page.tsx` | Rota e título. |
 | `net-worth-view.tsx` | Patrimônio líquido (`NetWorthCard`: investimentos da carteira principal + reserva + contas − faturas, taxa de poupança, quanto a reserva e os proventos cobrem e as metas de patrimônio e de renda passiva) a nota da saúde financeira (`HealthCard`) e o mês a mês (`NetWorthHistoryCard`, com a reserva em linha própria na ponte até o investido e o aviso de que o dólar fica fora). Sem investimentos, o convite curto (`InvestInvite`) no fim. Em outra carteira, só o aviso para trocar para a principal (ADR 0009). Esqueleto com `role="status"` enquanto carrega. O mês a mês do patrimônio é pedido uma vez aqui e vai para o histórico e para a meta ("no ritmo atual, chega em ..."). No topo, a frase-resumo do mês (`netWorthStory`). |
+| `year-ago-card.tsx` | `YearAgoCard`: "Você há um ano", patrimônio, proventos por mês e taxa de poupança lado a lado (`lib/year-ago.ts`). Some sem dados nas duas pontas. |
+| `year-ago-card.test.tsx` | Testes de marcação: valores, mudança em palavras e valores ocultos. |

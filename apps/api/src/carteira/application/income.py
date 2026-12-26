@@ -261,6 +261,37 @@ def drop_estimates(
     return removed + drop_covered(income_repo, user_id, real)
 
 
+def identify_reimbursements(
+    income_repo: IncomeRepository, user_id: uuid.UUID, events: Sequence[IncomeEvent]
+) -> list[IncomeEvent]:
+    """O tipo dos reembolsos que o extrato não diz: o do provento do mesmo ativo pago no mesmo
+    dia, no arquivo ou já na carteira (o estimado de valor mais próximo primeiro). Sem nenhum,
+    continua "outro". `events` com o código de hoje."""
+    unknown = [e for e in events if e.reimbursement and e.kind is IncomeKind.OTHER]
+    if not unknown:
+        return list(events)
+    known: dict[tuple[str, date], list[tuple[bool, Decimal, IncomeKind]]] = {}
+    saved = income_repo.list_rows(user_id, tickers=sorted({e.ticker for e in unknown}))
+    candidates = [
+        *((to_income_event(row), row.origin != "auto") for row in saved),
+        *((event, True) for event in events),
+    ]
+    for event, real in candidates:
+        if event.kind is not IncomeKind.OTHER:
+            known.setdefault((event.ticker, event.pay_date), []).append(
+                (real, event.amount.amount, event.kind)
+            )
+
+    def named(event: IncomeEvent) -> IncomeEvent:
+        found = known.get((event.ticker, event.pay_date))
+        if not (event.reimbursement and event.kind is IncomeKind.OTHER and found):
+            return event
+        best = min(found, key=lambda item: (item[0], abs(item[1] - event.amount.amount), item[2]))
+        return replace(event, kind=best[2])
+
+    return [named(event) for event in events]
+
+
 def create_income(
     income_repo: IncomeRepository,
     ledger_repo: LedgerRepository,

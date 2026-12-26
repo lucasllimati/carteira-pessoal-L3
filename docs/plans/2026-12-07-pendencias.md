@@ -16,11 +16,11 @@ O detalhe de cada item está nas tabelas mais abaixo.
 
 **Só você pode fazer:**
 
-1. Atualizar o banco, com o Docker ligado: `uv run alembic -c apps/api/alembic.ini upgrade head` (entram todas as migrações que ainda não rodaram; a última é a 0082).
+1. Atualizar o banco, com o Docker ligado: `uv run alembic -c apps/api/alembic.ini upgrade head` (entram todas as migrações que ainda não rodaram; a última é a 0083).
 2. Informar a corretora nas compras que aparecem como "Sem corretora" (Lançamentos, preenchimento em lote).
 3. Criar a chave gratuita da Massive e pôr `MASSIVE_API_KEY` no `.env`, para o dia do pagamento dos proventos dos EUA.
 4. Completar o CNPJ do TRXF11 no cadastro: 28.548.288/0001-52.
-5. Conferir no extrato da corretora se o rendimento do SGOV cai inteiro ou com 30% a menos, e responder as dúvidas 23, 33 e 34.
+5. Conferir no extrato da corretora se o rendimento do SGOV cai inteiro ou com 30% a menos (dúvida 34), e dizer o texto exato da linha de reembolso de ação alugada (dúvida 23).
 6. Rever o limite por ativo em Análise → Risco: o peso agora é sobre a carteira inteira.
 7. Corrigir `.claude/rules/pipelines.md`, linha 28: ainda diz que day trade é recusado (o arquivo é editado só por você, ADR 0011).
 8. Mandar ou decidir os itens M1 a M7 e M9, a preparação do computador (H1 a H7) e o relatório para a família (D3).
@@ -167,6 +167,6 @@ Estão em [`docs/fiscal/duvidas.md`](../fiscal/duvidas.md). Enquanto não houver
 
 | # | Tema | O que falta decidir |
 | --- | --- | --- |
-| 23 | Aluguel | Regras da remuneração e do reembolso (junto com M1) |
-| 33 | Exterior | Compra e venda do mesmo ativo no mesmo dia em dólar: o app tira a venda primeiro do que você já tinha e só depois das compras do dia. A lei não fala da ordem; confirme se quer assim (caso exterior-003) |
-| 34 | Exterior | Provento estimado em dólar: o app desconta 30% em todos. Confira no informe da corretora quanto ela reteve de fato, sobretudo no SGOV, que pode ter parte isenta (caso exterior-004). Não muda o imposto a pagar |
+| 23 | Aluguel | O dono aluga ações no Brasil (respondido em 2026-12-26). O reembolso do extrato da B3 já entra em Proventos. Falta: o texto exato da linha no extrato dele e a ficha do IRPF do reembolso |
+| 33 | Exterior | Compra e venda do mesmo ativo no mesmo dia em dólar: o app tira a venda primeiro do que você já tinha e só depois das compras do dia. A lei não fala da ordem; o dono disse em 2026-12-26 que é raro no caso dele: fica assim, com o aviso (caso exterior-003) |
+| 34 | Exterior | Provento estimado em dólar: o app desconta 30% em todos. Confira no informe da corretora quanto ela reteve de fato, sobretudo no SGOV, que pode ter parte isenta (caso exterior-004). O dono tem SGOV (2026-12-26); falta conferir. Não muda o imposto a pagar |

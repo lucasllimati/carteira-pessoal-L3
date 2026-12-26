@@ -51,6 +51,7 @@ def high_income(
         and e.amount.currency is Currency.BRL
         and classes.get(e.ticker) in _COMPANY_CLASSES
         and e.kind in _BASE_KINDS
+        and not e.reimbursement  # pago pelo tomador das ações, não pela empresa
     ]
     payments = [
         DividendPayment(e.ticker[:4], e.pay_date, e.amount.amount)

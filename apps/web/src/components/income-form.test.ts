@@ -9,6 +9,7 @@ const base: Values = {
   kind: "rendimento",
   amount: "",
   per_share: "1,10",
+  reimbursement: false,
   currency: "BRL",
   ex_date: "2020-05-29",
   quantity: "",
@@ -98,6 +99,7 @@ describe("initialValues", () => {
     source: "manual" as const,
     gross_amount: null,
     per_share: "1.1",
+    reimbursement: false,
     import_file_name: null,
     created_at: "2026-01-01T00:00:00Z",
     edited_at: null,
@@ -121,5 +123,17 @@ describe("initialValues", () => {
   it("provento só com total e o do extrato abrem pelo total", () => {
     expect(initialValues({ ...saved, per_share: null }).mode).toBe("total");
     expect(initialValues({ ...saved, per_share: null, source: "import" }).mode).toBe("total");
+  });
+});
+
+describe("reembolso de ação alugada", () => {
+  const paid = { ...initialValues(null), mode: "total" as const, ticker: "itsa4", amount: "7,00" };
+
+  it("só vai no total em reais", () => {
+    expect(toInput({ ...paid, reimbursement: true })).toMatchObject({ reimbursement: true });
+    expect(toInput(paid)).not.toHaveProperty("reimbursement");
+    expect(toInput({ ...paid, reimbursement: true, currency: "USD" })).not.toHaveProperty(
+      "reimbursement",
+    );
   });
 });
