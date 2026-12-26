@@ -14,8 +14,11 @@ import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import { currentMonth } from "@/lib/finance";
 import { netWorthStory } from "@/lib/screen-stories";
+import { whenFree } from "@/lib/when-free";
 
 import { YearAgoCard } from "./year-ago-card";
+
+const loadHistory = () => whenFree(api.getNetWorthHistory);
 
 /**
  * "Estou ficando mais rico?": patrimônio líquido (investimentos da carteira principal +
@@ -30,7 +33,7 @@ export function NetWorthView() {
   const income = useResource(api.getIncome);
   const loans = useResource(api.listLoans);
   // Um pedido só: a rota tem trava por pessoa, e o mês a mês e a meta usam a mesma série.
-  const history = useResource(api.getNetWorthHistory);
+  const history = useResource(loadHistory);
   // A série traz 13 meses, para comparar com o mesmo mês do ano passado; o resto usa 12.
   const recent =
     history.state.kind === "ready"

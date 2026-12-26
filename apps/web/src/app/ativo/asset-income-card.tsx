@@ -149,6 +149,7 @@ function IncomeBody({
 
       {recent.length > 0 && (
         <ColumnChart
+          table={false}
           hidden={hidden}
           stacked={shownKinds.length > 1}
           compare

@@ -71,3 +71,57 @@ it("empilha quantas partes vierem, com a ponta arredondada só na de cima", () =
   // O teto é o da pilha (100), e a terceira parte começa em 80% da altura.
   expect(bars[2]).toContain("bottom:calc(80% + 2px)");
 });
+
+describe("Ver em tabela", () => {
+  const draw = (table?: boolean, hidden = false) =>
+    renderToStaticMarkup(
+      createElement(ColumnChart, {
+        columns,
+        series: [{ name: "Recebido", colorClass: "bg-series-1" }],
+        ariaLabel: "Proventos por mês",
+        formatTick: String,
+        table,
+        hidden,
+      }),
+    );
+
+  it("começa fechada, com os números ao alcance do leitor de tela", () => {
+    const html = draw();
+    expect(html).toContain("Ver em tabela");
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).toMatch(/class="sr-only"><table/);
+  });
+
+  it("sem o botão onde a tela já tem a tabela, mas o leitor de tela continua lendo", () => {
+    const html = draw(false);
+    expect(html).not.toContain("Ver em tabela");
+    expect(html).toContain("<table");
+  });
+
+  it("some com os valores ocultos", () => {
+    expect(draw(true, true)).not.toContain("Ver em tabela");
+  });
+});
+
+it("na tabela, o mês mais novo vem primeiro; na previsão, os meses seguem em ordem", () => {
+  const order = (keys: string[]) => {
+    const html = renderToStaticMarkup(
+      createElement(ColumnChart, {
+        columns: keys.map((key) => ({
+          key,
+          label: key,
+          title: `m${key}`,
+          values: [1],
+          texts: ["1"],
+        })),
+        series: [{ name: "Recebido", colorClass: "bg-series-1" }],
+        ariaLabel: "Proventos por mês",
+        formatTick: String,
+      }),
+    );
+    const table = html.slice(html.indexOf("<tbody"));
+    return table.indexOf(`m${keys[0]}`) < table.indexOf(`m${keys[1]}`);
+  };
+  expect(order(["2024-01", "2024-02"])).toBe(false);
+  expect(order(["2998-01", "2998-02"])).toBe(true);
+});

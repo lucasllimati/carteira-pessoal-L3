@@ -35,6 +35,7 @@ export function MonthDetail({ asset, hidden }: { asset: MagicAsset; hidden: bool
       <section className="flex flex-col gap-2">
         <h3 className="font-semibold">Você tinha × número mágico</h3>
         <ColumnChart
+          table={false}
           hidden={hidden}
           ariaLabel={`Quantidade e número mágico de ${asset.ticker} por mês`}
           formatTick={tick}
@@ -56,6 +57,7 @@ export function MonthDetail({ asset, hidden }: { asset: MagicAsset; hidden: bool
       <section className="flex flex-col gap-2">
         <h3 className="font-semibold">Rendimento por cota × média do ano</h3>
         <ColumnChart
+          table={false}
           hidden={hidden}
           ariaLabel={`Rendimento por cota de ${asset.ticker} por mês`}
           formatTick={moneyTick}

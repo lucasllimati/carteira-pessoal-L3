@@ -165,6 +165,7 @@ function Series({
       />
 
       <ColumnChart
+        table={false}
         hidden={hidden}
         ariaLabel={`Quantidade de ${ticker} ao fim de cada mês`}
         series={SERIES}

@@ -167,7 +167,7 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
           <h1 className="sr-only">Análise</h1>
           <p className="text-muted max-w-prose text-sm">{INTRO[tab]}</p>
         </div>
-        <MoneyFilter view={view} />
+        <MoneyFilter view={view} align="end" />
         <div className="flex w-full items-center gap-2 sm:gap-3">
           {filtersClass && (
             <input
