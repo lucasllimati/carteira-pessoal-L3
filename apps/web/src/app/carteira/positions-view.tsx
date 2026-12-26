@@ -7,6 +7,7 @@ import { POSITION_COLUMNS } from "@/lib/screen-tables";
 import { portfolioInReais } from "@/lib/in-reais";
 import { useState } from "react";
 
+import { loadFullList, saveFullList } from "@/lib/class-boxes";
 import { CeilingForm } from "@/components/ceiling-form";
 import { ClassAllocation } from "@/components/class-allocation";
 import { EmptyScreen, SignedMoney } from "@/components/finance";
@@ -48,7 +49,10 @@ const FIELD =
 type View = "result" | "balance";
 
 export function PositionsView() {
-  const { data, hidden, offline, status, activePortfolio } = usePortfolio();
+  const { data, hidden, offline, status, activePortfolio, session } = usePortfolio();
+  const email = session.kind === "signed-in" ? session.account.email : "";
+  const [fullChoice, setFullChoice] = useState<boolean | null>(null);
+  const full = fullChoice ?? loadFullList(email);
   const [view, setView] = useState<View>("result");
   const [assetClass, setAssetClass] = useState<ClassKey | null>(null);
   const [search, setSearch] = useState("");
@@ -117,6 +121,20 @@ export function PositionsView() {
             <div className="flex flex-wrap items-center gap-3">
               <MoneyFilter view={money} />
               <ViewSwitch value={view} onChange={setView} />
+              {/* Só o celular tem as duas listas; em telas largas há a tabela. */}
+              {view === "result" && (
+                <div className="md:hidden">
+                  <Segmented
+                    label="Tamanho da lista"
+                    value={full ? "completa" : "resumida"}
+                    onChange={(next) => {
+                      setFullChoice(next === "completa");
+                      saveFullList(email, next === "completa");
+                    }}
+                    options={LIST_SIZES}
+                  />
+                </div>
+              )}
               <button type="button" onClick={() => setSelling(true)} className={SECONDARY}>
                 E se eu vender?
               </button>
@@ -204,6 +222,7 @@ export function PositionsView() {
                 rows={block.rows}
                 currency={block.currency}
                 titled={all}
+                full={full}
                 first={index === 0}
                 last={index === blocks.length - 1}
                 view={view}
@@ -303,6 +322,7 @@ function CurrencyBlock({
   rows,
   currency,
   titled,
+  full,
   first,
   last,
   view,
@@ -317,6 +337,8 @@ function CurrencyBlock({
   currency: CurrencyCode;
   /** Com as duas moedas na tela, cada parte diz qual é a sua. */
   titled: boolean;
+  /** Lista completa no celular (padrão: uma linha por ativo). */
+  full: boolean;
   first: boolean;
   last: boolean;
   view: View;
@@ -376,6 +398,7 @@ function CurrencyBlock({
           email={session.kind === "signed-in" ? session.account.email : ""}
           custom={data.custom_classes ?? []}
           tips={first}
+          full={full}
           disclaimer={last}
         />
       ) : (
@@ -501,6 +524,11 @@ const VIEWS: { value: View; label: string }[] = [
   { value: "result", label: "Por classe" },
   { value: "balance", label: "Balanceamento" },
 ];
+
+const LIST_SIZES = [
+  { value: "resumida", label: "Resumida" },
+  { value: "completa", label: "Completa" },
+] as const;
 
 /** Troca entre as caixas por classe e o balanceamento (meta e preço teto). */
 function ViewSwitch({ value, onChange }: { value: View; onChange: (view: View) => void }) {

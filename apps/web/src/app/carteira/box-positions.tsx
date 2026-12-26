@@ -375,14 +375,8 @@ function ShortRow({ row, days, showMarket, hidden, onPrice, bookValues }: CellPr
   const money = (value: string) => formatMoney(value, p.currency, hidden);
   return (
     <li>
-      <details className="group">
-        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm tabular-nums [&::-webkit-details-marker]:hidden">
-          <span
-            aria-hidden="true"
-            className="text-muted transition-transform group-open:rotate-90 motion-reduce:transition-none"
-          >
-            ›
-          </span>
+      <details>
+        <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-sm tabular-nums">
           <span className="font-semibold">{p.ticker}</span>
           {p.cost_pending && <CostPending />}
           <span className="ml-auto font-medium">{money(p.market_value ?? p.total_cost)}</span>

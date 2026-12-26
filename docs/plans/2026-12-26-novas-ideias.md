@@ -48,6 +48,7 @@ As quatro ideias da revisão, escolhidas pelo dono no mesmo dia, foram entregues
 Junto com elas:
 
 - **Gráficos com a mesma leitura:** legenda sempre à vista e um "?" que explica como ler, com a maior coluna do período. Nas séries no tempo, a dica mostra a mudança contra o período anterior; na rentabilidade, a diferença para o índice em pontos percentuais.
+- **Correção importante:** a API respondia antes de gravar no banco. Quem salvava e relia em seguida podia ver o dado velho, e uma falha ao gravar aparecia como sucesso. Agora a resposta só sai depois da gravação.
 - **Desempenho:** leituras iguais ao mesmo tempo viram um pedido só.
 - **Acesso pelo celular:** `pnpm remote:private` e `pnpm remote:public`, com as conferências de segurança.
 

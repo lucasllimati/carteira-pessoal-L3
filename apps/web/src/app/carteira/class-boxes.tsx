@@ -15,11 +15,9 @@ import {
   classBoxes,
   loadClassOrder,
   loadClosedClasses,
-  loadFullList,
   moveClass,
   saveClassOrder,
   saveClosedClasses,
-  saveFullList,
   sortedClasses,
   weightLabel,
 } from "@/lib/class-boxes";
@@ -76,6 +74,7 @@ function useBookValues(positions: Position[], quotes: boolean) {
  */
 export function ClassBoxes({
   tips = true,
+  full = false,
   disclaimer = true,
   positions,
   holdings,
@@ -91,6 +90,8 @@ export function ClassBoxes({
 }: {
   /** Só a primeira parte da tela explica como arrastar e ordenar. */
   tips?: boolean;
+  /** No celular: cartões completos em vez de uma linha por ativo. */
+  full?: boolean;
   /** O aviso do "Comprar?" sai uma vez, embaixo da última parte. */
   disclaimer?: boolean;
   /** Já filtradas (moeda, classe e busca). */
@@ -109,7 +110,6 @@ export function ClassBoxes({
 }) {
   const [order, setOrder] = useState(() => loadClassOrder(email, currency, custom));
   const [closed, setClosed] = useState(() => loadClosedClasses(email, currency, custom));
-  const [full, setFull] = useState(() => loadFullList(email));
   const searching = search.trim() !== "";
   const [days, setDays] = useState<TrendDays>(DEFAULT_TREND);
   const [dragging, setDragging] = useState<ClassKey | null>(null);
@@ -173,21 +173,6 @@ export function ClassBoxes({
             Clique no nome de uma coluna para ordenar por ela.
           </span>
         </p>
-        {/* Só o celular tem as duas listas; em telas largas há a tabela. */}
-        <div className="md:hidden">
-          <Segmented
-            label="Tamanho da lista"
-            value={full ? "completa" : "resumida"}
-            onChange={(next) => {
-              setFull(next === "completa");
-              saveFullList(email, next === "completa");
-            }}
-            options={[
-              { value: "resumida", label: "Resumida" },
-              { value: "completa", label: "Completa" },
-            ]}
-          />
-        </div>
         {showMarket && (
           <Segmented
             label="Período do gráfico de preço"

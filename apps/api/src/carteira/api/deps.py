@@ -113,7 +113,9 @@ def get_db(
         yield session
 
 
-DbSession = Annotated[Session, Depends(get_db)]
+# `scope="function"`: grava antes de a resposta sair. O padrão do FastAPI grava depois, e a tela
+# que relê em seguida poderia ver o dado velho (ou um "salvo" que o banco recusou).
+DbSession = Annotated[Session, Depends(get_db, scope="function")]
 
 
 def app_settings(request: Request) -> Settings:
