@@ -1,12 +1,13 @@
 """De onde veio o resultado: ganho de cada ativo num período, do ledger e dos fechamentos."""
 
+from collections.abc import Sequence
 from datetime import date
 from decimal import Decimal
 
 from carteira.domain.income import IncomeEvent, IncomeKind
 from carteira.domain.ledger import Trade, TradeSide
 from carteira.domain.money import Currency, Money
-from carteira.domain.portfolio.contribution import contributions
+from carteira.domain.portfolio.contribution import contributions, gain_above
 from carteira.domain.portfolio.value_history import value_series
 
 BRL, USD = Currency.BRL, Currency.USD
@@ -113,3 +114,26 @@ def test_the_gains_add_up_to_the_series_bridge() -> None:
     rows = contributions(ENTRIES, CLOSES, start=START, end=END, currency=BRL, income=INCOME)
 
     assert sum((r.gain for r in rows), money("0")) == bridge
+
+
+def test_gain_above_an_index_moves_the_same_money_on_the_same_days() -> None:
+    """O índice dobra depois de abril de 2025: 100 aplicados antes valeriam 200."""
+
+    def doubles(days: Sequence[date]) -> list[Decimal | None]:
+        return [Decimal(100) if day < date(2025, 4, 1) else Decimal(200) for day in days]
+
+    rows = contributions(ENTRIES, CLOSES, start=None, end=END, currency=BRL, income=INCOME)
+    above = gain_above(rows, doubles, start=None, end=END)
+    itsa4 = next(r for r in rows if r.ticker == "ITSA4")
+
+    # 1.000 de março viram 2.000; 1.200 de 2026 ficam iguais, como os proventos.
+    assert above["ITSA4"] == itsa4.end.amount - (2000 + 1200 - itsa4.income.amount)
+
+
+def test_gain_above_starts_from_the_value_at_the_beginning_and_needs_the_index() -> None:
+    rows = contributions(ENTRIES, CLOSES, start=START, end=END, currency=BRL, income=INCOME)
+    flat = gain_above(rows, lambda days: [Decimal(100)] * len(days), start=START, end=END)
+
+    assert flat == {r.ticker: r.gain.amount for r in rows}  # índice parado: é o próprio ganho
+    missing = gain_above(rows, lambda days: [None] * len(days), start=START, end=END)
+    assert set(missing.values()) == {None}

@@ -49,6 +49,24 @@ def spending_changes[K: Hashable](
     return sorted(found, key=lambda c: (-abs(c.now - c.before), str(c.key)))
 
 
+def at_prices_of(
+    amounts: Mapping[YearMonth, Decimal], monthly: Mapping[YearMonth, Decimal], last: YearMonth
+) -> Decimal | None:
+    """A soma de `amounts` com cada mês corrigido pelo IPCA até `last`; `None` se faltar mês."""
+    total = Decimal(0)
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        for month, amount in amounts.items():
+            factor = Decimal(1)
+            step = month.next()
+            while step <= last:
+                if step not in monthly:
+                    return None
+                factor *= 1 + monthly[step] / _HUNDRED
+                step = step.next()
+            total += amount * factor
+    return total
+
+
 def official_change(monthly: Mapping[YearMonth, Decimal], first: YearMonth) -> Decimal | None:
     """A mesma conta com o IPCA mensal (%): índice médio dos 12 meses a partir de `first` contra
     o dos 12 anteriores. `None` se faltar algum mês."""

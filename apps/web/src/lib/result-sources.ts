@@ -54,6 +54,27 @@ export function contributionSummary(
   };
 }
 
+/**
+ * O ganho além do CDI e do IPCA, somado. `partial`: algum ativo ficou de fora (os em dólar);
+ * `null` se nenhum tem a comparação.
+ */
+export function gainAbove(
+  assets: ContributionRow[],
+  assetClass: ClassKey | null,
+): { cdi: string | null; ipca: string | null; partial: boolean } | null {
+  const rows = assetClass === null ? assets : assets.filter((r) => classKey(r) === assetClass);
+  const known = (pick: (row: ContributionRow) => string | null | undefined) =>
+    rows.map(pick).filter((value): value is string => value != null);
+  const cdi = known((r) => r.above_cdi);
+  const ipca = known((r) => r.above_ipca);
+  if (cdi.length === 0 && ipca.length === 0) return null;
+  return {
+    cdi: cdi.length === 0 ? null : sumMoney(cdi),
+    ipca: ipca.length === 0 ? null : sumMoney(ipca),
+    partial: Math.max(cdi.length, ipca.length) < rows.length,
+  };
+}
+
 /** Ganho em relação ao total, para a barra (0 a 100, pelo tamanho). */
 export function barWidth(gain: string, rows: { gain: string }[]): number {
   const largest = rows.reduce((max, r) => {

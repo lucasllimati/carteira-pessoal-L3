@@ -12,15 +12,17 @@ posição entra pelo custo. Para cada ativo:
 - `live` (cotação de agora) vale só para o fim.
 - Ativo sem posição nas duas pontas e sem movimento no período fica de fora.
 - A soma dos ganhos bate com a ponte da série de valor no mesmo período.
+- `gain_above`: o ganho em dinheiro acima do CDI ou do IPCA, com cada entrada e saída no seu dia.
 """
 
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
+from decimal import Decimal, localcontext
 
 from carteira.domain.income import IncomeEvent
 from carteira.domain.ledger import LedgerEntry
-from carteira.domain.money import Currency, Money
+from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT, Currency, Money
 from carteira.domain.portfolio.history import money_in
 from carteira.domain.portfolio.position import Position, positions_at
 from carteira.domain.portfolio.value_history import (
@@ -38,6 +40,8 @@ class Contribution:
     end: Money
     money_in: Money
     income: Money
+    # Dinheiro que entrou no ativo em cada dia (negativo = venda ou provento que saiu dele).
+    moves: tuple[tuple[date, Decimal], ...] = ()
 
     @property
     def gain(self) -> Money:
@@ -70,13 +74,16 @@ def contributions(
 
     zero = Money.zero(currency)
     flows: dict[str, Money] = {}
+    moves: dict[str, list[tuple[date, Decimal]]] = {}
     for flow in money_in(entries):
         if flow.amount.currency == currency and include(flow.ticker) and inside(flow.day):
             flows[flow.ticker] = flows.get(flow.ticker, zero) + flow.amount
+            moves.setdefault(flow.ticker, []).append((flow.day, flow.amount.amount))
     received: dict[str, Money] = {}
     for event in income:
         if event.amount.currency == currency and include(event.ticker) and inside(event.pay_date):
             received[event.ticker] = received.get(event.ticker, zero) + event.amount
+            moves.setdefault(event.ticker, []).append((event.pay_date, -event.amount.amount))
 
     def value(picture: Mapping[str, Position], ticker: str, day: date, *, now: bool) -> Money:
         quote = (live or {}).get(ticker) if now else None
@@ -91,7 +98,38 @@ def contributions(
             end=value(after, ticker, end, now=True),
             money_in=flows.get(ticker, zero),
             income=received.get(ticker, zero),
+            moves=tuple(moves.get(ticker, ())),
         )
         if any(m.amount for m in (row.start, row.end, row.money_in, row.income)):
             rows.append(row)
     return rows
+
+
+type Index = Callable[[Sequence[date]], Sequence[Decimal | None]]
+
+
+def gain_above(
+    rows: Iterable[Contribution], index: Index, *, start: date | None, end: date
+) -> dict[str, Decimal | None]:
+    """Quanto cada ativo rendeu, em dinheiro, além do índice: o valor no fim menos o que o mesmo
+    dinheiro, entrando e saindo nos mesmos dias, teria virado nele. `None` sem o índice."""
+    rows = list(rows)
+    opening = [] if start is None else [start]
+    days = sorted({*opening, end, *(day for row in rows for day, _ in row.moves)})
+    level = dict(zip(days, index(days), strict=True))
+    last = level[end]
+    result: dict[str, Decimal | None] = {}
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        for row in rows:
+            flows = [*row.moves, *((day, row.start.amount) for day in opening)]
+            invested = Decimal(0)
+            for day, amount in flows:
+                base = level[day]
+                if base is None or last is None:
+                    break
+                invested += amount * last / base
+            else:
+                result[row.ticker] = row.end.amount - invested
+                continue
+            result[row.ticker] = None
+    return result

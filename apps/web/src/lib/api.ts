@@ -1046,6 +1046,20 @@ export type IncomeOverview = {
   announced: IncomeAnnounced[];
 };
 
+/** 12 meses de proventos em reais contra os 12 anteriores; `_real`, a preços de `last`. */
+export type RealGrowth = {
+  first: string;
+  last: string;
+  before: string;
+  now: string;
+  pct: string;
+  before_real: string;
+  now_real: string;
+  real_pct: string;
+};
+
+export const getRealGrowth = () => request<RealGrowth | null>("/income/real-growth");
+
 /** Provento anunciado na B3, guardado na última busca (valor em reais). */
 export type IncomeAnnounced = {
   ticker: string;
@@ -1515,6 +1529,9 @@ export type Contributions = {
     money_in: string;
     income: string;
     gain: string;
+    /** Quanto o ganho passou do CDI e do IPCA, em dinheiro; nulo em dólar ou sem o índice. */
+    above_cdi?: string | null;
+    above_ipca?: string | null;
   }[];
 };
 

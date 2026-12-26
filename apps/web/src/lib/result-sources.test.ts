@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { AssetClass } from "./api";
-import { barWidth, contributionSummary } from "./result-sources";
+import { barWidth, contributionSummary, gainAbove } from "./result-sources";
 
 const row = (ticker: string, asset_class: AssetClass, gain: string) => ({
   ticker,
@@ -76,5 +76,20 @@ describe("barWidth", () => {
     expect(barWidth("200.00", rows)).toBe(100);
     expect(barWidth("-50.00", rows)).toBe(25);
     expect(barWidth("0.00", [{ gain: "0.00" }])).toBe(0);
+  });
+});
+
+describe("gainAbove", () => {
+  it("soma o que passou do CDI e da inflação e avisa o que ficou de fora", () => {
+    const above = (cdi: string | null, ipca: string | null, kind: AssetClass = "acoes") => ({
+      ...row("X", kind, "1.00"),
+      above_cdi: cdi,
+      above_ipca: ipca,
+    });
+    const rows = [above("10.00", "20.00"), above("-4.00", "1.00", "fiis"), above(null, null)];
+
+    expect(gainAbove(rows, null)).toEqual({ cdi: "6.00", ipca: "21.00", partial: true });
+    expect(gainAbove(rows, "fiis")).toEqual({ cdi: "-4.00", ipca: "1.00", partial: false });
+    expect(gainAbove(assets, null)).toBeNull();
   });
 });

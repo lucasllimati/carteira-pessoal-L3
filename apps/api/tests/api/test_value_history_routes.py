@@ -7,8 +7,9 @@ from decimal import Decimal
 import pytest
 from fastapi.testclient import TestClient
 
-from carteira.api.deps import today
+from carteira.api.deps import get_inflation_provider, get_rate_provider, today
 from carteira.api.routes.portfolio import get_history_provider, get_quote_provider
+from carteira.domain.calendar import YearMonth
 from carteira.domain.market import Quote
 from carteira.domain.money import Currency, Money
 
@@ -77,8 +78,16 @@ def fakes(api: TestClient) -> Iterator[tuple[FakeHistory, FakeQuotes]]:
     overrides[today] = lambda: TODAY
     overrides[get_history_provider] = lambda: history
     overrides[get_quote_provider] = lambda: quotes
+    # Sem o Banco Central: nenhum teste daqui sai para a rede.
+    overrides[get_rate_provider] = overrides[get_inflation_provider] = lambda: None
     yield history, quotes
-    for dependency in (today, get_history_provider, get_quote_provider):
+    for dependency in (
+        today,
+        get_history_provider,
+        get_quote_provider,
+        get_rate_provider,
+        get_inflation_provider,
+    ):
         overrides.pop(dependency, None)
 
 
@@ -354,6 +363,8 @@ def test_contributions_show_where_the_result_came_from(
         "money_in": "1000.00",
         "income": "0.00",
         "gain": "200.00",
+        "above_cdi": None,  # sem o Banco Central
+        "above_ipca": None,
     }
     assert (rows["MXRF11"]["asset_class"], rows["MXRF11"]["gain"]) == ("fiis", "-92.00")
 
@@ -435,6 +446,8 @@ def test_another_user_never_sees_my_contributions(
             "money_in": "110.00",
             "income": "0.00",
             "gain": "10.00",
+            "above_cdi": None,
+            "above_ipca": None,
         }
     ]
 
@@ -520,3 +533,29 @@ def test_contributions_do_not_take_the_series_slot(
         api.app.dependency_overrides.pop(get_series_gate, None)  # type: ignore[attr-defined]
 
     assert response.status_code == 200
+
+
+def test_contributions_say_how_much_passed_the_cdi_and_inflation(
+    api: TestClient, fakes: tuple[FakeHistory, FakeQuotes]
+) -> None:
+    class Cdi:
+        def daily_cdi(self, start: date, end: date) -> dict[date, Decimal]:
+            days = [start + timedelta(days=i) for i in range((end - start).days + 1)]
+            return {day: Decimal("0.05") for day in days if day.weekday() < 5}
+
+    class Ipca:
+        def monthly_ipca(self, start: date, end: date) -> dict[YearMonth, Decimal]:
+            return {YearMonth(2026, m): Decimal(0) for m in (1, 2, 3)}
+
+    login_with_portfolio(api)
+    overrides = api.app.dependency_overrides  # type: ignore[attr-defined]
+    overrides[get_rate_provider] = Cdi
+    overrides[get_inflation_provider] = Ipca
+
+    rows = {r["ticker"]: r for r in contributions(api, "year=2026&quotes=true")["assets"]}  # type: ignore[attr-defined]
+    dollars = contributions(api, "currency=USD&quotes=true")["assets"]
+    cold = contributions(api, "year=2026")["assets"]
+
+    assert rows["ITSA4"]["above_ipca"] == rows["ITSA4"]["gain"]  # preços parados
+    assert Decimal(0) < Decimal(rows["ITSA4"]["above_cdi"]) < Decimal(rows["ITSA4"]["gain"])
+    assert all(r["above_cdi"] is None for r in [*dollars, *cold])  # type: ignore[index]

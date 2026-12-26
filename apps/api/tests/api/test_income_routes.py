@@ -9,7 +9,8 @@ import pytest
 from fastapi.testclient import TestClient
 from openpyxl import Workbook
 
-from carteira.api.deps import today
+from carteira.api.deps import get_inflation_provider, today
+from carteira.domain.calendar import YearMonth
 
 pytestmark = pytest.mark.integration
 
@@ -265,3 +266,33 @@ def test_the_outlook_brings_the_next_twelve_months(api: TestClient) -> None:
     assert january["expected"] == "5.00"
     login_as(api, "bia@example.com")
     assert api.get("/income").json()["outlook"] == []
+
+
+def test_real_growth_needs_two_years_and_is_only_mine(api: TestClient) -> None:
+    class Ipca:
+        def monthly_ipca(self, start: date, end: date) -> dict[YearMonth, Decimal]:
+            return {YearMonth(2024, 1).shift(i): Decimal(0) for i in range(34)}
+
+    overrides = api.app.dependency_overrides  # type: ignore[attr-defined]
+    overrides[get_inflation_provider] = Ipca
+    try:
+        assert api.get("/income/real-growth").status_code == 401
+        login_as(api, "ana@example.com")
+        assert api.get("/income/real-growth").json() is None
+        for day, amount in (("2024-11-10", "100.00"), ("2026-03-10", "125.00")):
+            body = {**DIVIDEND, "pay_date": day, "amount": amount}
+            assert api.post("/income", json=body, headers=WEB).status_code == 201
+        assert api.get("/income/real-growth").json() == {
+            "first": "2025-11",
+            "last": "2026-10",
+            "before": "100.00",
+            "now": "125.00",
+            "pct": "25.0",
+            "before_real": "100.00",
+            "now_real": "125.00",
+            "real_pct": "25.0",
+        }
+        login_as(api, "bia@example.com")
+        assert api.get("/income/real-growth").json() is None
+    finally:
+        overrides.pop(get_inflation_provider, None)

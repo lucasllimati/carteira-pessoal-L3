@@ -2,6 +2,7 @@
 
 import uuid
 from datetime import date, datetime
+from decimal import Decimal
 from typing import Annotated, Literal
 
 from fastapi import (
@@ -25,6 +26,7 @@ from carteira.adapters.persistence.repositories import (
     AssetSettingsRepository,
     HoldingRepository,
     IncomeRepository,
+    IndexRateRepository,
     LedgerRepository,
     PriceHistoryRepository,
 )
@@ -37,14 +39,17 @@ from carteira.api.deps import (
     asset_groups,
     asset_settings,
     assets,
+    get_inflation_provider,
+    get_rate_provider,
     holdings,
     import_repositories,
+    index_rates,
     ledger,
     price_history,
     require_web_client,
 )
 from carteira.api.deps import income as income_repository
-from carteira.api.formatting import money_out, pct_out, plain
+from carteira.api.formatting import cents, money_out, pct_out, plain
 from carteira.api.report_gate import (
     ReportBusyError,
     ReportGate,
@@ -67,9 +72,13 @@ from carteira.application import value_history as value_history_cases
 from carteira.application.allocation import load_classes, load_targets
 from carteira.application.asset_groups import income_groups
 from carteira.application.asset_settings import ceilings, load_settings, ticker_targets
+from carteira.application.fixed_income import InflationProvider
 from carteira.application.holdings import list_holdings
 from carteira.application.portfolio_preview import UnsupportedFileTypeError
 from carteira.application.position_metrics import MetricsInput, months_held
+from carteira.application.returns import cdi_and_ipca
+from carteira.domain.benchmark import RateProvider
+from carteira.domain.calendar import YearMonth
 from carteira.domain.errors import DomainError
 from carteira.domain.ledger import normalize_ticker
 from carteira.domain.market import PriceHistoryProvider, QuoteProvider
@@ -96,6 +105,23 @@ class PortfolioExtras:
         self.income = income
         self.settings = settings
         self.groups = groups
+
+
+class Indexes:
+    """CDI e IPCA do Banco Central (ADR 0005), para o ganho acima deles."""
+
+    def __init__(
+        self,
+        rates: Annotated[IndexRateRepository, Depends(index_rates)],
+        cdi: Annotated[RateProvider | None, Depends(get_rate_provider)],
+        ipca: Annotated[InflationProvider | None, Depends(get_inflation_provider)],
+    ) -> None:
+        self._sources = (rates, cdi, ipca)
+
+    def load(
+        self, currency: Currency, today: date
+    ) -> tuple[dict[date, Decimal], dict[YearMonth, Decimal]]:
+        return cdi_and_ipca(*self._sources, currency, today)
 
 
 class ImportCountOut(BaseModel):
@@ -393,6 +419,10 @@ class ContributionOut(BaseModel):
     income: str
     # fim - início - dinheiro novo + proventos.
     gain: str
+    # Quanto o ganho passou do que o mesmo dinheiro, nos mesmos dias, renderia no CDI e no IPCA;
+    # nulo em dólar, sem as cotações ou sem o índice.
+    above_cdi: str | None = None
+    above_ipca: str | None = None
 
 
 class ContributionsOut(BaseModel):
@@ -416,6 +446,7 @@ def portfolio_contributions(
     today: Today,
     quote_provider: Annotated[QuoteProvider, Depends(get_quote_provider)],
     history_provider: Annotated[PriceHistoryProvider, Depends(get_history_provider)],
+    indexes: Annotated[Indexes, Depends()],
     currency: Literal["BRL", "USD"] = "BRL",
     year: Annotated[int | None, Query(ge=1900, description="Sem ano: desde o começo")] = None,
     since: Annotated[
@@ -445,8 +476,16 @@ def portfolio_contributions(
     )
     try:
         with gate.slot(user_id):
+            cdi, ipca = indexes.load(money, today) if quotes else ({}, {})
             rows = value_history_cases.load_contributions(
-                sources, user_id, currency=money, start=start, end=end, today=today
+                sources,
+                user_id,
+                currency=money,
+                start=start,
+                end=end,
+                today=today,
+                rates=cdi,
+                ipca=ipca,
             )
     except ReportBusyError as busy:
         if busy.per_user:
@@ -476,6 +515,8 @@ def portfolio_contributions(
                 money_in=money_out(row.contribution.money_in),
                 income=money_out(row.contribution.income),
                 gain=money_out(row.contribution.gain),
+                above_cdi=None if row.above_cdi is None else cents(row.above_cdi),
+                above_ipca=None if row.above_ipca is None else cents(row.above_ipca),
             )
             for row in rows
         ],
