@@ -98,6 +98,7 @@ def export_finance(fin: Finance) -> dict[str, Json]:
             "loans": [],
             "rewards": [],
             "warranties": [],
+            "reimbursements": [],
             "recurring": [],
             "recurring_months": [],
             "attachments": [],
@@ -230,6 +231,14 @@ def export_finance(fin: Finance) -> dict[str, Json]:
                 "size_bytes": item.size_bytes,
             }
             for item in list_warranties(fin)
+        ],
+        "reimbursements": [
+            {
+                "expense_id": str(row.expense_id),
+                "income_id": str(row.income_id),
+                "amount": str(row.amount),
+            }
+            for row in fin.repo.reimbursements(fin.user_id)
         ],
         "recurring": _recurring(fin),
         "recurring_months": _recurring_months(fin),

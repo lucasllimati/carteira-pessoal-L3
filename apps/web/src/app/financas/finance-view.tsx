@@ -21,6 +21,7 @@ import { Glossary } from "./first-steps";
 import { ForecastTab } from "./forecast-tab";
 import { ImportTab } from "./import-tab";
 import { LoansTab } from "./loans-tab";
+import { ReconcileTab } from "./reconcile-tab";
 import { RulesTab } from "./rules-tab";
 import { SummaryTab } from "./summary-tab";
 import { TransactionsTab } from "./transactions-tab";
@@ -32,6 +33,7 @@ type Tab =
   | "summary"
   | "trends"
   | "transactions"
+  | "reconcile"
   | "budget"
   | "forecast"
   | "cards"
@@ -46,6 +48,7 @@ const TABS: Record<Group, { value: Tab; label: string }[]> = {
   daily: [
     { value: "summary", label: "Resumo" },
     { value: "transactions", label: "Lançamentos" },
+    { value: "reconcile", label: "Conciliar" },
     { value: "budget", label: "Orçamento" },
     { value: "cards", label: "Cartões" },
     { value: "forecast", label: "Previsão" },
@@ -279,6 +282,15 @@ export function FinanceView() {
                 onChanged={changed}
                 onRecurringChanged={staleSuggestions}
                 onOpen={setTab}
+              />
+            )}
+            {tab === "reconcile" && (
+              <ReconcileTab
+                key={`${month}-${version}`}
+                month={month}
+                categories={categories.state.data}
+                hidden={hidden}
+                onChanged={changed}
               />
             )}
             {tab === "budget" && (

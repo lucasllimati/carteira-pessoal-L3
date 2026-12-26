@@ -15,6 +15,7 @@ from typing import NamedTuple
 from sqlalchemy import (
     ColumnElement,
     Date,
+    Subquery,
     and_,
     case,
     cast,
@@ -24,6 +25,7 @@ from sqlalchemy import (
     or_,
     select,
     true,
+    union_all,
     update,
 )
 from sqlalchemy.dialects.postgresql import insert
@@ -41,6 +43,7 @@ from carteira.adapters.persistence.models import (
     FinanceLoanRow,
     FinanceRecurringMonthRow,
     FinanceRecurringRow,
+    FinanceReimbursementRow,
     FinanceRewardRow,
     FinanceRuleRow,
     FinanceTransactionRow,
@@ -97,6 +100,26 @@ def _counts_in_totals(user_id: uuid.UUID) -> ColumnElement[bool]:
         FinanceTransactionRow.category_id.is_(None),
         FinanceTransactionRow.category_id.not_in(neutral),
     )
+
+
+def _linked(user_id: uuid.UUID) -> Subquery:
+    """Quanto os reembolsos ligados mudam cada lançamento: o gasto encolhe (soma), a entrada
+    também (subtrai)."""
+    link = FinanceReimbursementRow
+    sides = union_all(
+        select(link.expense_id.label("id"), link.amount.label("delta")).where(
+            link.user_id == user_id
+        ),
+        select(link.income_id, -link.amount).where(link.user_id == user_id),
+    ).subquery()
+    return (
+        select(sides.c.id, func.sum(sides.c.delta).label("delta")).group_by(sides.c.id).subquery()
+    )
+
+
+def _own(linked: Subquery) -> ColumnElement[Decimal]:
+    """O valor que é da pessoa: o do banco menos o que foi devolvido."""
+    return FinanceTransactionRow.amount + func.coalesce(linked.c.delta, 0)
 
 
 class PostedEntry(NamedTuple):
@@ -687,6 +710,9 @@ class FinanceRepository:
         year = func.extract("year", posted)
         month = func.extract("month", posted)
         outgoing = FinanceTransactionRow.amount < 0
+        linked = _linked(user_id)
+        # Em caixa vale o que o banco mexeu; nos totais, a parte da pessoa.
+        amount = FinanceTransactionRow.amount if cash else _own(linked)
         rows = self._session.execute(
             select(
                 year,
@@ -694,13 +720,15 @@ class FinanceRepository:
                 FinanceTransactionRow.account_id,
                 FinanceTransactionRow.category_id,
                 outgoing,
-                func.sum(FinanceTransactionRow.amount),
+                func.sum(amount),
             )
+            .outerjoin(linked, linked.c.id == FinanceTransactionRow.id)
             .where(
                 FinanceTransactionRow.user_id == user_id,
                 FinanceTransactionRow.transfer_id.is_(None),
                 # `cash`: tudo o que mexe no caixa, inclusive categorias fora dos totais.
                 true() if cash else _counts_in_totals(user_id),
+                amount != 0,
                 posted >= start,
                 posted <= end,
             )
@@ -740,18 +768,21 @@ class FinanceRepository:
         mês), no banco, sem carregar linhas nem colunas cifradas."""
         posted = FinanceTransactionRow.posted_on
         outgoing = FinanceTransactionRow.amount < 0
+        linked = _linked(user_id)
         rows = self._session.execute(
             select(
                 posted,
                 FinanceTransactionRow.account_id,
                 FinanceTransactionRow.category_id,
                 outgoing,
-                func.sum(FinanceTransactionRow.amount),
+                func.sum(_own(linked)),
             )
+            .outerjoin(linked, linked.c.id == FinanceTransactionRow.id)
             .where(
                 FinanceTransactionRow.user_id == user_id,
                 FinanceTransactionRow.transfer_id.is_(None),
                 _counts_in_totals(user_id),
+                _own(linked) != 0,
                 posted >= start,
                 posted <= end,
             )
@@ -800,13 +831,22 @@ class FinanceRepository:
     ) -> list[CategorizedSpending]:
         """As saídas com categoria do período (sem transferências), sem ler o que é cifrado."""
         row = FinanceTransactionRow
+        linked = _linked(user_id)
         found = self._session.execute(
             select(
-                row.id, row.account_id, row.category_id, row.posted_on, row.amount, row.reconciled
-            ).where(
+                row.id,
+                row.account_id,
+                row.category_id,
+                row.posted_on,
+                _own(linked),
+                row.reconciled,
+            )
+            .outerjoin(linked, linked.c.id == row.id)
+            .where(
                 row.user_id == user_id,
                 row.posted_on >= start,
                 row.posted_on <= end,
+                _own(linked) < 0,
                 row.amount < 0,
                 row.category_id.is_not(None),
                 row.transfer_id.is_(None),
@@ -824,8 +864,10 @@ class FinanceRepository:
         """Só os lançamentos com etiqueta (sem transferências), do mais antigo ao mais
         novo, sem ler as colunas cifradas: (conta, valor, etiquetas)."""
         row = FinanceTransactionRow
+        linked = _linked(user_id)
         found = self._session.execute(
-            select(row.account_id, row.amount, row.tags)
+            select(row.account_id, _own(linked), row.tags)
+            .outerjoin(linked, linked.c.id == row.id)
             .where(
                 row.user_id == user_id,
                 row.posted_on >= start,
@@ -1024,6 +1066,32 @@ class FinanceRepository:
                 FinanceTransactionRow.id == transaction_id,
             )
         )
+
+    # --- Reembolsos ligados ---------------------------------------------------------
+
+    def linked_amounts(self, user_id: uuid.UUID) -> dict[uuid.UUID, Decimal]:
+        """Por lançamento, o que somar ao valor do banco para sobrar a parte da pessoa."""
+        linked = _linked(user_id)
+        found = self._session.execute(select(linked.c.id, linked.c.delta)).all()
+        return {key: Decimal(delta) for key, delta in found}
+
+    def reimbursements(self, user_id: uuid.UUID) -> Sequence[FinanceReimbursementRow]:
+        row = FinanceReimbursementRow
+        return self._session.scalars(
+            select(row).where(row.user_id == user_id).order_by(row.created_at, row.id)
+        ).all()
+
+    def add_reimbursement(self, row: FinanceReimbursementRow) -> FinanceReimbursementRow:
+        self._session.add(row)
+        self._session.flush()
+        return row
+
+    def delete_reimbursement(self, user_id: uuid.UUID, reimbursement_id: uuid.UUID) -> bool:
+        row = FinanceReimbursementRow
+        found = self._session.scalar(
+            delete(row).where(row.user_id == user_id, row.id == reimbursement_id).returning(row.id)
+        )
+        return found is not None
 
     def link_transfer(self, user_id: uuid.UUID, ids: Sequence[uuid.UUID]) -> uuid.UUID:
         """Os dois lados passam a ser uma transferência (sem categoria: não é gasto)."""

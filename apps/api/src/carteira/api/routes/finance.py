@@ -151,7 +151,7 @@ def calendar_month(raw: str) -> YearMonth:
 
 
 @contextmanager
-def _gate(gate: ReportGate, user_id: uuid.UUID) -> Iterator[None]:
+def finance_slot(gate: ReportGate, user_id: uuid.UUID) -> Iterator[None]:
     """Uma leitura pesada de Finanças por pessoa (429) e poucas no processo (503)."""
     try:
         with gate.slot(user_id):
@@ -416,9 +416,11 @@ class TransactionOut(BaseModel):
     transfer_id: uuid.UUID | None
     tags: list[str]
     reconciled: bool
+    # Quanto deste lançamento está ligado a um reembolso ("0.00" = nada).
+    reimbursed: str
 
 
-def _tx_out(item: tx_cases.TransactionView) -> TransactionOut:
+def transaction_out(item: tx_cases.TransactionView) -> TransactionOut:
     return TransactionOut(
         id=item.id,
         account_id=item.account_id,
@@ -434,6 +436,7 @@ def _tx_out(item: tx_cases.TransactionView) -> TransactionOut:
         transfer_id=item.transfer_id,
         tags=list(item.tags),
         reconciled=item.reconciled,
+        reimbursed=f"{item.reimbursed:.2f}",
     )
 
 
@@ -507,7 +510,7 @@ def list_transactions(
             category_id=category_id,
             uncategorized=uncategorized,
         )
-        return [_tx_out(item) for item in items]
+        return [transaction_out(item) for item in items]
 
 
 @router.post("/transactions", status_code=status.HTTP_201_CREATED)
@@ -639,7 +642,7 @@ def preview_rule(body: RulePreviewIn, fin: Fin, gate: Gate) -> RulePreviewOut:
     texto é cifrado no banco) não vão para a URL nem para os logs de acesso. Decifra os
     lançamentos: uma leitura pesada por pessoa de cada vez (e o limite de alterações
     pesadas de `/finance/rules`)."""
-    with _gate(gate, fin.user_id), finance_errors():
+    with finance_slot(gate, fin.user_id), finance_errors():
         result = rule_cases.preview_rule(fin, body.to_draft(), body.rule_id)
     return RulePreviewOut(
         matched=result.matched,
@@ -693,7 +696,9 @@ def transfer_suggestions(fin: Fin, today: Today) -> list[TransferSuggestionOut]:
     """Os pares dos últimos 120 dias (a janela limita o trabalho)."""
     with finance_errors():
         return [
-            TransferSuggestionOut(outgoing=_tx_out(s.outgoing), incoming=_tx_out(s.incoming))
+            TransferSuggestionOut(
+                outgoing=transaction_out(s.outgoing), incoming=transaction_out(s.incoming)
+            )
             for s in tx_cases.transfer_suggestions(
                 fin, start=today - timedelta(days=_SUGGESTION_DAYS), end=today
             )
@@ -874,7 +879,7 @@ def preview_import(
 ) -> PreviewOut:
     content = _read(file)
     chosen = _mapping(mapping)
-    with _gate(gate, fin.user_id), finance_errors():
+    with finance_slot(gate, fin.user_id), finance_errors():
         try:
             result = import_cases.preview(fin, account_id, content, chosen)
         except import_cases.MappingNeededError as needed:
@@ -966,7 +971,7 @@ def preview_batch(
 ) -> list[BatchPreviewOut]:
     """Prévia de vários arquivos numa chamada (um só desconto no limite de importação)."""
     batch = _batch(files, accounts)
-    with _gate(gate, fin.user_id), finance_errors():
+    with finance_slot(gate, fin.user_id), finance_errors():
         found = import_cases.preview_batch(fin, account_id, batch)
     return [
         BatchPreviewOut(
@@ -990,7 +995,7 @@ def import_batch(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
     skip_recurring: Annotated[bool, Form()] = True,  # noqa: FBT002 - campo do formulário
 ) -> list[BatchImportedOut]:
     batch = _batch(files, accounts)
-    with _gate(gate, fin.user_id), finance_errors():
+    with finance_slot(gate, fin.user_id), finance_errors():
         done = import_cases.import_batch(fin, account_id, batch, skip_recurring=skip_recurring)
     return [
         BatchImportedOut(
@@ -1550,7 +1555,7 @@ def forecast_projection(
     """Os 12 meses a partir de `month`: previsto, recorrentes, parcelas dos cartões e
     orçamento, por mês e categoria, e as previsões do mês com o que já se realizou ou o
     recorrente que as cobre (em reais)."""
-    with _gate(gate, fin.user_id), finance_errors():
+    with finance_slot(gate, fin.user_id), finance_errors():
         result = forecast_cases.projection(fin, calendar_month(month), today)
     return ProjectionOut(
         month=str(result.month),
@@ -1666,7 +1671,7 @@ def suggestions(fin: Fin, gate: SuggestionsGate, today: Today) -> SuggestionsOut
     (para virar regra), pelo histórico, e as cobranças para conferir: mais caras, repetidas e
     as tarifas e o IOF do ano. Só leitura; decifra até 25 meses: uma por pessoa de cada vez
     e poucas no processo (trava própria, para abrir junto com a projeção)."""
-    with _gate(gate, fin.user_id), finance_errors():
+    with finance_slot(gate, fin.user_id), finance_errors():
         result = suggestion_cases.suggestions(fin, today)
     return SuggestionsOut(
         recurring=[
@@ -1771,7 +1776,7 @@ def card_invoice(
     month: Annotated[str, Query(pattern=_MONTH)],
 ) -> InvoiceOut:
     """A fatura do cartão que vence no mês (compras, estornos, pago e parcelas previstas)."""
-    with _gate(gate, fin.user_id), finance_errors():
+    with finance_slot(gate, fin.user_id), finance_errors():
         period = YearMonth.parse(month)
         result = card_cases.invoice(
             fin, finance_id(card_id, "Cartão não encontrado."), period.year, period.month, today
@@ -1786,7 +1791,7 @@ def card_invoice(
         total=f"{result.total:.2f}",
         paid=f"{result.paid:.2f}",
         status=result.status,
-        entries=[_tx_out(item) for item in result.entries],
+        entries=[transaction_out(item) for item in result.entries],
         projected=[
             InvoiceEntryOut(
                 posted_on=item.posted_on,

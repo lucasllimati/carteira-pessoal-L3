@@ -1,0 +1,162 @@
+"""Conciliar: dizer o que é cada entrada do mês, para a renda ser só a renda.
+
+Uma entrada na conta é uma destas três coisas:
+
+- **renda** (salário, pró-labore, lucros): recebe uma categoria de receita, a origem;
+- **reembolso** de um gasto: liga-se ao gasto (`finance_reimbursements`), e os totais
+  descontam o valor dos dois lados, no mês do gasto e no da entrada;
+- **dinheiro da própria pessoa que voltou** (caixinha, `savings.py`): fica fora dos totais.
+
+Os lançamentos continuam como vieram do banco; saldo da conta e projeção em caixa usam o
+valor inteiro.
+"""
+
+import uuid
+from collections.abc import Mapping
+from dataclasses import dataclass
+from datetime import timedelta
+from decimal import Decimal
+
+from carteira.adapters.persistence.models import FinanceReimbursementRow, FinanceTransactionRow
+from carteira.application.finance.context import (
+    Finance,
+    FinanceConflictError,
+    FinanceNotFoundError,
+)
+from carteira.application.finance.savings import own_money_category
+from carteira.application.finance.summary import CategoryTotal, category_totals
+from carteira.application.finance.transactions import TransactionView, currencies, view
+from carteira.application.limits import require_room
+from carteira.domain.calendar import YearMonth
+from carteira.domain.finance.accounts import AccountKind
+from carteira.domain.finance.categories import REIMBURSED_CATEGORY, CategoryKind
+from carteira.domain.finance.reimbursements import reimbursed_amount
+
+MAX_REIMBURSEMENTS = 5000
+# O reembolso chega depois da compra: os gastos oferecidos começam antes do mês.
+LOOK_BACK = timedelta(days=90)
+
+
+@dataclass(frozen=True, slots=True)
+class Reimbursement:
+    id: uuid.UUID
+    expense: TransactionView
+    income: TransactionView
+    amount: Decimal
+
+
+@dataclass(frozen=True, slots=True)
+class Reconciliation:
+    totals: list[CategoryTotal]  # receitas e gastos do mês, já descontados
+    loose: list[TransactionView]  # entradas do mês sem origem
+    expenses: list[TransactionView]  # gastos que ainda podem receber um reembolso
+    reimbursements: list[Reimbursement]  # os que tocam o mês
+
+
+def _left(row: FinanceTransactionRow, linked: Mapping[uuid.UUID, Decimal]) -> Decimal:
+    return abs(row.amount + linked.get(row.id, Decimal(0)))
+
+
+def reconciliation(fin: Finance, month: YearMonth) -> Reconciliation:
+    first, last = month.first_day(), month.last_day()
+    money, linked = currencies(fin), fin.repo.linked_amounts(fin.user_id)
+    categories = fin.repo.categories(fin.user_id)
+    neutral = {c.id for c in categories if c.is_neutral}
+    # "Reembolsos" sem o gasto ligado ainda soma como receita: também espera conferência.
+    undecided = {None} | {
+        c.id
+        for c in categories
+        if c.name == REIMBURSED_CATEGORY and c.kind == CategoryKind.INCOME.value
+    }
+    cards = {
+        a.id for a in fin.repo.accounts(fin.user_id) if a.kind == AccountKind.CREDIT_CARD.value
+    }
+    rows = {
+        row.id: row
+        for row in fin.repo.transactions(fin.user_id, start=first - LOOK_BACK, end=last)
+        if row.transfer_id is None
+    }
+
+    def shown(row: FinanceTransactionRow) -> TransactionView:
+        return view(fin, row, money[row.account_id], linked)
+
+    loose = [
+        shown(row)
+        for row in rows.values()
+        if row.amount > 0
+        and row.posted_on >= first
+        and row.category_id in undecided
+        and row.category_id not in neutral
+        and row.account_id not in cards
+        and _left(row, linked) > 0
+    ]
+    expenses = [
+        shown(row)
+        for row in rows.values()
+        if row.amount < 0 and row.category_id not in neutral and _left(row, linked) > 0
+    ]
+    found = []
+    for link in fin.repo.reimbursements(fin.user_id):
+        if link.expense_id not in rows and link.income_id not in rows:
+            continue
+        expense = rows.get(link.expense_id) or fin.repo.transaction(fin.user_id, link.expense_id)
+        income = rows.get(link.income_id) or fin.repo.transaction(fin.user_id, link.income_id)
+        if expense is None or income is None:
+            continue
+        if first <= expense.posted_on <= last or first <= income.posted_on <= last:
+            found.append(Reimbursement(link.id, shown(expense), shown(income), link.amount))
+    return Reconciliation(category_totals(fin, month), loose, expenses, found)
+
+
+def _pick(fin: Finance, transaction_id: uuid.UUID) -> FinanceTransactionRow:
+    row = fin.repo.transaction(fin.user_id, transaction_id)
+    if row is None:
+        raise FinanceNotFoundError("Lançamento não encontrado.")
+    if row.transfer_id is not None:
+        raise FinanceConflictError("Um dos lançamentos é de uma transferência: desfaça-a antes.")
+    return row
+
+
+def link_reimbursement(
+    fin: Finance, expense_id: uuid.UUID, income_id: uuid.UUID, amount: Decimal | None
+) -> uuid.UUID:
+    """Liga uma entrada ao gasto que ela devolve. A mesma dupla duas vezes: recusa."""
+    fin.repo.lock_user(fin.user_id)
+    expense, income = _pick(fin, expense_id), _pick(fin, income_id)
+    if expense.amount >= 0 or income.amount <= 0:
+        raise FinanceConflictError("O reembolso liga uma entrada a um gasto.")
+    money = currencies(fin)
+    if money[expense.account_id] is not money[income.account_id]:
+        raise FinanceConflictError("O gasto e o reembolso precisam ser da mesma moeda.")
+    links = fin.repo.reimbursements(fin.user_id)
+    if any(r.expense_id == expense_id and r.income_id == income_id for r in links):
+        raise FinanceConflictError("Esses dois lançamentos já estão ligados.")
+    require_room(len(links), 1, MAX_REIMBURSEMENTS)
+    linked = fin.repo.linked_amounts(fin.user_id)
+    row = fin.repo.add_reimbursement(
+        FinanceReimbursementRow(
+            user_id=fin.user_id,
+            expense_id=expense_id,
+            income_id=income_id,
+            amount=reimbursed_amount(_left(expense, linked), _left(income, linked), amount),
+        )
+    )
+    fin.audit.record(fin.user_id, "finance.reimbursement_linked", "reembolso ligado ao gasto")
+    return row.id
+
+
+def unlink_reimbursement(fin: Finance, reimbursement_id: uuid.UUID) -> None:
+    fin.repo.lock_user(fin.user_id)
+    if not fin.repo.delete_reimbursement(fin.user_id, reimbursement_id):
+        raise FinanceNotFoundError("Reembolso não encontrado.")
+    fin.audit.record(fin.user_id, "finance.reimbursement_unlinked", "reembolso desfeito")
+
+
+def mark_own_money(fin: Finance, transaction_id: uuid.UUID) -> None:
+    """Esta entrada é dinheiro da pessoa que voltou: fora dos totais, só este lançamento."""
+    fin.repo.lock_user(fin.user_id)
+    row = _pick(fin, transaction_id)
+    if row.amount <= 0:
+        raise FinanceConflictError("Só uma entrada pode ser dinheiro que voltou.")
+    fin.repo.set_category(fin.user_id, [row.id], own_money_category(fin), "manual")
+    fin.audit.record(fin.user_id, "finance.savings_left_out", "caixinha fora dos totais")

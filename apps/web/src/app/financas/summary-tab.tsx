@@ -21,6 +21,7 @@ import {
 } from "@/lib/finance";
 import { formatDate, formatMoney, type CurrencyCode } from "@/lib/format";
 import { activeMonths, averageIncome, closedMonths } from "@/lib/insights";
+import { count } from "@/lib/plural";
 import { workTime } from "@/lib/work-hours";
 
 import { financeStory } from "@/lib/screen-stories";
@@ -106,6 +107,12 @@ export function SummaryTab({
       )}
 
       <UnusualSpending month={month} categories={categories} hidden={hidden} />
+
+      <LooseIncomeNote
+        totals={data.totals}
+        hidden={hidden}
+        onReconcile={() => onOpen("reconcile")}
+      />
 
       <CardCreditsNote credits={data.card_credits} hidden={hidden} />
 
@@ -304,6 +311,38 @@ function Bars({
         </p>
       )}
       {bars.length > 0 && footer}
+    </section>
+  );
+}
+
+/** Entradas sem origem somam como renda: podem ser um reembolso ou a caixinha voltando. */
+export function LooseIncomeNote({
+  totals,
+  hidden,
+  onReconcile,
+}: {
+  totals: api.FinanceSummary["totals"];
+  hidden: boolean;
+  onReconcile: () => void;
+}) {
+  const loose = totals.filter((t) => t.kind === "income" && t.category_id === null);
+  if (loose.length === 0) return null;
+  const entries = loose.reduce((total, t) => total + t.count, 0);
+  return (
+    <section
+      aria-label="Entradas sem origem"
+      className="border-line bg-mist flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4 text-sm"
+    >
+      <p className="min-w-0 flex-1 basis-64">
+        <strong className="font-semibold">
+          {count(entries, "entrada sem origem soma", "entradas sem origem somam")}{" "}
+          {loose.map((t) => formatMoney(t.total, t.currency, hidden)).join(" e ")} como renda.
+        </strong>{" "}
+        Foi reembolso ou dinheiro da caixinha? Diga qual é, para a renda ficar certa.
+      </p>
+      <button type="button" onClick={onReconcile} className={BTN_SECONDARY}>
+        Conciliar
+      </button>
     </section>
   );
 }

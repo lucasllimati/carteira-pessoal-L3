@@ -1,0 +1,218 @@
+"""Conciliar: caixinhas, reembolsos ligados, origem da renda e isolamento."""
+
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+
+pytestmark = pytest.mark.integration
+
+WEB = {"x-carteira-client": "web"}
+PASSWORD = "cavalo bateria grampo correto"
+MONTH = "2026-11"
+URL = f"/finance/reconciliation?month={MONTH}"
+
+
+def sign_up(api: TestClient, email: str = "ana@example.com") -> str:
+    api.cookies.clear()
+    body = {"email": email, "password": PASSWORD}
+    assert api.post("/auth/register", json=body, headers=WEB).status_code == 201
+    account = {
+        "name": "Conta",
+        "institution": "nubank",
+        "kind": "checking",
+        "currency": "BRL",
+        "opening_balance": "0.00",
+        "opening_date": "2026-01-01",
+    }
+    created = api.post("/finance/accounts", json=account, headers=WEB)
+    assert created.status_code == 201, created.text
+    return str(created.json()["id"])
+
+
+def category(api: TestClient, name: str) -> str:
+    found = api.get("/finance/categories", headers=WEB).json()
+    return str(next(c["id"] for c in found if c["name"] == name))
+
+
+def spend(
+    api: TestClient,
+    account: str,
+    amount: str,
+    text: str,
+    name: str | None = None,
+    *,
+    day: str = "2026-11-10",
+) -> str:
+    body = {
+        "account_id": account,
+        "posted_on": day,
+        "amount": amount,
+        "description": text,
+        "category_id": category(api, name) if name else None,
+    }
+    created = api.post("/finance/transactions", json=body, headers=WEB)
+    assert created.status_code == 201, created.text
+    return str(created.json()["id"])
+
+
+def flow(api: TestClient, month: str = MONTH) -> tuple[str, str]:
+    trend = api.get(f"/finance/summary?month={month}", headers=WEB).json()["trend"]
+    found = next(f for f in trend if f["month"] == month)
+    return found["income"], found["expense"]
+
+
+def link(api: TestClient, expense: str, income: str, amount: str | None = None) -> Any:
+    body = {"expense_id": expense, "income_id": income, "amount": amount}
+    return api.post("/finance/reimbursements", json=body, headers=WEB)
+
+
+def test_the_box_is_neither_income_nor_spending(api: TestClient) -> None:
+    account = sign_up(api)
+    spend(api, account, "1000.00", "Salario empresa", "Salário")
+    spend(api, account, "2000.00", "Lucros", "Lucros e dividendos da empresa")
+    spend(api, account, "-1500.00", "Aplicação RDB", "Outros")  # até o escolhido à mão
+    spend(api, account, "1500.00", "Resgate RDB")
+    spend(api, account, "-1500.00", "Aluguel", "Moradia")
+    assert flow(api) == ("4500.00", "3000.00")
+
+    found = api.get(f"/finance/savings?month={MONTH}", headers=WEB).json()["found"]
+    assert {(b["pattern"], b["stored"], b["taken"], b["count"]) for b in found} == {
+        ("APLICACAO RDB", "1500.00", "0.00", 1),
+        ("RESGATE RDB", "0.00", "1500.00", 1),
+    }
+    patterns = [b["pattern"] for b in found]
+    done = api.post("/finance/savings", json={"patterns": patterns}, headers=WEB)
+
+    assert done.json() == {"changed": 2}
+    assert flow(api) == ("3000.00", "1500.00")
+    after = api.get(f"/finance/savings?month={MONTH}", headers=WEB).json()
+    assert after == {"found": [], "month": {"stored": "1500.00", "taken": "1500.00", "count": 2}}
+    # O próximo já entra fora dos totais, e confirmar de novo não repete as regras.
+    spend(api, account, "200.00", "Resgate RDB")
+    assert flow(api) == ("3000.00", "1500.00")
+    api.post("/finance/savings", json={"patterns": patterns}, headers=WEB)
+    assert len(api.get("/finance/rules", headers=WEB).json()) == 2
+
+
+def test_a_text_the_person_wrote_works_for_both_sides(api: TestClient) -> None:
+    account = sign_up(api)
+    spend(api, account, "-300.00", "Meu pote")
+    spend(api, account, "100.00", "Meu pote")
+
+    done = api.post("/finance/savings", json={"patterns": ["meu pote"]}, headers=WEB)
+
+    assert done.json() == {"changed": 2}
+    assert flow(api) == ("0.00", "0.00")
+    short = api.post("/finance/savings", json={"patterns": ["ab"]}, headers=WEB)
+    assert short.status_code == 422
+
+
+def test_a_reimbursed_purchase_counts_only_my_share(api: TestClient) -> None:
+    account = sign_up(api)
+    spend(api, account, "3000.00", "Salario", "Salário", day="2026-11-05")
+    market = spend(api, account, "-1500.00", "Supermercado", "Mercado")
+    pix = [spend(api, account, "500.00", f"Pix recebido {n}") for n in ("Bia", "Caio")]
+    assert flow(api) == ("4000.00", "1500.00")
+    before = api.get(URL, headers=WEB).json()
+    assert {t["id"] for t in before["loose"]} == set(pix)
+    assert [t["id"] for t in before["expenses"]] == [market]
+
+    links = [link(api, market, income) for income in pix]
+
+    assert [r.status_code for r in links] == [201, 201]
+    assert flow(api) == ("3000.00", "500.00")
+    after = api.get(URL, headers=WEB).json()
+    assert after["loose"] == []
+    assert {(t["kind"], t["total"]) for t in after["totals"]} == {
+        ("income", "3000.00"),
+        ("expense", "500.00"),
+    }
+    assert [r["amount"] for r in after["reimbursements"]] == ["500.00", "500.00"]
+    # O extrato continua inteiro, com o que voltou ao lado, e o saldo da conta não muda.
+    listed = api.get(f"/finance/transactions?month={MONTH}", headers=WEB).json()
+    assert next((t["amount"], t["reimbursed"]) for t in listed if t["id"] == market) == (
+        "-1500.00",
+        "1000.00",
+    )
+    assert api.get("/finance/accounts", headers=WEB).json()[0]["balance"] == "2500.00"
+    exported = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
+    assert len(exported["finance"]["reimbursements"]) == 2
+
+    undone = api.delete(f"/finance/reimbursements/{links[0].json()['id']}", headers=WEB)
+    assert undone.status_code == 204
+    assert flow(api) == ("3500.00", "1000.00")
+
+
+def test_the_reimbursement_of_the_next_month_goes_back_to_the_purchase(api: TestClient) -> None:
+    account = sign_up(api)
+    dinner = spend(api, account, "-200.00", "Jantar", "Lazer", day="2026-10-30")
+    pix = spend(api, account, "250.00", "Pix", day="2026-11-02")
+
+    assert link(api, dinner, pix, "150.00").status_code == 201
+
+    assert flow(api, "2026-10") == ("0.00", "50.00")
+    assert flow(api) == ("100.00", "0.00")
+    assert api.get(URL, headers=WEB).json()["loose"][0]["reimbursed"] == "150.00"
+    days = api.get("/finance/days?month=2026-10", headers=WEB).json()
+    assert [d["expense"] for d in days] == ["50.00"]
+
+
+def test_what_cannot_be_linked(api: TestClient) -> None:
+    account = sign_up(api)
+    bought = spend(api, account, "-100.00", "Compra")
+    pix = spend(api, account, "80.00", "Pix")
+
+    assert link(api, pix, bought).status_code == 409
+    assert link(api, bought, pix, "80.01").status_code == 422
+    assert link(api, bought, pix).status_code == 201
+    assert link(api, bought, pix).status_code == 409
+    change = {
+        "account_id": account,
+        "posted_on": "2026-11-10",
+        "amount": "10.00",
+        "description": "Pix",
+    }
+    assert api.put(f"/finance/transactions/{pix}", json=change, headers=WEB).status_code == 409
+    # Apagar um dos lados desfaz a ligação.
+    assert api.delete(f"/finance/transactions/{pix}", headers=WEB).status_code == 204
+    assert flow(api) == ("0.00", "100.00")
+
+
+def test_money_that_came_back_leaves_the_totals(api: TestClient) -> None:
+    account = sign_up(api)
+    pix = spend(api, account, "700.00", "Pix da minha outra conta")
+    out = spend(api, account, "-5.00", "Tarifa")
+
+    own = f"/finance/reconciliation/{pix}/own-money"
+    assert api.put(own, headers=WEB).status_code == 204
+    assert api.put(own.replace(pix, out), headers=WEB).status_code == 409
+
+    assert flow(api) == ("0.00", "5.00")
+    assert api.get(URL, headers=WEB).json()["loose"] == []
+
+
+def test_another_person_sees_and_links_nothing(api: TestClient) -> None:
+    account = sign_up(api)
+    bought = spend(api, account, "-100.00", "Compra caixinha")
+    pix = spend(api, account, "80.00", "Pix")
+    linked = link(api, bought, pix).json()["id"]
+
+    mine = sign_up(api, "bia@example.com")
+    own = spend(api, mine, "50.00", "Pix")
+
+    assert link(api, bought, own).status_code == 404
+    assert api.delete(f"/finance/reimbursements/{linked}", headers=WEB).status_code == 404
+    assert api.put(f"/finance/reconciliation/{pix}/own-money", headers=WEB).status_code == 404
+    seen = api.get(URL, headers=WEB).json()
+    assert (seen["expenses"], seen["reimbursements"]) == ([], [])
+    assert api.get(f"/finance/savings?month={MONTH}", headers=WEB).json()["found"] == []
+
+
+def test_a_session_and_the_app_are_required(api: TestClient) -> None:
+    account = sign_up(api)
+    pix = spend(api, account, "80.00", "Pix")
+    assert api.put(f"/finance/reconciliation/{pix}/own-money").status_code == 403
+    api.cookies.clear()
+    assert api.get(URL, headers=WEB).status_code == 401
+    assert api.get(f"/finance/savings?month={MONTH}", headers=WEB).status_code == 401

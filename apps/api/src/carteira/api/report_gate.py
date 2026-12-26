@@ -163,6 +163,15 @@ def get_finance_suggestions_gate() -> ReportGate:
     return _FINANCE_SUGGESTIONS_GATE
 
 
+# Procurar movimentos de caixinha decifra o histórico; trava própria, pelo mesmo motivo.
+_FINANCE_SAVINGS_GATE = ReportGate()
+
+
+def get_finance_savings_gate() -> ReportGate:
+    """Um por processo (substituível nos testes)."""
+    return _FINANCE_SAVINGS_GATE
+
+
 # Notas de corretagem: abrir um PDF sobe um processo; uma por pessoa e duas no app.
 _NOTES_GATE = ReportGate()
 

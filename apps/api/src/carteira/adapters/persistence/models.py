@@ -1153,6 +1153,35 @@ class FinanceTransactionRow(_Timestamps, Base):
     reconciled: Mapped[bool] = mapped_column(Boolean, server_default="false")
 
 
+class FinanceReimbursementRow(_Timestamps, Base):
+    """Quanto de uma entrada é a devolução de um gasto. Os lançamentos ficam como vieram do
+    banco; os totais descontam este valor dos dois lados. Apagar um deles desfaz a ligação."""
+
+    __tablename__ = "finance_reimbursements"
+    __table_args__ = (
+        Index(None, "user_id", "expense_id"),
+        Index(None, "user_id", "income_id"),
+        UniqueConstraint("expense_id", "income_id"),
+        CheckConstraint("amount > 0", name="amount_positive"),
+        ForeignKeyConstraint(
+            ["user_id", "expense_id"],
+            ["finance_transactions.user_id", "finance_transactions.id"],
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["user_id", "income_id"],
+            ["finance_transactions.user_id", "finance_transactions.id"],
+            ondelete="CASCADE",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    expense_id: Mapped[uuid.UUID] = mapped_column()
+    income_id: Mapped[uuid.UUID] = mapped_column()
+    amount: Mapped[Decimal] = mapped_column(Numeric(20, 2))
+
+
 class FinanceAttachmentRow(_Timestamps, Base):
     """Comprovante (PDF ou imagem) de um lançamento de Finanças. O conteúdo fica cifrado
     com a chave da pessoa; o nome do arquivo enviado não é guardado. Apagar o lançamento
