@@ -46,6 +46,7 @@ from carteira.api.deps import (
     users,
 )
 from carteira.api.reauth import confirm_code_if_enabled, password_check
+from carteira.api.routes.phone_notices import LoginTeller
 from carteira.api.throttle import MAX_FAILURES_PER_IP, LoginThrottle
 from carteira.application import passkeys as cases
 from carteira.application.account import verify_current_password
@@ -294,6 +295,7 @@ def login(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
     audit_repo: Audit,
     settings: AppSettings,
     ip: ClientIp,
+    tell_login: LoginTeller,
     challenge: ChallengeToken = None,
 ) -> LoginOut | JSONResponse:
     if not challenge:
@@ -318,5 +320,6 @@ def login(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
         return _refusal(str(exc), status.HTTP_401_UNAUTHORIZED)
     user = user_repo.get(found.user_id)
     response.delete_cookie(PASSKEY_COOKIE, path="/")
+    tell_login(found.user_id)
     cookies.set_session_cookie(request, response, found.session_token, settings)
     return LoginOut(email=user.email if user else "")

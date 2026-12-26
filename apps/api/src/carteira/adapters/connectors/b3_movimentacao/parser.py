@@ -219,7 +219,8 @@ def _to_row(line: int, row: Sequence[object], index: dict[str, int]) -> _Row:
         line=line,
         credit=normalize_label(str(cell("direction") or "")) == _CREDIT,
         day=parse_date(cell("date")),
-        movement=normalize_label(label).rstrip("/ "),
+        # A B3 escreve "Excercído" em parte das linhas (extratos de 2019 a 2024).
+        movement=normalize_label(label).rstrip("/ ").replace("excercido", "exercido"),
         label=label[:60] or "Sem tipo",
         product=product,
         ticker=code if _B3_CODE.fullmatch(code) else None,

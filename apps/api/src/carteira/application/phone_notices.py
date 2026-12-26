@@ -1,5 +1,6 @@
 """O que avisar no celular (ADR 0038): DARF e fatura perto de vencer, e os ativos acompanhados
-que chegaram ao preço teto ou ao P/VP que a pessoa definiu.
+que chegaram ao preço teto ou ao P/VP que a pessoa definiu. Mais o fechamento do mês, o
+backup atrasado e, na hora, cada entrada na conta.
 
 Uma conferência por dia. Cada aviso tem uma chave e sai uma vez só: três dias antes, no dia e
 logo depois de vencer; o preço, uma vez por mês. O texto nunca leva valores, porque aparece
@@ -51,7 +52,23 @@ RECENT = timedelta(hours=36)
 TEST_KEY = "test"
 _BEFORE, _AFTER = 3, 5  # dias antes e depois do vencimento
 _KEEP = timedelta(days=180)
+_MONTH_DAYS = 5
+_BACKUP_DAYS = 7
 _STALE_QUOTE = timedelta(days=7)  # a mesma regra das telas
+MONTH_NAMES = (
+    "janeiro",
+    "fevereiro",
+    "março",
+    "abril",
+    "maio",
+    "junho",
+    "julho",
+    "agosto",
+    "setembro",
+    "outubro",
+    "novembro",
+    "dezembro",
+)
 _CENT = Decimal("0.01")
 _FUND = re.compile(r"([A-Z]{4})11B?")
 _SHARE = re.compile(r"([A-Z][A-Z0-9]{3})[0-9]{1,2}")
@@ -62,6 +79,30 @@ class Notice:
     key: str
     title: str
     url: str
+
+
+def month_notice(today: date) -> Notice | None:
+    """O Fechamento do mês que acabou, nos primeiros dias do seguinte."""
+    if today.day > _MONTH_DAYS:
+        return None
+    past = YearMonth.from_date(today).shift(-1)
+    name = MONTH_NAMES[past.month - 1]
+    return Notice(f"month:{past}", f"O fechamento de {name} está pronto", "/fechamento")
+
+
+def backup_notice(last: datetime | None, now: datetime) -> Notice | None:
+    """A cópia de segurança passou de uma semana (a mesma regra da faixa na Visão geral)."""
+    if last is not None and (now - last).days <= _BACKUP_DAYS:
+        return None
+    year, week, _ = now.isocalendar()
+    return Notice(f"backup:{year}-{week:02d}", "O backup da Carteira está atrasado", "/")
+
+
+def login_notice(label: str | None, now: datetime) -> Notice:
+    where = f" pelo {label}" if label else ""
+    return Notice(
+        f"login:{now:%Y-%m-%dT%H:%M:%S}", f"Entraram na sua conta{where} às {now:%H:%M}", "/conta"
+    )
 
 
 class Sender(Protocol):
@@ -234,6 +275,23 @@ def deliver(
     return received
 
 
+def tell(
+    factory: sessionmaker[Session],
+    sender: Sender,
+    user_id: uuid.UUID,
+    notice: Notice,
+    now: datetime,
+) -> None:
+    """Um aviso na hora, fora da conferência do dia. Nunca lança: quem chama já respondeu."""
+    try:
+        with transaction(factory) as session:
+            if not PhoneRepository(session).list_for(user_id):
+                return
+        deliver(factory, sender, user_id, [notice], now.astimezone(UTC))
+    except Exception as exc:
+        logger.warning("phone notice failed error=%s", type(exc).__name__)
+
+
 def _check(  # noqa: PLR0917 - os mesmos da rodada, mais a pessoa
     factory: sessionmaker[Session],
     sender: Sender,
@@ -241,9 +299,10 @@ def _check(  # noqa: PLR0917 - os mesmos da rodada, mais a pessoa
     keys: Keys,
     user_id: uuid.UUID,
     now: datetime,
+    general: Sequence[Notice],
 ) -> int:
     with transaction(factory) as session:
-        notices = due_notices(session, keys, user_id, now.date())
+        notices = [*due_notices(session, keys, user_id, now.date()), *general]
         wanted = any(row.prices for row in PhoneRepository(session).list_for(user_id))
         items = watchlist.list_items(WatchlistRepository(session), user_id) if wanted else []
     limited = [i for i in items if i.ceiling is not None or i.max_price_to_book is not None]
@@ -259,6 +318,8 @@ def run(
     prices: Prices,
     keys: Keys,
     now: datetime,
+    *,
+    backup: Notice | None = None,
 ) -> int:
     """A conferência do dia, das 9h em diante (`now` no fuso do app). Devolve quantos
     aparelhos receberam. O erro de uma pessoa não cala os avisos das outras."""
@@ -269,10 +330,11 @@ def run(
         people = phones.claim(now.date())
         if people:
             phones.forget_before(now - _KEEP)
+    general = [notice for notice in (month_notice(now.date()), backup) if notice]
     received = 0
     for user_id in people:
         try:
-            received += _check(factory, sender, prices, keys, user_id, now)
+            received += _check(factory, sender, prices, keys, user_id, now, general)
         except Exception as exc:
             logger.warning("phone notices failed error=%s", type(exc).__name__)
     if people:
