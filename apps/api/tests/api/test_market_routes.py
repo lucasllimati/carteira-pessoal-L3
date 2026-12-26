@@ -9,15 +9,21 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
 
-from carteira.api.close_limit import CloseLookupLimiter, get_history_limiter
+from carteira.api.close_limit import (
+    CloseLookupLimiter,
+    get_fund_history_limiter,
+    get_history_limiter,
+)
+from carteira.api.deps import today
 from carteira.api.routes.market import (
     get_fund_report_provider,
     get_market_provider,
     get_public_history_provider,
 )
+from carteira.api.routes.portfolio import get_history_provider
 from carteira.domain.market import Quote
 from carteira.domain.money import Currency, Money
-from carteira.domain.portfolio.fund_report import FundReport, Vacancy
+from carteira.domain.portfolio.fund_report import FundReport, MonthlyBook, Vacancy
 
 pytestmark = pytest.mark.integration
 
@@ -364,3 +370,103 @@ def test_fund_reports_limit_and_failure(api: TestClient, reports: FakeReports) -
     assert api.get("/market/fund-reports", headers=WEB).status_code == 422
     reports.found = {}
     assert api.get("/market/fund-reports?ticker=ZZZZ11", headers=WEB).status_code == 503
+
+
+class FakeMonths:
+    """Dois meses na CVM; o fechamento de cada dia é 9,00."""
+
+    def __init__(self) -> None:
+        self.asked: list[str] = []
+        self.books = {
+            "ZZZZ": [
+                MonthlyBook(date(2026, 1, 1), Decimal("100.004"), Decimal(1000), 9),
+                MonthlyBook(date(2026, 2, 1), Decimal("10"), Decimal(1000), 10),
+            ]
+        }
+
+    def histories(self) -> dict[str, list[MonthlyBook]]:
+        return self.books
+
+    def daily_closes(
+        self, requests: Mapping[str, tuple[Currency, date, date]]
+    ) -> dict[str, dict[date, Decimal] | None]:
+        self.asked += list(requests)
+        days = {date(2026, 1, 30): Decimal(80), date(2026, 2, 26): Decimal(8)}
+        last = {date(2026, 2, 27): Decimal(9)}
+        return {ticker: {**days, **last} for ticker in requests}
+
+
+@pytest.fixture
+def months(api: TestClient) -> Iterator[FakeMonths]:
+    fake, limiter = FakeMonths(), CloseLookupLimiter(per_minute=2)
+    overrides = api.app.dependency_overrides  # type: ignore[attr-defined]
+    chosen = {
+        get_fund_report_provider: lambda: fake,
+        get_history_provider: lambda: fake,
+        get_fund_history_limiter: lambda: limiter,
+        today: lambda: date(2026, 4, 2),
+    }
+    overrides.update(chosen)
+    yield fake
+    for dependency in chosen:
+        overrides.pop(dependency, None)
+
+
+FUND_URL = "/market/fund-history?ticker=zzzz11"
+
+
+def test_fund_history_needs_login_and_the_web_header(api: TestClient, months: FakeMonths) -> None:
+    assert api.get(FUND_URL, headers=WEB).status_code == 401
+    sign_up(api)
+    assert api.get(FUND_URL).status_code == 403
+
+
+def test_fund_history_has_the_last_close_of_each_month_in_todays_units(
+    api: TestClient, months: FakeMonths
+) -> None:
+    sign_up(api)
+
+    response = api.get(f"{FUND_URL}&quotes=true", headers=WEB)
+
+    assert response.status_code == 200, response.text
+    assert response.json() == {
+        "ticker": "ZZZZ11",
+        "quotes_requested": True,
+        "months": [
+            {
+                "month": "2026-01",
+                "book_value": "10.00",
+                "price": "8.00",
+                "price_to_book": "0.800",
+                "holders": 9,
+            },
+            {
+                "month": "2026-02",
+                "book_value": "10.00",
+                "price": "9.00",
+                "price_to_book": "0.900",
+                "holders": 10,
+            },
+        ],
+        "average_price_to_book": "0.850",
+    }
+
+
+def test_fund_history_without_quotes_sends_nothing_out(api: TestClient, months: FakeMonths) -> None:
+    sign_up(api)
+
+    body = api.get(FUND_URL, headers=WEB).json()
+
+    assert months.asked == []
+    assert [m["price_to_book"] for m in body["months"]] == [None, None]
+    assert body["average_price_to_book"] is None
+
+
+def test_fund_history_unknown_fund_limit_and_failure(api: TestClient, months: FakeMonths) -> None:
+    sign_up(api)
+    other = api.get("/market/fund-history?ticker=ITSA4&quotes=true", headers=WEB)
+    assert (other.status_code, other.json()["months"]) == (200, [])
+    codes = [api.get(f"{FUND_URL}&quotes=true", headers=WEB).status_code for _ in range(3)]
+    assert codes == [200, 200, 429]
+    months.books = {}
+    assert api.get(FUND_URL, headers=WEB).status_code == 503

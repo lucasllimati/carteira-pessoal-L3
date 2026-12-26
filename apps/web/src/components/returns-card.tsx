@@ -41,12 +41,15 @@ import { CARD } from "./ui";
 import { Segmented } from "./segmented";
 
 // Cor fixa por série (skill dataviz): a carteira no verde da marca, os índices na
-// paleta categórica validada.
+// paleta categórica validada. Selic e IFIX usam o tom escuro (claro, no tema escuro) do
+// índice mais próximo, CDI e IPCA: os dois verdes que sobram se confundem com a carteira.
 const SERIES: { key: api.ReturnsBenchmark; name: string; color: string }[] = [
   { key: "portfolio", name: "Bolsa", color: "var(--series-1)" },
   { key: "cdi", name: "CDI", color: "var(--cat-1)" },
+  { key: "selic", name: "Selic", color: "color-mix(in oklab, var(--cat-1) 45%, var(--ink))" },
   { key: "ipca", name: "IPCA", color: "var(--cat-2)" },
   { key: "ibovespa", name: "Ibovespa", color: "var(--cat-6)" },
+  { key: "ifix", name: "IFIX", color: "color-mix(in oklab, var(--cat-2) 50%, var(--ink))" },
   { key: "dollar", name: "Dólar", color: "var(--cat-4)" },
   { key: "sp500", name: "S&P 500", color: "var(--cat-5)" },
 ];
@@ -60,11 +63,14 @@ const FIRST_SHOWN: Record<CurrencyCode, api.ReturnsBenchmark[]> = {
   USD: ["sp500"],
 };
 
+// Um fundo imobiliário se compara com o índice dos fundos, não com o das ações.
+const FIRST_SHOWN_FUND: api.ReturnsBenchmark[] = ["cdi", "ifix"];
+
 const MONTHS = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
 
 /**
  * Rentabilidade ponderada no tempo (ADR 0015): a carteira contra os índices escolhidos
- * (CDI, IPCA, Ibovespa, dólar e S&P 500; em dólar, o S&P 500) em
+ * (CDI, Selic, IPCA, Ibovespa, IFIX, dólar e S&P 500; em dólar, o S&P 500) em
  * base 100 no período escolhido, os totais, a maior queda e a tabela ano × mês (verde
  * quando sobe, vermelho quando cai, sempre com o número e o sinal). Precisa das cotações
  * (sem elas o valor de cada dia seria o custo). Oculto, somem o gráfico e os números.
@@ -81,6 +87,7 @@ export function ReturnsCard({
   combined = false,
   onOnlyReais,
   ticker = null,
+  fund = false,
 }: {
   currency: CurrencyCode;
   /** "Tudo": a bolsa inteira em reais, com o dólar pela PTAX de cada dia (ADR 0019). */
@@ -88,12 +95,14 @@ export function ReturnsCard({
   /** Troca o filtro da tela para Reais (quando falta a cotação do dólar de algum dia). */
   onOnlyReais?: () => void;
   ticker?: string | null;
+  /** O ativo é um fundo imobiliário: começa contra o IFIX. */
+  fund?: boolean;
 }) {
   const { quotes, hidden } = usePortfolio();
   const [period, setPeriod] = useState<ReturnsPeriod>("12m");
   const [fixedIncome, setFixedIncome] = useState(false);
   const [picked, setPicked] = useState<Partial<Record<CurrencyCode, api.ReturnsBenchmark[]>>>({});
-  const compared = picked[currency] ?? FIRST_SHOWN[currency];
+  const compared = picked[currency] ?? (fund ? FIRST_SHOWN_FUND : FIRST_SHOWN[currency]);
   const compare = (key: api.ReturnsBenchmark) =>
     setPicked({
       ...picked,

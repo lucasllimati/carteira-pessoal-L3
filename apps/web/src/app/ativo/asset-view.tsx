@@ -191,12 +191,12 @@ function AssetPage({ code }: { code: string }) {
       />
 
       {position?.asset_class === "fiis" && (
-        <FundReportCard ticker={code} price={position.market_price} />
+        <FundReportCard ticker={code} price={position.market_price} quotes={quotes} />
       )}
 
       <PositionHistoryCard ticker={code} hidden={hidden} version={version} />
 
-      <ReturnsCard currency={currency} ticker={code} />
+      <ReturnsCard currency={currency} ticker={code} fund={position?.asset_class === "fiis"} />
 
       <AssetIncomeCard ticker={code} hidden={hidden} />
 

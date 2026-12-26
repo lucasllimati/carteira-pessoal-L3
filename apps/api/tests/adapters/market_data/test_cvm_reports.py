@@ -147,3 +147,31 @@ def test_no_file_at_all_is_empty_and_never_raises() -> None:
     cvm, _ = provider({})
 
     assert cvm.reports() == {}
+
+
+def test_history_joins_the_years_in_order_and_skips_a_missing_one() -> None:
+    cvm, seen = provider(
+        {
+            "inf_mensal_fii_2026.zip": monthly(),
+            "inf_mensal_fii_2024.zip": monthly(2024),
+        }
+    )
+
+    found = cvm.histories()
+
+    assert [(m.reference, m.book_value, m.holders) for m in found["ABCD"]] == [
+        (date(2024, 10, 1), Decimal("9.10"), 900),
+        (date(2024, 11, 1), Decimal("9.294155"), 1000),
+        (date(2026, 10, 1), Decimal("9.10"), 900),
+        (date(2026, 11, 1), Decimal("9.294155"), 1000),  # a reentrega, versão 2
+    ]
+    asked = len(seen)
+    cvm.histories()
+    assert len(seen) == asked  # uma vez por dia
+    assert not any("ABCD" in url for url in seen)
+
+
+def test_history_is_empty_when_the_regulator_is_down() -> None:
+    cvm, _ = provider({})
+
+    assert cvm.histories() == {}

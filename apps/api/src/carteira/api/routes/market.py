@@ -42,6 +42,7 @@ from carteira.api.close_limit import (
     CloseLookupBusyError,
     CloseLookupLimiter,
     get_close_limiter,
+    get_fund_history_limiter,
     get_history_limiter,
 )
 from carteira.api.deps import (
@@ -514,9 +515,11 @@ def _month_closes(
     return found
 
 
-@router.get("/fund-history", dependencies=[Depends(require_web_client), Depends(logged_in_user_id)])
+@router.get("/fund-history", dependencies=[Depends(require_web_client)])
 def fund_history(
     *,
+    user_id: Annotated[uuid.UUID, Depends(logged_in_user_id)],
+    limiter: Annotated[CloseLookupLimiter, Depends(get_fund_history_limiter)],
     provider: Annotated[FundReportProvider, Depends(get_fund_report_provider)],
     prices: Annotated[PriceHistoryRepository, Depends(price_history)],
     closes: Annotated[PriceHistoryProvider, Depends(get_history_provider)],
@@ -535,7 +538,16 @@ def fund_history(
             "Os dados da CVM não estão disponíveis agora. Tente de novo mais tarde.",
         )
     books = histories.get(found.group(1), []) if found else []
-    month_closes = _month_closes(prices, closes, code, books, today) if quotes and books else {}
+    month_closes: dict[dt.date, Decimal] = {}
+    if quotes and books:
+        try:
+            with limiter.slot(user_id):
+                month_closes = _month_closes(prices, closes, code, books, today)
+        except CloseLookupBusyError:
+            raise HTTPException(
+                status.HTTP_429_TOO_MANY_REQUESTS,
+                "Muitas buscas de histórico seguidas. Aguarde um minuto.",
+            ) from None
     months = price_to_book_history(books, month_closes)
     average = average_price_to_book(months)
     return FundHistoryOut(
