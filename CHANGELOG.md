@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.166.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.165.0...v1.166.0) (2026-12-26)
+
+
+### Features
+
+* **finance:** concilia renda, reembolsos e caixinhas ([7e7c76c](https://github.com/lucasllimati/carteira-pessoal-L3/commit/7e7c76c9e8ad284330d1c809aeb63822c66e415b))
+* **finance:** concilia todas as transações do mês numa lista só ([36fcd7a](https://github.com/lucasllimati/carteira-pessoal-L3/commit/36fcd7ae5268520a5870cea75881f2aaf00a17a0))
+* **finance:** concilia todas as transações, reembolsos e caixinhas ([a47348b](https://github.com/lucasllimati/carteira-pessoal-L3/commit/a47348b56526a08ac00652ade5ae8af9c701d764))
+* **finance:** divide gastos, sugere reembolsos e resolve parecidas ([e99a8f9](https://github.com/lucasllimati/carteira-pessoal-L3/commit/e99a8f90ba5c8341bb1cdb5e933349dfad24fcc4))
+* **web:** acha o Conciliar pela busca e por Lançamentos ([db05465](https://github.com/lucasllimati/carteira-pessoal-L3/commit/db05465f7924c20e41a93e06611cf763f8eeb39d))
+* **web:** separa o Conciliar por categoria e põe o botão em Lançamentos ([718e9a3](https://github.com/lucasllimati/carteira-pessoal-L3/commit/718e9a3b565572e1375988703b8ffafa86354b4a))
+* **web:** total, média e planilha nas tabelas dos gráficos ([b13bd79](https://github.com/lucasllimati/carteira-pessoal-L3/commit/b13bd7931a0b16e9ca83a1ff4ed5d2f2f0716dea))
+
 ## [1.165.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.164.0...v1.165.0) (2026-12-26)
 
 
