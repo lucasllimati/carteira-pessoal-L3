@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.154.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.153.0...v1.154.0) (2026-12-26)
+
+
+### Features
+
+* rentabilidade mais rápida e conta em abas ([eccd64f](https://github.com/lucasllimati/carteira-pessoal-L3/commit/eccd64f5ec81035ad1752f631b82946737b6268a))
+* rentabilidade mais rápida e conta em abas ([94d2b4c](https://github.com/lucasllimati/carteira-pessoal-L3/commit/94d2b4c0cd80bb433c85117a578c88165b8a27a2))
+
 ## [1.153.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.152.0...v1.153.0) (2026-12-26)
 
 
