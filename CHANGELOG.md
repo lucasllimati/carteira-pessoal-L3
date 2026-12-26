@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.151.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.150.0...v1.151.0) (2026-12-26)
+
+
+### Features
+
+* painel dos FIIs e rentabilidade por classe ([449170c](https://github.com/lucasllimati/carteira-pessoal-L3/commit/449170c7da36b296909c9fadfa08bc010afea1e6))
+
 ## [1.150.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.149.0...v1.150.0) (2026-12-26)
 
 
