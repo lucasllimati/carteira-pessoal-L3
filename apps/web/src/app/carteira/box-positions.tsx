@@ -79,25 +79,27 @@ export function BoxPositions({
   return (
     <>
       <div className="flex flex-col gap-2 px-4 pb-4 md:hidden">
-        <label className="text-muted flex items-center gap-2 text-sm">
-          Ordenar por
-          <select
-            value={sort.key}
-            onChange={(event) =>
-              setSort(
-                nextSort({ key: "ticker", descending: true }, event.target.value as ColumnKey),
-              )
-            }
-            aria-label={`Ordenar ${name} por`}
-            className="border-line bg-bg text-ink focus-visible:outline-brand min-h-11 rounded-full border px-3 text-sm focus-visible:outline-2"
-          >
-            {columns.map((key) => (
-              <option key={key} value={key}>
-                {columnLabel(key, currency)}
-              </option>
-            ))}
-          </select>
-        </label>
+        {rows.length > 1 && (
+          <label className="text-muted flex items-center gap-2 text-sm">
+            Ordenar por
+            <select
+              value={sort.key}
+              onChange={(event) =>
+                setSort(
+                  nextSort({ key: "ticker", descending: true }, event.target.value as ColumnKey),
+                )
+              }
+              aria-label={`Ordenar ${name} por`}
+              className="border-line bg-bg text-ink focus-visible:outline-brand min-h-11 rounded-full border px-3 text-sm focus-visible:outline-2"
+            >
+              {columns.map((key) => (
+                <option key={key} value={key}>
+                  {columnLabel(key, currency)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <ul aria-label={name} className="divide-line divide-y">
           {rows.map((row) => (
             <PositionCard
@@ -353,12 +355,12 @@ function Cell({
   }
 }
 
-/** O ativo no celular: o essencial à vista e o resto em pares de rótulo e valor. */
+/** O ativo no celular: valor, variação e preço à vista; o resto abre em "Mais". */
 function PositionCard({ row, days, showMarket, hidden, onPrice, bookValues }: CellProps) {
   const p = row.position;
   const money = (value: string) => formatMoney(value, p.currency, hidden);
   return (
-    <li className="flex flex-col gap-2 pt-4 pb-1">
+    <li className="flex flex-col gap-1 pt-3">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <span className="flex flex-wrap items-center gap-2 font-semibold">
@@ -372,9 +374,11 @@ function PositionCard({ row, days, showMarket, hidden, onPrice, bookValues }: Ce
         </div>
         <div className="text-right">
           <p className="font-semibold tabular-nums">{money(p.market_value ?? p.total_cost)}</p>
-          <p className="text-muted text-xs">
-            {formatShare(p.weight_pct, hidden)} {weightLabel(p.currency).slice(2)}
-          </p>
+          {showMarket && p.unrealized_pct !== null && p.unrealized_profit !== null && (
+            <p className="text-sm tabular-nums">
+              <SignedPercent value={p.unrealized_pct} hidden={hidden} />
+            </p>
+          )}
         </div>
       </div>
       {showMarket && (
@@ -386,32 +390,32 @@ function PositionCard({ row, days, showMarket, hidden, onPrice, bookValues }: Ce
           <Trend row={row} days={days} />
         </div>
       )}
-      {/* O essencial fica à vista; o resto abre com um toque, para a lista caber no celular. */}
-      {showMarket && (
-        <dl className="grid grid-cols-2 gap-3 text-sm tabular-nums">
-          <Pair label={COLUMN_LABEL.result}>
-            <PercentAndMoney
-              pct={p.unrealized_pct}
-              amount={p.unrealized_profit}
-              currency={p.currency}
-              hidden={hidden}
-            />
-          </Pair>
-          <Pair label={COLUMN_LABEL.total_return}>
-            <PercentAndMoney
-              pct={p.total_return_pct}
-              amount={p.total_return}
-              currency={p.currency}
-              hidden={hidden}
-            />
-          </Pair>
-        </dl>
-      )}
       <details>
         <summary className="text-brand flex min-h-11 cursor-pointer items-center text-sm font-medium">
           Mais<span className="sr-only"> de {p.ticker}</span>
         </summary>
         <dl className="grid grid-cols-2 gap-3 pb-3 text-sm tabular-nums">
+          {showMarket && (
+            <>
+              <Pair label={COLUMN_LABEL.result}>
+                <PercentAndMoney
+                  pct={p.unrealized_pct}
+                  amount={p.unrealized_profit}
+                  currency={p.currency}
+                  hidden={hidden}
+                />
+              </Pair>
+              <Pair label={COLUMN_LABEL.total_return}>
+                <PercentAndMoney
+                  pct={p.total_return_pct}
+                  amount={p.total_return}
+                  currency={p.currency}
+                  hidden={hidden}
+                />
+              </Pair>
+            </>
+          )}
+          <Pair label={weightLabel(p.currency)}>{formatShare(p.weight_pct, hidden)}</Pair>
           <Pair label={COLUMN_LABEL.cost}>{money(p.total_cost)}</Pair>
           <Pair label={COLUMN_LABEL.income}>{money(p.income_received)}</Pair>
           <Pair label={COLUMN_LABEL.class_weight}>

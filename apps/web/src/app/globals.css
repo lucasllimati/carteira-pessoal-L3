@@ -388,3 +388,18 @@ details[open] > summary::before {
     padding-right: 2rem;
   }
 }
+
+/* Fechamento do mês: a folha inteira numa página A4, do tamanho de um extrato. */
+@media print {
+  @page {
+    margin: 10mm;
+  }
+  .print-one-page {
+    zoom: 0.62;
+    gap: 0.75rem;
+  }
+  .print-one-page details,
+  .print-one-page [role="status"] {
+    display: none;
+  }
+}

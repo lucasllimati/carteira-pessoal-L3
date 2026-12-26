@@ -274,15 +274,17 @@ function Total({
   label,
   hint,
   note,
+  className = "",
   children,
 }: {
   label: string;
   hint?: string;
   note?: ReactNode;
+  className?: string;
   children: ReactNode;
 }) {
   return (
-    <div className="min-w-0 xl:text-right">
+    <div className={`min-w-0 xl:text-right ${className}`}>
       <dt className="text-muted text-xs" title={hint}>
         {label}
       </dt>
@@ -340,9 +342,14 @@ function BoxHeader({
         <h3 id={`caixa-${box.assetClass}`} className="font-display text-lg font-semibold">
           {name}
         </h3>
+        <span className="text-muted text-sm sm:hidden">
+          {count(box.rows.length + box.holdings.length, "ativo")}
+        </span>
       </div>
       <dl className="order-last grid w-full grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-3 xl:order-none xl:flex xl:w-auto xl:items-start">
-        <Total label="Ativos">{box.rows.length + box.holdings.length}</Total>
+        <Total label="Ativos" className="hidden sm:block">
+          {box.rows.length + box.holdings.length}
+        </Total>
         <Total label="Valor total" note={<>aplicado {money(box.cost)}</>}>
           {money(box.value)}
         </Total>

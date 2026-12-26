@@ -10,6 +10,11 @@ Pedido do dono em 2026-12-26: atualizar roadmap, pendências e ideias, e deixar 
 - **F2:** IFIX e Selic na comparação de rentabilidade.
 - **F3:** rentabilidade de uma classe só, com os FIIs contra o IFIX.
 - **F4:** painel dos FIIs, na aba FIIs da Análise.
+- **G1:** o Fechamento do mês já tinha tudo; agora a impressão é compacta (uma folha no uso comum).
+- **G2:** "Do salário ao investimento", no Fechamento do mês.
+- **G3:** gastos fixos e variáveis, em Finanças, Tendências.
+- **G4:** contas que os proventos já pagam, em Proventos.
+- **T3:** celular com Posições mais compacta, filtros de Proventos recolhidos e Cadastro em cartões.
 - **T4:** textos dos pesos em Posições.
 
 ## Investimentos
@@ -21,22 +26,12 @@ Pedido do dono em 2026-12-26: atualizar roadmap, pendências e ideias, e deixar 
 | F7 | **Rendimento real da renda por FIIs e ações** | Proventos por mês descontada a inflação: a renda cresceu de verdade? | P |
 | F8 | **P/L e P/VP das ações** | Lucro e patrimônio por ação dos balanços na CVM | G |
 
-## Gastos e finanças
-
-| # | Ideia | O que mostra | Esf. |
-| --- | --- | --- | --- |
-| G1 | **Relatório do mês em uma página** | Renda, gastos, sobra, aporte, proventos e patrimônio, pronto para imprimir ou salvar em PDF | M |
-| G2 | **Do salário ao investimento** | Um fluxo único: quanto entrou, para onde foi e quanto virou patrimônio, no mês e no ano | M |
-| G3 | **Gastos fixos e variáveis** | Quanto do mês já está comprometido antes de começar, e como isso mudou | P |
-| G4 | **Custo de vida em renda passiva** | Quais contas os proventos já pagam (luz, internet, mercado), uma a uma | P |
-
 ## Relatórios e telas
 
 | # | Ideia | O que mostra | Esf. |
 | --- | --- | --- | --- |
 | T1 | **Filtro por classe nos relatórios** | O mesmo filtro da Análise no relatório anual, no resumo da semana e na revisão do trimestre | M |
 | T2 | **Exportar a tela** | Baixar em planilha o que cada tela mostra, com os filtros usados | M |
-| T3 | **Celular** | Posições mais compacta, filtros de Proventos recolhidos e Cadastro em cartões | M |
 | T5 | **Conta em abas e rentabilidade mais rápida** | Conta dividida por assunto; a rentabilidade em menos de meio segundo | M |
 
 ## Cuidados

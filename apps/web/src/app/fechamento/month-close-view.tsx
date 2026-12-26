@@ -21,6 +21,7 @@ import { whenFree } from "@/lib/when-free";
 
 import { MonthNav } from "../financas/finance-view";
 import { ChallengeResults } from "../financas/month-challenges";
+import { FlowCard } from "./flow-card";
 import { LeftoverCard } from "./leftover-card";
 import { MonthPerformance } from "./month-performance";
 import { MonthTax } from "./month-tax";
@@ -79,11 +80,11 @@ export function MonthCloseView() {
   const failed = [history, income].find((r) => r.state.kind === "error");
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="print-one-page flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="sr-only">Fechamento do mês</h1>
-          <p className="text-muted max-w-prose text-sm">
+          <p className="text-muted max-w-prose text-sm print:hidden">
             O mês num lugar só: investimentos e proventos da carteira
             {activePortfolio ? ` "${activePortfolio.name}"` : ""} e o dinheiro do dia a dia
             (Finanças é da pessoa, igual em todas as carteiras).
@@ -213,6 +214,20 @@ function Report({
           </ul>
         </section>
       )}
+      {finance.kind === "ready" && categories && close.earned !== null && close.spent !== null && (
+        <FlowCard
+          month={month}
+          flow={{
+            income: close.earned,
+            expense: close.spent,
+            categories: categoryBars(finance.data.totals, categories, "expense", "BRL"),
+            invested: close.contribution?.done ?? null,
+          }}
+          categories={categories}
+          withInvested={isMain}
+          hidden={hidden}
+        />
+      )}
       <section aria-labelledby="fech-invest" className="flex flex-col gap-3">
         <h2 id="fech-invest" className="font-display text-lg font-semibold">
           Investimentos
@@ -223,7 +238,7 @@ function Report({
           </EmptyState>
         ) : (
           <>
-            <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4 print:grid-cols-4">
               <div className={TILE}>
                 <dt className="text-muted text-sm">Compras na bolsa</dt>
                 <dd className="text-xl font-semibold tabular-nums">{money(close.bought)}</dd>
@@ -292,7 +307,9 @@ function Report({
         {close.incomeByTicker.length === 0 ? (
           <p className="text-muted text-sm">Nenhum provento caiu em {formatMonthLong(month)}.</p>
         ) : (
-          <ul className="bg-surface divide-line divide-y rounded-2xl text-sm">
+          <ul
+            className={`bg-surface divide-line divide-y rounded-2xl text-sm ${close.incomeByTicker.length > 4 ? "print:columns-2" : ""}`}
+          >
             {close.incomeByTicker.map((item) => (
               <li key={item.ticker} className="flex justify-between gap-3 px-4 py-2.5">
                 <span className="font-semibold">{item.ticker}</span>
@@ -320,7 +337,7 @@ function Report({
           </p>
         ) : (
           <>
-            <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4 print:grid-cols-4">
               <div className={TILE}>
                 <dt className="text-muted text-sm">Entrou</dt>
                 <dd className="text-xl font-semibold tabular-nums">{money(close.earned)}</dd>
@@ -368,10 +385,13 @@ function Report({
               hidden={hidden}
             />
             {month === shiftMonth(currentMonth(), -1) && toCents(close.leftover) > BigInt(0) && (
-              <LeftoverCard leftover={close.leftover} finance={finance.data} hidden={hidden} />
+              <div className="print:hidden">
+                <LeftoverCard leftover={close.leftover} finance={finance.data} hidden={hidden} />
+              </div>
             )}
+            {/* No papel, "Do salário ao investimento" já traz os maiores gastos. */}
             {spending.length > 0 && (
-              <div className="flex flex-col gap-2">
+              <div className="flex flex-col gap-2 print:hidden">
                 <h3 className="font-semibold">Maiores gastos</h3>
                 {withoutCategory !== null && withoutCategory !== "0.0" && (
                   <p className="text-muted text-sm">
