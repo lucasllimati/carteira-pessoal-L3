@@ -2,6 +2,7 @@
 import type { FundAverage, FundReport, Position } from "./api";
 import { toChartNumber } from "./format";
 import { priceToBook } from "./fund-report";
+import { sortRows } from "./sort-rows";
 
 export type FundRow = {
   position: Position;
@@ -89,18 +90,5 @@ const numberOf = (row: FundRow, key: FundColumn): number | null => {
   }
 };
 
-/** Pela coluna; quem não tem o número fica no fim nos dois sentidos, e o empate vai pelo código. */
-export function sortFunds(rows: FundRow[], key: FundColumn, descending: boolean): FundRow[] {
-  const byTicker = (a: FundRow, b: FundRow) =>
-    a.position.ticker.localeCompare(b.position.ticker, "pt-BR");
-  if (key === "ticker") {
-    return [...rows].sort((a, b) => (descending ? byTicker(b, a) : byTicker(a, b)));
-  }
-  return [...rows].sort((a, b) => {
-    const [left, right] = [numberOf(a, key), numberOf(b, key)];
-    if (left === null || right === null) {
-      return left === right ? byTicker(a, b) : left === null ? 1 : -1;
-    }
-    return (descending ? right - left : left - right) || byTicker(a, b);
-  });
-}
+export const sortFunds = (rows: FundRow[], key: FundColumn, descending: boolean): FundRow[] =>
+  sortRows(rows, key === "ticker" ? null : (row) => numberOf(row, key), descending);

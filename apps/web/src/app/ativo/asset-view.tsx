@@ -42,6 +42,7 @@ import { whenFree } from "@/lib/when-free";
 import { AssetIncomeCard } from "./asset-income-card";
 import { LinkedCodeNote } from "./linked-code-note";
 import { PositionHistoryCard } from "./position-history-card";
+import { CompanyReportCard } from "./company-report-card";
 import { FundReportCard } from "./fund-report-card";
 import { PublicHistoryCard } from "./public-history-card";
 import { AssetIssues } from "./asset-issues";
@@ -192,6 +193,10 @@ function AssetPage({ code }: { code: string }) {
 
       {position?.asset_class === "fiis" && (
         <FundReportCard ticker={code} price={position.market_price} quotes={quotes} />
+      )}
+
+      {position?.asset_class === "acoes" && (
+        <CompanyReportCard ticker={code} price={position.market_price} />
       )}
 
       <PositionHistoryCard ticker={code} hidden={hidden} version={version} />

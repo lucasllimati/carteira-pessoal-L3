@@ -8,8 +8,11 @@
 - `fii_codes`: código de 4 letras do FII → CNPJ, pelo ISIN do informe mensal. Há fundos
   pequenos que declaram o ISIN de outro (TRXF aparecia em dois CNPJs): vale o negociado em
   bolsa, depois o de mais cotistas, depois o informe mais recente.
+- `limit` maior só nos balanços (`cvm_balances.py`): o patrimônio de todas as empresas passa de
+  60 MB.
 - `DailyIndex`: um índice pronto por dia; falha espera uma hora e nunca apaga um índice bom.
-  Uma atualização por vez e sem fila: quem chega durante o download recebe o anterior.
+  Uma atualização por vez: quem chega durante o download recebe o anterior, ou espera se for
+  o primeiro do processo.
 """
 
 import csv
@@ -20,7 +23,7 @@ import threading
 import zipfile
 import zlib
 from collections.abc import Callable, Iterator, Mapping
-from itertools import islice
+from itertools import chain, islice
 from typing import IO
 
 import httpx
@@ -96,15 +99,25 @@ class CvmFiles:
         self._deadline = clock() + TOTAL_DEADLINE_SECONDS
         self._zips: dict[str, bytes] = {}
 
-    def rows(self, path: str, member: str) -> Iterator[dict[str, str]]:
+    def rows(
+        self,
+        path: str,
+        member: str,
+        *,
+        keep: Callable[[str], bool] | None = None,
+        limit: int = MAX_CSV_BYTES,
+    ) -> Iterator[dict[str, str]]:
         """Linhas do CSV dentro do ZIP, em streaming: quem chama não deve guardar todas.
+        `keep` descarta a linha crua antes de separar os campos (arquivos grandes).
         Arquivo estragado é `CvmError`; o que ainda não existe, `CvmMissingError`."""
         try:
-            yield from self._rows(path, member)
+            yield from self._rows(path, member, keep, limit)
         except (zipfile.BadZipFile, zlib.error, csv.Error, EOFError, NotImplementedError):
             raise CvmError("arquivo") from None
 
-    def _rows(self, path: str, member: str) -> Iterator[dict[str, str]]:
+    def _rows(
+        self, path: str, member: str, keep: Callable[[str], bool] | None, limit: int
+    ) -> Iterator[dict[str, str]]:
         if path not in self._zips:
             self._zips[path] = self._download(path)
         with zipfile.ZipFile(io.BytesIO(self._zips[path])) as archive:
@@ -112,15 +125,16 @@ class CvmFiles:
                 info = archive.getinfo(member)
             except KeyError:
                 raise CvmMissingError("membro") from None
-            if info.file_size > MAX_CSV_BYTES:
+            if info.file_size > limit:
                 raise CvmError("tamanho")
             with archive.open(info) as raw:
                 text = io.TextIOWrapper(
-                    io.BufferedReader(_Limited(raw, MAX_CSV_BYTES)),
+                    io.BufferedReader(_Limited(raw, limit)),
                     encoding="latin-1",
                     newline="",
                 )
-                yield from islice(csv.DictReader(text, delimiter=";"), MAX_ROWS)
+                lines = text if keep is None else chain(islice(text, 1), filter(keep, text))
+                yield from islice(csv.DictReader(lines, delimiter=";"), MAX_ROWS)
 
     def fii_codes(self, year: int) -> dict[str, str]:
         """Código do FII → CNPJ no informe do ano; vazio sem o arquivo."""

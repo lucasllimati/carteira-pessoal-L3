@@ -18,6 +18,9 @@
   fechados e o atual), pelos mesmos arquivos; com as cotações, o fechamento de cada mês.
 - `GET /market/fund-averages`: a média histórica do P/VP e a mudança do valor patrimonial em 12
   meses de vários FIIs (até 60 códigos), as mesmas contas de `fund-history`, para o painel.
+- `GET /market/company-reports`: patrimônio e lucro de 12 meses por ação (ou por unit) das empresas,
+  pelos balanços da CVM (`adapters/market_data/cvm_balances.py`), até 100 códigos. Arquivos
+  inteiros, uma vez por dia: nenhum código sai do computador.
 - `GET /market/premises`: CDI recente anualizado e IPCA de 12 meses (Banco Central, as
   mesmas contas da marcação na curva), ponto de partida do simulador. Exige login e o
   header anti-CSRF (pode disparar chamada ao Banco Central); não lê nem devolve nada da
@@ -38,6 +41,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 
+from carteira.adapters.market_data.cvm_balances import CvmBalanceProvider
 from carteira.adapters.market_data.cvm_reports import CvmReportProvider
 from carteira.adapters.persistence.repositories import IndexRateRepository, PriceHistoryRepository
 from carteira.api.close_limit import (
@@ -83,6 +87,7 @@ from carteira.domain.market import (
     UsdRateProvider,
 )
 from carteira.domain.money import Currency
+from carteira.domain.portfolio.company_report import CompanyReportProvider, shares_in
 from carteira.domain.portfolio.fund_report import (
     FundReport,
     FundReportProvider,
@@ -489,6 +494,64 @@ def fund_reports(
         if report is not None:
             items.append(_report_out(code, report))
     return FundReportsOut(items=items, usual_month=usual_month(reports.values()))
+
+
+class CompanyReportOut(BaseModel):
+    ticker: str
+    reference: dt.date  # fim do período do balanço
+    book_value: str  # patrimônio por ação ou unit, em reais; negativo se deve mais do que tem
+    profit: str | None  # lucro de 12 meses por ação ou unit; negativo no prejuízo
+
+
+class CompanyReportsOut(BaseModel):
+    items: list[CompanyReportOut]  # só os encontrados
+
+
+_BALANCES: CvmBalanceProvider | None = None
+_BALANCES_LOCK = threading.Lock()
+_SHARE_CODE = re.compile(r"([A-Z][A-Z0-9]{3})[0-9]{1,2}")
+_PER_SHARE = Decimal("0.0001")
+
+
+def get_company_report_provider() -> CompanyReportProvider:
+    """Um por processo: o índice da CVM vale por um dia."""
+    global _BALANCES  # noqa: PLW0603 - índice baixado reaproveitado
+    with _BALANCES_LOCK:
+        if _BALANCES is None:
+            _BALANCES = CvmBalanceProvider()
+        return _BALANCES
+
+
+@router.get(
+    "/company-reports", dependencies=[Depends(require_web_client), Depends(logged_in_user_id)]
+)
+def company_reports(
+    provider: Annotated[CompanyReportProvider, Depends(get_company_report_provider)],
+    ticker: Annotated[list[str], Query(min_length=1, max_length=100)],
+) -> CompanyReportsOut:
+    """Os balanços das ações pedidas; sem número confiável (ou fora da CVM), fica de fora."""
+    reports = provider.reports()
+    if not reports:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "Os dados da CVM não estão disponíveis agora. Tente de novo mais tarde.",
+        )
+    items: list[CompanyReportOut] = []
+    for code in sorted({raw.strip().upper() for raw in ticker}):
+        report = reports.get(code[:4]) if _SHARE_CODE.fullmatch(code) else None
+        shares = shares_in(code)
+        if report is None or shares is None:
+            continue
+        profit = report.profit
+        items.append(
+            CompanyReportOut(
+                ticker=code,
+                reference=report.reference,
+                book_value=plain((shares * report.book_value).quantize(_PER_SHARE)),
+                profit=None if profit is None else plain((shares * profit).quantize(_PER_SHARE)),
+            )
+        )
+    return CompanyReportsOut(items=items)
 
 
 class FundMonthOut(BaseModel):

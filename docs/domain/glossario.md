@@ -112,3 +112,5 @@ O mesmo texto em palavras simples fica no "?" das telas (`apps/web/src/lib/gloss
 | Valor patrimonial da cota (VP) | Patrimônio do fundo ÷ cotas, no informe mensal da CVM | `FundReport.book_value` |
 | P/VP | Preço de hoje ÷ valor patrimonial da cota | `priceToBook` (`lib/fund-report.ts`) |
 | Vacância | Área vaga ÷ área dos imóveis prontos para renda, no informe trimestral da CVM | `weighted_vacancy` (`domain/portfolio/fund_report.py`) |
+| P/L | Preço ÷ lucro de 12 meses por ação (só a parte dos sócios da empresa) | `cvm_balances.py` e `lib/company-report.ts` |
+| P/VP | Preço ÷ patrimônio por ação ou por cota | `lib/company-report.ts` e `lib/fund-report.ts` |

@@ -180,6 +180,11 @@
 | `public-history.test.ts` | Testes de `public-history.ts`. |
 | `fund-alerts.ts` | Avisos dos FIIs: `fundAlerts` junta rendimento menor (`/income/cuts`), vacância que subiu 5 pontos no trimestre, patrimônio 5% menor em 12 meses e informe atrasado, na ordem do que mexe na renda. |
 | `fund-alerts.test.ts` | Testes de `fund-alerts.ts`. |
+| `company-report.ts` | Ações: `multiplesOf` (P/L, P/VP e lucro sobre o patrimônio, ou por que faltam) e `changeAfter` (desdobramento ou bonificação depois do balanço). |
+| `company-report.test.ts` | Testes de `company-report.ts`. |
+| `stock-panel.ts` | Painel das ações: `stockRows` (posição + balanço) e o número de cada coluna. Testado em `app/analise/acoes/stocks-view.test.tsx`. |
+| `sort-rows.ts` | `sortRows`: ordem das tabelas lado a lado; quem não tem o número fica no fim. |
+| `sort-rows.test.ts` | Testes de `sort-rows.ts`. |
 | `fund-panel.ts` | Painel dos FIIs: `fundRows` (posição + informe da CVM + média do P/VP, rendimento de 12 meses sobre o preço) e `sortFunds` (quem não tem o número fica no fim). |
 | `fund-panel.test.ts` | Testes de `fund-panel.ts`. |
 | `fund-report.ts` | FIIs: `priceToBook` (P/VP; fora de 0,1 a 10 não compara), a frase do P/VP, `dividendYield` (pago em 12 meses sobre o preço) e os códigos a pedir. |

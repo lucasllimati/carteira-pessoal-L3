@@ -11,6 +11,7 @@ import type {
 } from "./api";
 import { classNameOf } from "./class-key";
 import type { FundRow } from "./fund-panel";
+import type { StockRow } from "./stock-panel";
 import type { Column } from "./table-csv";
 
 const yes = (value: boolean) => (value ? "sim" : "não");
@@ -103,6 +104,27 @@ export const FUND_TABLE_COLUMNS: Column<FundRow>[] = [
   { label: "Cotistas", kind: "number", of: (r) => r.report?.holders?.toString() },
   { label: "Patrimônio em 12 meses (%)", kind: "number", of: (r) => r.average?.book_change_12m },
   { label: "Mês do informe", kind: "date", of: (r) => r.report?.reference },
+];
+
+export const STOCK_TABLE_COLUMNS: Column<StockRow>[] = [
+  { label: "Código", of: (r) => r.position.ticker },
+  {
+    label: "Valor atual",
+    kind: "number",
+    of: (r) => r.position.market_value ?? r.position.total_cost,
+  },
+  { label: "Cotação", kind: "number", of: (r) => r.position.market_price },
+  { label: "Lucro por ação em 12 meses", kind: "number", of: (r) => r.report?.profit },
+  { label: "Patrimônio por ação", kind: "number", of: (r) => r.report?.book_value },
+  { label: "P/L", kind: "number", of: (r) => fixed(r.multiples?.priceToEarnings ?? null) },
+  { label: "P/VP", kind: "number", of: (r) => fixed(r.multiples?.priceToBook ?? null) },
+  {
+    label: "Lucro sobre o patrimônio (%)",
+    kind: "number",
+    of: (r) => fixed(r.multiples?.returnOnEquity ?? null),
+  },
+  { label: "Rendeu em 12 meses (%)", kind: "number", of: (r) => fixed(r.yieldPct) },
+  { label: "Balanço de", kind: "date", of: (r) => r.report?.reference },
 ];
 
 export const RETURN_COLUMNS: Column<PortfolioReturns["months"][number]>[] = [

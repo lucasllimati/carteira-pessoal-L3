@@ -1,8 +1,7 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo } from "react";
 
-import { AssetLink } from "@/components/asset-link";
 import { Pulse } from "@/components/card";
 import { EmptyScreen } from "@/components/finance";
 import { FundAlertsCard } from "@/components/fund-alerts-card";
@@ -13,6 +12,7 @@ import { ReturnsCard } from "@/components/returns-card";
 import { PortfolioUnavailable } from "@/components/service-status";
 import { CARD, CARD_TITLE, SUBTITLE } from "@/components/ui";
 import { useResource } from "@/components/use-resource";
+import { SideBySide } from "@/components/side-by-side";
 import { TableDownload } from "@/components/table-download";
 import { FUND_TABLE_COLUMNS } from "@/lib/screen-tables";
 import * as api from "@/lib/api";
@@ -161,13 +161,6 @@ function cell(row: FundRow, key: FundColumn, hidden: boolean): string {
 }
 
 export function FundsTable({ rows, hidden }: { rows: FundRow[]; hidden: boolean }) {
-  const [sort, setSort] = useState<{ key: FundColumn; descending: boolean }>({
-    key: "value",
-    descending: true,
-  });
-  const sorted = sortFunds(rows, sort.key, sort.descending);
-  const pick = (key: FundColumn) =>
-    setSort({ key, descending: sort.key === key ? !sort.descending : key !== "ticker" });
   const missing = rows.filter((row) => row.report === null).map((row) => row.position.ticker);
   const doubtful = rows
     .filter((row) => row.report?.vacancy?.doubtful)
@@ -178,96 +171,14 @@ export function FundsTable({ rows, hidden }: { rows: FundRow[]; hidden: boolean 
     .at(-1);
   return (
     <>
-      <div className="flex flex-col gap-3 md:hidden">
-        <label className="text-muted flex items-center gap-2 text-sm">
-          Ordenar por
-          <select
-            value={sort.key}
-            onChange={(event) => pick(event.target.value as FundColumn)}
-            className="border-line bg-bg text-ink focus-visible:outline-brand min-h-11 min-w-0 rounded-full border px-3 text-sm focus-visible:outline-2"
-          >
-            {FUND_COLUMNS.map((column) => (
-              <option key={column.key} value={column.key}>
-                {column.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <ul aria-label="Seus FIIs" className="divide-line divide-y">
-          {sorted.map((row) => (
-            <li key={row.position.ticker} className="flex flex-col gap-2 py-4">
-              <div className="flex justify-between gap-3 font-semibold">
-                <AssetLink ticker={row.position.ticker} />
-                <span className="tabular-nums">{cell(row, "value", hidden)}</span>
-              </div>
-              <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-                {FUND_COLUMNS.slice(2).map((column) => (
-                  <div key={column.key}>
-                    <dt className="text-muted text-xs">{column.label}</dt>
-                    <dd className="tabular-nums">{cell(row, column.key, hidden)}</dd>
-                  </div>
-                ))}
-              </dl>
-            </li>
-          ))}
-        </ul>
-      </div>
-      <div
-        role="region"
-        aria-label="Seus FIIs lado a lado (role para os lados)"
-        tabIndex={0}
-        className="focus-visible:outline-brand relative hidden overflow-x-auto rounded-lg focus-visible:outline-2 md:block"
-      >
-        <table aria-labelledby="painel-fiis" className="w-full text-sm">
-          <thead className="text-muted border-line border-b">
-            <tr>
-              {FUND_COLUMNS.map((column) => (
-                <th
-                  key={column.key}
-                  scope="col"
-                  aria-sort={
-                    sort.key !== column.key
-                      ? undefined
-                      : sort.descending
-                        ? "descending"
-                        : "ascending"
-                  }
-                  className={`px-2 py-2 font-medium first:pl-0 last:pr-0 ${column.key === "ticker" ? "text-left" : "text-right"}`}
-                >
-                  <button
-                    type="button"
-                    title={column.hint}
-                    onClick={() => pick(column.key)}
-                    className={`focus-visible:outline-brand hover:text-ink min-h-6 rounded-sm focus-visible:outline-2 ${sort.key === column.key ? "text-ink font-semibold" : ""}`}
-                  >
-                    {column.label}
-                    <span aria-hidden="true">
-                      {sort.key !== column.key ? "" : sort.descending ? " ↓" : " ↑"}
-                    </span>
-                  </button>
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="divide-line divide-y">
-            {sorted.map((row) => (
-              <tr key={row.position.ticker}>
-                <th scope="row" className="py-3 pr-2 text-left font-semibold">
-                  <AssetLink ticker={row.position.ticker} />
-                </th>
-                {FUND_COLUMNS.slice(1).map((column) => (
-                  <td
-                    key={column.key}
-                    className="px-2 py-3 text-right whitespace-nowrap tabular-nums last:pr-0"
-                  >
-                    {cell(row, column.key, hidden)}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <SideBySide
+        label="Seus FIIs"
+        labelledBy="painel-fiis"
+        columns={FUND_COLUMNS}
+        rows={rows}
+        cell={(row, key) => cell(row, key, hidden)}
+        order={sortFunds}
+      />
       <div className="text-muted flex max-w-prose flex-col gap-1 text-xs">
         {latest && <p>Informe mais recente: {reportMonth(latest)}.</p>}
         <p>
