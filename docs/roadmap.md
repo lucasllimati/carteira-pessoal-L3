@@ -6,9 +6,7 @@ Os códigos D, T, R e O são da [revisão de 2026-12-23](plans/2026-12-23-revisa
 
 ## P1: em andamento
 
-1. **"Tudo" em reais com filtro de moeda e classes criadas em todas as telas:** PR #618; falta mesclar com os testes verdes.
-2. **F1 e F2: histórico de valor patrimonial e P/VP dos FIIs, e IFIX e Selic na comparação** ([novas ideias](plans/2026-12-26-novas-ideias.md)): faltam os testes e as telas.
-3. **T4: textos dos pesos em Posições.**
+Nada aberto: o próximo é o primeiro item do P2.
 
 ## P2: melhorias seguintes, na ordem sugerida
 

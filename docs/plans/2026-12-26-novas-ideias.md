@@ -4,12 +4,11 @@ Pedido do dono em 2026-12-26: atualizar roadmap, pendências e ideias, e deixar 
 
 **Esforço:** P (até meio dia), M (um PR), G (vários PRs). Antes de começar uma linha, conferir no código se parte dela já existe.
 
-## Em andamento
+## Entregues
 
-| # | O quê | Situação |
-| --- | --- | --- |
-| F1 | Histórico de valor patrimonial e P/VP de cada FII | API escrita na branch `feat/fii-history`; faltam os testes e a tela |
-| F2 | IFIX e Selic na comparação de rentabilidade | API escrita na mesma branch; faltam os testes e os botões na tela |
+- **F1:** histórico do valor patrimonial e do P/VP de cada FII, em Dados do fundo.
+- **F2:** IFIX e Selic na comparação de rentabilidade.
+- **T4:** textos dos pesos em Posições.
 
 ## Investimentos
 
@@ -38,7 +37,6 @@ Pedido do dono em 2026-12-26: atualizar roadmap, pendências e ideias, e deixar 
 | T1 | **Filtro por classe nos relatórios** | O mesmo filtro da Análise no relatório anual, no resumo da semana e na revisão do trimestre | M |
 | T2 | **Exportar a tela** | Baixar em planilha o que cada tela mostra, com os filtros usados | M |
 | T3 | **Celular** | Posições mais compacta, filtros de Proventos recolhidos e Cadastro em cartões | M |
-| T4 | **Textos dos pesos** | "% na carteira" dizer que é sobre a parte daquela moeda; "Soma 100%" não aparecer com tudo vazio; "Comprar?" não repetir o aviso | P |
 | T5 | **Conta em abas e rentabilidade mais rápida** | Conta dividida por assunto; a rentabilidade em menos de meio segundo | M |
 
 ## Cuidados
