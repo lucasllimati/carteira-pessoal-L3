@@ -97,7 +97,7 @@ O mesmo texto em palavras simples fica no "?" das telas (`apps/web/src/lib/gloss
 | Investido hoje | Bolsa pela cotação do dia (sem cotação, pelo custo) mais os investimentos pelo valor, sem a reserva | `GET /portfolio` (`net_worth`), Visão geral |
 | Valor aplicado (custo) | O que foi pago pelo que ainda se tem, com as taxas | `Position.total_cost` |
 | Resultado | Valor de mercado − custo das posições abertas | `domain/portfolio/valuation.py` (`unrealized_profit`) |
-| Peso do ativo (% na carteira) | Valor atual do ativo ÷ carteira inteira da moeda (bolsa, renda fixa e outros, sem a reserva). É a base do limite por ativo | `domain/portfolio/valuation.py` (`allocation_weights`) |
+| Peso do ativo ("% dos reais" ou "% dos dólares") | Valor atual do ativo ÷ carteira inteira da moeda (bolsa, renda fixa e outros, sem a reserva). É a base do limite por ativo | `domain/portfolio/valuation.py` (`allocation_weights`) |
 | Lucro nas vendas | Valor líquido da venda − custo baixado pelo preço médio | `SaleResult` (`realized_profit`) |
 | Com proventos | Resultado + proventos recebidos do ativo | Posições, visão Resultado |
 | Ganho total | Resultado das posições + lucro nas vendas + proventos recebidos | `gainSteps` (`lib/insights.ts`), "De onde veio o ganho" |

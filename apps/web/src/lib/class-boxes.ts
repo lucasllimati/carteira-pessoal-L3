@@ -139,12 +139,19 @@ export const COLUMN_LABEL: Record<ColumnKey, string> = {
   broker: "Corretora",
 };
 
+/** O peso é sobre a parte daquela moeda: em "Tudo", 100% não é a carteira inteira. */
+export const weightLabel = (currency: CurrencyCode) =>
+  currency === "BRL" ? "% dos reais" : "% dos dólares";
+
+export const columnLabel = (key: ColumnKey, currency: CurrencyCode) =>
+  key === "weight" ? weightLabel(currency) : COLUMN_LABEL[key];
+
 /** O que cada coluna quer dizer, para a dica do cabeçalho. */
 export const COLUMN_HINT: Partial<Record<ColumnKey, string>> = {
   result: "Quanto o preço atual está acima ou abaixo do seu preço médio",
   total_return: "A variação somada aos proventos recebidos, sobre o que você investiu",
   class_weight: "Parte do ativo no valor dos ativos da classe",
-  weight: "Parte do ativo na carteira inteira desta moeda, com a renda fixa e sem a reserva",
+  weight: "Parte do ativo no que você tem nesta moeda, com a renda fixa e sem a reserva",
   target: "O peso-alvo do ativo dentro da classe",
   buy: "Pelo seu peso-alvo, preço teto e limite por ativo",
   broker: "Onde você comprou e ainda tem saldo, pelos lançamentos",
