@@ -363,7 +363,7 @@ def test_reports_split_the_custom_class_from_its_base(api: TestClient) -> None:
     assert invested("") == "1000.00"
     assert invested(base) == "500.00"  # só VOO: SGOV foi para a classe criada
     assert invested(f"{base}&custom_class={class_id}") == "500.00"
-    rows = api.get("/portfolio/snapshot?currency=USD&date=2026-04-01", headers=WEB).json()["assets"]
+    rows = api.get("/portfolio/snapshot?currency=USD&day=2026-04-01", headers=WEB).json()["assets"]
     names = {r["ticker"]: (r["custom_class"] or {}).get("name") for r in rows}
     assert names == {"SGOV": "Renda fixa EUA", "VOO": None}
 
