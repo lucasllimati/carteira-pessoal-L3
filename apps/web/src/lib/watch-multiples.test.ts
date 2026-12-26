@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import type { CompanyReport, FundReport, WatchItem } from "@/lib/api";
+import type { CompanyReport, FundReport, WatchItem } from "./api";
 
-import { multiplesText, watchCodes } from "./watch-multiples";
+import { belowBook, multiplesText, watchCodes } from "./watch-multiples";
 
 const item = (ticker: string, market_price: string | null = "15", currency = "BRL") =>
-  ({ ticker, market_price, currency }) as WatchItem;
+  ({ ticker, market_price, currency, quote_as_of: null }) as WatchItem;
 const COMPANY: CompanyReport = {
   ticker: "ZZZZ3",
   reference: "2026-09-30",
@@ -33,5 +33,28 @@ describe("multiplesText", () => {
     const loss = { companies: [{ ...COMPANY, profit: "-1" }], funds: [] };
     expect(multiplesText(item("ZZZZ3"), loss)).toContain("prejuízo em 12 meses · P/VP 1,50");
     expect(multiplesText(item("ZZZZ3", "15000"), REPORTS)).toBeNull();
+  });
+});
+
+describe("belowBook", () => {
+  const asks = (max: string | null, price: string, quoted = "2026-12-23T18:00:00Z") =>
+    belowBook(
+      { ...item("YYYY11", price), max_price_to_book: max, quote_as_of: quoted },
+      REPORTS,
+      "2026-12-25",
+    );
+
+  it("avisa no limite ou abaixo, pelo número que a tela mostra", () => {
+    expect(asks("1.25", "15")).toBe(true);
+    expect(asks("1.25", "15.04")).toBe(true); // 1,253 aparece como 1,25
+    expect(asks("1.24", "15")).toBe(false);
+  });
+
+  it("sem limite, sem balanço ou com a cotação parada, não avisa", () => {
+    expect(asks(null, "15")).toBe(false);
+    expect(asks("2", "15", "2026-12-01T18:00:00Z")).toBe(false);
+    expect(belowBook({ ...item("XXXX3"), max_price_to_book: "9" }, REPORTS, "2026-12-25")).toBe(
+      false,
+    );
   });
 });

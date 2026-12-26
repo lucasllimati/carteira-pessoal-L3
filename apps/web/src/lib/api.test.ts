@@ -333,3 +333,32 @@ describe("imposto mensal depois de marcar um DARF como pago", () => {
     expect(urls[1]).toBe("/api/portfolio/returns?currency=USD&quotes=true");
   });
 });
+
+describe("leituras iguais ao mesmo tempo", () => {
+  it("dividem um pedido só; depois de terminar, a próxima busca de novo", async () => {
+    const fetchMock = mockFetch(200, { positions: [] });
+    await Promise.all([getPortfolio(false), getPortfolio(false), getPortfolio(true)]);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    await getPortfolio(false);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it("uma gravação no meio impede de reaproveitar a leitura de antes dela", async () => {
+    const fetchMock = mockFetch(200, { positions: [] });
+    const before = getPortfolio(false);
+    const saving = login("ana@example.com", "segredo");
+    const after = getPortfolio(false);
+    await Promise.all([before, saving, after]);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it("o erro chega a todos e não fica guardado", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
+    const both = await Promise.allSettled([getPortfolio(false), getPortfolio(false)]);
+    expect(both.map((r) => r.status)).toEqual(["rejected", "rejected"]);
+
+    mockFetch(200, { positions: [] });
+    await expect(getPortfolio(false)).resolves.toEqual({ positions: [] });
+  });
+});

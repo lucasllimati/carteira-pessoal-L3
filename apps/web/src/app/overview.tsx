@@ -60,12 +60,15 @@ import {
   formatPercent,
   toChartNumber,
 } from "@/lib/format";
+import { useBelowBook } from "@/components/use-watch-reports";
 import { count } from "@/lib/plural";
 import { whenFree } from "@/lib/when-free";
 import { IssuesNotice } from "@/components/issues-notice";
 import { PendingCostNote } from "@/components/pending-cost-note";
 import { AssetName } from "@/components/asset-name";
 import { BTN_LINK, CARD } from "@/components/ui";
+
+const NO_WATCH: api.WatchItem[] = [];
 
 export function Overview() {
   const { data, hidden, status, offline, quotes, activePortfolio, activePortfolioId } =
@@ -74,6 +77,7 @@ export function Overview() {
   const view = useMoneyView(currencies);
   const loadWatch = useCallback(() => api.getWatchlist(quotes), [quotes]);
   const watch = useResource(loadWatch);
+  const belowBook = useBelowBook(watch.state.kind === "ready" ? watch.state.data.items : NO_WATCH);
   // Carregados uma vez e repartidos: a reserva usa Finanças (gasto médio) e o cartão de
   // proventos usa o resumo. O patrimônio líquido fica na página Patrimônio.
   const reserve = useResource(api.getReserve);
@@ -144,6 +148,7 @@ export function Overview() {
     positions: data.positions,
     classes: data.classes,
     watch: watchItems,
+    belowBook,
     tickerTargets: data.ticker_targets,
     limits,
     reminder: reminder.kind === "ready" ? reminder.data : null,
@@ -643,6 +648,7 @@ function IncomeCard({
             barClass="max-w-14"
             maxLabels={12}
             stacked
+            compare
             ariaLabel="Proventos dos últimos 12 meses, com a média móvel de 12 meses e o que falta cair no mês"
             series={[
               { name: "Recebido", colorClass: "bg-series-1" },

@@ -46,6 +46,7 @@ import { CompanyReportCard } from "./company-report-card";
 import { FundReportCard } from "./fund-report-card";
 import { PublicHistoryCard } from "./public-history-card";
 import { AssetIssues } from "./asset-issues";
+import { AssetShortcuts } from "./asset-shortcuts";
 import { AssetNotes } from "./asset-notes";
 import { AssetProfileForm } from "./asset-profile-form";
 import { EventEditor, IncomeEditor } from "./history-editors";
@@ -168,6 +169,8 @@ function AssetPage({ code }: { code: string }) {
           )}
         </div>
       </header>
+
+      <AssetShortcuts />
 
       {!position && <LinkedCodeNote ticker={code} />}
 

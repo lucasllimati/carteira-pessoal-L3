@@ -306,7 +306,32 @@ async function send(path: string, init: RequestInit = {}, retried = false): Prom
   return response;
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+/** Leituras iguais ainda em andamento: duas partes da tela dividem a mesma resposta. */
+const reading = new Map<string, Promise<unknown>>();
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  // Só a leitura simples (sem corpo, sinal ou header próprio) pode ser dividida.
+  if (init !== undefined) {
+    if ((init.method ?? "GET").toUpperCase() === "GET") return read<T>(path, init);
+    // Depois de uma gravação ninguém pega carona numa leitura de antes dela.
+    reading.clear();
+    try {
+      return await read<T>(path, init);
+    } finally {
+      reading.clear();
+    }
+  }
+  const key = `${getActivePortfolio() ?? ""} ${path}`;
+  const running = reading.get(key);
+  if (running) return running as Promise<T>;
+  const started = read<T>(path).finally(() => {
+    if (reading.get(key) === started) reading.delete(key);
+  });
+  reading.set(key, started);
+  return started;
+}
+
+async function read<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await send(path, init);
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
@@ -1823,6 +1848,8 @@ export type WatchItem = {
   ticker: string;
   currency: CurrencyCode;
   ceiling_price: string | null;
+  /** P/VP máximo: abaixo dele, a pessoa é avisada. */
+  max_price_to_book: string | null;
   note: string | null;
   market_price: string | null;
   /** De quando é a cotação. */
@@ -1897,7 +1924,12 @@ export const getPriceRanges = (currency: CurrencyCode, quotes: boolean) =>
 
 export const saveWatchItem = (
   ticker: string,
-  input: { currency: CurrencyCode; ceiling_price: string | null; note: string | null },
+  input: {
+    currency: CurrencyCode;
+    ceiling_price: string | null;
+    max_price_to_book: string | null;
+    note: string | null;
+  },
 ) =>
   request<WatchItem>(`/watchlist/${encodeURIComponent(ticker)}`, {
     method: "PUT",

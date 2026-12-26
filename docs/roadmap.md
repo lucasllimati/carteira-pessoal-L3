@@ -14,9 +14,9 @@ Nada aberto: a próxima revisão das telas traz os próximos.
 
 ## P3: endereço público
 
-1. **Endereço público grátis:** o app está pronto para o Tailscale Funnel (IP real, trava do modo de desenvolvimento e [roteiro](runbooks/production.md)). Falta o dono seguir o roteiro: cópia do backup fora do computador, restauração testada, publicar e conferir no celular.
+1. **Endereço público grátis:** autorizado pelo dono em 2026-12-26 e com comando próprio (`pnpm remote:check`, `remote:private`, `remote:public`; [roteiro](runbooks/production.md)). Falta o que só ele faz: criar a conta do Tailscale, preencher o `.env`, ter a cópia do backup e conferir no celular.
 
 ## P4: funcionalidades novas
 
 1. A8 (previdência) e D1 (calendário do ano), das [ideias de 2026-12-24](plans/2026-12-24-novas-ideias.md): esperam fonte oficial.
-2. As quatro ideias da [revisão das telas de 2026-12-26](plans/2026-12-26-novas-ideias.md): o dono escolhe.
+2. As ideias novas de [2026-12-26](plans/2026-12-26-novas-ideias.md), no fim da página: o dono escolhe.

@@ -120,7 +120,8 @@ EXPORT_FORMAT: Final = "carteira-export"
 # v59: + classes criadas pela pessoa (`custom_classes`; ADR 0035), as metas delas
 #      (`custom_class_targets`) e a ligação em `asset_classes[]`, `asset_settings[]` e
 #      `holdings[]` (`custom_class_id`).
-EXPORT_VERSION: Final = 59
+# v60: + P/VP máximo de cada ativo acompanhado (`watchlist[].max_price_to_book`).
+EXPORT_VERSION: Final = 60
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
@@ -611,6 +612,9 @@ def _holdings_export(data: AccountData, user_id: uuid.UUID) -> dict[str, JsonVal
                 "currency": row.currency,
                 "ceiling_price": _plain(row.ceiling_price)
                 if row.ceiling_price is not None
+                else None,
+                "max_price_to_book": _plain(row.max_price_to_book)
+                if row.max_price_to_book is not None
                 else None,
                 "note": row.note,
             }

@@ -453,6 +453,7 @@ export function IncomeAnalysisCard({
               const r = rollingOf.get(m.month);
               return r ? toChartNumber(r.amount) : null;
             })}
+            compare
             ariaLabel={`Proventos por mês no período filtrado, em ${currency === "BRL" ? "reais" : "dólares"}`}
             series={[
               ...(parts.length > 0

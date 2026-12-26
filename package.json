@@ -5,6 +5,10 @@
   "scripts": {
     "start:all": "uv run python scripts/dev.py",
     "start:prod": "uv run python scripts/dev.py --prod",
+    "remote:check": "uv run python scripts/remote_access.py check",
+    "remote:private": "uv run python scripts/remote_access.py private",
+    "remote:public": "uv run python scripts/remote_access.py public",
+    "remote:off": "uv run python scripts/remote_access.py off",
     "sync": "uv run python scripts/sync_main.py",
     "dev:web": "pnpm --filter @carteira/web dev",
     "lint": "pnpm --filter @carteira/web lint",

@@ -15,9 +15,11 @@ import {
   classBoxes,
   loadClassOrder,
   loadClosedClasses,
+  loadFullList,
   moveClass,
   saveClassOrder,
   saveClosedClasses,
+  saveFullList,
   sortedClasses,
   weightLabel,
 } from "@/lib/class-boxes";
@@ -107,6 +109,7 @@ export function ClassBoxes({
 }) {
   const [order, setOrder] = useState(() => loadClassOrder(email, currency, custom));
   const [closed, setClosed] = useState(() => loadClosedClasses(email, currency, custom));
+  const [full, setFull] = useState(() => loadFullList(email));
   const searching = search.trim() !== "";
   const [days, setDays] = useState<TrendDays>(DEFAULT_TREND);
   const [dragging, setDragging] = useState<ClassKey | null>(null);
@@ -163,13 +166,28 @@ export function ClassBoxes({
             {allClosed ? "Abrir todas" : "Recolher todas"}
           </button>
         )}
-        <p className={tips ? "text-muted flex-1 text-sm" : "hidden"}>
+        <p className={tips ? "text-muted hidden flex-1 text-sm md:block" : "hidden"}>
           Arraste uma caixa pelo título, ou use as setas, para mudar a ordem.
           <span className="hidden md:inline">
             {" "}
             Clique no nome de uma coluna para ordenar por ela.
           </span>
         </p>
+        {/* Só o celular tem as duas listas; em telas largas há a tabela. */}
+        <div className="md:hidden">
+          <Segmented
+            label="Tamanho da lista"
+            value={full ? "completa" : "resumida"}
+            onChange={(next) => {
+              setFull(next === "completa");
+              saveFullList(email, next === "completa");
+            }}
+            options={[
+              { value: "resumida", label: "Resumida" },
+              { value: "completa", label: "Completa" },
+            ]}
+          />
+        </div>
         {showMarket && (
           <Segmented
             label="Período do gráfico de preço"
@@ -233,6 +251,7 @@ export function ClassBoxes({
                   box={box}
                   currency={currency}
                   days={drawn}
+                  full={full}
                   showMarket={showMarket}
                   hidden={hidden}
                   onPrice={setShowing}

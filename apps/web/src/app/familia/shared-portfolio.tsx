@@ -258,6 +258,7 @@ function Content({ view }: { view: api.SharedView }) {
             ) : (
               <ColumnChart
                 heightClass="h-44"
+                compare
                 ariaLabel="Proventos recebidos por mês"
                 series={[{ name: "Recebido", colorClass: "bg-series-1" }]}
                 formatTick={(value) => formatCompactMoney(value, currency, hidden)}

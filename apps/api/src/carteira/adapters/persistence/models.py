@@ -1804,6 +1804,10 @@ class WatchlistItemRow(_Timestamps, Base):
         CheckConstraint(
             "ceiling_price IS NULL OR ceiling_price > 0", name="ceiling_price_positive"
         ),
+        CheckConstraint(
+            "max_price_to_book IS NULL OR max_price_to_book > 0",
+            name="max_price_to_book_positive",
+        ),
     )
 
     user_id: Mapped[uuid.UUID] = mapped_column(
@@ -1812,6 +1816,8 @@ class WatchlistItemRow(_Timestamps, Base):
     ticker: Mapped[str] = mapped_column(String(12), primary_key=True)
     currency: Mapped[str] = mapped_column(String(3))
     ceiling_price: Mapped[Decimal | None] = mapped_column(Numeric(20, 8))
+    # P/VP máximo: abaixo dele, a pessoa é avisada.
+    max_price_to_book: Mapped[Decimal | None] = mapped_column(Numeric(6, 2))
     # Texto livre (P2): o servidor recusa número de conta, agência e CPF.
     note: Mapped[str | None] = mapped_column(String(120))
 

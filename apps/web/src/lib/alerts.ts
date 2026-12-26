@@ -27,6 +27,7 @@ export type AlertKind =
   | "cost_pending"
   | "above_ceiling"
   | "watch_below_ceiling"
+  | "watch_below_book"
   | "concentration"
   | "off_target"
   | "rebalance_due";
@@ -44,6 +45,7 @@ const ORDER: readonly AlertKind[] = [
   "cost_pending",
   "above_ceiling",
   "watch_below_ceiling",
+  "watch_below_book",
 ];
 
 /** Pedem para definir metas: em "Tudo", só quando nenhuma das moedas tem. */
@@ -87,6 +89,7 @@ export function portfolioAlerts({
   limits = NO_LIMITS,
   reminder = null,
   today = todayIso(),
+  belowBook = 0,
   currency,
 }: {
   positions: Position[];
@@ -97,6 +100,8 @@ export function portfolioAlerts({
   /** Lembrete de rebalancear; nulo enquanto carrega ou sem lembrete. */
   reminder?: RebalanceReminder | null;
   today?: string;
+  /** Acompanhados no P/VP máximo ou abaixo (só há balanço de ativos em reais). */
+  belowBook?: number;
   currency: CurrencyCode;
 }): Alert[] {
   const positions = all.filter((p) => p.currency === currency);
@@ -138,6 +143,9 @@ export function portfolioAlerts({
       !isStaleQuote(w.quote_as_of, today),
   ).length;
   if (cheap > 0) alerts.push({ kind: "watch_below_ceiling", count: cheap });
+  if (belowBook > 0 && currency === "BRL") {
+    alerts.push({ kind: "watch_below_book", count: belowBook });
+  }
   return alerts;
 }
 

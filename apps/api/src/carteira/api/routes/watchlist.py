@@ -3,7 +3,7 @@
 - `GET /watchlist[?quotes=true]`: os itens da pessoa; com `quotes=true` (header
   anti-CSRF), cotação, variação do dia e distância até o preço teto. Só os códigos
   vão ao provedor.
-- `PUT /watchlist/{ticker}`: cria ou atualiza (moeda, preço teto, nota). 422 para
+- `PUT /watchlist/{ticker}`: cria ou atualiza (moeda, preço teto, P/VP máximo, nota). 422 para
   dado inválido ou lista cheia.
 - `DELETE /watchlist/{ticker}`: 404 se o ativo não está na lista desta pessoa.
 """
@@ -39,6 +39,7 @@ class WatchIn(BaseModel):
     ceiling_price: Decimal | None = Field(
         default=None, gt=0, lt=Decimal(10) ** 12, max_digits=20, decimal_places=8
     )
+    max_price_to_book: Decimal | None = Field(default=None, gt=0, lt=1000, decimal_places=2)
     note: str | None = Field(default=None, max_length=200)
 
 
@@ -46,6 +47,7 @@ class WatchOut(BaseModel):
     ticker: str
     currency: str
     ceiling_price: str | None
+    max_price_to_book: str | None
     note: str | None
     market_price: str | None = None
     # De quando é a cotação: parada, a distância até o teto pode não valer mais.
@@ -66,6 +68,7 @@ def _out(item: cases.WatchItem) -> WatchOut:
         ticker=item.ticker,
         currency=item.currency,
         ceiling_price=None if item.ceiling is None else plain(item.ceiling.amount),
+        max_price_to_book=None if item.max_price_to_book is None else plain(item.max_price_to_book),
         note=item.note,
         market_price=None if quote is None else money_out(quote.price),
         quote_as_of=None if quote is None else quote.as_of,
@@ -111,6 +114,7 @@ def save_item(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
         ticker=ticker,
         currency=Currency(body.currency),
         ceiling_price=body.ceiling_price,
+        max_price_to_book=body.max_price_to_book,
         note=body.note,
     )
     try:

@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 
 import { squarify } from "@/lib/treemap";
 
+import { ChartHead, TREEMAP_HELP } from "./chart-help";
 import { CHART_FIGURE, ChartTip, ChartTipStrip, type Tip } from "./chart-tip";
 
 /**
@@ -66,14 +67,16 @@ export function TreemapChart({ groups, ariaLabel }: { groups: TreemapGroup[]; ar
 
   return (
     <figure aria-label={ariaLabel} className={CHART_FIGURE}>
-      <ul className="text-muted flex flex-wrap gap-x-4 gap-y-1 text-xs" aria-hidden="true">
-        {groups.map((g) => (
-          <li key={g.key} className="flex items-center gap-2">
-            <span className="size-2.5 rounded-sm" style={{ background: g.color }} />
-            {g.label}
-          </li>
-        ))}
-      </ul>
+      <ChartHead lines={TREEMAP_HELP}>
+        <ul className="text-muted flex flex-wrap gap-x-4 gap-y-1 text-xs" aria-hidden="true">
+          {groups.map((g) => (
+            <li key={g.key} className="flex items-center gap-2">
+              <span className="size-2.5 rounded-sm" style={{ background: g.color }} />
+              {g.label}
+            </li>
+          ))}
+        </ul>
+      </ChartHead>
       <div
         aria-hidden="true"
         className="relative aspect-[20/11] w-full"

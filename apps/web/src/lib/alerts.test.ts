@@ -50,6 +50,7 @@ const watch = (ticker: string, gap: string | null): WatchItem => ({
   ticker,
   currency: "BRL",
   ceiling_price: "10",
+  max_price_to_book: null,
   note: null,
   market_price: "9",
   quote_as_of: null,
@@ -96,6 +97,14 @@ describe("portfolioAlerts", () => {
       ["above_ceiling", 1],
       ["watch_below_ceiling", 1],
     ]);
+  });
+
+  it("conta os acompanhados no P/VP máximo, só em reais", () => {
+    const base = { positions: [], classes: [slice("100.00")], belowBook: 2 };
+    const book = (currency: "BRL" | "USD") =>
+      portfolioAlerts({ ...base, currency }).find((a) => a.kind === "watch_below_book")?.count;
+
+    expect([book("BRL"), book("USD")]).toEqual([2, undefined]);
   });
 
   it("não avisa da lista abaixo do teto quando a cotação parou", () => {

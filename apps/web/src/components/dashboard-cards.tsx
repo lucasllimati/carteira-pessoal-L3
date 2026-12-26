@@ -254,6 +254,12 @@ const ALERT: Record<
     href: "/analise/oportunidades",
     action: "Ver",
   },
+  watch_below_book: {
+    text: (n) =>
+      `${count(n, "ativo")} da lista de acompanhamento no P/VP máximo que você definiu, ou abaixo.`,
+    href: "/analise/oportunidades#acompanhar",
+    action: "Ver",
+  },
 };
 
 /** O que pede uma ação agora; sem nada pendente, diz que está tudo em dia. */

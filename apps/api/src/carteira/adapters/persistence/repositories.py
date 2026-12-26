@@ -2280,9 +2280,15 @@ class WatchlistRepository:
         *,
         currency: str,
         ceiling_price: Decimal | None,
+        max_price_to_book: Decimal | None,
         note: str | None,
     ) -> None:
-        values = {"currency": currency, "ceiling_price": ceiling_price, "note": note}
+        values = {
+            "currency": currency,
+            "ceiling_price": ceiling_price,
+            "max_price_to_book": max_price_to_book,
+            "note": note,
+        }
         self._session.execute(
             insert(WatchlistItemRow)
             .values(user_id=user_id, ticker=ticker, **values)

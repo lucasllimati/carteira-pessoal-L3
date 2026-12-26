@@ -4,6 +4,7 @@ import { useMemo, useRef, useState } from "react";
 
 import { dayNumber, labelIndexes, nearestDay, pointAt } from "@/lib/analysis";
 
+import { ChartHead, curveHelp } from "./chart-help";
 import { CHART_FIGURE, ChartTip, ChartTipStrip, type Tip } from "./chart-tip";
 
 /**
@@ -140,30 +141,32 @@ export function CurveChart({
 
   return (
     <figure aria-label={ariaLabel} className={CHART_FIGURE}>
-      <ul className="text-muted flex flex-wrap gap-x-5 gap-y-1 text-xs" aria-hidden="true">
-        <li className="flex items-center gap-2">
-          <span className="bg-series-1 h-0.5 w-4 rounded-full" />
-          {names.curve}
-        </li>
-        {todayInside && (
+      <ChartHead lines={curveHelp(names)}>
+        <ul className="text-muted flex flex-wrap gap-x-5 gap-y-1 text-xs" aria-hidden="true">
           <li className="flex items-center gap-2">
-            <span className="border-series-1 w-4 border-t-2 border-dashed" />
-            Daqui para a frente
+            <span className="bg-series-1 h-0.5 w-4 rounded-full" />
+            {names.curve}
           </li>
-        )}
-        {hasMarket && (
-          <li className="flex items-center gap-2">
-            <span className="bg-series-2 h-0.5 w-4 rounded-full" />
-            {names.market}
-          </li>
-        )}
-        {points.some((p) => p.real) && (
-          <li className="flex items-center gap-2">
-            <span className="bg-series-2 size-2.5 rounded-full" />
-            {names.real}
-          </li>
-        )}
-      </ul>
+          {todayInside && (
+            <li className="flex items-center gap-2">
+              <span className="border-series-1 w-4 border-t-2 border-dashed" />
+              Daqui para a frente
+            </li>
+          )}
+          {hasMarket && (
+            <li className="flex items-center gap-2">
+              <span className="bg-series-2 h-0.5 w-4 rounded-full" />
+              {names.market}
+            </li>
+          )}
+          {points.some((p) => p.real) && (
+            <li className="flex items-center gap-2">
+              <span className="bg-series-2 size-2.5 rounded-full" />
+              {names.real}
+            </li>
+          )}
+        </ul>
+      </ChartHead>
       <div className="relative h-52">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0">
           {drawing.ticks.map((tick, index) => (

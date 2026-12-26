@@ -2,15 +2,15 @@
 
 O `pnpm start:all` é o modo de desenvolvimento: recarrega ao editar, mostra `/docs` e aceita código menos restrito na página. Para usar de verdade, e obrigatoriamente antes de abrir para outra pessoa, use o modo de produção. Nada aqui é automático: quem liga, agenda e publica é você.
 
-| | `pnpm start:all` | `pnpm start:prod` |
-| --- | --- | --- |
-| Web | `next dev` | `next build` + `next start` (mais rápido) |
-| API | recarrega ao editar | fixa; religa sozinha se cair (até 5 vezes por serviço) |
-| `/docs` e prévia sem login | ligados | desligados |
-| Cookie da sessão | sem `Secure` no `http` local | sempre `Secure` |
-| Verificação em duas etapas | opcional | obrigatória |
-| Conta nova | primeira livre; depois, `ALLOW_REGISTRATION` | só com convite |
-| Chaves do `.env` | não confere | recusa subir com chave fraca ou senha do banco vazia |
+|                            | `pnpm start:all`                             | `pnpm start:prod`                                      |
+| -------------------------- | -------------------------------------------- | ------------------------------------------------------ |
+| Web                        | `next dev`                                   | `next build` + `next start` (mais rápido)              |
+| API                        | recarrega ao editar                          | fixa; religa sozinha se cair (até 5 vezes por serviço) |
+| `/docs` e prévia sem login | ligados                                      | desligados                                             |
+| Cookie da sessão           | sem `Secure` no `http` local                 | sempre `Secure`                                        |
+| Verificação em duas etapas | opcional                                     | obrigatória                                            |
+| Conta nova                 | primeira livre; depois, `ALLOW_REGISTRATION` | só com convite                                         |
+| Chaves do `.env`           | não confere                                  | recusa subir com chave fraca ou senha do banco vazia   |
 
 Nos dois modos, API, web e banco só escutam neste computador (`127.0.0.1`).
 
@@ -85,9 +85,10 @@ O caminho escolhido em 2026-12-25. O endereço é `https://<computador>.<rede>.t
 
 ### Passos
 
-1. Instale o Tailscale neste computador e entre com a sua conta (o plano pessoal é grátis). Ligue também a verificação em duas etapas dessa conta: quem a controla controla o endereço.
+1. Instale o Tailscale neste computador (`winget install Tailscale.Tailscale`) e entre com a sua conta (o plano pessoal é grátis). Ligue a verificação em duas etapas dessa conta: quem a controla controla o endereço.
 2. No painel do Tailscale, em **DNS**, ligue **MagicDNS** e **HTTPS Certificates**. O nome do computador aparece num registro público de certificados: use um nome que não diga nada sobre você.
-3. No `.env` (você mesmo edita), com o seu endereço:
+3. Rode `pnpm remote:check`. Ele mostra o seu endereço e diz, linha por linha, o que falta e como resolver, sem mudar nada.
+4. No `.env` (você mesmo edita), com o endereço que ele mostrou:
 
    ```dotenv
    TRUST_TAILSCALE_IP=true
@@ -97,32 +98,29 @@ O caminho escolhido em 2026-12-25. O endereço é `https://<computador>.<rede>.t
 
    Sem a primeira linha, todas as pessoas dividem o mesmo limite de tentativas. As outras duas ligam a passkey nesse endereço e **invalidam** as cadastradas em `localhost`. Deixe `TRUST_CLOUDFLARE_IP` fora: a API recusa as duas juntas.
 
-4. Reinicie o `pnpm start:prod`.
-5. Publique. Na primeira vez, o comando pede para autorizar o Funnel no navegador:
+5. Reinicie o `pnpm start:prod`.
+6. **Primeiro, só para você:** `pnpm remote:private`. Instale o app Tailscale no celular, entre com a mesma conta e abra o endereço. Ninguém de fora chega nem à tela de entrada.
+7. **Para quem não tem o Tailscale:** `pnpm remote:public`. Na primeira vez, ele pede para autorizar o Funnel no navegador. Depois, convide cada pessoa: [family-invite.md](family-invite.md).
 
-   ```powershell
-   tailscale funnel --bg 3000
-   ```
+Se só você usa, fique no passo 6: é o mais seguro, e funciona também fora de casa.
 
-   **Nunca** aponte para a porta 8000. O endereço novo pode levar alguns minutos para abrir.
-
-6. Convide cada pessoa: [family-invite.md](family-invite.md).
+O comando não abre nada enquanto faltar proteção. Depois de abrir, visita o endereço e **fecha sozinho** se a documentação da API aparecer ou faltar um cabeçalho de segurança. À mão, seriam `tailscale serve --bg 3000` e `tailscale funnel --bg 3000`; **nunca** aponte para a porta 8000.
 
 ### Conferir, de um celular fora do Wi-Fi
 
 - [ ] O endereço abre a tela de entrada, com o cadeado, e não oferece criar conta sem convite.
-- [ ] `/docs` e `/api/docs` não mostram a documentação da API.
+- [ ] No privado, com o Tailscale do celular desligado, o endereço **não** abre.
 - [ ] O login pede o código e continua valendo ao recarregar.
 - [ ] Errar a senha 5 vezes no celular e, logo depois, entrar no computador com o **mesmo e-mail** funciona. Se o computador também ficar bloqueado, o IP real não está chegando: feche o endereço e confira o `TRUST_TAILSCALE_IP`.
-- [ ] Instalar o app pelo navegador do celular funciona.
+- [ ] Instalar o app funciona: no Android, menu do Chrome, "Adicionar à tela inicial"; no iPhone, Safari, Compartilhar, "Adicionar à Tela de Início".
 
 ### Fechar o acesso
 
 ```powershell
-tailscale funnel reset
+pnpm remote:off
 ```
 
-Com `--bg`, o endereço **volta sozinho** quando o computador reinicia; só o comando acima o fecha. `tailscale funnel status` mostra o que está aberto. Com o endereço aberto, use só o `pnpm start:prod`: o `pnpm start:all` se recusa a subir, mas não percebe um endereço aberto **depois** dele.
+O endereço **volta sozinho** quando o computador reinicia; só esse comando o fecha. `tailscale serve status` e `tailscale funnel status` mostram o que está aberto. Com o endereço aberto, use só o `pnpm start:prod`: o `pnpm start:all` se recusa a subir com o público aberto, mas não percebe um endereço aberto **depois** dele.
 
 Fontes (lidas em 2026-12-25): [Tailscale Funnel](https://tailscale.com/kb/1223/funnel), [comando `funnel`](https://tailscale.com/kb/1311/tailscale-funnel) e o [código que escreve o `X-Forwarded-For`](https://github.com/tailscale/tailscale/blob/main/ipn/ipnlocal/serve.go).
 
@@ -139,8 +137,8 @@ Fontes (lidas em 2026-12-25): [Tailscale Funnel](https://tailscale.com/kb/1223/f
 
 ### Passos
 
-1. No painel da Cloudflare, proteja **primeiro** o endereço (ex.: `carteira.exemplo.com`) com o Access: aplicação *self-hosted* e uma política *Allow*, com o e-mail de cada pessoa em **Include**. Se usar o código por e-mail (*One-time PIN*), ele vai em **Require**. Em Include, ele deixaria entrar qualquer pessoa.
-2. Se o app instalado no celular ficar sem ícone, crie um *Bypass* **só** para `/manifest.webmanifest`, `/icons/*` e `/apple-icon.png`. Nunca para o site inteiro.
+1. No painel da Cloudflare, proteja **primeiro** o endereço (ex.: `carteira.exemplo.com`) com o Access: aplicação _self-hosted_ e uma política _Allow_, com o e-mail de cada pessoa em **Include**. Se usar o código por e-mail (_One-time PIN_), ele vai em **Require**. Em Include, ele deixaria entrar qualquer pessoa.
+2. Se o app instalado no celular ficar sem ícone, crie um _Bypass_ **só** para `/manifest.webmanifest`, `/icons/*` e `/apple-icon.png`. Nunca para o site inteiro.
 3. No `.env` (você mesmo edita):
 
    ```dotenv
