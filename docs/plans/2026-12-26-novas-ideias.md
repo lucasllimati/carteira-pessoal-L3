@@ -59,7 +59,7 @@ O dono mandou fazer tudo que não está impedido (26/12/2026). Entregues na sequ
 3. **De qual ativo é este dinheiro?**, em Proventos: acha o ativo pelo dia e pelo valor, inclusive só a parte alugada.
 4. **Reembolso de ação alugada:** o extrato da B3 traz e o app lança como provento, no lugar do estimado.
 
-Em andamento: **aviso no celular** (DARF, fatura e P/VP no limite, com o app fechado).
+5. **Avisos no celular** (ADR 0038), em Conta: DARF, fatura e, se a pessoa quiser, preço teto e P/VP, com o app fechado e sem valores.
 
 ## Cuidados
 

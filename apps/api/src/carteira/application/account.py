@@ -8,6 +8,7 @@ from typing import Final, cast
 
 from carteira.adapters.persistence.models import BrokerageNoteFeeRow
 from carteira.adapters.persistence.passkeys import PasskeyRepository
+from carteira.adapters.persistence.phones import PhoneRepository
 from carteira.adapters.persistence.portfolios import PortfolioRepository
 from carteira.adapters.persistence.repositories import (
     AllocationRepository,
@@ -122,7 +123,8 @@ EXPORT_FORMAT: Final = "carteira-export"
 #      `holdings[]` (`custom_class_id`).
 # v60: + P/VP máximo de cada ativo acompanhado (`watchlist[].max_price_to_book`).
 # v61: + reembolso de ação alugada (`income_events[].reimbursement`).
-EXPORT_VERSION: Final = 61
+# v62: + aparelhos que recebem avisos (`phone_devices`: nome, desde quando, preços).
+EXPORT_VERSION: Final = 62
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
@@ -176,6 +178,7 @@ class AccountData:
     contribution_plans: ContributionPlanRepository
     shares: ShareRepository
     passkeys: PasskeyRepository
+    phones: PhoneRepository
     rights: SubscriptionRightsRepository
 
 
@@ -635,6 +638,11 @@ def _holdings_export(data: AccountData, user_id: uuid.UUID) -> dict[str, JsonVal
                 "backed_up": row.backed_up,
             }
             for row in data.passkeys.list_for(user_id)
+        ],
+        # O endereço do aparelho fica de fora: quem o tem pode tentar mandar avisos a ele.
+        "phone_devices": [
+            {"label": row.label, "prices": row.prices, "created_at": row.created_at.isoformat()}
+            for row in data.phones.list_for(user_id)
         ],
         "tax_opening_losses": [
             {"pool": row.pool, "amount": str(row.amount)} for row in data.tax.list_rows(user_id)

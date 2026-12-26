@@ -152,6 +152,8 @@ export const ACTION_LABEL: Record<string, string> = {
   "2fa.recovery_used": "Entrada com código de recuperação",
   "login.blocked": "Muitas senhas erradas seguidas no login",
   "2fa.code_failed": "Senha certa, mas código errado no login",
+  "phone.added": "Avisos no celular ligados",
+  "phone.removed": "Avisos no celular desligados",
   "passkey.added": "Chave de acesso cadastrada",
   "passkey.renamed": "Chave de acesso renomeada",
   "passkey.removed": "Chave de acesso removida",

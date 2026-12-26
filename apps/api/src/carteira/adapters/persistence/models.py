@@ -189,6 +189,36 @@ class PasskeyChallengeRow(_Timestamps, Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+class PhoneDeviceRow(_Timestamps, Base):
+    """Aparelho que recebe os avisos (ADR 0038): o endereço que o navegador deu para ele."""
+
+    __tablename__ = "phone_devices"
+    __table_args__ = (Index(None, "user_id"), UniqueConstraint("endpoint"))
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    endpoint: Mapped[str] = mapped_column(String(1000))
+    label: Mapped[str | None] = mapped_column(String(60))
+    # Avisar também preço teto e P/VP: manda os códigos acompanhados ao provedor de cotações.
+    prices: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    # O dia da última conferência: uma por dia, mesmo com vários processos.
+    checked_on: Mapped[date | None] = mapped_column(Date)
+
+
+class PhoneNoticeRow(Base):
+    """Aviso já mandado: não repete, e é daqui que o aparelho lê o texto (sem valores)."""
+
+    __tablename__ = "phone_notices"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    key: Mapped[str] = mapped_column(String(80), primary_key=True)
+    title: Mapped[str] = mapped_column(String(160))
+    url: Mapped[str] = mapped_column(String(60))
+    sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class PortfolioRow(_Timestamps, Base):
     """Carteira de uma pessoa. Uma só é a principal (índice único parcial): a do imposto."""
 

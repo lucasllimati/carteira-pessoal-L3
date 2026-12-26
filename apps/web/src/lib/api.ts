@@ -2485,6 +2485,29 @@ export const passkeyLoginOptions = () => postJson<PasskeyOptions>("/auth/passkey
 export const loginWithPasskey = (credential: Record<string, unknown>) =>
   postJson<Account>("/auth/passkey", { credential });
 
+// --- Avisos no celular (ADR 0038) ---------------------------------------------------
+
+export type PhoneDevice = {
+  id: string;
+  label: string | null;
+  /** Avisa também preço teto e P/VP (os códigos vão ao provedor de cotações). */
+  prices: boolean;
+  created_at: string;
+  /** SHA-256 do endereço, para reconhecer este aparelho. */
+  fingerprint: string;
+};
+export type PhoneNotices = { public_key: string; devices: PhoneDevice[] };
+
+export const getPhoneNotices = () => request<PhoneNotices>("/phone-notices");
+export const savePhoneDevice = (endpoint: string, prices: boolean) =>
+  request<{ delivered: boolean }>("/phone-notices/device", {
+    method: "PUT",
+    body: JSON.stringify({ endpoint, prices }),
+    headers: { "Content-Type": "application/json" },
+  });
+export const removePhoneDevice = (id: string) =>
+  request<void>(`/phone-notices/device/${encodeURIComponent(id)}`, { method: "DELETE" });
+
 // --- Aparelhos conectados ---------------------------------------------------------
 
 export type DeviceSession = {
