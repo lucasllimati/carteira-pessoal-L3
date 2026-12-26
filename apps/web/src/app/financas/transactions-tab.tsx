@@ -113,6 +113,12 @@ export function TransactionsTab({
         onPosted={refresh}
         onModelsChanged={onRecurringChanged}
       />
+      <p className="text-muted text-sm">
+        Entrou um reembolso, dividiu uma compra ou usou a caixinha?{" "}
+        <button type="button" className={ROW_LINK} onClick={() => onOpen("reconcile")}>
+          Conciliar o mês
+        </button>
+      </p>
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex flex-col gap-1 text-xs">
           <span className="text-muted">Período</span>
