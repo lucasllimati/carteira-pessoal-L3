@@ -277,6 +277,13 @@
 | `compare-assets.test.ts` | Linhas com e sem dado, valores ocultos e a escolha do par. |
 | `lending-worth.ts` | "Vale a pena alugar?" (`lendingWorth`): líquido de 12 meses, taxas, parte do que a pessoa tem e reembolsos, por ação. |
 | `lending-worth.test.ts` | Período, quem pegou emprestado fora da conta, reembolsos e posição sem cotação. |
+| `day-count.ts` | `daysBetween`: dias corridos entre duas datas ISO. |
+| `reminders.ts` | Lembretes de "Próximos 7 dias": garantia nos últimos 30 dias (`warrantyEnd`) e motivo de compra para reler. |
+| `reminders.test.ts` | Textos e prazos dos lembretes. |
+| `shared-file.ts` | O arquivo que veio do "Compartilhar" do Android: pede ao service worker, diz os destinos possíveis e o segura na memória até a tela abrir. |
+| `shared-file.test.ts` | Roda o `sw.js`: entrega uma vez só, recusa o que não serve e não toca em outros pedidos. |
+| `family-sheet.ts` | "Folha para a família": contas, ativos, renda fixa e dívidas por lugar. |
+| `family-sheet.test.ts` | Ativo em duas corretoras, sem lugar informado, encerrados e valores ocultos. |
 | `income-origin.ts` | Rendimento normal e de subscrição na análise (ADR 0029): `originSummary` (o período em normal e subscrição, com a participação e os códigos de subscrição que pagaram; `null` sem subscrição), `codeChoices` (os códigos para filtrar: a família do ativo escolhido, o principal primeiro, só onde o grupo tem mais de um) e `hasSubscriptionCodes`. As contas vêm da API. |
 | `income-origin.test.ts` | Testes Vitest: a família de códigos, sem opção onde há um código só, o resumo sem subscrição e só com recibo. |
 | `income-filters.test.ts` | Testes Vitest dos períodos prontos, da consulta e do `toggle`. |

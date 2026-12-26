@@ -1,6 +1,7 @@
 """O que avisar no celular (ADR 0038): DARF e fatura perto de vencer, e os ativos acompanhados
-que chegaram ao preço teto ou ao P/VP que a pessoa definiu. Mais o fechamento do mês, o
-backup atrasado e, na hora, cada entrada na conta.
+que chegaram ao preço teto ou ao P/VP que a pessoa definiu. Mais a garantia perto de acabar, o
+motivo de compra para reler, o fechamento do mês, o backup atrasado e, na hora, cada entrada
+na conta.
 
 Uma conferência por dia. Cada aviso tem uma chave e sai uma vez só: três dias antes, no dia e
 logo depois de vencer; o preço, uma vez por mês. O texto nunca leva valores, porque aparece
@@ -22,6 +23,7 @@ from carteira.adapters.persistence.db import transaction
 from carteira.adapters.persistence.finance import FinanceRepository
 from carteira.adapters.persistence.phones import PhoneRepository
 from carteira.adapters.persistence.portfolios import PortfolioRepository
+from carteira.adapters.persistence.reasons import PurchaseReasonRepository
 from carteira.adapters.persistence.repositories import (
     AssetRepository,
     AuditRepository,
@@ -35,6 +37,7 @@ from carteira.application import watchlist
 from carteira.application.darf_payments import DarfStatus, darf_status, payments_by_month
 from carteira.application.finance.cards import invoice
 from carteira.application.finance.context import Finance
+from carteira.application.finance.warranties import list_warranties
 from carteira.application.tax import tax_report
 from carteira.core.crypto import DecryptionError, Keys
 from carteira.domain.calendar import YearMonth
@@ -54,6 +57,7 @@ _BEFORE, _AFTER = 3, 5  # dias antes e depois do vencimento
 _KEEP = timedelta(days=180)
 _MONTH_DAYS = 5
 _BACKUP_DAYS = 7
+_WARRANTY_DAYS = 30
 _STALE_QUOTE = timedelta(days=7)  # a mesma regra das telas
 MONTH_NAMES = (
     "janeiro",
@@ -145,10 +149,39 @@ def _darfs(session: Session, user_id: uuid.UUID, today: date) -> list[Notice]:
     return [notice for notice in found if notice]
 
 
-def _invoices(session: Session, keys: Keys, user_id: uuid.UUID, today: date) -> list[Notice]:
-    fin = Finance(
+def _finance(session: Session, keys: Keys, user_id: uuid.UUID) -> Finance:
+    return Finance(
         FinanceRepository(session), UserRepository(session), AuditRepository(session), keys, user_id
     )
+
+
+def _warranties(session: Session, keys: Keys, user_id: uuid.UUID, today: date) -> list[Notice]:
+    """Uma vez por garantia, a partir de 30 dias antes de acabar."""
+    return [
+        Notice(
+            f"warranty:{item.id}:{item.data.ends_on}",
+            f"A garantia de {item.data.name} acaba em {item.data.ends_on:%d/%m}",
+            "/financas?aba=garantias",
+        )
+        for item in list_warranties(_finance(session, keys, user_id))
+        if 0 <= (item.data.ends_on - today).days <= _WARRANTY_DAYS
+    ]
+
+
+def _reasons(session: Session, user_id: uuid.UUID, today: date) -> list[Notice]:
+    return [
+        Notice(
+            f"reason:{row.id}:{row.reread_on}",
+            f"Hora de reler por que você comprou {row.ticker}",
+            f"/ativo?codigo={row.ticker}",
+        )
+        for row in PurchaseReasonRepository(session).list_for(user_id)
+        if row.reread_on <= today
+    ]
+
+
+def _invoices(session: Session, keys: Keys, user_id: uuid.UUID, today: date) -> list[Notice]:
+    fin = _finance(session, keys, user_id)
     months = sorted(
         {YearMonth.from_date(today + timedelta(days=shift)) for shift in (-_AFTER, 0, _BEFORE)}
     )
@@ -165,10 +198,12 @@ def _invoices(session: Session, keys: Keys, user_id: uuid.UUID, today: date) -> 
 
 
 def due_notices(session: Session, keys: Keys, user_id: uuid.UUID, today: date) -> list[Notice]:
-    """DARF e faturas. Uma conta que não fecha não cala a outra."""
+    """DARF, faturas, garantias e motivos a reler. Uma conta que não fecha não cala a outra."""
     sources: tuple[Callable[[], list[Notice]], ...] = (
         lambda: _darfs(session, user_id, today),
         lambda: _invoices(session, keys, user_id, today),
+        lambda: _warranties(session, keys, user_id, today),
+        lambda: _reasons(session, user_id, today),
     )
     found: list[Notice] = []
     for source in sources:

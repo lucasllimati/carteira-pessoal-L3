@@ -12,6 +12,7 @@ import { formatDate, formatMoney } from "@/lib/format";
 
 import { LastVisit } from "./last-visit";
 import { loadNextDays } from "./agenda/load";
+import { Reminders } from "./reminders";
 
 const DAYS = 7;
 /** O dia e o mês bastam para esta semana; o que venceu em outro ano leva o ano. */
@@ -59,6 +60,7 @@ export function NextDaysCard({ hidden }: { hidden: boolean }) {
         action={{ label: more > 0 ? `Ver agenda (mais ${more})` : "Ver agenda", href: "/agenda" }}
       />
       <LastVisit sources={state.data} hidden={hidden} />
+      <Reminders />
       {items.length === 0 ? (
         <p className="text-muted text-sm">Nada vencendo nem para receber nos próximos 7 dias.</p>
       ) : (

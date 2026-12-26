@@ -44,6 +44,7 @@ from carteira.adapters.persistence.models import (
     FinanceRewardRow,
     FinanceRuleRow,
     FinanceTransactionRow,
+    FinanceWarrantyRow,
 )
 from carteira.adapters.persistence.repositories import LedgerRepository
 from carteira.domain.finance.coverage import ImportedMonth
@@ -434,6 +435,37 @@ class FinanceRepository:
         return row
 
     def delete_reward(self, row: FinanceRewardRow) -> None:
+        self._session.delete(row)
+        self._session.flush()
+
+    # --- Garantias -----------------------------------------------------------------
+
+    def warranties(self, user_id: uuid.UUID) -> Sequence[FinanceWarrantyRow]:
+        """Sem o arquivo; a que acaba primeiro em cima."""
+        return self._session.scalars(
+            select(FinanceWarrantyRow)
+            .where(FinanceWarrantyRow.user_id == user_id)
+            .order_by(FinanceWarrantyRow.ends_on, FinanceWarrantyRow.id)
+        ).all()
+
+    def count_warranties(self, user_id: uuid.UUID) -> int:
+        return self._count(FinanceWarrantyRow, user_id)
+
+    def warranty(
+        self, user_id: uuid.UUID, warranty_id: uuid.UUID, *, with_content: bool = False
+    ) -> FinanceWarrantyRow | None:
+        query = select(FinanceWarrantyRow).where(
+            FinanceWarrantyRow.user_id == user_id, FinanceWarrantyRow.id == warranty_id
+        )
+        if with_content:
+            query = query.options(undefer(FinanceWarrantyRow.content))
+        return self._session.scalar(query)
+
+    def add_warranty(self, row: FinanceWarrantyRow) -> None:
+        self._session.add(row)
+        self._session.flush()
+
+    def delete_warranty(self, row: FinanceWarrantyRow) -> None:
         self._session.delete(row)
         self._session.flush()
 
@@ -1124,6 +1156,7 @@ class FinanceRepository:
         | type[FinanceForecastRow]
         | type[FinanceLoanRow]
         | type[FinanceRewardRow]
+        | type[FinanceWarrantyRow]
         | type[FinanceRecurringRow],
         user_id: uuid.UUID,
     ) -> int:

@@ -53,5 +53,6 @@ Posições, ativo, distribuição, rentabilidade, alertas, agenda e fechamento. 
 - **Ganho do ativo e ganho do dólar** (`GET /portfolio/dollar-cost`): em cada ativo do exterior, quanto do ganho em reais veio do preço e quanto do dólar, com o dólar médio das compras. Cada compra entra pela PTAX de venda do dia.
 - **Lucro em 5 anos** (`GET /market/company-history`): na tela da ação, o lucro e o patrimônio da empresa inteira por ano, dos balanços da CVM.
 - **Vale a pena alugar?** (Aluguel): por ação, o aluguel líquido de 12 meses, a taxa e os proventos reembolsados.
+- **Por que comprei** (tela do ativo, `/purchase-reasons`): o motivo de cada compra e um lembrete para reler seis meses depois. "Já reli" marca de novo para dali a seis meses.
 - **Para onde vai o que sobrou** (Fechamento do último mês fechado, quando sobrou): reparte a sobra nesta ordem: reserva até a meta (sem meta, 6 meses de gastos), dívidas com juros a partir de 15% ao ano, objetivos com prazo e investir. É uma ordem sugerida, não uma recomendação.
 - **Pacote para o contador** (Imposto, declaração anual): um HTML montado no navegador com o ano apurado (inclui os pendentes de conferência com o valor de 31/12: aplicado, a receber ou custo); não sai nada do computador.

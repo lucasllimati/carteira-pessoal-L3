@@ -1,7 +1,7 @@
 "use client";
 
 import { useConfirm } from "@/components/confirm-dialog";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 
 import { LoadError } from "@/components/load-error";
 import { FIELD, LABEL, PRIMARY } from "@/components/trade-form";
@@ -16,6 +16,7 @@ import {
 } from "@/lib/finance";
 import { formatDate, formatMoney, formatMonthLong } from "@/lib/format";
 import { count, pick } from "@/lib/plural";
+import { dropHeldFile, heldFile } from "@/lib/shared-file";
 
 import { BatchImport } from "./batch-import";
 import { RecurringNote, SkipRecurringOption } from "./skip-recurring";
@@ -43,7 +44,10 @@ export function ImportTab({
   const ask = useConfirm();
   const active = accounts.filter((a) => !a.archived);
   const [accountId, setAccountId] = useState(active[0]?.id ?? "");
-  const [file, setFile] = useState<File | null>(null);
+  // O arquivo pode ter vindo do "Compartilhar" do celular.
+  const [received] = useState(() => heldFile("financas"));
+  const [file, setFile] = useState<File | null>(received);
+  useEffect(dropHeldFile, []);
   // Dois arquivos ou mais: o lote (`BatchImport`) cuida da prévia e da importação.
   const [batch, setBatch] = useState<File[]>([]);
   const [preview, setPreview] = useState<api.FinancePreview | null>(null);
@@ -134,6 +138,11 @@ export function ImportTab({
             duplica nada.
           </p>
         </div>
+        {received && file === received && (
+          <p className="bg-mist rounded-xl p-3 text-sm break-words">
+            Recebido: <strong>{received.name}</strong>. Escolha a conta e veja a prévia.
+          </p>
+        )}
         <div className="flex flex-wrap items-end gap-3">
           <label className={LABEL}>
             Conta

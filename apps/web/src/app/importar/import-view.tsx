@@ -2,7 +2,7 @@
 
 import { useConfirm } from "@/components/confirm-dialog";
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { ImportIcon } from "@/components/icons";
 import { usePortfolio } from "@/components/portfolio-provider";
@@ -11,6 +11,7 @@ import type { ImportCountKind, ImportResult, ImportSummary } from "@/lib/api";
 import { TEMPLATE_URL } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { count, pick } from "@/lib/plural";
+import { dropHeldFile, heldFile, prepareSharing } from "@/lib/shared-file";
 
 import { SheetDownload } from "@/components/sheet-download";
 
@@ -64,11 +65,18 @@ export function ImportView() {
   // A planilha da carteira editada: abre a conferência do antes e depois. Trocar de
   // carteira compara de novo, com a nova.
   const [sheet, setSheet] = useState<File | null>(null);
+  // Veio do "Compartilhar" do celular: espera aqui, para dar tempo de escolher a data.
+  const [received, setReceived] = useState(() => heldFile("investimentos"));
+  useEffect(() => {
+    dropHeldFile();
+    void prepareSharing();
+  }, []);
 
   function handle(file: File | undefined) {
     if (!file || offline) return;
     setSent({ file, since });
     setSheet(null);
+    setReceived(null);
     void importFile(file, false, since).then((kind) => {
       if (kind === "sheet") setSheet(file);
     });
@@ -138,6 +146,27 @@ export function ImportView() {
             Não vale para a planilha da carteira.
           </p>
         </div>
+
+        {received && (
+          <div className="bg-mist flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4 text-sm">
+            <p className="min-w-0 break-words">
+              Recebido: <strong>{received.name}</strong>
+            </p>
+            <div className="flex flex-wrap gap-3">
+              <button
+                type="button"
+                disabled={offline}
+                onClick={() => handle(received)}
+                className={BTN_PRIMARY}
+              >
+                Importar este arquivo
+              </button>
+              <button type="button" onClick={() => setReceived(null)} className={BTN_SECONDARY}>
+                Descartar
+              </button>
+            </div>
+          </div>
+        )}
 
         <label
           aria-disabled={offline}

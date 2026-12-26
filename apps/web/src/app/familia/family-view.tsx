@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 
 import { LoadError } from "@/components/load-error";
@@ -48,6 +49,22 @@ export function FamilyView() {
         posições, investimentos e proventos. Os totais de Finanças só entram se você permitir. Você
         tira o acesso quando quiser, e cada vez que a pessoa abre fica registrado na sua conta.
       </p>
+
+      <section aria-labelledby="folha-familia" className={CARD}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0 flex-1 basis-64">
+            <h2 id="folha-familia" className="font-display text-lg font-semibold">
+              Folha para a família
+            </h2>
+            <p className="text-muted text-sm">
+              Onde está cada conta e investimento, para imprimir e guardar. Sem senhas.
+            </p>
+          </div>
+          <Link href="/familia/folha" className={BTN_SECONDARY}>
+            Abrir a folha
+          </Link>
+        </div>
+      </section>
 
       {state.data.received.length > 0 && <FamilyOverviewCard />}
 

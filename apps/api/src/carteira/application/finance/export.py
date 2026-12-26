@@ -13,6 +13,7 @@ from carteira.application.finance.loans import loan_inputs
 from carteira.application.finance.recurring import list_recurring
 from carteira.application.finance.rewards import reward_inputs
 from carteira.application.finance.transactions import all_transactions, list_rules
+from carteira.application.finance.warranties import list_warranties
 
 type Json = str | int | bool | list[Json] | dict[str, Json] | None
 
@@ -83,6 +84,7 @@ def export_finance(fin: Finance) -> dict[str, Json]:
         and not fin.repo.recurring(fin.user_id)
         and not fin.repo.loans(fin.user_id)
         and not fin.repo.rewards(fin.user_id)
+        and not fin.repo.warranties(fin.user_id)
     ):
         return {
             "accounts": [],
@@ -95,6 +97,7 @@ def export_finance(fin: Finance) -> dict[str, Json]:
             "forecasts": [],
             "loans": [],
             "rewards": [],
+            "warranties": [],
             "recurring": [],
             "recurring_months": [],
             "attachments": [],
@@ -216,6 +219,17 @@ def export_finance(fin: Finance) -> dict[str, Json]:
                 "fee": _plain(reward.fee),
             }
             for reward in reward_inputs(fin)
+        ],
+        # A nota entra só pelo tipo e tamanho; o arquivo se baixa na tela.
+        "warranties": [
+            {
+                "name": item.data.name,
+                "bought_on": _plain(item.data.bought_on),
+                "ends_on": _plain(item.data.ends_on),
+                "kind": item.kind.value if item.kind else None,
+                "size_bytes": item.size_bytes,
+            }
+            for item in list_warranties(fin)
         ],
         "recurring": _recurring(fin),
         "recurring_months": _recurring_months(fin),

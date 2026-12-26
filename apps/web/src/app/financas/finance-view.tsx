@@ -25,6 +25,7 @@ import { RulesTab } from "./rules-tab";
 import { SummaryTab } from "./summary-tab";
 import { TransactionsTab } from "./transactions-tab";
 import { TrendsTab } from "./trends-tab";
+import { WarrantiesTab } from "./warranties-tab";
 import { ROW_ACTION } from "@/components/ui";
 
 type Tab =
@@ -35,6 +36,7 @@ type Tab =
   | "forecast"
   | "cards"
   | "loans"
+  | "warranties"
   | "rules"
   | "accounts"
   | "import";
@@ -49,6 +51,7 @@ const TABS: Record<Group, { value: Tab; label: string }[]> = {
     { value: "forecast", label: "Previsão" },
     { value: "loans", label: "Dívidas" },
     { value: "trends", label: "Tendências" },
+    { value: "warranties", label: "Garantias" },
   ],
   setup: [
     { value: "accounts", label: "Contas e categorias" },
@@ -211,7 +214,9 @@ export function FinanceView() {
         aria-labelledby={tabId(tab)}
         className="flex flex-col gap-6"
       >
-        {group === "daily" && tab !== "loans" && <MonthNav month={month} onChange={setMonth} />}
+        {group === "daily" && tab !== "loans" && tab !== "warranties" && (
+          <MonthNav month={month} onChange={setMonth} />
+        )}
 
         <Glossary />
 
@@ -254,6 +259,7 @@ export function FinanceView() {
               <YearFeesNote fees={suggested.fees} hidden={hidden} />
             )}
             {tab === "loans" && <LoansTab hidden={hidden} />}
+            {tab === "warranties" && <WarrantiesTab />}
             {tab === "trends" && (
               <TrendsTab
                 key={`${month}-${version}`}
