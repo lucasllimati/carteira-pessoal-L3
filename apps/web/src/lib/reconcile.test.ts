@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { FinanceTransaction, Reconciliation } from "./api";
 import type { FinanceCategory } from "./finance";
 import {
+  byCategory,
   filterTransactions,
   leftOf,
   looseIncome,
@@ -175,5 +176,28 @@ describe("conciliar", () => {
     expect(pick("500.00", [{ ...market, posted_on: "2026-10-01" }])).toBeNull();
     expect(pick("500.00", [{ ...market, posted_on: "2026-11-13" }])).toBeNull();
     expect(suggestExpense(market, [dinner])).toBeNull();
+  });
+
+  it("separa pelas categorias, com as sem categoria primeiro e o total de cada uma", () => {
+    const names = new Map(categories.map((c) => [c.id, c]));
+    const groups = byCategory(
+      [
+        tx({ id: "1", category_id: "sal", amount: "100.00" }),
+        tx({ id: "2", category_id: "mer", amount: "-30.00" }),
+        tx({ id: "3" }),
+        tx({ id: "4", category_id: "mer", amount: "-5.50" }),
+        tx({ id: "5", category_id: "mer", amount: "-2.00", currency: "USD" }),
+      ],
+      names,
+    );
+    expect(groups.map((g) => [g.name, g.items.map((i) => i.id)])).toEqual([
+      ["Sem categoria", ["3"]],
+      ["Mercado", ["2", "4", "5"]],
+      ["Salário", ["1"]],
+    ]);
+    expect(groups[1].totals).toEqual([
+      { currency: "BRL", total: "-35.50" },
+      { currency: "USD", total: "-2.00" },
+    ]);
   });
 });

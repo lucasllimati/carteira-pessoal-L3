@@ -32,7 +32,7 @@ import { SavedFilters } from "./saved-filters";
 import { TagTotals } from "./tag-totals";
 import { TransactionMarks } from "./transaction-marks";
 import { TransactionReceipts } from "./transaction-receipts";
-import { CARD, ROW_LINK, ROW_QUIET } from "@/components/ui";
+import { BTN_SECONDARY, CARD, ROW_LINK, ROW_QUIET } from "@/components/ui";
 
 const SMALL =
   "border-line bg-bg focus-visible:outline-brand rounded-xl border px-2 py-1 text-sm focus-visible:outline-2";
@@ -113,12 +113,6 @@ export function TransactionsTab({
         onPosted={refresh}
         onModelsChanged={onRecurringChanged}
       />
-      <p className="text-muted text-sm">
-        Entrou um reembolso, dividiu uma compra ou usou a caixinha?{" "}
-        <button type="button" className={ROW_LINK} onClick={() => onOpen("reconcile")}>
-          Conciliar o mês
-        </button>
-      </p>
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex flex-col gap-1 text-xs">
           <span className="text-muted">Período</span>
@@ -188,14 +182,19 @@ export function TransactionsTab({
           />
           Só os não conferidos
         </label>
-        <button
-          type="button"
-          onClick={() => setEditing("new")}
-          disabled={active.length === 0}
-          className={`${PRIMARY} ml-auto`}
-        >
-          Novo lançamento
-        </button>
+        <div className="ml-auto flex flex-wrap gap-2">
+          <button type="button" onClick={() => onOpen("reconcile")} className={BTN_SECONDARY}>
+            Conciliar
+          </button>
+          <button
+            type="button"
+            onClick={() => setEditing("new")}
+            disabled={active.length === 0}
+            className={PRIMARY}
+          >
+            Novo lançamento
+          </button>
+        </div>
       </div>
 
       <SavedFilters

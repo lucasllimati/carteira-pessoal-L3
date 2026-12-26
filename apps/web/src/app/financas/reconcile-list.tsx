@@ -19,6 +19,7 @@ import { formatDate, formatMoney } from "@/lib/format";
 import { firstPage, limitFor, remaining, showMore } from "@/lib/paging";
 import { count } from "@/lib/plural";
 import {
+  byCategory,
   filterTransactions,
   leftOf,
   missingOf,
@@ -54,18 +55,54 @@ export function AllTransactions({
     account: "",
     search: "",
   });
-  const scope = `${filter.show}|${filter.account}|${filter.search}`;
+  const [order, setOrder] = useState<"category" | "date">("category");
+  const scope = `${order}|${filter.show}|${filter.account}|${filter.search}`;
   const [paging, setPaging] = useState(() => firstPage(scope));
   // Depois de uma categoria, a oferta de usar a mesma nas parecidas.
   const [similar, setSimilar] = useState<Similar | null>(null);
   const [changed, setChanged] = useState<number | null>(null);
   const total = data.transactions.length;
   const done = total - pending.size;
-  const found = filterTransactions(data.transactions, pending, filter);
+  const byId = new Map(categories.map((c) => [c.id, c]));
+  const matching = filterTransactions(data.transactions, pending, filter);
+  const groups = byCategory(matching, byId);
+  const found = order === "category" ? groups.flatMap((group) => group.items) : matching;
+  // O total é da categoria inteira, também quando a lista mostra só o começo dela.
+  const groupInfo = new Map(
+    groups.map(({ name, items, totals }) => [
+      name,
+      [
+        count(items.length, "transação", "transações"),
+        ...totals.map((t) => formatMoney(t.total, t.currency, common.hidden)),
+      ].join(" · "),
+    ]),
+  );
   const shown = found.slice(0, limitFor(paging, scope));
   const left = remaining(found.length, shown.length);
   const used = accounts.filter((a) => data.transactions.some((t) => t.account_id === a.id));
-  const byId = new Map(categories.map((c) => [c.id, c]));
+
+  const row = (item: api.FinanceTransaction) => (
+    <TransactionRow
+      // Resolvida ou dividida, a linha volta ao começo.
+      key={`${item.id}-${pending.has(item.id)}-${item.own_share}`}
+      item={item}
+      what={whatIs(item, pending, byId)}
+      account={accounts.find((a) => a.id === item.account_id)}
+      pair={transferPair(item, data.transactions)}
+      candidates={item.amount.startsWith("-") ? data.incomes : data.expenses}
+      categories={categories}
+      onCategory={(category) => {
+        setChanged(null);
+        setSimilar({
+          id: item.id,
+          category,
+          name: byId.get(category)?.name ?? "",
+          description: item.description,
+        });
+      }}
+      {...common}
+    />
+  );
 
   return (
     <section aria-labelledby={key} className={CARD}>
@@ -109,6 +146,20 @@ export function AllTransactions({
             ]}
           />
           <div className="flex flex-wrap gap-3">
+            <div className="w-full sm:w-44">
+              <label htmlFor={`${key}-ordem`} className={LABEL}>
+                Separar por
+              </label>
+              <select
+                id={`${key}-ordem`}
+                value={order}
+                onChange={(e) => setOrder(e.target.value === "date" ? "date" : "category")}
+                className={FIELD}
+              >
+                <option value="category">Categoria</option>
+                <option value="date">Data</option>
+              </select>
+            </div>
             {used.length > 1 && (
               <div className="w-full sm:w-56">
                 <label htmlFor={`${key}-conta`} className={LABEL}>
@@ -180,30 +231,23 @@ export function AllTransactions({
                 : "Nenhuma transação com esses filtros."}
             </p>
           ) : (
-            <ul className="divide-line divide-y">
-              {shown.map((item) => (
-                <TransactionRow
-                  // Resolvida ou dividida, a linha volta ao começo.
-                  key={`${item.id}-${pending.has(item.id)}-${item.own_share}`}
-                  item={item}
-                  what={whatIs(item, pending, byId)}
-                  account={accounts.find((a) => a.id === item.account_id)}
-                  pair={transferPair(item, data.transactions)}
-                  candidates={item.amount.startsWith("-") ? data.incomes : data.expenses}
-                  categories={categories}
-                  onCategory={(category) => {
-                    setChanged(null);
-                    setSimilar({
-                      id: item.id,
-                      category,
-                      name: byId.get(category)?.name ?? "",
-                      description: item.description,
-                    });
-                  }}
-                  {...common}
-                />
-              ))}
-            </ul>
+            <div className="flex flex-col gap-6">
+              {(order === "category" ? byCategory(shown, byId) : [{ name: "", items: shown }]).map(
+                (group) => (
+                  <div key={group.name}>
+                    {group.name !== "" && (
+                      <div className="border-line flex items-baseline justify-between gap-4 border-b pb-2">
+                        <h3 className="min-w-0 font-semibold break-words">{group.name}</h3>
+                        <p className="text-muted shrink-0 text-right text-sm tabular-nums">
+                          {groupInfo.get(group.name)}
+                        </p>
+                      </div>
+                    )}
+                    <ul className="divide-line divide-y">{group.items.map(row)}</ul>
+                  </div>
+                ),
+              )}
+            </div>
           )}
           {left > 0 && (
             <ShowMore remaining={left} onClick={() => setPaging(showMore(paging, scope))} />

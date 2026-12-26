@@ -206,3 +206,38 @@ export function filterTransactions(
     );
   });
 }
+
+export type CategoryGroup = {
+  name: string;
+  items: FinanceTransaction[];
+  /** Soma do grupo inteiro, uma por moeda, com sinal. */
+  totals: { currency: FinanceTransaction["currency"]; total: string }[];
+};
+
+const NO_CATEGORY = "Sem categoria";
+
+/** As transações pelas categorias da pessoa: primeiro as sem categoria, depois em ordem
+ * alfabética. Dentro de cada uma, a ordem recebida. */
+export function byCategory(
+  items: FinanceTransaction[],
+  categories: ReadonlyMap<string, FinanceCategory>,
+): CategoryGroup[] {
+  const groups = new Map<string, FinanceTransaction[]>();
+  for (const item of items) {
+    const name = item.transfer_id
+      ? "Transferências entre contas"
+      : (item.category_id && categories.get(item.category_id)?.name) || NO_CATEGORY;
+    groups.set(name, [...(groups.get(name) ?? []), item]);
+  }
+  const first = (name: string) => (name === NO_CATEGORY ? 0 : 1);
+  return [...groups]
+    .sort(([a], [b]) => first(a) - first(b) || a.localeCompare(b, "pt-BR"))
+    .map(([name, rows]) => ({
+      name,
+      items: rows,
+      totals: [...new Set(rows.map((row) => row.currency))].map((currency) => ({
+        currency,
+        total: sumMoney(rows.filter((row) => row.currency === currency).map((row) => row.amount)),
+      })),
+    }));
+}
