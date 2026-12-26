@@ -32,6 +32,7 @@ from carteira.application.finance.context import (
     DESCRIPTION,
     NOTE,
     PATTERN,
+    TITLE,
     Finance,
     FinanceConflictError,
     FinanceNotFoundError,
@@ -48,6 +49,7 @@ MAX_RULES = 500
 MAX_SUGGESTIONS = 200
 MAX_DESCRIPTION = 200
 MAX_NOTE = 500
+MAX_TITLE = 80
 MIN_PATTERN = 3
 _LIMIT = Decimal("1e13")
 
@@ -69,6 +71,7 @@ class TransactionView:
     reconciled: bool = False
     reimbursed: Decimal = Decimal(0)  # positivo: quanto está ligado a um reembolso
     own_share: Decimal | None = None  # gasto dividido: a parte da pessoa, positiva
+    title: str | None = None  # o nome que a pessoa deu
 
 
 @dataclass(frozen=True, slots=True)
@@ -137,7 +140,22 @@ def view(
         reconciled=bool(row.reconciled),
         reimbursed=abs((linked or {}).get(row.id, Decimal(0))),
         own_share=row.own_share,
+        title=fin.open(TITLE, row.title) if row.title else None,
     )
+
+
+def set_title(fin: Finance, transaction_id: uuid.UUID, raw: str | None) -> None:
+    """O nome que a pessoa dá ao lançamento; vazio volta ao do banco. A descrição fica como
+    veio: é ela que evita duplicar na importação, casa com as regras e com os reembolsos."""
+    text = " ".join((raw or "").split())
+    if len(text) > MAX_TITLE:
+        raise InvalidFinanceInputError(f"Nome: até {MAX_TITLE} caracteres.")
+    fin.repo.lock_user(fin.user_id)
+    row = fin.repo.transaction(fin.user_id, transaction_id)
+    if row is None:
+        raise FinanceNotFoundError("Lançamento não encontrado.")
+    row.title = fin.seal(TITLE, text) if text else None
+    fin.audit.record(fin.user_id, "finance.transaction_titled", "nome de um lançamento")
 
 
 def currencies(fin: Finance) -> dict[uuid.UUID, Currency]:

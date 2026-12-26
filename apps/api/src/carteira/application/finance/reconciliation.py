@@ -17,14 +17,16 @@ valor inteiro.
 import re
 import uuid
 from collections import Counter
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import timedelta
 from decimal import Decimal
 
 from carteira.adapters.persistence.models import FinanceReimbursementRow, FinanceTransactionRow
+from carteira.application.finance.accounts import create_category
 from carteira.application.finance.context import (
     DESCRIPTION,
+    TITLE,
     Finance,
     FinanceConflictError,
     FinanceNotFoundError,
@@ -34,7 +36,9 @@ from carteira.application.finance.summary import CategoryTotal, category_totals
 from carteira.application.finance.transactions import TransactionView, currencies, view
 from carteira.application.limits import require_room
 from carteira.domain.calendar import YearMonth
+from carteira.domain.finance.accounts import AccountKind
 from carteira.domain.finance.categories import OWED_CATEGORY, REIMBURSED_CATEGORY, CategoryKind
+from carteira.domain.finance.guess import KNOWN_NAMES, History, Source, by_word
 from carteira.domain.finance.matching import (
     Reason,
     Side,
@@ -74,11 +78,21 @@ class Receivable:
 
 
 @dataclass(frozen=True, slots=True)
+class Guess:
+    transaction_id: uuid.UUID
+    kind: CategoryKind
+    category_id: uuid.UUID | None  # nulo: a pessoa ainda não tem esta categoria
+    name: str
+    source: Source
+
+
+@dataclass(frozen=True, slots=True)
 class Reconciliation:
     totals: list[CategoryTotal]  # receitas e gastos do mês, já descontados
     transactions: list[TransactionView]  # todas as do mês, de todas as contas e cartões
     pending: list[uuid.UUID]  # as do mês que ainda não dizem o que são
     suggestions: list[tuple[Suggestion, TransactionView]]  # com o gasto sugerido
+    guesses: list[Guess]  # a categoria que as sem categoria parecem ter
     reimbursements: list[Reimbursement]  # os que tocam o mês
     receivable: list[Receivable]  # de todos os meses, o que falta voltar
     other_months: list[tuple[YearMonth, int]]  # quantas faltam nos outros meses
@@ -176,6 +190,74 @@ def _suggestions(
     return found
 
 
+def _key(name: str) -> str:
+    """ "Seguro" e "Seguros" são a mesma categoria para uma sugestão."""
+    return normalize(name).removesuffix("S")
+
+
+def _guesses(
+    fin: Finance, rows: Sequence[FinanceTransactionRow], pending: Collection[uuid.UUID]
+) -> list[Guess]:
+    """Pelo costume nas linhas dadas (as mais antigas antes) ou pela palavra do nome."""
+    categories = {c.id: c for c in fin.repo.categories(fin.user_id)}
+    by_name = {(CategoryKind(c.kind), _key(c.name)): c for c in categories.values()}
+    skip = undecided_categories(fin)
+    texts = {row.id: normalize(fin.open(DESCRIPTION, row.description)) for row in rows}
+    history = History(
+        (strip_numbers(texts[row.id]), row.amount, row.category_id)
+        for row in sorted(rows, key=lambda r: r.posted_on)
+        if row.category_id is not None and row.category_id not in skip
+    )
+    cards = {
+        a.id for a in fin.repo.accounts(fin.user_id) if a.kind == AccountKind.CREDIT_CARD.value
+    }
+    found = []
+    for row in rows:
+        if row.id not in pending or row.category_id is not None:
+            continue
+        text = texts[row.id]
+        usual = history.pick(strip_numbers(text), row.amount)
+        if usual is not None:
+            known = categories[usual]
+            found.append(Guess(row.id, CategoryKind(known.kind), usual, known.name, "history"))
+            continue
+        # No cartão, o que entra é estorno ou pagamento: a palavra não diz qual.
+        if row.amount > 0 and row.account_id in cards:
+            continue
+        if (name := by_word(text, row.amount)) is not None:
+            kind = CategoryKind.EXPENSE if row.amount < 0 else CategoryKind.INCOME
+            mine = by_name.get((kind, _key(name)))
+            if mine is not None and mine.is_neutral:
+                continue
+            known_id, label = (mine.id, mine.name) if mine else (None, name)
+            found.append(Guess(row.id, kind, known_id, label, "word"))
+    return found
+
+
+def accept_guesses(fin: Finance, items: Sequence[tuple[uuid.UUID, CategoryKind, str]]) -> None:
+    """Dá a cada lançamento a categoria sugerida. A que falta é criada, só se é das que o app
+    conhece (`domain/finance/guess.KNOWN_NAMES`)."""
+    fin.repo.lock_user(fin.user_id)
+    rows = {row.id: row for row in fin.repo.transactions_by_ids(fin.user_id, {i[0] for i in items})}
+    groups: dict[tuple[CategoryKind, str], list[uuid.UUID]] = {}
+    for key, kind, name in items:
+        row = rows.get(key)
+        if row is None:
+            raise FinanceNotFoundError("Lançamento não encontrado.")
+        if row.transfer_id is not None or row.category_id is not None:
+            raise FinanceConflictError("Um dos lançamentos já foi resolvido. Atualize a tela.")
+        groups.setdefault((kind, name), []).append(key)
+    have = {(CategoryKind(c.kind), c.name): c.id for c in fin.repo.categories(fin.user_id)}
+    for (kind, name), keys in groups.items():
+        target = have.get((kind, name))
+        if target is None:
+            if (kind, name) not in KNOWN_NAMES:
+                raise FinanceNotFoundError("Categoria não encontrada.")
+            target = create_category(fin, kind, name)
+        fin.repo.set_category(fin.user_id, keys, target, "manual")
+    fin.audit.record(fin.user_id, "finance.guesses_accepted", f"{len(rows)} lançamentos")
+
+
 def reconciliation(fin: Finance, month: YearMonth) -> Reconciliation:
     first, last = month.first_day(), month.last_day()
     money, linked = currencies(fin), fin.repo.linked_amounts(fin.user_id)
@@ -211,6 +293,7 @@ def reconciliation(fin: Finance, month: YearMonth) -> Reconciliation:
         suggestions=[
             (s, shown(rows[s.expense_id])) for s in _suggestions(fin, near, waiting, linked, links)
         ],
+        guesses=_guesses(fin, list(rows.values()), waiting),
         reimbursements=found,
         receivable=[
             Receivable(shown(row), missing)
@@ -261,7 +344,9 @@ def matches(fin: Finance, transaction_id: uuid.UUID, search: str) -> Matches:
     for row in considered:
         full = normalize(fin.open(DESCRIPTION, row.description))
         value = f"{abs(row.amount):.2f}".replace(".", "")
-        if wanted and wanted not in full and not (digits and value.startswith(digits)):
+        title = normalize(fin.open(TITLE, row.title)) if row.title else ""
+        by_text = wanted in full or wanted in title
+        if wanted and not by_text and not (digits and value.startswith(digits)):
             continue
         other = _side(row, strip_numbers(full), linked)
         reason = reason_for(mine, other, habits) if is_income else reason_for(other, mine, habits)

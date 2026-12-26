@@ -7,6 +7,7 @@ import { LoadError } from "@/components/load-error";
 import { FIELD, LABEL, PRIMARY } from "@/components/trade-form";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
+import { entryOf } from "@/lib/entry-name";
 import { INVOICE_STATUS, invoiceRemaining } from "@/lib/finance";
 import { progressPercent } from "@/lib/decimal";
 import { formatDate, formatMoney, formatShare } from "@/lib/format";
@@ -200,7 +201,7 @@ function Invoice({
             {data.entries.map((item) => (
               <li key={item.id} className="flex items-center justify-between gap-3 px-4 py-3">
                 <span className="min-w-0">
-                  <span className="block truncate font-medium">{item.description}</span>
+                  <span className="block truncate font-medium">{entryOf(item).name}</span>
                   <span className="text-muted">{formatDate(item.posted_on)}</span>
                 </span>
                 {/* Mesmo sinal do extrato: compra sai (−), estorno entra (+, em verde). */}

@@ -147,7 +147,7 @@ def unusual(
         UnusualSpendingOut(
             id=item.transaction.id,
             posted_on=str(item.transaction.posted_on),
-            description=item.transaction.description,
+            description=item.transaction.title or item.transaction.description,
             category_id=item.transaction.category_id,
             amount=f"{-item.transaction.amount.amount:.2f}",
             usual=f"{item.usual:.2f}",

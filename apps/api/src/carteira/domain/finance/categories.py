@@ -28,6 +28,7 @@ _EXPENSES = (
     "Mercado",
     "Transporte",
     "Saúde",
+    "Cuidados pessoais",
     "Educação",
     "Lazer",
     "Compras",
@@ -36,6 +37,7 @@ _EXPENSES = (
     "Pets",
     "Presentes e doações",
     "Impostos e taxas",
+    "Seguros",
     # O que você paga por alguém e espera de volta: o reembolso entra na mesma categoria e
     # abate (uma entrada em categoria de gasto conta como estorno); o que sobra é o que
     # ainda te devem.

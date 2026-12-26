@@ -6,7 +6,7 @@ import { MoneyInput } from "@/components/number-input";
 import { BTN_PRIMARY, BTN_SECONDARY, FIELD, LABEL, NOTICE } from "@/components/ui";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
-import { entryName } from "@/lib/entry-name";
+import { entryOf } from "@/lib/entry-name";
 import type { FinanceCategory } from "@/lib/finance";
 import { formatDate, formatMoney } from "@/lib/format";
 import { DECIMAL_HINT, parseDecimalInput } from "@/lib/forms";
@@ -171,7 +171,7 @@ export function MatchPicker({
         >
           <legend className="sr-only">{out ? "Entradas" : "Gastos"}</legend>
           {items.map(({ transaction: other, reason }) => {
-            const { name, how } = entryName(other.description);
+            const { name, how } = entryOf(other);
             return (
               <label
                 key={other.id}

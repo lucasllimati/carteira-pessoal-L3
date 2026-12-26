@@ -41,7 +41,7 @@ function plain(text: string): string {
 
 export function matches(item: FinanceTransaction, filters: Filters): boolean {
   if (filters.pending && item.reconciled) return false;
-  const text = plain([item.description, ...item.tags].join(" "));
+  const text = plain([item.description, item.title ?? "", ...item.tags].join(" "));
   return filters.q === "" || text.includes(plain(filters.q));
 }
 
@@ -102,10 +102,11 @@ export function transactionsCsv(
       csvCell(item.note ?? ""),
       item.transfer_id === null ? "" : "sim",
       item.reconciled ? "sim" : "",
+      csvCell(item.title ?? ""),
     ].join(";"),
   );
   const head =
-    "Data;Descrição;Categoria;Conta;Valor;Moeda;Etiquetas;Anotação;Transferência;Conferido";
+    "Data;Descrição;Categoria;Conta;Valor;Moeda;Etiquetas;Anotação;Transferência;Conferido;Nome dado";
   return `\ufeff${[head, ...lines].join("\r\n")}\r\n`;
 }
 

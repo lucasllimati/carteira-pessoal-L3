@@ -10,6 +10,8 @@ from carteira.application.finance.context import Finance
 from carteira.application.finance.forecasts import list_forecasts
 from carteira.application.finance.imports import list_imports
 from carteira.application.finance.loans import loan_inputs
+from carteira.application.finance.receivables import NOTE as RECEIVABLE_NOTE
+from carteira.application.finance.receivables import WHO as RECEIVABLE_WHO
 from carteira.application.finance.recurring import list_recurring
 from carteira.application.finance.rewards import reward_inputs
 from carteira.application.finance.transactions import all_transactions, list_rules
@@ -85,6 +87,7 @@ def export_finance(fin: Finance) -> dict[str, Json]:
         and not fin.repo.loans(fin.user_id)
         and not fin.repo.rewards(fin.user_id)
         and not fin.repo.warranties(fin.user_id)
+        and not fin.repo.receivables(fin.user_id)
     ):
         return {
             "accounts": [],
@@ -99,6 +102,8 @@ def export_finance(fin: Finance) -> dict[str, Json]:
             "rewards": [],
             "warranties": [],
             "reimbursements": [],
+            "receivables": [],
+            "box_uses": [],
             "recurring": [],
             "recurring_months": [],
             "attachments": [],
@@ -139,6 +144,7 @@ def export_finance(fin: Finance) -> dict[str, Json]:
                 "posted_on": t.posted_on.isoformat(),
                 "amount": str(t.amount.amount),
                 "description": t.description,
+                "title": t.title,
                 "note": t.note,
                 "category_id": _plain(t.category_id),
                 "category_source": t.category_source,
@@ -240,6 +246,22 @@ def export_finance(fin: Finance) -> dict[str, Json]:
                 "amount": str(row.amount),
             }
             for row in fin.repo.reimbursements(fin.user_id)
+        ],
+        "receivables": [
+            {
+                "expense_id": _plain(row.expense_id),
+                "who": fin.open(RECEIVABLE_WHO, row.who),
+                "note": fin.open(RECEIVABLE_NOTE, row.note) if row.note else None,
+                "amount": _plain(row.amount),
+                "remind_on": _plain(row.remind_on),
+                "monthly": row.monthly,
+                "settled_on": _plain(row.settled_on),
+            }
+            for row in fin.repo.receivables(fin.user_id)
+        ],
+        "box_uses": [
+            {"withdrawal_id": str(row.withdrawal_id), "expense_id": str(row.expense_id)}
+            for row in fin.repo.box_uses(fin.user_id)
         ],
         "recurring": _recurring(fin),
         "recurring_months": _recurring_months(fin),

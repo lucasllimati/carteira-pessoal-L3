@@ -28,6 +28,7 @@ const item = (part: Partial<FinanceTransaction>): FinanceTransaction => ({
   reconciled: false,
   reimbursed: "0.00",
   own_share: null,
+  title: null,
   ...part,
 });
 const saved = (name: string, q = ""): SavedFilter => ({ name, filters: { ...NO_FILTERS, q } });

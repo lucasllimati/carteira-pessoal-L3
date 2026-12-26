@@ -9,9 +9,11 @@ import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import { progressPercent } from "@/lib/decimal";
 import { spentInMonth } from "@/lib/budget-month";
+import { usualSpending } from "@/lib/challenges";
 import { budgetText, currentMonth, type FinanceCategory } from "@/lib/finance";
 import { formatMoney, formatMonthLong, formatShare } from "@/lib/format";
 import { DECIMAL_HINT, parseDecimalInput } from "@/lib/forms";
+import { whenFree } from "@/lib/when-free";
 
 import { BudgetGroups } from "./budget-groups";
 import { MonthCards } from "./budget-month-cards";
@@ -44,6 +46,9 @@ export function BudgetTab({
   const budget = useResource(load);
   const loadGroups = useCallback(() => api.getBudgetGroups(month), [month]);
   const groups = useResource(loadGroups);
+  const loadHistory = useCallback(() => whenFree(() => api.getSpendingHistory(month)), [month]);
+  // Só para sugerir um valor: sem ele, a tela funciona igual.
+  const history = useResource(loadHistory);
   const [editing, setEditing] = useState<string | null>(null);
   const names = new Map(categories.map((c) => [c.id, c.name]));
 
@@ -58,6 +63,10 @@ export function BudgetTab({
     return <LoadError message={budget.state.message} onRetry={budget.reload} />;
   }
   const data = budget.state.data;
+  const usual =
+    history.state.kind === "ready"
+      ? usualSpending(history.state.data, month)
+      : new Map<string, string>();
   const label = (id: string) => names.get(id) ?? "Categoria";
   // Com os valores ocultos, por nome: a ordem (estouradas primeiro) contaria a situação.
   const planned = data.lines
@@ -96,28 +105,30 @@ export function BudgetTab({
 
       <BudgetGroups resource={groups} categories={categories} hidden={hidden} />
 
-      <dl className="grid gap-3 sm:grid-cols-3">
-        <div className="bg-surface rounded-2xl p-4">
-          <dt className="text-muted text-sm">Orçado no mês</dt>
-          <dd className="text-xl font-semibold tabular-nums">
-            {formatMoney(data.total_budget, "BRL", hidden)}
-          </dd>
-        </div>
-        <div className="bg-surface rounded-2xl p-4">
-          <dt className="text-muted text-sm">Gasto nas categorias orçadas</dt>
-          <dd className="text-xl font-semibold tabular-nums">
-            {formatMoney(data.total_spent, "BRL", hidden)}
-          </dd>
-        </div>
-        <div className="bg-surface rounded-2xl p-4">
-          <dt className="text-muted text-sm">Estouradas</dt>
-          <dd className="text-xl font-semibold tabular-nums">
-            {hidden
-              ? "•••••"
-              : `${planned.filter((l) => l.status === "over").length} de ${planned.length}`}
-          </dd>
-        </div>
-      </dl>
+      {planned.length > 0 && (
+        <dl className="grid gap-3 sm:grid-cols-3">
+          <div className="bg-surface rounded-2xl p-4">
+            <dt className="text-muted text-sm">Orçado no mês</dt>
+            <dd className="text-xl font-semibold tabular-nums">
+              {formatMoney(data.total_budget, "BRL", hidden)}
+            </dd>
+          </div>
+          <div className="bg-surface rounded-2xl p-4">
+            <dt className="text-muted text-sm">Gasto nas categorias orçadas</dt>
+            <dd className="text-xl font-semibold tabular-nums">
+              {formatMoney(data.total_spent, "BRL", hidden)}
+            </dd>
+          </div>
+          <div className="bg-surface rounded-2xl p-4">
+            <dt className="text-muted text-sm">Estouradas</dt>
+            <dd className="text-xl font-semibold tabular-nums">
+              {hidden
+                ? "•••••"
+                : `${planned.filter((l) => l.status === "over").length} de ${planned.length}`}
+            </dd>
+          </div>
+        </dl>
+      )}
 
       <MonthChallenges
         month={month}
@@ -225,9 +236,21 @@ export function BudgetTab({
           <ul className="bg-surface divide-line divide-y rounded-2xl">
             {unplanned.map((line) => (
               <li key={line.category_id} className="flex flex-col gap-2 px-4 py-3">
-                <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-                  <span className="font-medium">{names.get(line.category_id) ?? "Categoria"}</span>
-                  <span className="tabular-nums">{formatMoney(line.spent, "BRL", hidden)}</span>
+                <div className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 text-sm sm:grid-cols-[1fr_auto_9rem]">
+                  <span className="min-w-0 break-words">
+                    <span className="font-medium">
+                      {names.get(line.category_id) ?? "Categoria"}
+                    </span>
+                    {usual.has(line.category_id) && (
+                      <span className="text-muted block">
+                        costuma gastar{" "}
+                        {formatMoney(usual.get(line.category_id) ?? "", "BRL", hidden)} por mês
+                      </span>
+                    )}
+                  </span>
+                  <span className="text-right tabular-nums">
+                    {formatMoney(line.spent, "BRL", hidden)}
+                  </span>
                   <EditButton
                     label="Definir orçamento"
                     open={editing === line.category_id}
@@ -243,6 +266,7 @@ export function BudgetTab({
                     name={names.get(line.category_id) ?? "Categoria"}
                     month={month}
                     current={null}
+                    suggested={usual.get(line.category_id)}
                     onSaved={saved}
                   />
                 )}
@@ -287,15 +311,18 @@ function BudgetForm({
   name,
   month,
   current,
+  suggested,
   onSaved,
 }: {
   categoryId: string;
   name: string;
   month: string;
   current: api.BudgetLine | null;
+  /** O gasto de costume: o ponto de partida de um orçamento novo. */
+  suggested?: string;
   onSaved: () => Promise<void>;
 }) {
-  const [amount, setAmount] = useState(current?.budget?.replace(".", ",") ?? "");
+  const [amount, setAmount] = useState((current?.budget ?? suggested ?? "").replace(".", ","));
   const [onlyThisMonth, setOnlyThisMonth] = useState(current?.month_only ?? false);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);

@@ -1,7 +1,7 @@
 """O que avisar no celular (ADR 0038): DARF e fatura perto de vencer, e os ativos acompanhados
 que chegaram ao preço teto ou ao P/VP que a pessoa definiu. Mais a garantia perto de acabar, o
-motivo de compra para reler, o fechamento do mês, o backup atrasado e, na hora, cada entrada
-na conta.
+dia de cobrar quem deve, o motivo de compra para reler, o fechamento do mês, o backup atrasado
+e, na hora, cada entrada na conta.
 
 Uma conferência por dia. Cada aviso tem uma chave e sai uma vez só: três dias antes, no dia e
 logo depois de vencer; o preço, uma vez por mês. O texto nunca leva valores, porque aparece
@@ -37,6 +37,7 @@ from carteira.application import watchlist
 from carteira.application.darf_payments import DarfStatus, darf_status, payments_by_month
 from carteira.application.finance.cards import invoice
 from carteira.application.finance.context import Finance
+from carteira.application.finance.receivables import reminder_days
 from carteira.application.finance.warranties import list_warranties
 from carteira.application.tax import tax_report
 from carteira.core.crypto import DecryptionError, Keys
@@ -168,6 +169,20 @@ def _warranties(session: Session, keys: Keys, user_id: uuid.UUID, today: date) -
     ]
 
 
+def _receivables(session: Session, keys: Keys, user_id: uuid.UUID, today: date) -> list[Notice]:
+    """Um por dia de lembrete, sem dizer quem deve: o aviso aparece com a tela bloqueada."""
+    return [
+        Notice(
+            f"receivable:{day}",
+            "Lembrete: você tem dinheiro a receber para cobrar",
+            "/financas?aba=receber",
+        )
+        for day in reminder_days(
+            _finance(session, keys, user_id), today - timedelta(days=_AFTER), today
+        )
+    ]
+
+
 def _reasons(session: Session, user_id: uuid.UUID, today: date) -> list[Notice]:
     return [
         Notice(
@@ -203,6 +218,7 @@ def due_notices(session: Session, keys: Keys, user_id: uuid.UUID, today: date) -
         lambda: _darfs(session, user_id, today),
         lambda: _invoices(session, keys, user_id, today),
         lambda: _warranties(session, keys, user_id, today),
+        lambda: _receivables(session, keys, user_id, today),
         lambda: _reasons(session, user_id, today),
     )
     found: list[Notice] = []

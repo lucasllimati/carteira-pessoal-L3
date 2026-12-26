@@ -34,6 +34,7 @@ from sqlalchemy.orm import Session, SessionTransaction, undefer
 from carteira.adapters.persistence.models import (
     FinanceAccountRow,
     FinanceAttachmentRow,
+    FinanceBoxUseRow,
     FinanceBudgetGroupMemberRow,
     FinanceBudgetGroupRow,
     FinanceBudgetRow,
@@ -41,6 +42,7 @@ from carteira.adapters.persistence.models import (
     FinanceForecastRow,
     FinanceImportRow,
     FinanceLoanRow,
+    FinanceReceivableRow,
     FinanceRecurringMonthRow,
     FinanceRecurringRow,
     FinanceReimbursementRow,
@@ -1156,6 +1158,76 @@ class FinanceRepository:
             delete(row).where(row.user_id == user_id, row.id == reimbursement_id).returning(row.id)
         )
         return found is not None
+
+    def moved_by_month(
+        self,
+        user_id: uuid.UUID,
+        categories: Collection[uuid.UUID],
+        accounts: Collection[uuid.UUID],
+        end: date,
+    ) -> list[tuple[int, int, uuid.UUID, Decimal, Decimal, int]]:
+        """Por ano, mês e categoria: quanto saiu, quanto entrou (positivos) e em quantos."""
+        row, zero = FinanceTransactionRow, Decimal(0)
+        year, month = func.extract("year", row.posted_on), func.extract("month", row.posted_on)
+        out = func.coalesce(func.sum(row.amount).filter(row.amount < 0), zero)
+        into = func.coalesce(func.sum(row.amount).filter(row.amount > 0), zero)
+        found = self._session.execute(
+            select(year, month, row.category_id, out, into, func.count())
+            .where(
+                row.user_id == user_id,
+                row.transfer_id.is_(None),
+                row.category_id.in_(list(categories)),
+                row.account_id.in_(list(accounts)),
+                row.posted_on <= end,
+            )
+            .group_by(year, month, row.category_id)
+        ).all()
+        return [
+            (int(y), int(m), category, -Decimal(o), Decimal(i), count)
+            for y, m, category, o, i, count in found
+            if category is not None
+        ]
+
+    def receivables(self, user_id: uuid.UUID) -> Sequence[FinanceReceivableRow]:
+        row = FinanceReceivableRow
+        return self._session.scalars(
+            select(row).where(row.user_id == user_id).order_by(row.remind_on, row.id)
+        ).all()
+
+    def receivable(
+        self, user_id: uuid.UUID, receivable_id: uuid.UUID
+    ) -> FinanceReceivableRow | None:
+        row = FinanceReceivableRow
+        return self._session.scalar(
+            select(row).where(row.user_id == user_id, row.id == receivable_id)
+        )
+
+    def add_receivable(self, row: FinanceReceivableRow) -> None:
+        self._session.add(row)
+        self._session.flush()
+
+    def delete_receivable(self, row: FinanceReceivableRow) -> None:
+        self._session.delete(row)
+        self._session.flush()
+
+    def box_uses(self, user_id: uuid.UUID) -> Sequence[FinanceBoxUseRow]:
+        row = FinanceBoxUseRow
+        return self._session.scalars(
+            select(row).where(row.user_id == user_id).order_by(row.created_at, row.id)
+        ).all()
+
+    def set_box_uses(
+        self, user_id: uuid.UUID, withdrawal_id: uuid.UUID, expense_ids: Collection[uuid.UUID]
+    ) -> None:
+        """Troca as compras deste resgate pelas dadas."""
+        row = FinanceBoxUseRow
+        self._session.execute(
+            delete(row).where(row.user_id == user_id, row.withdrawal_id == withdrawal_id)
+        )
+        self._session.add_all(
+            row(user_id=user_id, withdrawal_id=withdrawal_id, expense_id=key) for key in expense_ids
+        )
+        self._session.flush()
 
     def link_transfer(self, user_id: uuid.UUID, ids: Sequence[uuid.UUID]) -> uuid.UUID:
         """Os dois lados passam a ser uma transferência (sem categoria: não é gasto)."""

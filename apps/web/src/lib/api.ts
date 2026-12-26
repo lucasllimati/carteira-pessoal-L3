@@ -3036,6 +3036,8 @@ export type FinanceTransaction = {
   amount: string;
   currency: CurrencyCode;
   description: string;
+  /** O nome que a pessoa deu; `null` = vale a descrição do banco. */
+  title: string | null;
   note: string | null;
   category_id: string | null;
   category_source: "rule" | "manual" | null;
@@ -3063,6 +3065,13 @@ export const setTransactionMarks = (id: string, tags: string[], reconciled: bool
   request<void>(`/finance/transactions/${encodeURIComponent(id)}/marks`, {
     method: "PUT",
     body: JSON.stringify({ tags, reconciled }),
+    headers: { "Content-Type": "application/json" },
+  });
+/** `null` volta ao texto do banco. */
+export const setTransactionTitle = (id: string, title: string | null) =>
+  request<void>(`/finance/transactions/${encodeURIComponent(id)}/title`, {
+    method: "PUT",
+    body: JSON.stringify({ title }),
     headers: { "Content-Type": "application/json" },
   });
 export const getTagTotals = (year: number) => request<TagTotal[]>(`/finance/tags?year=${year}`);
@@ -3093,6 +3102,8 @@ export type FinanceSummary = {
   owed: string;
   /** Lançamentos do mês que ainda não dizem o que são (aba Conciliar). */
   to_reconcile: number;
+  /** Tudo o que falta receber de alguém em reais (aba A receber), fora `owed`. */
+  receivable: string;
   month: string;
   accounts: FinanceAccount[];
   totals: import("./finance").CategoryTotal[];
@@ -4232,6 +4243,16 @@ export type Matches = {
   more: boolean;
 };
 
+export type CategoryGuess = {
+  transaction_id: string;
+  kind: "expense" | "income";
+  /** `null`: aceitar cria a categoria. */
+  category_id: string | null;
+  name: string;
+  /** Pelo que a pessoa já escolheu antes, ou por uma palavra do nome. */
+  source: "history" | "word";
+};
+
 export type Reconciliation = {
   /** Receitas e gastos do mês, já sem o que foi devolvido. */
   totals: import("./finance").CategoryTotal[];
@@ -4241,6 +4262,8 @@ export type Reconciliation = {
   pending: string[];
   /** O gasto que cada entrada por resolver parece devolver, para a pessoa confirmar. */
   suggestions: { income_id: string; expense: FinanceTransaction; reason: MatchReason }[];
+  /** A categoria que as sem categoria parecem ter, para a pessoa confirmar. */
+  guesses: CategoryGuess[];
   reimbursements: Reimbursement[];
   /** De todos os meses: gastos divididos que ainda não voltaram inteiros. */
   receivable: { expense: FinanceTransaction; missing: string }[];
@@ -4275,5 +4298,75 @@ export type Savings = {
 };
 export const getSavings = (month: string) =>
   request<Savings>(`/finance/savings?month=${encodeURIComponent(month)}`);
+export const acceptGuesses = (items: CategoryGuess[]) =>
+  postJson<void>("/finance/reconciliation/guesses", {
+    items: items.map(({ transaction_id, kind, name }) => ({ transaction_id, kind, name })),
+  });
+
+/** Um resgate da caixinha e as compras que ele pagou (ou parece ter pago). */
+export type BoxUse = {
+  withdrawal: FinanceTransaction;
+  expenses: FinanceTransaction[];
+  suggested: boolean;
+};
+export type BoxUses = {
+  items: BoxUse[];
+  /** Quanto dos gastos saiu do que estava guardado, só do que já foi ligado. */
+  covered: string;
+};
+export const getBoxUses = (month: string) =>
+  request<BoxUses>(`/finance/box-uses?month=${encodeURIComponent(month)}`);
+export const getBoxOptions = (withdrawalId: string) =>
+  request<FinanceTransaction[]>(`/finance/box-uses/${id(withdrawalId)}/options`);
+/** As compras deste resgate, no lugar das de antes; vazia desfaz. */
+export const setBoxUses = (withdrawalId: string, expense_ids: string[]) =>
+  jsonRequest<void>(`/finance/box-uses/${id(withdrawalId)}`, "PUT", { expense_ids });
+
+/** Guardado e retirado (categorias fora dos totais), em reais. */
+export type MovedMoney = {
+  /** Os 12 meses até o escolhido, do mais antigo. */
+  months: { month: string; stored: string; taken: string }[];
+  /** Só do mês escolhido. */
+  categories: { category_id: string; stored: string; taken: string; count: number }[];
+  total_stored: string;
+  total_taken: string;
+};
+export const getMovedMoney = (month: string) =>
+  request<MovedMoney>(`/finance/moved?month=${encodeURIComponent(month)}`);
+
+export type Receivable = {
+  /** `null`: gasto dividido ainda sem lembrete. */
+  id: string | null;
+  who: string | null;
+  note: string | null;
+  /** O que falta. */
+  amount: string;
+  currency: CurrencyCode;
+  remind_on: string | null;
+  monthly: boolean;
+  settled_on: string | null;
+  expense: FinanceTransaction | null;
+};
+export type Receivables = { open: Receivable[]; received: Receivable[] };
+/** `amount` nulo no gasto dividido: vale o que falta dele. */
+export type ReceivableInput = {
+  who: string;
+  note: string | null;
+  amount: string | null;
+  remind_on: string;
+  monthly: boolean;
+};
+const receivableUrl = (receivableId: string) => `/finance/receivables/${id(receivableId)}`;
+export const getReceivables = () => request<Receivables>("/finance/receivables");
+export const createReceivable = (body: ReceivableInput, expense_id: string | null) =>
+  postJson<{ id: string }>("/finance/receivables", { ...body, expense_id });
+export const updateReceivable = (receivableId: string, body: ReceivableInput) =>
+  jsonRequest<void>(receivableUrl(receivableId), "PUT", body);
+export const deleteReceivable = (receivableId: string) =>
+  jsonRequest<void>(receivableUrl(receivableId), "DELETE");
+/** `false` desfaz: volta a ficar em aberto. */
+export const markReceived = (receivableId: string, received: boolean) =>
+  jsonRequest<void>(`${receivableUrl(receivableId)}/received`, received ? "PUT" : "DELETE");
+
 export const leaveSavingsOut = (patterns: string[]) =>
   postJson<{ changed: number }>("/finance/savings", { patterns });

@@ -21,6 +21,7 @@ import { Glossary } from "./first-steps";
 import { ForecastTab } from "./forecast-tab";
 import { ImportTab } from "./import-tab";
 import { LoansTab } from "./loans-tab";
+import { ReceivablesTab } from "./receivables-tab";
 import { ReconcileTab } from "./reconcile-tab";
 import { RulesTab } from "./rules-tab";
 import { SummaryTab } from "./summary-tab";
@@ -34,6 +35,7 @@ type Tab =
   | "trends"
   | "transactions"
   | "reconcile"
+  | "receivables"
   | "budget"
   | "forecast"
   | "cards"
@@ -49,6 +51,7 @@ const TABS: Record<Group, { value: Tab; label: string }[]> = {
     { value: "summary", label: "Resumo" },
     { value: "transactions", label: "Lançamentos" },
     { value: "reconcile", label: "Conciliar" },
+    { value: "receivables", label: "A receber" },
     { value: "budget", label: "Orçamento" },
     { value: "cards", label: "Cartões" },
     { value: "forecast", label: "Previsão" },
@@ -62,6 +65,8 @@ const TABS: Record<Group, { value: Tab; label: string }[]> = {
     { value: "rules", label: "Regras" },
   ],
 };
+/** Abas que não dependem do mês escolhido. */
+const NO_MONTH: Tab[] = ["loans", "warranties", "receivables"];
 const PANEL_ID = "painel-financas";
 const tabId = (tab: Tab) => `aba-financas-${tab}`;
 
@@ -219,7 +224,7 @@ export function FinanceView() {
         aria-labelledby={tabId(tab)}
         className="flex flex-col gap-6"
       >
-        {group === "daily" && tab !== "loans" && tab !== "warranties" && (
+        {group === "daily" && !NO_MONTH.includes(tab) && (
           <MonthNav month={month} onChange={setMonth} />
         )}
 
@@ -294,6 +299,15 @@ export function FinanceView() {
                 hidden={hidden}
                 onChanged={changed}
                 onMonth={setMonth}
+                onOpen={setTab}
+              />
+            )}
+            {tab === "receivables" && (
+              <ReceivablesTab
+                accounts={accounts.state.data}
+                categories={categories.state.data}
+                hidden={hidden}
+                onChanged={changed}
               />
             )}
             {tab === "budget" && (

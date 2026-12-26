@@ -93,15 +93,17 @@ export async function loadAgenda(
   const projection = finished(bills).then(() =>
     whenFree(() => api.getForecastProjection(currentMonth())),
   );
-  const [invoices, income, forecast, holdings, lending, recurring] = await Promise.allSettled([
-    bills,
-    api.getIncome(),
-    projection,
-    api.listHoldings(),
-    api.getLending(),
-    loadRecurring(ahead, accounts, addDays(todayIso(), days)),
-  ]);
-  const results = [invoices, income, forecast, holdings, lending, recurring];
+  const [invoices, income, forecast, holdings, lending, recurring, receivables] =
+    await Promise.allSettled([
+      bills,
+      api.getIncome(),
+      projection,
+      api.listHoldings(),
+      api.getLending(),
+      loadRecurring(ahead, accounts, addDays(todayIso(), days)),
+      whenFree(api.getReceivables),
+    ]);
+  const results = [invoices, income, forecast, holdings, lending, recurring, receivables];
   // Sem sessão ou sem servidor, a tela inteira trata (login ou aviso).
   for (const result of results) {
     if (result.status === "rejected" && result.reason instanceof api.UnauthorizedError) {
@@ -118,6 +120,7 @@ export async function loadAgenda(
     "vencimentos",
     "aluguéis",
     "recorrentes",
+    "dinheiro a receber",
   ];
   return {
     invoices: invoices.status === "fulfilled" ? invoices.value : [],
@@ -131,6 +134,12 @@ export async function loadAgenda(
     holdings: holdings.status === "fulfilled" ? holdings.value : [],
     lending: lending.status === "fulfilled" ? lending.value.open : [],
     recurring: recurring.status === "fulfilled" ? recurring.value : [],
+    receivables:
+      receivables.status === "fulfilled"
+        ? receivables.value.open.flatMap(({ id, who, remind_on, amount, currency }) =>
+            id && who && remind_on ? [{ id, who, remind_on, amount, currency }] : [],
+          )
+        : [],
     failed: names.filter((_, index) => results[index].status === "rejected"),
   };
 }

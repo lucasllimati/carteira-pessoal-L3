@@ -1146,6 +1146,8 @@ class FinanceTransactionRow(_Timestamps, Base):
     posted_on: Mapped[date] = mapped_column(Date)
     amount: Mapped[Decimal] = mapped_column(Numeric(20, 2))
     description: Mapped[bytes] = mapped_column(LargeBinary)
+    # O nome que a pessoa deu ("Aspirador"); a descrição do banco nunca muda.
+    title: Mapped[bytes | None] = mapped_column(LargeBinary)
     note: Mapped[bytes | None] = mapped_column(LargeBinary)
     category_id: Mapped[uuid.UUID | None] = mapped_column()
     category_source: Mapped[str | None] = mapped_column(String(6))
@@ -1186,6 +1188,66 @@ class FinanceReimbursementRow(_Timestamps, Base):
     expense_id: Mapped[uuid.UUID] = mapped_column()
     income_id: Mapped[uuid.UUID] = mapped_column()
     amount: Mapped[Decimal] = mapped_column(Numeric(20, 2))
+
+
+class FinanceReceivableRow(_Timestamps, Base):
+    """Dinheiro a receber de alguém e o dia de cobrar. Com `expense_id`, o valor é o que falta
+    do gasto dividido (derivado); sem ele, é o que a pessoa digitou, em reais. Quem deve e o
+    motivo ficam cifrados."""
+
+    __tablename__ = "finance_receivables"
+    __table_args__ = (
+        UniqueConstraint("expense_id"),
+        Index(None, "user_id", "expense_id"),
+        CheckConstraint(
+            "(expense_id IS NULL AND amount IS NOT NULL AND amount > 0)"
+            " OR (expense_id IS NOT NULL AND amount IS NULL AND NOT monthly"
+            " AND settled_on IS NULL)",
+            name="amount_or_expense",
+        ),
+        ForeignKeyConstraint(
+            ["user_id", "expense_id"],
+            ["finance_transactions.user_id", "finance_transactions.id"],
+            ondelete="CASCADE",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    expense_id: Mapped[uuid.UUID | None] = mapped_column()
+    who: Mapped[bytes] = mapped_column(LargeBinary)
+    note: Mapped[bytes | None] = mapped_column(LargeBinary)
+    amount: Mapped[Decimal | None] = mapped_column(Numeric(20, 2))
+    remind_on: Mapped[date] = mapped_column(Date)
+    monthly: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    settled_on: Mapped[date | None] = mapped_column(Date)
+
+
+class FinanceBoxUseRow(_Timestamps, Base):
+    """Uma compra paga com um resgate da caixinha. Só conta de onde veio o dinheiro: nenhum
+    total muda. Apagar um dos lançamentos desfaz a ligação."""
+
+    __tablename__ = "finance_box_uses"
+    __table_args__ = (
+        UniqueConstraint("expense_id"),
+        Index(None, "user_id", "withdrawal_id"),
+        Index(None, "user_id", "expense_id"),
+        ForeignKeyConstraint(
+            ["user_id", "withdrawal_id"],
+            ["finance_transactions.user_id", "finance_transactions.id"],
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["user_id", "expense_id"],
+            ["finance_transactions.user_id", "finance_transactions.id"],
+            ondelete="CASCADE",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    withdrawal_id: Mapped[uuid.UUID] = mapped_column()
+    expense_id: Mapped[uuid.UUID] = mapped_column()
 
 
 class FinanceAttachmentRow(_Timestamps, Base):

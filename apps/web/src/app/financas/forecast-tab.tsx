@@ -291,7 +291,7 @@ function YearAhead({
     const { hasBudget, room, over } = budgetComparison(m);
     return { ...m, planned, total, hasBudget, room, over, ...budgetSplit({ ...m, total }) };
   });
-  const empty = balance === null && rows.every((r) => r.total === "0.00");
+  const empty = rows.every((r) => r.total === "0.00");
   const stats = budgetStats(rows);
   const byBudget = stats !== null && stats.withBudget > 0;
   const money = (value: string) => formatMoney(value, "BRL", hidden);
@@ -463,8 +463,10 @@ function BalanceSummary({
         {formatMoney(balance.expense_left, "BRL", hidden)} de gasto (o que já entrou e saiu está no
         saldo). Nos seguintes, soma a receita média ({formatMoney(balance.income, "BRL", hidden)}) e
         tira o maior entre o gasto médio ({formatMoney(balance.expense, "BRL", hidden)}) e o que já
-        está previsto (previsões, recorrentes e parcelas). Médias dos últimos {balance.months_used}{" "}
-        {balance.months_used === 1 ? "mês fechado" : "meses fechados"}.
+        está previsto (previsões, recorrentes e parcelas).{" "}
+        {balance.months_used === 1
+          ? "Médias do último mês fechado."
+          : `Médias dos últimos ${balance.months_used} meses fechados.`}
       </p>
       {!hidden &&
         (negative >= 0 && months[negative] ? (

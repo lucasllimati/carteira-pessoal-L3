@@ -61,6 +61,7 @@ from carteira.application.finance.context import (
     FinanceConflictError,
     FinanceNotFoundError,
 )
+from carteira.application.finance.receivables import total_owed
 from carteira.core.config import Settings
 from carteira.core.crypto import DecryptionError, master_key_ready
 from carteira.domain.calendar import YearMonth
@@ -409,6 +410,8 @@ class TransactionOut(BaseModel):
     amount: str
     currency: str
     description: str
+    # O nome que a pessoa deu (nulo = vale a descrição).
+    title: str | None
     note: str | None
     category_id: uuid.UUID | None
     category_source: str | None
@@ -431,6 +434,7 @@ def transaction_out(item: tx_cases.TransactionView) -> TransactionOut:
         amount=money_out(item.amount),
         currency=item.amount.currency.value,
         description=item.description,
+        title=item.title,
         note=item.note,
         category_id=item.category_id,
         category_source=item.category_source,
@@ -442,6 +446,11 @@ def transaction_out(item: tx_cases.TransactionView) -> TransactionOut:
         reimbursed=f"{item.reimbursed:.2f}",
         own_share=None if item.own_share is None else f"{item.own_share:.2f}",
     )
+
+
+class TitleIn(BaseModel):
+    # Vazio ou nulo volta ao texto do banco.
+    title: Annotated[str, Field(max_length=tx_cases.MAX_TITLE)] | None
 
 
 class MarksIn(BaseModel):
@@ -465,6 +474,15 @@ def set_marks(transaction_id: str, body: MarksIn, fin: Fin) -> Response:
             finance_id(transaction_id, "Lançamento não encontrado."),
             body.tags,
             reconciled=body.reconciled,
+        )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.put("/transactions/{transaction_id}/title", status_code=status.HTTP_204_NO_CONTENT)
+def set_title(transaction_id: str, body: TitleIn, fin: Fin) -> Response:
+    with finance_errors():
+        tx_cases.set_title(
+            fin, finance_id(transaction_id, "Lançamento não encontrado."), body.title
         )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -1080,6 +1098,8 @@ class SummaryOut(BaseModel):
     incomplete: list[IncompleteMonthOut]
     # Lançamentos do mês que ainda não dizem o que são (aba Conciliar).
     to_reconcile: int
+    # Tudo o que falta receber de alguém em reais (aba A receber), fora `owed`.
+    receivable: str
 
 
 def _incomplete_out(rows: list[summary_cases.IncompleteMonth]) -> list[IncompleteMonthOut]:
@@ -1100,6 +1120,7 @@ def summary(fin: Fin, today: Today, month: Annotated[str, Query(pattern=_MONTH)]
     with finance_errors():
         result = summary_cases.month_summary(fin, calendar_month(month), today)
         waiting = reconciliation_cases.count_pending(fin, calendar_month(month))
+        receivable = total_owed(fin)
     return SummaryOut(
         month=str(result.month),
         accounts=[_account_out(item) for item in result.accounts],
@@ -1123,6 +1144,7 @@ def summary(fin: Fin, today: Today, month: Annotated[str, Query(pattern=_MONTH)]
         ],
         incomplete=_incomplete_out(result.incomplete),
         to_reconcile=waiting,
+        receivable=f"{receivable:.2f}",
     )
 
 

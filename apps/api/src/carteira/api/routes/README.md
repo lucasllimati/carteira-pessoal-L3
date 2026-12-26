@@ -28,6 +28,7 @@
 | `finance_loans.py` | Dívidas (ADR 0034): `GET`/`POST /finance/loans`, `PUT`/`DELETE /finance/loans/{id}`, `GET .../installments` (a tabela) e `POST .../simulate` (`{extra}`; 422 acima do saldo ou terminada). Alheia = 404. |
 | `finance_rewards.py` | Cashback, pontos e milhas: `GET`/`POST /finance/rewards` e `PUT`/`DELETE /finance/rewards/{id}`. Alheio = 404. |
 | `finance_reconciliation.py` | Conciliar: `GET /finance/reconciliation` (renda por origem, transações do mês, sugestões e pendências dos outros meses), `GET /finance/reconciliation/{id}/matches` (o outro lado, de qualquer período), `POST`/`DELETE /finance/reimbursements`, `PUT /finance/reconciliation/{id}/own-money` e `/share` (gasto dividido) e `GET`/`POST /finance/savings` (caixinhas). Alheio = 404. |
+| `finance_receivables.py` | A receber: `GET`/`POST /finance/receivables`, `PUT`/`DELETE /finance/receivables/{id}` e `PUT`/`DELETE .../{id}/received` (recebi, desfazer). Alheio = 404. |
 | `finance_warranties.py` | Garantias e notas: `GET`/`POST /finance/warranties`, `PUT`/`DELETE /finance/warranties/{id}` e `PUT`/`GET /finance/warranties/{id}/file` (nota cifrada, sempre como download). Alheio = 404. |
 | `unsold.py` | `GET /portfolio/unsold` (A5): cada venda contra ter ficado; só pelo clique, uma por pessoa. |
 | `dollar_cost.py` | `GET /portfolio/dollar-cost` (H6): custo de cada posição em dólar nas duas moedas, cada compra pela PTAX do dia. |
