@@ -17,6 +17,7 @@ const imported: IncomeEventItem = {
   source: "import",
   gross_amount: null,
   per_share: null,
+  reimbursement: false,
   import_file_name: "movimentacao.xlsx",
   created_at: "2026-12-01T10:00:00Z",
   edited_at: null,

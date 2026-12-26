@@ -111,11 +111,15 @@ class IncomeIn(BaseModel):
     quantity: Decimal | None = Field(default=None, gt=0, max_digits=28, decimal_places=10)
     # Imposto retido no exterior (só em dólar, com o total): o bruto = `amount` + este.
     withheld: Decimal | None = Field(default=None, ge=0, max_digits=18, decimal_places=2)
+    # Reembolso de ação alugada: sempre o total recebido, em reais.
+    reimbursement: bool = False
 
     @model_validator(mode="after")
     def _ex_date_before_payment(self) -> "IncomeIn":
         if self.withheld is not None and (self.currency != "USD" or self.amount is None):
             raise ValueError("O imposto retido lá fora vale só para o total em dólar.")
+        if self.reimbursement and (self.currency != "BRL" or self.amount is None):
+            raise ValueError("O reembolso de ação alugada vale só para o total em reais.")
         if self.ex_date is not None and self.ex_date > self.pay_date:
             raise ValueError("A data com não pode ser depois do pagamento.")
         if (self.amount is None) == (self.per_share is None):
@@ -146,6 +150,7 @@ class IncomeIn(BaseModel):
             ex_date=self.ex_date,
             quantity=self.quantity,
             gross=None if self.withheld is None else Money(self.amount + self.withheld, currency),
+            reimbursement=self.reimbursement,
         )
 
 
@@ -164,6 +169,7 @@ class IncomeEventOut(BaseModel):
     gross_amount: str | None
     # Lançado por cota (ADR 0023): o total acompanha a posição na data com.
     per_share: str | None
+    reimbursement: bool  # provento de ação alugada, repassado por quem a tomou
     import_file_name: str | None
     created_at: datetime
     edited_at: datetime | None  # provento corrigido pela pessoa
@@ -259,6 +265,7 @@ def _event_out(view: income_cases.IncomeView) -> IncomeEventOut:
         source="auto" if view.origin == "auto" else "import" if view.import_id else "manual",
         gross_amount=cents(view.gross_amount) if view.gross_amount is not None else None,
         per_share=plain(event.per_share) if event.per_share is not None else None,
+        reimbursement=event.reimbursement,
         import_file_name=view.import_file_name,
         created_at=view.created_at,
         edited_at=view.edited_at,

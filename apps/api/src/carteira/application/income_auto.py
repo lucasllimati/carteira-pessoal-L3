@@ -170,8 +170,14 @@ class _RealOnAnotherDay:
         if estimated is None:
             return False
         announced = estimated.event
-        free = self._free.get((announced.ticker, announced.kind), [])
+        # O reembolso de ação alugada pode vir sem o tipo ("outro"): vale para qualquer um.
+        return self._take(announced, announced.kind) or self._take(announced, IncomeKind.OTHER)
+
+    def _take(self, announced: IncomeEvent, kind: IncomeKind) -> bool:
+        free = self._free.get((announced.ticker, kind), [])
         for index, event in enumerate(free):
+            if kind is not announced.kind and not event.reimbursement:
+                continue
             if same_event(event.pay_date, announced.pay_date) or (
                 event.ex_date is not None
                 and announced.ex_date is not None

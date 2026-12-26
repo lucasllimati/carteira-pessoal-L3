@@ -57,6 +57,9 @@ class IncomeEvent:
     # Bruto antes do imposto retido no exterior (só lançado à mão, em dólar): `amount`
     # é o que caiu na conta. `None` = não informado (Lei 14.754/2023, art. 4º).
     gross: Money | None = None
+    # Reembolso de ação alugada: quem pagou foi o tomador, não a empresa (Lei 15.265/2025,
+    # art. 20, já líquido). Conta na renda, mas não vai nas linhas do IRPF.
+    reimbursement: bool = False
 
     def __post_init__(self) -> None:
         require_business_date(self.pay_date, "Data de pagamento")

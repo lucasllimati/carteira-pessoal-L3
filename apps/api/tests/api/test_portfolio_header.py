@@ -142,7 +142,7 @@ def test_export_v8_lists_portfolios_and_tags_each_row(
 
     body = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
 
-    assert body["version"] == 60
+    assert body["version"] == 61
     names = {p["id"]: (p["name"], p["is_main"]) for p in body["portfolios"]}
     assert names[second] == ("Carteira 2", False)
     assert sorted(names.values()) == [("Carteira 2", False), ("Carteira principal", True)]

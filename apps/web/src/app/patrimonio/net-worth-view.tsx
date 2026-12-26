@@ -15,6 +15,8 @@ import * as api from "@/lib/api";
 import { currentMonth } from "@/lib/finance";
 import { netWorthStory } from "@/lib/screen-stories";
 
+import { YearAgoCard } from "./year-ago-card";
+
 /**
  * "Estou ficando mais rico?": patrimônio líquido (investimentos da carteira principal +
  * reserva + contas − faturas), taxa de poupança, metas de patrimônio e de renda passiva
@@ -29,6 +31,11 @@ export function NetWorthView() {
   const loans = useResource(api.listLoans);
   // Um pedido só: a rota tem trava por pessoa, e o mês a mês e a meta usam a mesma série.
   const history = useResource(api.getNetWorthHistory);
+  // A série traz 13 meses, para comparar com o mesmo mês do ano passado; o resto usa 12.
+  const recent =
+    history.state.kind === "ready"
+      ? { ...history, state: { ...history.state, data: history.state.data.slice(-12) } }
+      : history;
 
   const isMain = activePortfolio ? activePortfolio.is_main : activePortfolioId === null;
   if (!isMain) {
@@ -69,7 +76,7 @@ export function NetWorthView() {
   return (
     <div className="flex flex-col gap-6">
       <h1 className="sr-only">Patrimônio</h1>
-      {history.state.kind === "ready" && <Story text={netWorthStory(history.state.data, hidden)} />}
+      {recent.state.kind === "ready" && <Story text={netWorthStory(recent.state.data, hidden)} />}
       <NetWorthCard
         investments={brl?.net_worth ?? "0.00"}
         reserve={{
@@ -89,9 +96,18 @@ export function NetWorthView() {
         onRetry={() => {
           void Promise.all([reserve.reload(), finance.reload(), income.reload()]);
         }}
-        netWorthHistory={history.state.kind === "ready" ? history.state.data : null}
+        netWorthHistory={recent.state.kind === "ready" ? recent.state.data : null}
         hidden={hidden}
       />
+      {history.state.kind === "ready" && (
+        <YearAgoCard
+          month={currentMonth()}
+          history={history.state.data}
+          income={incomeData?.months ?? []}
+          closed={financeData?.closed ?? []}
+          hidden={hidden}
+        />
+      )}
       <HealthCard
         input={{
           finance: financeData,
@@ -112,7 +128,7 @@ export function NetWorthView() {
         summary={brl}
         reserve={reserveOf("BRL")?.current_value}
         hasDollars={hasDollars}
-        history={history}
+        history={recent}
       />
       {/* Quem ainda não investe (só usa Finanças) vê o convite curto aqui. */}
       {!brl && <InvestInvite />}

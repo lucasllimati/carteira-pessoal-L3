@@ -452,7 +452,7 @@ def test_the_export_carries_the_dismissed_estimates(api: TestClient, b3: FakeB3)
 
     body = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
 
-    assert body["version"] == 60
+    assert body["version"] == 61
     # A chave do anúncio e a da data com (para o Yahoo também não o trazer, ADR 0025).
     first, second = body["income_auto_dismissals"]
     for dismissed in (first, second):
@@ -573,7 +573,7 @@ def test_announcements_are_private_and_leave_in_the_export(api: TestClient, b3: 
     login_with_trades(api, "bia@example.com")
 
     assert announced(api) == []
-    assert body["version"] == 60
+    assert body["version"] == 61
     [exported] = body["income_announcements"]
     assert (exported["ticker"], exported["rate"], exported["com_date"]) == (
         "ITSA4",
@@ -898,3 +898,109 @@ def test_a_search_in_one_portfolio_never_dates_the_other(api: TestClient, b3: Fa
     assert sync(api)["dated"] == 0
     (dividend,) = [e for e in events(api, other) if e["kind"] == "dividendo"]
     assert dividend["ex_date"] is None
+
+
+# --- Reembolso de ação alugada: o tomador repassa o provento a quem emprestou ---
+
+PAID = "02/03/2026"
+
+
+def paid_row(movement: str, quantity: int, value: float) -> list[object]:
+    return ["Credito", PAID, movement, "ITSA4 - ITAUSA", "CORRETORA", quantity, "-", value]
+
+
+def send(api: TestClient, content: bytes) -> dict[str, object]:
+    files = {"file": ("mov.xlsx", content, "application/octet-stream")}
+    response = api.post("/imports", files=files, headers=WEB)
+    assert response.status_code == 201, response.text
+    return response.json()  # type: ignore[no-any-return]
+
+
+def itsa_rows(api: TestClient) -> list[tuple[object, ...]]:
+    found = [e for e in events(api) if e["ticker"] == "ITSA4"]
+    return sorted((e["source"], e["kind"], e["amount"], e["reimbursement"]) for e in found)
+
+
+def test_it_takes_the_place_and_the_kind_of_the_estimate(api: TestClient, b3: FakeB3) -> None:
+    login_with_trades(api)
+    sync(api)
+    assert len(auto(api)) == 1
+    statement = movimentacao(paid_row("Reembolso", 1000, 20.01))
+
+    send(api, statement)
+
+    assert itsa_rows(api) == [("import", "jcp", "20.01", True)]
+    sync(api)  # a busca seguinte não traz o estimado de volta
+    assert itsa_rows(api) == [("import", "jcp", "20.01", True)]
+
+
+def test_partly_lent_shares_add_up_and_raise_no_quantity_warning(
+    api: TestClient, b3: FakeB3
+) -> None:
+    login_with_trades(api)
+    statement = movimentacao(
+        paid_row("Juros Sobre Capital Próprio", 400, 8.0), paid_row("Reembolso", 600, 12.0)
+    )
+
+    send(api, statement)
+
+    assert itsa_rows(api) == [("import", "jcp", "12.00", True), ("import", "jcp", "8.00", False)]
+    sync(api)
+    assert len(itsa_rows(api)) == 2
+    kinds = {i["kind"] for i in api.get("/portfolio/issues", headers=WEB).json()["items"]}
+    assert "income_quantity_mismatch" not in kinds
+
+
+def test_imported_before_the_search_it_still_covers_the_announcement(
+    api: TestClient, b3: FakeB3
+) -> None:
+    login_with_trades(api)
+    send(api, movimentacao(paid_row("Reembolso", 1000, 20.01)))
+    assert itsa_rows(api) == [("import", "outro", "20.01", True)]
+
+    sync(api)
+
+    assert itsa_rows(api) == [("import", "outro", "20.01", True)]
+
+
+def test_equal_halves_are_both_kept_and_the_same_file_adds_nothing(
+    api: TestClient, b3: FakeB3
+) -> None:
+    login_with_trades(api)
+    lines = [paid_row("Juros Sobre Capital Próprio", 500, 10.0), paid_row("Reembolso", 500, 10.0)]
+    send(api, movimentacao(*lines))
+    # Outro arquivo com as mesmas linhas: o tipo descoberto na importação não muda a chave.
+    send(api, movimentacao(*lines, paid_row("Dividendo", 1000, 1.0)))
+
+    assert itsa_rows(api) == [
+        ("import", "dividendo", "1.00", False),
+        ("import", "jcp", "10.00", False),
+        ("import", "jcp", "10.00", True),
+    ]
+
+
+def test_by_hand_it_stays_out_of_the_irpf_lines(api: TestClient, b3: FakeB3) -> None:
+    login_with_trades(api)
+    body = {
+        "pay_date": "2026-05-04",
+        "ticker": "ITSA4",
+        "kind": "jcp",
+        "amount": "7.00",
+        "reimbursement": True,
+    }
+    created = api.post("/income", json=body, headers=WEB)
+    assert created.status_code == 201
+    for wrong in ({"currency": "USD"}, {"amount": None, "per_share": "1", "ex_date": "2026-04-01"}):
+        assert api.post("/income", json={**body, **wrong}, headers=WEB).status_code == 422
+
+    report = api.get("/tax/irpf", params={"year": 2026}, headers=WEB).json()
+
+    assert report["income"]["jcp"]["items"] == []
+    [other] = report["other_income"]
+    assert (other["ticker"], other["amount"]) == ("ITSA4", "7.00")
+    assert other["reason"].startswith("Reembolso de ação alugada")
+    # Desmarcar na edição devolve o provento às linhas.
+    path = f"/income/{created.json()['id']}"
+    assert api.put(path, json={**body, "reimbursement": False}, headers=WEB).status_code == 200
+    again = api.get("/tax/irpf", params={"year": 2026}, headers=WEB).json()
+    assert again["income"]["jcp"]["items"] == [{"ticker": "ITSA4", "amount": "7.00"}]

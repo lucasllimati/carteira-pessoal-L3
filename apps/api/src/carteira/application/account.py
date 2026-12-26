@@ -121,7 +121,8 @@ EXPORT_FORMAT: Final = "carteira-export"
 #      (`custom_class_targets`) e a ligação em `asset_classes[]`, `asset_settings[]` e
 #      `holdings[]` (`custom_class_id`).
 # v60: + P/VP máximo de cada ativo acompanhado (`watchlist[].max_price_to_book`).
-EXPORT_VERSION: Final = 60
+# v61: + reembolso de ação alugada (`income_events[].reimbursement`).
+EXPORT_VERSION: Final = 61
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
@@ -328,6 +329,7 @@ def export_data(
                 "currency": row.currency,
                 "origin": row.origin,
                 "gross_amount": str(row.gross_amount) if row.gross_amount is not None else None,
+                "reimbursement": row.reimbursement,
                 "edited_at": row.edited_at.isoformat() if row.edited_at else None,
                 "created_at": row.created_at.isoformat(),
             }

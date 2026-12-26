@@ -13,6 +13,7 @@ from openpyxl import Workbook
 
 from carteira.adapters.connectors.b3_movimentacao.parser import parse_b3_movimentacao
 from carteira.domain.holdings import HoldingEntryKind
+from carteira.domain.income import IncomeKind
 from carteira.domain.ledger import CorporateEventKind, TradeSide
 from carteira.domain.money import Currency, Money
 from carteira.domain.portfolio.classes import AssetClass
@@ -455,3 +456,24 @@ def test_invisible_characters_do_not_create_a_second_product() -> None:
     )
 
     assert {m.product for m in result.fixed_income} == {plain}
+
+
+def test_a_reimbursement_of_lent_shares_is_income_of_that_asset() -> None:
+    itau = "ITSA4 - ITAUSA"
+    result = parse_b3_movimentacao(
+        xlsx(
+            ["Credito", "02/03/2026", "Reembolso", itau, BROKER, 60, 0.5, 30],
+            ["Credito", "02/03/2026", "Reembolso - Juros", itau, BROKER, 60, 0.1, 6],
+            ["Credito", "02/03/2026", "Reembolso", itau, BROKER, 60, "-", "-"],
+            ["Credito", "02/03/2026", "Reembolso", "SEM CODIGO", BROKER, 60, 0.5, 30],
+            ["Debito", "02/03/2026", "Reembolso", itau, BROKER, 60, 0.5, 30],
+        )
+    )
+
+    assert result.errors == []
+    assert [(e.ticker, e.kind, e.amount, e.reimbursement) for e in result.income] == [
+        ("ITSA4", IncomeKind.OTHER, brl("30"), True),
+        ("ITSA4", IncomeKind.JCP, brl("6"), True),
+    ]
+    # Sem valor, sem código ou pago por quem tomou emprestado: só contados.
+    assert sum(result.skipped.values()) == 3

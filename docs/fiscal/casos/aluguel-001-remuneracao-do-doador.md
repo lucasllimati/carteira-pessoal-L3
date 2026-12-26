@@ -10,7 +10,8 @@
 - Até 2025, o "definitivo" vem da orientação da B3 (imposto exclusivo na fonte) e da regra geral de renda fixa a que o art. 6º manda; a lei que diz isso para a pessoa física não foi conferida aqui. Desde 2026 está no art. 19, § 4º, I.
 - Altas rendas (IRPFM, Lei 15.270/2025): o aluguel **fica fora** da base do aviso por ora; os rendimentos de tributação exclusiva parecem entrar nela, o que não foi conferido (dúvida 23).
 - O seletor de anos do IRPF segue os lançamentos e proventos: um ano só com aluguel, antes de qualquer lançamento, não aparece (raro: emprestar exige ter as ações).
-- Fora do caso (continua na dúvida 23): o reembolso de proventos pago pelo tomador (as notas de aluguel não o trazem e o extrato o ignora) e quem toma emprestado (paga a remuneração; não é rendimento).
+- **Reembolso de proventos** (lido em 26/12/2026 no [texto da Câmara](https://www2.camara.leg.br/legin/fed/lei/2025/lei-15265-21-novembro-2025-798325-publicacaooriginal-177074-pl.html)): o tomador paga o valor **líquido** que o emprestador receberia sem o empréstimo (Lei 15.265/2025, art. 20). Para a pessoa física residente, o reembolso de JCP ou de rendimento de tributação definitiva não paga imposto de novo (art. 21, I). O artigo não cita o reembolso de dividendo nem a ficha da declaração: por isso ele entra em Proventos (`reimbursement`), conta na renda e fica em "fora destas linhas" no IRPF, com o motivo. Também fica fora dos avisos de altas rendas, porque quem paga não é a empresa. Testes: `apps/api/tests/api/test_income_auto_routes.py` (reembolso).
+- Fora do caso: quem toma emprestado (paga a remuneração; não é rendimento).
 - Vigência: as duas leis levam ao mesmo resultado na declaração (imposto retido, nada a ajustar).
 - Testes:
   - `apps/api/tests/domain/test_lending_irpf.py`;

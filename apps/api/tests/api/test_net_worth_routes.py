@@ -163,3 +163,18 @@ def test_card_purchases_before_the_opening_date_weigh_on_the_history(api: TestCl
         ("2026-10", "-300.00"),
         ("2026-11", "-300.00"),
     ]
+
+
+def test_history_reaches_the_same_month_of_last_year(api: TestClient) -> None:
+    sign_up(api)
+    account = {
+        "name": "Conta",
+        "institution": "inter",
+        "opening_balance": "200.00",
+        "opening_date": "2024-01-01",
+    }
+    assert api.post("/finance/accounts", json=account, headers=WEB).status_code == 201
+
+    months = [p["month"] for p in history(api)]
+
+    assert (len(months), months[0], months[-1]) == (13, "2025-11", "2026-11")

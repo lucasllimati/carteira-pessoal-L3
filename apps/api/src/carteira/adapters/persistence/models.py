@@ -661,6 +661,8 @@ class IncomeEventRow(_Timestamps, Base):
     per_share: Mapped[Decimal | None] = mapped_column(Numeric(20, 10))
     # Provento corrigido pela pessoa (o do arquivo mantém `import_id` e `dedupe_key`).
     edited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Reembolso de ação alugada (extrato da B3 ou lançado à mão).
+    reimbursement: Mapped[bool] = mapped_column(Boolean, server_default="false")
 
 
 class IncomeAutoDismissalRow(_Timestamps, Base):

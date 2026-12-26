@@ -52,11 +52,14 @@ Junto com elas:
 - **Desempenho:** leituras iguais ao mesmo tempo viram um pedido só.
 - **Acesso pelo celular:** `pnpm remote:private` e `pnpm remote:public`, com as conferências de segurança.
 
-Ideias novas para o dono escolher:
+O dono mandou fazer tudo que não está impedido (26/12/2026). Entregues na sequência:
 
-1. **Aviso no celular (notificação):** DARF, fatura e P/VP no limite, mesmo com o app fechado. Depende do endereço aberto.
-2. **Comparar com a versão de você há um ano:** patrimônio, proventos por mês e taxa de poupança, lado a lado.
-3. **"E se" dos proventos:** quanto faltaria investir, e em quanto tempo, para os proventos pagarem um gasto fixo escolhido.
+1. **Você há um ano**, em Patrimônio: patrimônio, proventos por mês e taxa de poupança, lado a lado.
+2. **"E se pagassem mais uma?"**, em Proventos, no cartão das contas: quanto falta investir e em quanto tempo.
+3. **De qual ativo é este dinheiro?**, em Proventos: acha o ativo pelo dia e pelo valor, inclusive só a parte alugada.
+4. **Reembolso de ação alugada:** o extrato da B3 traz e o app lança como provento, no lugar do estimado.
+
+Em andamento: **aviso no celular** (DARF, fatura e P/VP no limite, com o app fechado).
 
 ## Cuidados
 

@@ -11,18 +11,19 @@ import { type ReactNode, useEffect, useMemo, useState, useRef } from "react";
 
 import { TermHint } from "@/components/term-hint";
 import { EditedBadge } from "@/components/edited-badge";
-import { IncomeForm, KIND_LABEL } from "@/components/income-form";
+import { IncomeForm, KIND_LABEL, type Values } from "@/components/income-form";
 import { RevealGate } from "@/components/reveal-gate";
 import { LoadError } from "@/components/load-error";
 import { Modal } from "@/components/modal";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { SheetDownload } from "@/components/sheet-download";
 import { ShowMore } from "@/components/show-more";
-import { PRIMARY } from "@/components/trade-form";
+import { PRIMARY, toField } from "@/components/trade-form";
 import { useResource } from "@/components/use-resource";
 import { IncomeSearchPanel } from "./income-search";
 import { IncomeAnalysisCard } from "./income-analysis";
 import { BillsCard } from "./bills-card";
+import { FindIncome } from "./find-income-card";
 import { RealGrowthCard } from "./real-growth-card";
 import { AnnouncedList } from "./announced-list";
 import { OutlookCard } from "./outlook-card";
@@ -75,6 +76,7 @@ export function IncomeView() {
   const { hidden, refresh, activePortfolioId } = usePortfolio();
   const income = useResource(api.getIncome);
   const [creating, setCreating] = useState(false);
+  const [preset, setPreset] = useState<Partial<Values> | undefined>();
   const [editing, setEditing] = useState<IncomeEventItem | null>(null);
   // Sobe a cada pedido de abrir a busca (link de fora ou "Buscar proventos em dólar").
   const [checking, setChecking] = useState(0);
@@ -97,9 +99,14 @@ export function IncomeView() {
     }
   }, [params, router]);
 
-  async function saved() {
+  function close() {
     setCreating(false);
     setEditing(null);
+    setPreset(undefined);
+  }
+
+  async function saved() {
+    close();
     await recalculated();
   }
 
@@ -163,6 +170,26 @@ export function IncomeView() {
           />
         ))}
 
+      {income.state.kind === "ready" && income.state.data.events.length > 0 && (
+        <FindIncome
+          events={income.state.data.events}
+          hidden={hidden}
+          onSearch={() => setChecking((n) => n + 1)}
+          onRecord={(event, deposit) => {
+            setPreset({
+              mode: "total",
+              ticker: event.ticker,
+              kind: event.kind,
+              // O dia do anúncio, e não o do depósito: é ele que tira o estimado do lugar.
+              pay_date: event.pay_date,
+              amount: toField(deposit.amount),
+              currency: event.currency,
+              reimbursement: true,
+            });
+            setCreating(true);
+          }}
+        />
+      )}
       {income.state.kind === "ready" && (
         <IncomeTools
           key={checking}
@@ -191,14 +218,11 @@ export function IncomeView() {
 
       <Modal
         open={creating || editing !== null}
-        onClose={() => {
-          setCreating(false);
-          setEditing(null);
-        }}
+        onClose={close}
         title={editing ? `Editar provento de ${editing.ticker}` : "Registrar provento"}
       >
         <RevealGate key={editing?.id ?? "novo"} hidden={hidden && editing !== null}>
-          <IncomeForm event={editing} onSaved={saved} />
+          <IncomeForm event={editing} preset={preset} onSaved={saved} />
         </RevealGate>
       </Modal>
     </div>
@@ -437,6 +461,7 @@ function IncomeDashboard({
           {activePortfolio?.is_main && currency === "BRL" && (
             <BillsCard
               lastTwelve={data.summary.find((s) => s.currency === "BRL")?.last_12_months ?? "0.00"}
+              yearlyPct={all ? null : (dy ?? yoc)}
               hidden={hidden}
             />
           )}
@@ -748,6 +773,13 @@ function EventRow({
               : ", registrado à mão"}
         </p>
         {event.edited_at && <EditedBadge />}
+        {event.reimbursement && (
+          <p className="text-xs">
+            <span className="bg-mist rounded-full px-2 py-0.5 font-medium">
+              reembolso de aluguel
+            </span>
+          </p>
+        )}
         {event.per_share && event.quantity && (
           <p className="text-muted text-xs">
             {formatPerUnit(event.per_share, event.currency, hidden)} por cota ×{" "}

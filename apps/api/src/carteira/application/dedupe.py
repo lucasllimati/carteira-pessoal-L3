@@ -56,6 +56,8 @@ def income_fields(event: IncomeEvent) -> tuple[str, ...]:
         event.kind.value,
         normalized(event.amount.amount),
         event.amount.currency.value,
+        # Só o reembolso leva a marca: as chaves já gravadas dos outros não mudam.
+        *(("reimbursement",) if event.reimbursement else ()),
     )
 
 

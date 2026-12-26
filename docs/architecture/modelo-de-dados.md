@@ -241,6 +241,7 @@ Proventos recebidos (dividendos, JCP, rendimentos de FII), manuais ou do Excel d
 | gross_amount | NUMERIC(20,2) | sim | P2 | Bruto antes do imposto: nos estimados da B3, nos do Yahoo em dólar (30% retidos nos EUA, desde a 0066) e no provento em dólar lançado com o imposto retido no exterior (`amount` é o líquido; ≥ amount) |
 | edited_at | TIMESTAMPTZ | sim | P3 | Provento corrigido pela pessoa (desde a 0019): o do arquivo mantém id, importação e chave; o manual ganha a chave dos campos novos |
 | per_share | NUMERIC(20,10) | sim | P2 | Valor por cota do lançado à mão (desde a 0047, ADR 0023) e do estimado pelo Yahoo (desde a 0048, ADR 0025). Com ele, `quantity` é a posição no fim de `ex_date` e `amount` = por cota vezes quantidade, refeitos em toda escrita no ledger do ativo; nunca no `import`, e sempre com data com e quantidade (check `ck_income_events__per_share_followed`) |
+| reimbursement | BOOLEAN | não | P2 | Reembolso de ação alugada (extrato da B3 ou lançado à mão); padrão falso. Conta na renda e fica fora das linhas do IRPF; desde a 0083 |
 
 - **Únicos:** `uq_income_events__portfolio_id_dedupe_key` · **Índices:** `ix_income_events__user_id_portfolio_id_pay_date` e `ix_income_events__import_id` (desfazer importação em cascata)
 - **Derivados:** indicadores, série mensal, ranking e yield on cost (`GET /income`)

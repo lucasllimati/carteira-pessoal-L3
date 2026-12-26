@@ -155,17 +155,21 @@ def _collect(
 ) -> IssuesReport:
     entries = ledger.list_ledger(user_id)
     items = [IssueView(issue) for issue in position_issues(entries)]
+    rows = ledger.income().check_rows(user_id)
+    # Parte alugada: a empresa paga só as ações que ficaram e o tomador reembolsa o resto. A
+    # quantidade de cada linha não é a da posição, e não há o que conferir.
+    split = {(row.ticker, row.pay_date) for row in rows if row.reimbursement}
     checks = [
         IncomeCheck(
             id=row.id,
             ticker=row.ticker,
             pay_date=row.pay_date,
             ex_date=row.ex_date,
-            quantity=row.quantity,
+            quantity=None if (row.ticker, row.pay_date) in split else row.quantity,
             per_share=row.per_share is not None,
             imported=row.import_id is not None,
         )
-        for row in ledger.income().check_rows(user_id)
+        for row in rows
     ]
     items += [
         IssueView(issue, income_id=row_id)

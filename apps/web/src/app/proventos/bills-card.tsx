@@ -11,6 +11,8 @@ import { type Bill, coveredBills, monthlyBills } from "@/lib/fixed-costs";
 import { formatMoney } from "@/lib/format";
 import { count } from "@/lib/plural";
 
+import { WhatIfBill } from "./what-if-bill";
+
 /** As contas fixas da pessoa; sem nenhuma cadastrada, o gasto médio de cada categoria. */
 async function loadBills(): Promise<{ bills: Bill[]; fixed: boolean }> {
   const month = currentMonth();
@@ -35,10 +37,26 @@ async function loadBills(): Promise<{ bills: Bill[]; fixed: boolean }> {
 }
 
 /** Quais contas os proventos já pagam, uma a uma. Some para quem não usa Finanças. */
-export function BillsCard({ lastTwelve, hidden }: { lastTwelve: string; hidden: boolean }) {
+export function BillsCard({
+  lastTwelve,
+  yearlyPct,
+  hidden,
+}: {
+  lastTwelve: string;
+  /** Rendimento da carteira em reais hoje, para simular ("8.50"). */
+  yearlyPct: string | null;
+  hidden: boolean;
+}) {
   const { state } = useResource(loadBills);
   if (state.kind !== "ready" || state.data.bills.length === 0) return null;
-  return <Bills {...state.data} perMonth={divideMoney(lastTwelve, 12)} hidden={hidden} />;
+  return (
+    <Bills
+      {...state.data}
+      perMonth={divideMoney(lastTwelve, 12)}
+      yearlyPct={yearlyPct}
+      hidden={hidden}
+    />
+  );
 }
 
 const SHOWN = 8;
@@ -47,11 +65,13 @@ export function Bills({
   bills,
   fixed,
   perMonth,
+  yearlyPct = null,
   hidden,
 }: {
   bills: Bill[];
   fixed: boolean;
   perMonth: string;
+  yearlyPct?: string | null;
   hidden: boolean;
 }) {
   const money = (value: string) => formatMoney(value, "BRL", hidden);
@@ -100,6 +120,14 @@ export function Bills({
       </ul>
       {rows.length > SHOWN && (
         <p className="text-muted text-xs">E mais {count(rows.length - SHOWN, "conta")}.</p>
+      )}
+      {!hidden && (
+        <WhatIfBill
+          key={yearlyPct ?? "sem"}
+          rows={rows}
+          perMonth={perMonth}
+          yearlyPct={yearlyPct}
+        />
       )}
       <Link href="/financas" className={BTN_LINK}>
         Ver Finanças

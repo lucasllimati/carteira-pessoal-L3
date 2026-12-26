@@ -65,7 +65,7 @@ from carteira.application.dedupe import (
 )
 from carteira.application.holdings import FIXED_INCOME_LINE
 from carteira.application.import_since import cut_before
-from carteira.application.income import drop_estimates
+from carteira.application.income import drop_estimates, identify_reimbursements
 from carteira.application.limits import (
     MAX_EVENTS_PER_USER,
     MAX_HOLDING_ENTRIES_PER_USER,
@@ -609,6 +609,9 @@ def _store_income(
     )
     # O valor real chegou: os estimados do mesmo ativo, tipo e pagamento saem (ADR 0011).
     # Só os que serão gravados: o provento que segue excluído não derruba estimativa.
+    # A chave sai do que o arquivo diz; o tipo do reembolso, do provento do mesmo dia.
+    kinds = [e.kind for e in identify_reimbursements(repos.income, user_id, renamed(raw, mapping))]
+    raw = [replace(event, kind=kind) for event, kind in zip(raw, kinds, strict=True)]
     chosen = [event for event, key in zip(raw, keys, strict=True) if _wanted(key, only)]
     replaced = drop_estimates(repos.income, user_id, renamed(chosen, mapping))
     new = [
