@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.155.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.154.0...v1.155.0) (2026-12-26)
+
+
+### Features
+
+* avisos dos fundos e filtro por classe nos relatórios ([c8ab40b](https://github.com/lucasllimati/carteira-pessoal-L3/commit/c8ab40b7433cbab08cd5a65e83893bf0d5e20a96))
+
 ## [1.154.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.153.0...v1.154.0) (2026-12-26)
 
 
