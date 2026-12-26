@@ -21,6 +21,8 @@ const TD = "px-3 py-3.5 align-top tabular-nums";
 
 /** Cartões à vista no celular antes do "Mostrar mais". */
 const CARDS = 10;
+/** Linhas da tabela em telas largas. */
+const ROWS = 20;
 
 type Props = {
   assets: MagicAsset[];
@@ -34,11 +36,13 @@ type Props = {
 
 /** Um ativo por linha (tabela em telas largas) ou por cartão (celular). */
 export function AssetList(props: Props) {
-  const [shown, setShown] = useState(CARDS);
+  const [all, setAll] = useState(false);
+  const cards = all ? props.assets.length : CARDS;
+  const lines = all ? props.assets.length : ROWS;
   return (
     <>
       <ul className="grid gap-3 md:grid-cols-2 xl:hidden">
-        {props.assets.slice(0, shown).map((asset) => (
+        {props.assets.slice(0, cards).map((asset) => (
           <li key={asset.ticker} className="bg-surface flex flex-col gap-3 rounded-2xl p-4">
             <Name asset={asset} {...props} />
             {/* No celular, a meta fica à vista; as contas por trás dela abrem com um toque. */}
@@ -67,12 +71,9 @@ export function AssetList(props: Props) {
           </li>
         ))}
       </ul>
-      {props.assets.length > shown && (
+      {props.assets.length > cards && (
         <div className="flex justify-center xl:hidden">
-          <ShowMore
-            remaining={props.assets.length - shown}
-            onClick={() => setShown(props.assets.length)}
-          />
+          <ShowMore remaining={props.assets.length - cards} onClick={() => setAll(true)} />
         </div>
       )}
       <div className="bg-surface hidden overflow-x-auto rounded-2xl xl:block">
@@ -104,7 +105,7 @@ export function AssetList(props: Props) {
             </tr>
           </thead>
           <tbody className="divide-line divide-y">
-            {props.assets.map((asset) => (
+            {props.assets.slice(0, lines).map((asset) => (
               <tr key={asset.ticker}>
                 <th scope="row" className={`${TD} font-normal`}>
                   <Name asset={asset} {...props} />
@@ -132,6 +133,11 @@ export function AssetList(props: Props) {
           </tbody>
         </table>
       </div>
+      {props.assets.length > lines && (
+        <div className="hidden justify-center xl:flex">
+          <ShowMore remaining={props.assets.length - lines} onClick={() => setAll(true)} />
+        </div>
+      )}
     </>
   );
 }

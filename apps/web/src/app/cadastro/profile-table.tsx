@@ -2,6 +2,7 @@
 
 import { useId, useState } from "react";
 
+import { ShowMore } from "@/components/show-more";
 import { ROW_ACTION } from "@/components/ui";
 import type { AssetClass, AssetProfile, Position } from "@/lib/api";
 import type { CurrencyCode } from "@/lib/format";
@@ -33,6 +34,9 @@ function Cell({
   }
   return <span>{value}</span>;
 }
+
+/** Ativos à vista antes do "Mostrar mais"; "Marcar todos" vale também para o resto. */
+const ROWS = 20;
 
 /**
  * Tabela do cadastro dos ativos (plano 2026-11-28-asset-distribution), na tela Cadastro
@@ -66,6 +70,7 @@ export function ProfileTable({
   const [onlyMissing, setOnlyMissing] = useState(false);
   const [sort, setSort] = useState<TableSort>("valor");
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const [limit, setLimit] = useState(ROWS);
   const titleId = useId();
   const rows = profileRows({
     positions,
@@ -160,13 +165,13 @@ export function ProfileTable({
                 onChange={(event) => markAll(event.target.checked)}
                 className="accent-brand size-4"
               />
-              Marcar todos
+              Marcar todos os {rows.length}
             </label>
             <ul
               aria-label="Cadastro dos ativos"
               className="divide-line border-line divide-y border-t"
             >
-              {rows.map((row) => (
+              {rows.slice(0, limit).map((row) => (
                 <ProfileCard
                   key={row.ticker}
                   row={row}
@@ -229,7 +234,7 @@ export function ProfileTable({
                 </tr>
               </thead>
               <tbody className="divide-line divide-y">
-                {rows.map((row) => (
+                {rows.slice(0, limit).map((row) => (
                   <tr key={row.ticker} className="align-top">
                     <th scope="row" className="py-2 pr-3 font-semibold">
                       <label className="flex items-start gap-2.5">
@@ -298,6 +303,11 @@ export function ProfileTable({
               </tbody>
             </table>
           </div>
+          {rows.length > limit && (
+            <div className="mt-3 flex justify-center">
+              <ShowMore remaining={rows.length - limit} onClick={() => setLimit(rows.length)} />
+            </div>
+          )}
         </>
       )}
     </section>

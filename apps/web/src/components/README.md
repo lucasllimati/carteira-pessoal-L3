@@ -48,6 +48,8 @@
 | `allocation-list.test.ts` | Testes Vitest de `buildRows`: ordem por peso, agrupamento em "outros" e valor de mercado ou custo. |
 | `sparkline.tsx` | `Sparkline`: linha pequena do preço, sem eixo, com o nome e a variação no rótulo acessível; quem usa escreve o número ao lado. Usado em Posições. |
 | `charts` | Gráficos próprios (colunas e área), ver [charts/README.md](charts/README.md). |
+| `income-by-ticker.tsx` | `IncomeByTicker`: proventos do período por ativo; oito na tela e o resto num toque, todos na impressão. Usado no Fechamento e no Relatório anual. |
+| `income-by-ticker.test.tsx` | Testes de marcação da lista. |
 | `side-by-side.tsx` | `SideBySide`: ativos lado a lado, em tabela que ordena pela coluna (cartões no celular). Usado nas abas Ações e FIIs. |
 | `table-download.tsx` | `TableDownload`: "Baixar planilha" com as linhas da tela e os filtros de agora; desligado com os valores ocultos. |
 | `table-download.test.tsx` | Testes de marcação do botão. |

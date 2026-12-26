@@ -196,8 +196,8 @@ describe("ClassBoxes", () => {
   it("recolhida, fica só o cabeçalho; na busca, abre para mostrar o que achou", () => {
     vi.stubGlobal("localStorage", { getItem: () => '["acoes"]', setItem: () => undefined });
     const html = render();
-    expect(html).toContain('aria-expanded="false" aria-controls="lista-acoes"');
-    expect(html).toContain('id="lista-acoes" hidden=""');
+    expect(html).toContain('aria-expanded="false" aria-controls="lista-BRL-acoes"');
+    expect(html).toContain('id="lista-BRL-acoes" hidden=""');
     expect(html).not.toContain("Preço médio");
     expect(html).toContain("CDB Banco");
 

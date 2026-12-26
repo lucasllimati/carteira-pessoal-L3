@@ -24,6 +24,17 @@ Pedido do dono em 2026-12-26: atualizar roadmap, pendências e ideias, e deixar 
 - **T4:** textos dos pesos em Posições.
 - **T5:** Conta em abas; a primeira rentabilidade do dia caiu de uns 28 s para uns 4 s.
 
+## Revisão de todas as telas (26/12/2026)
+
+As 32 telas em 1366 e 390 px, com a carteira de demonstração (55 ativos). Feito:
+
+- **Posições:** no celular cada ativo ocupa duas linhas, não três. Com "Tudo", a mesma classe em reais e em dólar repetia o identificador da caixa, e o leitor de tela lia o nome errado.
+- **Número mágico e Cadastro:** 20 ativos à vista e "Mostrar mais".
+- **Fechamento e Relatório anual:** os oito maiores proventos na tela; a impressão leva todos.
+- **Próximos 7 dias:** DARF vencido em outro ano mostra o ano.
+- **Finanças:** as médias dizem quantos meses fechados existem de verdade.
+- **Acompanhar:** P/L e P/VP de cada ativo da B3, para avaliar antes de comprar.
+
 ## Cuidados
 
 - P/VP, avisos e comparações informam e terminam com "Não é recomendação de compra ou venda".
