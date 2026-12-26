@@ -93,11 +93,15 @@ export function AnnualReportView() {
         <div>
           <h1 className="sr-only">Relatório anual</h1>
           <p className="text-muted max-w-prose text-sm">
-            O ano da carteira{activePortfolio ? ` "${activePortfolio.name}"` : ""} numa página para
-            guardar e comparar: a bolsa e o dinheiro do dia a dia, em reais.
+            O ano da carteira em uso numa página para guardar e comparar: a bolsa e o dinheiro do
+            dia a dia, em reais.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3 print:hidden">
+          {/* Guardam o lugar dos filtros, que chegam depois e empurrariam a página. */}
+          {known.state.kind === "loading" && (
+            <span aria-hidden="true" className="bg-surface h-9 w-32 animate-pulse rounded-full" />
+          )}
           <ClassFilter
             classes={classes}
             value={assetClass && classKey(assetClass)}
