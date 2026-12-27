@@ -26,6 +26,7 @@ from carteira.adapters.connectors.pluggy.client import (
 )
 from carteira.adapters.connectors.pluggy.reader import (
     BankAccount,
+    consent_ends,
     needs_renewal,
     read_accounts,
     read_statement,
@@ -33,11 +34,14 @@ from carteira.adapters.connectors.pluggy.reader import (
 from carteira.adapters.persistence.models import FinanceBankAccessRow, FinanceBankLinkRow
 from carteira.application.finance.accounts import (
     AccountInput,
+    AccountView,
     InvalidFinanceInputError,
     clean_name,
     create_account,
+    list_accounts,
 )
 from carteira.application.finance.context import (
+    DESCRIPTION,
     Finance,
     FinanceConflictError,
     FinanceNotFoundError,
@@ -57,6 +61,8 @@ MAX_BACK = timedelta(days=365)  # a Pluggy guarda até 12 meses
 RECENT = timedelta(days=60)  # depois da primeira vez, basta reler o que ainda pode mudar
 EVERY = timedelta(hours=12)  # a Pluggy atualiza uma vez por dia
 MAX_LINKS = 20
+MAX_PREVIEW = 100
+CONSENT_NOTICE = timedelta(days=7)  # quanto antes avisar que a autorização acaba
 _DUE_DAY = 10
 _CLOSES_BEFORE = 7
 _MONTH_DAYS = 30
@@ -103,6 +109,30 @@ class Synced:
     inserted: int = 0
     already: int = 0  # já estavam no app
     unread: int = 0
+    import_id: uuid.UUID | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class PreviewLine:
+    posted_on: date
+    description: str
+    amount: Decimal
+
+
+@dataclass(frozen=True, slots=True)
+class LinkPreview:
+    """O que a ligação faria numa conta, sem gravar nada."""
+
+    external_id: uuid.UUID
+    name: str
+    new_account: bool
+    inserted: int
+    already: int
+    unread: int
+    currency: Currency
+    balance: Decimal  # do app, depois de ligar
+    bank_balance: Decimal | None  # do banco; no cartão, nulo
+    lines: list[PreviewLine]  # os que entrariam, do mais novo ao mais antigo
 
 
 def _keys(fin: Finance) -> BankKeys:
@@ -250,6 +280,53 @@ def link_accounts(
     return done
 
 
+def preview_links(
+    fin: Finance,
+    source: BankSource,
+    item_id: uuid.UUID,
+    choices: Sequence[Choice],
+    *,
+    since: date,
+    now: datetime,
+    today: date,
+) -> list[LinkPreview]:
+    """O que ligar traria. Liga de verdade e desfaz: a conta é a mesma, sem regra repetida."""
+    undo = fin.repo.savepoint()
+    try:
+        done = link_accounts(fin, source, item_id, choices, since=since, now=now, today=today)
+        views = {view.id: view for view in list_accounts(fin)}
+        return [
+            _preview(fin, choice, item, views[item.account_id])
+            for choice, item in zip(choices, done, strict=True)
+        ]
+    finally:
+        undo.rollback()
+
+
+def _preview(fin: Finance, choice: Choice, item: Synced, view: AccountView) -> LinkPreview:
+    rows = (
+        fin.repo.transactions_where(fin.user_id, import_id=item.import_id)
+        if item.import_id is not None
+        else []
+    )
+    newest = sorted(rows, key=lambda row: row.posted_on, reverse=True)[:MAX_PREVIEW]
+    return LinkPreview(
+        external_id=choice.external_id,
+        name=view.name,
+        new_account=choice.account_id is None,
+        inserted=item.inserted,
+        already=item.already,
+        unread=item.unread,
+        currency=view.currency,
+        balance=view.balance.amount,
+        bank_balance=None if view.bank_balance is None else view.bank_balance.amount,
+        lines=[
+            PreviewLine(row.posted_on, fin.open(DESCRIPTION, row.description), row.amount)
+            for row in newest
+        ],
+    )
+
+
 def _target(  # noqa: PLR0917
     fin: Finance,
     choice: Choice,
@@ -330,6 +407,7 @@ def _bring(
         result.inserted,
         result.duplicates + result.recurring_skipped,
         unread,
+        result.import_id,
     )
 
 
@@ -416,6 +494,46 @@ def _item_accounts(session: BankSession, item_id: uuid.UUID) -> dict[uuid.UUID, 
         return {a.external_id: a for a in read_accounts(item, session.accounts(item_id))}
     except BankSourceError as error:
         return "failed" if error.problem is BankProblem.UNAVAILABLE else "renew"
+
+
+@dataclass(frozen=True, slots=True)
+class Consent:
+    """Uma ligação que precisa de atenção: a autorização acabou ou acaba em `ends`."""
+
+    bank: str
+    ends: date | None
+
+
+def check_consents(fin: Finance, source: BankSource, today: date) -> list[Consent]:
+    """Só pergunta à Pluggy se cada autorização vale: não traz nem grava lançamento. A que
+    acabou fica marcada para a tela. Sem resposta, vale o que já se sabia."""
+    links = fin.repo.bank_links(fin.user_id)
+    if not links:
+        return []
+    ends: dict[uuid.UUID, date | None] = {}
+    try:
+        session = source.open(_keys(fin))
+        for row in links:
+            item_id = uuid.UUID(fin.open(ITEM, row.item_id))
+            if item_id not in ends:
+                item = session.item(item_id)
+                until = consent_ends(item)
+                over = needs_renewal(item) or (until is not None and until < today)
+                ends[item_id] = date.min if over else until
+            if ends[item_id] == date.min:
+                row.status = "renew"
+    except BankSourceError as error:
+        if error.problem is not BankProblem.UNAVAILABLE:
+            for row in links:
+                row.status = "renew"
+    found: dict[str, Consent] = {}
+    for row in links:
+        until = ends.get(uuid.UUID(fin.open(ITEM, row.item_id)))
+        if row.status == "renew":
+            found[row.bank] = Consent(row.bank, None)
+        elif until is not None and until <= today + CONSENT_NOTICE:
+            found.setdefault(row.bank, Consent(row.bank, until))
+    return list(found.values())
 
 
 def unlink(fin: Finance, link_id: uuid.UUID) -> None:

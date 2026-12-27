@@ -1,5 +1,5 @@
 /** Textos e escolhas do Open Finance (Finanças, Bancos). */
-import type { BankLink, BankOffer, BankSynced, FinanceAccount } from "./api";
+import type { BankLink, BankOffer, BankPreview, BankSynced, FinanceAccount } from "./api";
 import { addDays } from "./agenda";
 import { count, pick } from "./plural";
 
@@ -70,3 +70,17 @@ export const isCode = (text: string) => UUID.test(text.trim());
 export const CODE_EXAMPLE = "3f2b8c1e-7a4d-4e9b-9c55-1d2e3f4a5b6c";
 export const NOT_A_CODE =
   "Isso não parece um Item ID. Ele é comprido, com letras e números separados por traços, e fica embaixo do nome do banco na Pluggy.";
+
+/** O que a prévia de uma conta diz: o que entra, o que já estava e o que não deu para ler. */
+export function previewText(item: BankPreview): string {
+  return [
+    item.inserted === 0
+      ? "Nenhum lançamento novo."
+      : `${pick(item.inserted, "Entra", "Entram")} ${count(item.inserted, "lançamento")}.`,
+    item.already > 0 && `${item.already} já ${pick(item.already, "está", "estão")} no app.`,
+    item.unread > 0 &&
+      `${count(item.unread, "lançamento veio incompleto", "lançamentos vieram incompletos")} e ${pick(item.unread, "fica", "ficam")} de fora.`,
+  ]
+    .filter(Boolean)
+    .join(" ");
+}

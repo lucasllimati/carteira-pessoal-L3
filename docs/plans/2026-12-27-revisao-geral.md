@@ -24,7 +24,7 @@ Abaixo de 0,1 o salto é considerado bom. FIIs no celular fica em 0,09: os aviso
 
 ## Novas melhorias
 
-Conferidas no código: nenhuma existe hoje. **Esforço:** P (até meio dia), M (um PR), G (vários PRs).
+Escolhidas todas pelo dono em 2026-12-27. Conferidas no código uma a uma: K7 existia em parte (tarifas e IOF, sem os juros) e K8 também (soma por etiqueta, sem teto). **Esforço:** P (até meio dia), M (um PR), G (vários PRs).
 
 | #   | Ideia                                        | O que resolve                                                                                                                         | Esf. |
 | --- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ---- |

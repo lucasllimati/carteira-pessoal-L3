@@ -11,7 +11,7 @@ export const NO_SUGGESTIONS: FinanceSuggestions = {
   rules: [],
   price_rises: [],
   repeated: [],
-  fees: { year: 0, fees: "0.00", iof: "0.00", count: 0 },
+  fees: { year: 0, fees: "0.00", iof: "0.00", interest: "0.00", count: 0, top: [] },
 };
 
 const dayList = new Intl.ListFormat("pt-BR", { type: "conjunction" });
@@ -74,7 +74,7 @@ export function ChargeAlerts({
   );
 }
 
-/** Quanto foi em tarifas bancárias e IOF no ano. */
+/** Quanto foi em juros, tarifas bancárias e IOF no ano, e o que mais pesou. */
 export function YearFeesNote({ fees, hidden }: { fees: YearFees; hidden: boolean }) {
   if (fees.count === 0) return null;
   const money = (value: string) => formatMoney(value, "BRL", hidden);
@@ -82,17 +82,33 @@ export function YearFeesNote({ fees, hidden }: { fees: YearFees; hidden: boolean
     <section aria-labelledby="fin-fees" className={CARD}>
       <div>
         <h2 id="fin-fees" className={CARD_TITLE}>
-          Tarifas e IOF em {fees.year}
+          Juros, tarifas e IOF em {fees.year}
         </h2>
         <p className={SUBTITLE}>
-          {count(fees.count, "lançamento")} com tarifa, anuidade de cartão ou IOF no texto, já sem o
-          que foi estornado.
+          {count(fees.count, "lançamento")} com juros, multa de atraso, tarifa, anuidade de cartão
+          ou IOF no texto, já sem o que foi estornado.
         </p>
       </div>
-      <p className="text-xl font-semibold tabular-nums">{money(sumMoney([fees.fees, fees.iof]))}</p>
-      <p className="text-muted text-sm">
-        {money(fees.fees)} em tarifas e {money(fees.iof)} em IOF.
+      <p className="text-xl font-semibold tabular-nums">
+        {money(sumMoney([fees.interest, fees.fees, fees.iof]))}
       </p>
+      <p className="text-muted text-sm">
+        {money(fees.interest)} em juros e multas, {money(fees.fees)} em tarifas e {money(fees.iof)}{" "}
+        em IOF.
+      </p>
+      {fees.top.length > 1 && (
+        <div className="flex flex-col gap-1 text-sm">
+          <h3 className="font-semibold">O que mais pesou</h3>
+          <ul className="divide-line divide-y">
+            {fees.top.map((item) => (
+              <li key={item.name} className="flex justify-between gap-4 py-2">
+                <span className="min-w-0 break-words">{suggestionName(item.name)}</span>
+                <span className="shrink-0 tabular-nums">{money(item.amount)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </section>
   );
 }

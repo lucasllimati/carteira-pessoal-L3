@@ -159,3 +159,25 @@ def test_year_fees_split_bank_fees_from_iof_and_net_refunds():
 )
 def test_words_that_only_look_like_fees_are_left_out(text):
     assert year_fees([seen("2026-05", "-50.00", text)], 2026).count == 0
+
+
+def test_year_fees_add_up_interest_and_name_what_weighed_most():
+    fees = year_fees(
+        [
+            seen("2026-01", "-80.00", "JUROS DE MORA FATURA"),
+            seen("2026-02", "-120.00", "ENCARGOS ROTATIVO"),
+            seen("2026-02", "20.00", "ESTORNO JUROS"),
+            seen("2026-03", "50.00", "JUROS SOBRE CAPITAL PROPRIO"),
+            seen("2026-03", "9.00", "CREDITO JUROS POUPANCA"),  # recebido, não pago
+            seen("2026-04", "-300.00", "LOJA 3X SEM JUROS"),
+            seen("2026-05", "-30.00", "TARIFA PACOTE DE SERVICOS"),
+        ],
+        2026,
+    )
+
+    assert (fees.interest, fees.fees, fees.count) == (Decimal("180.00"), Decimal("30.00"), 4)
+    assert [amount for _, amount in fees.top] == [
+        Decimal("120.00"),
+        Decimal("80.00"),
+        Decimal("30.00"),
+    ]

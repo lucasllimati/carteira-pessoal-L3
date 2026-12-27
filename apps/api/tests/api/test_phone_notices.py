@@ -312,7 +312,9 @@ def test_the_trouble_of_one_person_does_not_silence_the_other(
     turn_on(api)
     real = cases.due_notices
 
-    def due(session: Session, keys: Keys, user_id: UUID, today: date) -> list[cases.Notice]:
+    def due(
+        session: Session, keys: Keys, user_id: UUID, today: date, _: object
+    ) -> list[cases.Notice]:
         if user_id == broken:
             raise RuntimeError
         return real(session, keys, user_id, today)

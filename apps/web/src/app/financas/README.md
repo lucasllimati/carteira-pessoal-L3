@@ -67,6 +67,8 @@ Por pessoa (não pela carteira de investimentos em uso). Contas e categorias sã
 | `balance-tab.test.tsx` | Testes de marcação: gráfico, diferença, causas, mês fechado e valores ocultos. |
 | `banks-tab.tsx` | Aba Bancos (`?aba=bancos`): chaves da Pluggy com o aceite, contas ligadas, ligar um banco a partir de um dia e desligar. |
 | `banks-tab.test.tsx` | Testes de marcação: desligado, ligado e autorização vencida. |
+| `link-preview.tsx` | Prévia ao ligar um banco: quantos lançamentos entram, os que já estão no app, o saldo depois de ligar contra o do banco e a lista. |
+| `link-preview.test.tsx` | Testes de marcação: contagem, saldo que não bate e valores ocultos. |
 | `bank-refresh.tsx` | Ao abrir Finanças, traz o que é novo das contas ligadas (no máximo a cada 12 horas) e avisa o que renovar. |
 | `cash-ahead-card.tsx` | Próximos dias, na aba Saldo: o dia em que falta dinheiro, o que resolveria e as contas marcadas. |
 | `paying-card.tsx` | "Você está pagando pelos outros", no topo de A receber: total, há quanto tempo, por pessoa e o que já desistiu no ano. |
@@ -90,7 +92,7 @@ Por pessoa (não pela carteira de investimentos em uso). Contas e categorias sã
 | `rule-differences.tsx` | "Você tem escolhido outra categoria": muda a regra com um toque ou deixa como está. |
 | `learning.test.tsx` | Testes da marca "automático", da soma de devoluções e do recado da importação. |
 | `suggestions.tsx` | Sugestões pelo histórico: `RecurringSuggestions` ("Gastos que voltam" na Previsão: nome legível, recorrência, último mês, quantas vezes, valor; categoria marcada, "Criar recorrente" (com o dia e a conta da cobrança mais recente; some quando a conta está arquivada) e "Adicionar previsão") e `RuleSuggestions` ("Textos que se repetem" em Regras: categoria marcada quando as escolhas concordam e "Criar regra"). Nada grava sem o clique; com os valores ocultos, não aceita. No padrão visual (sem borda). |
-| `charge-alerts.tsx` | No Resumo do mês em curso: `ChargeAlerts` ("Cobranças para conferir": ficou mais caro ou veio repetida; some quando não há) e `YearFeesNote` (tarifas e IOF do ano). |
+| `charge-alerts.tsx` | No Resumo do mês em curso: `ChargeAlerts` ("Cobranças para conferir": ficou mais caro ou veio repetida; some quando não há) e `YearFeesNote` (juros, tarifas e IOF do ano, e o que mais pesou). |
 | `charge-alerts.test.tsx` | Testes de marcação: vazio, quanto subiu, quantas vezes e em que dias, soma do ano e valores ocultos. |
 | `transactions-tab.tsx` | Lançamentos do mês, com o cartão "Recorrentes do mês" no topo (`recurring-entries.tsx`), com filtros (conta, categoria, sem categoria) e busca na descrição feita no navegador (o texto não vai à API), categoria trocada na própria linha com a oferta "Aplicar a parecidos" (cria a regra), "pela regra" quando a regra escolheu, transferência com "Não é transferência", e o formulário de lançamento à mão (saída ou entrada; editar com os valores ocultos pede para mostrá-los). Os do extrato só mudam a categoria. Lista vazia diz o motivo (sem conta, filtro ou mês) e oferece a saída. Mostra 50 por vez (`lib/paging.ts`): "Mostrando N de M" e "Mostrar mais"; trocar de mês ou de filtro volta à primeira página. No padrão visual (sem borda). |
 | `saved-filters.tsx` | `SavedFilters`: os filtros de lançamentos que a pessoa guarda com um nome, só neste navegador (o texto procurado não vai à API). |

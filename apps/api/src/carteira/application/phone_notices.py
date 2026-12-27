@@ -1,6 +1,7 @@
 """O que avisar no celular (ADR 0038): DARF e fatura perto de vencer, e os ativos acompanhados
 que chegaram ao preço teto ou ao P/VP que a pessoa definiu. Mais a garantia perto de acabar, o
-dia de cobrar quem deve, o motivo de compra para reler, o fechamento do mês, o backup atrasado
+dia de cobrar quem deve, o motivo de compra para reler, o fechamento do mês, o backup atrasado,
+o banco que precisa renovar a autorização (Open Finance: só pergunta, não traz lançamentos)
 e, na hora, cada entrada na conta.
 
 Uma conferência por dia. Cada aviso tem uma chave e sai uma vez só: três dias antes, no dia e
@@ -21,6 +22,7 @@ from typing import Protocol
 
 from sqlalchemy.orm import Session, sessionmaker
 
+from carteira.adapters.connectors.pluggy.client import BankSource
 from carteira.adapters.persistence.db import transaction
 from carteira.adapters.persistence.finance import FinanceRepository
 from carteira.adapters.persistence.phones import PhoneRepository
@@ -37,6 +39,7 @@ from carteira.adapters.persistence.repositories import (
 from carteira.adapters.push import Delivery
 from carteira.application import watchlist
 from carteira.application.darf_payments import DarfStatus, darf_status, payments_by_month
+from carteira.application.finance.bank import check_consents
 from carteira.application.finance.cards import invoice
 from carteira.application.finance.cash import cash
 from carteira.application.finance.context import Finance
@@ -232,6 +235,40 @@ def _cash(session: Session, keys: Keys, user_id: uuid.UUID, today: date) -> list
     ]
 
 
+def _banks(
+    session: Session, keys: Keys, user_id: uuid.UUID, today: date, source: BankSource | None
+) -> list[Notice]:
+    """A autorização de um banco acabou ou acaba em até uma semana (Open Finance). Um por
+    semana; o nome do banco só vai no texto de quem ligou os detalhes."""
+    if source is None:
+        return []
+    fin = _finance(session, keys, user_id)
+    year, week, _ = today.isocalendar()
+    found = check_consents(fin, source, today)
+    over = [item.bank for item in found if item.ends is None]
+    soon = [item for item in found if item.ends is not None]
+    notices = []
+    if over:
+        notices.append(
+            Notice(
+                f"bank:{year}-{week:02d}",
+                "Um banco parou de atualizar: renove a autorização",
+                "/financas?aba=bancos",
+                _detail(fin, f"Renove na Pluggy: {', '.join(over)}"),
+            )
+        )
+    for item in soon:
+        notices.append(
+            Notice(
+                f"bank:{item.ends}",
+                f"A autorização de um banco acaba em {item.ends:%d/%m}",
+                "/financas?aba=bancos",
+                _detail(fin, f"{item.bank}: renove na Pluggy até {item.ends:%d/%m}"),
+            )
+        )
+    return notices
+
+
 def _reasons(session: Session, user_id: uuid.UUID, today: date) -> list[Notice]:
     return [
         Notice(
@@ -261,8 +298,14 @@ def _invoices(session: Session, keys: Keys, user_id: uuid.UUID, today: date) -> 
     return [notice for notice in found if notice]
 
 
-def due_notices(session: Session, keys: Keys, user_id: uuid.UUID, today: date) -> list[Notice]:
-    """DARF, faturas, garantias e motivos a reler. Uma conta que não fecha não cala a outra."""
+def due_notices(
+    session: Session,
+    keys: Keys,
+    user_id: uuid.UUID,
+    today: date,
+    banks: BankSource | None = None,
+) -> list[Notice]:
+    """DARF, faturas, garantias, bancos e motivos a reler. Uma que não fecha não cala a outra."""
     sources: tuple[Callable[[], list[Notice]], ...] = (
         lambda: _darfs(session, user_id, today),
         lambda: _invoices(session, keys, user_id, today),
@@ -270,6 +313,7 @@ def due_notices(session: Session, keys: Keys, user_id: uuid.UUID, today: date) -
         lambda: _receivables(session, keys, user_id, today),
         lambda: _cash(session, keys, user_id, today),
         lambda: _reasons(session, user_id, today),
+        lambda: _banks(session, keys, user_id, today, banks),
     )
     found: list[Notice] = []
     for source in sources:
@@ -401,9 +445,10 @@ def _check(  # noqa: PLR0917 - os mesmos da rodada, mais a pessoa
     user_id: uuid.UUID,
     now: datetime,
     general: Sequence[Notice],
+    banks: BankSource | None,
 ) -> int:
     with transaction(factory) as session:
-        notices = [*due_notices(session, keys, user_id, now.date()), *general]
+        notices = [*due_notices(session, keys, user_id, now.date(), banks), *general]
         wanted = any(row.prices for row in PhoneRepository(session).list_for(user_id))
         items = watchlist.list_items(WatchlistRepository(session), user_id) if wanted else []
     limited = [i for i in items if i.ceiling is not None or i.max_price_to_book is not None]
@@ -421,6 +466,7 @@ def run(
     now: datetime,
     *,
     backup: Notice | None = None,
+    banks: BankSource | None = None,
 ) -> int:
     """A conferência do dia, das 9h em diante (`now` no fuso do app). Devolve quantos
     aparelhos receberam. O erro de uma pessoa não cala os avisos das outras."""
@@ -435,7 +481,7 @@ def run(
     received = 0
     for user_id in people:
         try:
-            received += _check(factory, sender, prices, keys, user_id, now, general)
+            received += _check(factory, sender, prices, keys, user_id, now, general, banks)
         except Exception as exc:
             logger.warning("phone notices failed error=%s", type(exc).__name__)
     if people:

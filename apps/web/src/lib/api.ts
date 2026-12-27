@@ -3589,6 +3589,27 @@ export const linkBank = (
   since: string,
   accounts: { external_id: string; account_id: string | null }[],
 ) => jsonRequest<BankSynced[]>("/finance/bank/links", "POST", { item_id, since, accounts });
+/** O que ligar traria: nada foi gravado. */
+export type BankPreview = {
+  external_id: string;
+  name: string;
+  new_account: boolean;
+  inserted: number;
+  already: number;
+  unread: number;
+  currency: CurrencyCode;
+  /** Saldo do app depois de ligar. */
+  balance: string;
+  /** Saldo do banco; nulo no cartão. */
+  bank_balance: string | null;
+  /** Os mais novos, até 100. */
+  lines: { posted_on: string; description: string; amount: string }[];
+};
+export const previewBank = (
+  item_id: string,
+  since: string,
+  accounts: { external_id: string; account_id: string | null }[],
+) => jsonRequest<BankPreview[]>("/finance/bank/preview", "POST", { item_id, since, accounts });
 export const syncBanks = (only_due: boolean) =>
   jsonRequest<BankSynced[]>("/finance/bank/sync", "POST", { only_due });
 export const unlinkBank = (linkId: string) =>
@@ -4149,7 +4170,16 @@ export type RepeatedCharge = {
 };
 
 /** Tarifas bancárias e IOF do ano, com os estornos abatidos. */
-export type YearFees = { year: number; fees: string; iof: string; count: number };
+export type YearFees = {
+  year: number;
+  fees: string;
+  iof: string;
+  /** Juros, multa e encargos de atraso pagos. */
+  interest: string;
+  count: number;
+  /** O que mais pesou, do maior para o menor. */
+  top: { name: string; amount: string }[];
+};
 
 export type FinanceSuggestions = {
   recurring: RecurringSuggestion[];

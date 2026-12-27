@@ -98,8 +98,20 @@ def institution_of(*names: str) -> Institution:
 def needs_renewal(item: Json) -> bool:
     """A autorização venceu ou o banco pediu para entrar de novo."""
     return item.get("status") in {"LOGIN_ERROR", "WAITING_USER_INPUT"} or (
-        item.get("executionStatus") == "USER_AUTHORIZATION_EXPIRED"
+        item.get("executionStatus") in {"USER_AUTHORIZATION_EXPIRED", "USER_AUTHORIZATION_REVOKED"}
     )
+
+
+def consent_ends(item: Json) -> date | None:
+    """O dia em que a autorização acaba, se o banco pôs prazo."""
+    raw = item.get("consentExpiresAt")
+    try:
+        moment = datetime.fromisoformat(raw) if isinstance(raw, str) else None
+    except ValueError:
+        return None
+    if moment is None or moment.tzinfo is None:
+        return None
+    return moment.astimezone(_SAO_PAULO).date()
 
 
 def read_accounts(item: Json, rows: list[Json]) -> list[BankAccount]:

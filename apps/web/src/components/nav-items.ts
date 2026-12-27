@@ -200,6 +200,7 @@ export const SECTIONS: readonly (readonly Tab[])[] = [
     { href: "/resumo", label: "Resumo da semana" },
     { href: "/revisao", label: "Revisão do trimestre" },
     { href: "/relatorio-anual", label: "Relatório anual" },
+    { href: "/em-dia", label: "Tudo em dia?" },
   ],
   [
     { href: "/carteiras", label: "Carteiras" },

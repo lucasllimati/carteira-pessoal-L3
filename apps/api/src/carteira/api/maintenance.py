@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from carteira.adapters import postgres_backup
 from carteira.adapters.persistence.db import transaction
 from carteira.api.deps import get_session_factory, local_now
-from carteira.api.routes import market, phone_notices, portfolio
+from carteira.api.routes import finance_bank, market, phone_notices, portfolio
 from carteira.application import maintenance
 from carteira.application import phone_notices as notices
 from carteira.application.maintenance import PurgeResult
@@ -72,6 +72,7 @@ def send_phone_notices(factory: sessionmaker[Session], settings: Settings) -> in
         settings.keys,
         now,
         backup=backup,
+        banks=finance_bank.get_bank_source(),
     )
 
 
