@@ -10,7 +10,7 @@ describe("api rewrites", () => {
   it("forwards every API resource the web client calls", async () => {
     const folder = fileURLToPath(new URL("./api", import.meta.url));
     const client = readdirSync(folder)
-      .filter((name) => name.endsWith(".ts"))
+      .filter((name) => name.endsWith(".ts") && !name.endsWith(".test.ts"))
       .map((name) => readFileSync(join(folder, name), "utf8"))
       .join("\n");
     const used = new Set(
