@@ -21,13 +21,15 @@ export function searchEvents(email: string): Promise<EventSearch> {
   const mine = { key, found: searchCorporateEvents() };
   running = mine;
   kept = mine;
-  const done = () => {
+  // Falhou, ou a B3 não respondeu tudo: a próxima tela tenta outra vez.
+  const done = (complete: boolean) => {
     if (running === mine) running = null;
+    if (!complete && kept === mine) kept = null;
   };
-  mine.found.then(done, () => {
-    done();
-    if (kept === mine) kept = null; // a próxima tela tenta outra vez
-  });
+  mine.found.then(
+    (found) => done(found.official),
+    () => done(false),
+  );
   return mine.found;
 }
 

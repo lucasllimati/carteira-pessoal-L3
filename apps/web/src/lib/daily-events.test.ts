@@ -42,6 +42,14 @@ describe("busca diária de eventos", () => {
     expect(search).toHaveBeenCalledTimes(3);
   });
 
+  it("com a B3 fora do ar, a resposta incompleta não vale pelo dia todo", async () => {
+    search.mockResolvedValueOnce({ ...empty, failed: ["ITSA4"], official: false });
+    await dailyEvents("ana@example.com");
+    await dailyEvents("ana@example.com");
+    await dailyEvents("ana@example.com");
+    expect(search).toHaveBeenCalledTimes(2);
+  });
+
   it("o lembrete só conta o que dá para confirmar", () => {
     const cost = {
       event_id: "e1",
