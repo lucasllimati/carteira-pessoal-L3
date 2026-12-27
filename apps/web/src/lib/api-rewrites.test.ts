@@ -1,4 +1,5 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
@@ -7,7 +8,11 @@ import nextConfig from "../../next.config";
 
 describe("api rewrites", () => {
   it("forwards every API resource the web client calls", async () => {
-    const client = readFileSync(fileURLToPath(new URL("./api.ts", import.meta.url)), "utf8");
+    const folder = fileURLToPath(new URL("./api", import.meta.url));
+    const client = readdirSync(folder)
+      .filter((name) => name.endsWith(".ts"))
+      .map((name) => readFileSync(join(folder, name), "utf8"))
+      .join("\n");
     const used = new Set(
       [...client.matchAll(/[`"]\/([a-z][a-z-]*)(?=[/?`"$])/g)].map((match) => match[1]),
     );

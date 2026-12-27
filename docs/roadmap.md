@@ -11,7 +11,7 @@ Os códigos D, T, R e O são da [revisão de 2026-12-23](plans/2026-12-23-revisa
 
 ## P2: melhorias seguintes, na ordem sugerida
 
-Da [revisão de 2026-12-27](plans/2026-12-27-revisao-geral.md), o dono escolheu todas. K1 a K12 e Q3 prontos. Faltam Q1 (comparar os tipos da web com a API) e Q2 (dividir os dois arquivos grandes). Q4 (TypeScript 7) espera o `typescript-eslint` aceitar.
+Da [revisão de 2026-12-27](plans/2026-12-27-revisao-geral.md), o dono escolheu todas. K1 a K12, Q1, Q2 e Q3 prontos. Q4 (TypeScript 7) espera o `typescript-eslint` aceitar.
 
 ## P3: endereço público
 
