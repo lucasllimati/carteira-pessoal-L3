@@ -440,7 +440,7 @@ def delete_rule(fin: Finance, rule_id: uuid.UUID) -> int:
 def delete_transaction(fin: Finance, transaction_id: uuid.UUID) -> None:
     fin.repo.lock_user(fin.user_id)
     row = _row_or_raise(fin, transaction_id)
-    if row.origin != "manual":
+    if row.origin not in {"manual", "bank"}:
         raise FinanceConflictError(
             "Lançamento do arquivo sai desfazendo a importação (o banco o traria de volta)."
         )
@@ -448,7 +448,7 @@ def delete_transaction(fin: Finance, transaction_id: uuid.UUID) -> None:
     if row.transfer_id is not None:
         unlink_groups(fin, [row.transfer_id])
     fin.repo.delete_transaction(fin.user_id, transaction_id)
-    fin.audit.record(fin.user_id, "finance.transaction_deleted", "lançamento à mão")
+    fin.audit.record(fin.user_id, "finance.transaction_deleted", "lançamento apagado")
 
 
 # --- Transferências ---------------------------------------------------------------

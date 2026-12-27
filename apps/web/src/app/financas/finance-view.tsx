@@ -16,6 +16,8 @@ import { whenFree } from "@/lib/when-free";
 
 import { AccountsTab } from "./accounts-tab";
 import { BalanceTab } from "./balance-tab";
+import { BankRefresh } from "./bank-refresh";
+import { BanksTab } from "./banks-tab";
 import { BudgetTab } from "./budget-tab";
 import { CardsTab } from "./cards-tab";
 import { ChargeAlerts, NO_SUGGESTIONS, YearFeesNote } from "./charge-alerts";
@@ -45,7 +47,8 @@ type Tab =
   | "warranties"
   | "rules"
   | "accounts"
-  | "import";
+  | "import"
+  | "banks";
 /** Abre os lançamentos com estes filtros, no mês dado ou no escolhido. */
 export type OpenEntries = (filters: Partial<Filters> & { month?: string }) => void;
 const NO_FOCUS = { filters: {}, count: 0 };
@@ -67,6 +70,7 @@ const TABS: Record<Group, { value: Tab; label: string }[]> = {
   setup: [
     { value: "accounts", label: "Contas e categorias" },
     { value: "import", label: "Importar extrato" },
+    { value: "banks", label: "Bancos" },
     { value: "rules", label: "Regras" },
   ],
 };
@@ -273,6 +277,7 @@ export function FinanceView() {
         )}
         {ready && accounts.state.kind === "ready" && categories.state.kind === "ready" && (
           <>
+            {tab !== "banks" && <BankRefresh onChanged={changed} onOpen={() => openTab("banks")} />}
             {tab === "summary" && suggested && month === currentMonth() && (
               <ChargeAlerts
                 rises={suggested.price_rises}
@@ -387,6 +392,9 @@ export function FinanceView() {
                 hidden={hidden}
                 onChanged={changed}
               />
+            )}
+            {tab === "banks" && (
+              <BanksTab accounts={accounts.state.data} hidden={hidden} onChanged={changed} />
             )}
             {tab === "import" && (
               <ImportTab

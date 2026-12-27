@@ -1,0 +1,192 @@
+"""Open Finance pela Pluggy (ADR 0046), sempre da pessoa da sessão.
+
+- `GET /finance/bank`: se está ligado e as contas ligadas. As chaves nunca voltam.
+- `PUT /finance/bank/access` e `DELETE /finance/bank/access`: guarda (depois de conferir) ou
+  apaga as chaves. Guardar exige o aceite do envio à Pluggy.
+- `POST /finance/bank/accounts`: as contas de uma conexão, para escolher onde cada uma entra.
+- `POST /finance/bank/links` e `DELETE /finance/bank/links/{id}`: liga (e já traz) ou desliga.
+- `POST /finance/bank/sync`: traz o que é novo; `only_due` pula o que foi lido há pouco.
+
+Uma consulta por pessoa de cada vez e o limite de alterações pesadas. Anti-CSRF no roteador.
+"""
+
+import uuid
+from datetime import UTC, date, datetime
+from functools import lru_cache
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Depends, Response, status
+from pydantic import BaseModel, Field, SecretStr
+
+from carteira.adapters.connectors.pluggy.client import BankKeys, BankSource, PluggySource
+from carteira.api.deps import Today, require_web_client
+from carteira.api.report_gate import ReportGate, get_finance_bank_gate
+from carteira.api.routes.finance import Fin, finance_errors, finance_id, finance_slot
+from carteira.application.finance import bank
+
+router = APIRouter(
+    prefix="/finance/bank", tags=["finanças"], dependencies=[Depends(require_web_client)]
+)
+
+_NO_CONTENT = status.HTTP_204_NO_CONTENT
+
+
+@lru_cache(maxsize=1)
+def get_bank_source() -> BankSource:
+    return PluggySource()
+
+
+Gate = Annotated[ReportGate, Depends(get_finance_bank_gate)]
+Source = Annotated[BankSource, Depends(get_bank_source)]
+
+
+class AccessIn(BaseModel):
+    client_id: uuid.UUID
+    client_secret: SecretStr = Field(min_length=8, max_length=200)
+    consent: Literal[True]  # aceitou que o extrato passe pela Pluggy
+
+
+class LinkOut(BaseModel):
+    id: uuid.UUID
+    account_id: uuid.UUID
+    bank: str
+    since: date
+    status: str
+    synced_at: datetime
+    due: bool
+
+
+class BankOut(BaseModel):
+    connected: bool
+    links: list[LinkOut]
+
+
+class ConnectionIn(BaseModel):
+    item_id: uuid.UUID
+
+
+class OfferOut(BaseModel):
+    external_id: uuid.UUID
+    kind: str
+    bank: str
+    currency: str
+    balance: str | None
+    linked_to: uuid.UUID | None
+
+
+class ChoiceIn(BaseModel):
+    external_id: uuid.UUID
+    account_id: uuid.UUID | None = None
+
+
+class LinkIn(ConnectionIn):
+    since: date
+    accounts: list[ChoiceIn] = Field(min_length=1, max_length=bank.MAX_LINKS)
+
+
+class SyncIn(BaseModel):
+    only_due: bool = False
+
+
+class SyncedOut(BaseModel):
+    account_id: uuid.UUID
+    bank: str
+    status: str
+    inserted: int
+    already: int
+    unread: int
+
+
+def _synced(items: list[bank.Synced]) -> list[SyncedOut]:
+    return [
+        SyncedOut(
+            account_id=item.account_id,
+            bank=item.bank,
+            status=item.status,
+            inserted=item.inserted,
+            already=item.already,
+            unread=item.unread,
+        )
+        for item in items
+    ]
+
+
+@router.get("")
+def overview(fin: Fin) -> BankOut:
+    links = bank.list_links(fin, datetime.now(UTC))
+    return BankOut(
+        connected=bank.is_connected(fin),
+        links=[
+            LinkOut(
+                id=item.id,
+                account_id=item.account_id,
+                bank=item.bank,
+                since=item.since,
+                status=item.status,
+                synced_at=item.synced_at,
+                due=item.due,
+            )
+            for item in links
+        ],
+    )
+
+
+@router.put("/access", status_code=_NO_CONTENT)
+def save_access(body: AccessIn, fin: Fin, gate: Gate, source: Source) -> Response:
+    keys = BankKeys(str(body.client_id), body.client_secret.get_secret_value())
+    with finance_slot(gate, fin.user_id), finance_errors():
+        bank.save_access(fin, source, keys)
+    return Response(status_code=_NO_CONTENT)
+
+
+@router.delete("/access", status_code=_NO_CONTENT)
+def forget_access(fin: Fin) -> Response:
+    with finance_errors():
+        bank.forget_access(fin)
+    return Response(status_code=_NO_CONTENT)
+
+
+@router.post("/accounts")
+def offers(body: ConnectionIn, fin: Fin, gate: Gate, source: Source) -> list[OfferOut]:
+    with finance_slot(gate, fin.user_id), finance_errors():
+        found = bank.offers(fin, source, body.item_id)
+    return [
+        OfferOut(
+            external_id=item.account.external_id,
+            kind=item.account.kind.value,
+            bank=item.account.bank,
+            currency=item.account.currency,
+            balance=None if item.account.balance is None else f"{item.account.balance:.2f}",
+            linked_to=item.linked_to,
+        )
+        for item in found
+    ]
+
+
+@router.post("/links", status_code=status.HTTP_201_CREATED)
+def link(body: LinkIn, fin: Fin, gate: Gate, source: Source, today: Today) -> list[SyncedOut]:
+    with finance_slot(gate, fin.user_id), finance_errors():
+        done = bank.link_accounts(
+            fin,
+            source,
+            body.item_id,
+            [bank.Choice(item.external_id, item.account_id) for item in body.accounts],
+            since=body.since,
+            now=datetime.now(UTC),
+            today=today,
+        )
+    return _synced(done)
+
+
+@router.post("/sync")
+def sync(body: SyncIn, fin: Fin, gate: Gate, source: Source, today: Today) -> list[SyncedOut]:
+    with finance_slot(gate, fin.user_id), finance_errors():
+        done = bank.sync(fin, source, now=datetime.now(UTC), today=today, only_due=body.only_due)
+    return _synced(done)
+
+
+@router.delete("/links/{link_id}", status_code=_NO_CONTENT)
+def unlink(link_id: str, fin: Fin) -> Response:
+    with finance_errors():
+        bank.unlink(fin, finance_id(link_id, "Ligação não encontrada."))
+    return Response(status_code=_NO_CONTENT)

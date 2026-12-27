@@ -75,6 +75,7 @@ erDiagram
     users ||--o{ finance_categories : "classifica"
     finance_accounts ||--o{ finance_imports : "recebe"
     finance_accounts ||--o{ finance_transactions : "movimenta"
+    finance_accounts ||--o| finance_bank_links : "recebe de"
     finance_imports |o--o{ finance_transactions : "originou"
     finance_categories |o--o{ finance_transactions : "classifica"
     finance_categories ||--o{ finance_rules : "recebe"
@@ -583,7 +584,7 @@ Segundo nível, opcional, dentro de uma categoria (ADR 0043, desde a 0091). Apag
 | note | BYTEA | sim | **P1, cifrado** | Observação da pessoa |
 | category_id | UUID | sim | P3 | Categoria (FK composta) |
 | category_source | VARCHAR(6) | sim | P3 | `rule`, `manual` (nunca trocada por regra) ou `auto` (a de sempre, posta ao importar; desde a 0092) |
-| origin | VARCHAR(6) | não | P3 | `manual`, `ofx` ou `table` (planilha, desde a 0021) |
+| origin | VARCHAR(6) | não | P3 | `manual`, `ofx`, `table` (planilha, desde a 0021) ou `bank` (Open Finance, desde a 0094) |
 | dedupe_key | VARCHAR(64) | não | P3 | HMAC (chave da pessoa) de `origem                                | fitid | FITID`(ou o identificador da linha da planilha) ou de`origem | data | valor | descrição | ordem`; `origem`=`ofx`, `table`ou`manual`. Único por conta. OFX e planilha da mesma operação não se reconhecem |
 | own_share | NUMERIC(20,2) | sim | P2 | Gasto dividido: a parte da pessoa, sem sinal, menor que o valor (ADR 0039) |
 | title | BYTEA | sim | **P1, cifrado** | O nome que a pessoa deu ("Aspirador"); a descrição do banco não muda (ADR 0040) |
@@ -606,6 +607,32 @@ Segundo nível, opcional, dentro de uma categoria (ADR 0043, desde a 0091). Apag
 | subcategory_id | UUID | sim | P3 | Subcategoria que a regra põe (FK composta; desde a 0092) |
 | tags | VARCHAR[] | não | P3 | Etiquetas que a regra põe (desde a 0092) |
 | reconciled | BOOLEAN | não | P3 | A regra marca como conferido (desde a 0092) |
+
+### `finance_bank_access`
+
+As chaves da pessoa na Pluggy (Open Finance, ADR 0046, desde a 0094). Só existe para quem ligou.
+
+| Coluna | Tipo | Nulo | PII | Descrição |
+| --- | --- | --- | --- | --- |
+| user_id | UUID | não | P3 | Dono (PK e FK, cascade) |
+| client_id / client_secret | BYTEA | não | **P1, cifrado** | Chaves da Pluggy; nunca saem na API nem na exportação |
+| created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
+
+### `finance_bank_links`
+
+Uma conta do banco ligada a uma conta de Finanças (desde a 0094).
+
+| Coluna | Tipo | Nulo | PII | Descrição |
+| --- | --- | --- | --- | --- |
+| id / user_id | UUID | não | P3 | Identificador e dono (FK, cascade) |
+| account_id | UUID | não | P3 | Conta que recebe (FK composta, cascade); uma ligação por conta |
+| item_id / external_id | BYTEA | não | **P1, cifrado** | Códigos da conexão e da conta na Pluggy |
+| external_mac | VARCHAR(64) | não | P2 | HMAC do código da conta: a mesma não liga duas vezes |
+| bank | VARCHAR(60) | não | P2 | Nome do banco |
+| since | DATE | não | P2 | Nada antes deste dia é buscado |
+| status | VARCHAR(6) | não | P3 | `ok`, `renew` (autorização vencida ou chaves recusadas) ou `failed` |
+| synced_at / tried_at | TIMESTAMPTZ | não | P3 | Última leitura boa e última tentativa |
+| created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
 
 ### `finance_budgets`
 

@@ -47,7 +47,7 @@ O detalhe de cada item está nas tabelas mais abaixo.
 | M4 | Fonte fiscal para os recibos | Norma ou guia da Receita para o tipo de recibo desejado | aberto |
 | M5 | Casos reais de IR no exterior | A apuração já existe (aba Exterior, 2026-12-18); falta conferir com um caso seu: dividendos com imposto retido, ganho de capital e REITs | aberto |
 | M6 | Domínio e HTTPS no Cloudflare (necessário para notificações push) | Domínio no Cloudflare, túnel `cloudflared`, `TRUST_CLOUDFLARE_IP=true` antes de expor | aberto |
-| M7 | Pluggy e consentimento para IA | Chaves do Pluggy só no `.env`; envio a terceiros só com opt-in | aberto |
+| M7 | Pluggy (Open Finance) e consentimento para IA | Pluggy: feito, falta você criar a conta grátis em passport.pluggy.ai e ligar em Finanças → Bancos (ADR 0046; as chaves ficam cifradas no banco, por pessoa). IA: envio só com opt-in | Pluggy: feito em 2026-12-27; IA: aberto |
 | M8 | Fonte da série do IFIX | Estatísticas públicas da B3 (ADR 0037) | resolvido em 2026-12-26 |
 | M9 | Nota de aluguel real para conferir o aviso "resumo não bate" | Versão anonimizada | aberto |
 

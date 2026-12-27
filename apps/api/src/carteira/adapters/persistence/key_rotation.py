@@ -21,6 +21,8 @@ from sqlalchemy.orm import Session
 from carteira.adapters.persistence.models import (
     FinanceAccountRow,
     FinanceAttachmentRow,
+    FinanceBankAccessRow,
+    FinanceBankLinkRow,
     FinanceForecastRow,
     FinanceLoanRow,
     FinanceReceivableRow,
@@ -68,6 +70,10 @@ def _sealed(row: type, column: str) -> SealedColumn:
 SEALED_COLUMNS: tuple[SealedColumn, ...] = (
     _sealed(UserTotpRow, "secret"),
     _sealed(FinanceAccountRow, "number_last4"),
+    _sealed(FinanceBankAccessRow, "client_id"),
+    _sealed(FinanceBankAccessRow, "client_secret"),
+    _sealed(FinanceBankLinkRow, "item_id"),
+    _sealed(FinanceBankLinkRow, "external_id"),
     _sealed(FinanceTransactionRow, "description"),
     _sealed(FinanceTransactionRow, "note"),
     _sealed(FinanceTransactionRow, "title"),

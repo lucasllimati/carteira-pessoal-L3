@@ -21,7 +21,8 @@ flowchart LR
 ```
 
 - **Ledger é a fonte da verdade**; posição, PM, IR e patrimônio são recalculados a cada leitura, e cada escrita revalida o ledger só dos ativos tocados.
-- Previstos e ainda não implementados: Pluggy (opt-in, M7 em [plans/2026-12-07-pendencias.md](../plans/2026-12-07-pendencias.md)), brapi e Tesouro Transparente.
+- Open Finance (Pluggy): só para Finanças e só para quem ligar ([financas.md](financas.md), ADR 0046).
+- Previstos e ainda não implementados: brapi e Tesouro Transparente.
 - A pré-visualização antes de gravar existe em Finanças e nas notas em PDF; os arquivos da B3 e o modelo CSV entram direto e podem ser desfeitos.
 - **Idempotência:** `dedupe_key` + hash do arquivo, então reimportar não duplica.
 - **Importar só a partir de uma data:** em Importar, a pessoa escolhe a data antes do arquivo; o que o arquivo tem de antes fica de fora (o app diz quantas linhas) e o que já estava salvo dessa época não muda. Enviar o arquivo sem a data, depois, traz só o que faltou.

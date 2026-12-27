@@ -73,6 +73,9 @@ from carteira.application.finance.transactions import (
     MAX_DESCRIPTION,
     MAX_TRANSACTIONS,
     currencies,
+    refuse_if_closed,
+    refuse_if_reimbursed,
+    refuse_if_shared,
 )
 from carteira.application.holdings import looks_like_account
 from carteira.application.imports import safe_file_name
@@ -93,6 +96,7 @@ from carteira.domain.finance.typed import (
 )
 
 _MIN_DIGITS = 4
+_FROM_FILES = ("ofx", "table", "bank")
 _SAMPLE_ROWS = 5
 _SNIFF = 4096
 
@@ -197,7 +201,7 @@ class MappingNeededError(DomainError):
 @dataclass(frozen=True, slots=True)
 class _Source:
     statement: OfxStatement
-    origin: str  # "ofx" ou "table"
+    origin: str  # "ofx", "table" ou "bank" (Open Finance)
     mapping: TableMapping | None = None
     table: Table | None = None  # planilha: cabeçalho e linhas (para trocar as colunas)
 
@@ -246,7 +250,7 @@ def _remembered(account: FinanceAccountRow) -> TableMapping | None:
 
 
 def _kind_mismatch(account: FinanceAccountRow, source: _Source) -> bool:
-    if source.origin != "ofx":
+    if source.origin == "table":
         return False
     card = account.kind == AccountKind.CREDIT_CARD.value
     return (source.statement.kind == "card") != card
@@ -370,9 +374,10 @@ def _typed(
     """Os digitados da conta perto do arquivo, com o texto e a parcela já lidos. Com `plan`,
     também os que vieram de outro tipo de arquivo: o OFX do banco e a planilha da pessoa trazem
     a mesma compra com chaves diferentes."""
-    origins = [] if plan is None else ["ofx" if plan.origin == "table" else "table"]
-    if plan is not None and plan.history:
-        origins = ["ofx", "table"]
+    origins = [] if plan is None else [o for o in _FROM_FILES if o != plan.origin]
+    # O banco (Open Finance) pode trocar o id de uma compra: a antiga, que não veio mais, casa.
+    if plan is not None and (plan.history or plan.origin == "bank"):
+        origins = list(_FROM_FILES)
     rows = fin.repo.typed_entries(
         fin.user_id,
         account.id,
@@ -607,6 +612,73 @@ def import_statement(
     read = len(statement.transactions)
     if fin.repo.import_by_hash(fin.user_id, account_id, sha) is not None:
         return ImportResult(None, read, 0, read, 0, already_imported=True, errors=statement.errors)
+    return _store(
+        fin,
+        account,
+        source,
+        (file_name, sha),
+        skip_recurring=skip_recurring,
+        create_categories=create_categories,
+        claimed=claimed,
+        left_out=left_out,
+    )
+
+
+def import_from_bank(
+    fin: Finance, account_id: uuid.UUID, name: str, statement: OfxStatement
+) -> ImportResult:
+    """O extrato que veio pelo Open Finance, com as mesmas regras do arquivo. Sem linha nova,
+    só o saldo do banco muda: não fica uma importação vazia por dia."""
+    account = _account_or_raise(fin, account_id)
+    source = _Source(statement, "bank")
+    keys = _keys(fin, statement.transactions, "bank")
+    known = fin.repo.existing_keys(fin.user_id, account.id, keys)
+    _follow_bank(fin, account, dict(zip(keys, statement.transactions, strict=True)))
+    if known.issuperset(keys):
+        _remember_account(fin, account, statement)
+        return ImportResult(None, len(keys), 0, len(keys), 0, already_imported=False, errors=[])
+    # A mesma leitura depois de desfazer é outra importação.
+    sha = hashlib.sha256(f"bank|{uuid.uuid4()}".encode()).hexdigest()
+    return _store(fin, account, source, (name, sha), skip_recurring=True)
+
+
+def _follow_bank(
+    fin: Finance, account: FinanceAccountRow, items: Mapping[str, OfxTransaction]
+) -> None:
+    """A compra pendente pode ser confirmada com outro valor ou dia: o lançamento acompanha,
+    menos em mês fechado ou quando a pessoa já ligou ou dividiu aquele valor."""
+    for row in fin.repo.transactions_by_keys(fin.user_id, account.id, list(items)):
+        item = items[row.dedupe_key]
+        if (row.posted_on, row.amount) == (item.posted, item.amount):
+            continue
+        try:
+            refuse_if_closed(fin, row.posted_on, item.posted)
+            if row.amount != item.amount:
+                refuse_if_reimbursed(fin, [row.id], "mudar o valor")
+                refuse_if_shared([row], "mudar o valor")
+        except FinanceConflictError:
+            continue
+        tied = row.transfer_id is not None or fin.repo.parts(fin.user_id, [row.id]).get(row.id)
+        if row.amount != item.amount and tied:
+            continue
+        row.posted_on, row.amount = item.posted, item.amount
+
+
+def _store(
+    fin: Finance,
+    account: FinanceAccountRow,
+    source: _Source,
+    file: tuple[str, str],
+    *,
+    skip_recurring: bool,
+    create_categories: bool = False,
+    claimed: set[uuid.UUID] | None = None,
+    left_out: set[str] | None = None,
+) -> ImportResult:
+    """Confere e grava o extrato já lido. `file`: o nome e o SHA-256."""
+    statement = source.statement
+    read = len(statement.transactions)
+    file_name, sha = file
     if _kind_mismatch(account, source):
         raise FinanceConflictError(
             "Fatura de cartão vai numa conta do tipo cartão, e extrato de conta numa conta."
@@ -647,6 +719,19 @@ def import_statement(
         )
         if key not in plan.known and line not in found
     ]
+    if source.origin == "bank" and not new:
+        _same_text(fin, account, statement, found)
+        _remember_account(fin, account, statement)
+        return ImportResult(
+            None,
+            read,
+            0,
+            read - len(found),
+            0,
+            already_imported=False,
+            errors=[],
+            recurring_skipped=len(found),
+        )
     require_room(fin.repo.count_transactions(fin.user_id), len(new), MAX_TRANSACTIONS)
     row = fin.repo.add_import(
         FinanceImportRow(
@@ -667,7 +752,7 @@ def import_statement(
     row.saved_number_mac = _remember_account(fin, account, statement)
     if source.mapping is not None:
         account.table_mapping = asdict(source.mapping)  # lembrar as colunas desta conta
-    label = "extrato OFX" if source.origin == "ofx" else "planilha"
+    label = {"ofx": "extrato OFX", "bank": "Open Finance"}.get(source.origin, "planilha")
     left = f", {len(found)} de fora (já lançado)" if found else ""
     added = len(inserted)
     fin.audit.record(
@@ -754,6 +839,14 @@ def undo_import(fin: Finance, import_id: uuid.UUID) -> None:
     found = next((row for row in fin.repo.imports(fin.user_id) if row.id == import_id), None)
     if found is None:
         raise FinanceNotFoundError("Importação não encontrada.")
+    if any(link.account_id == found.account_id for link in fin.repo.bank_links(fin.user_id)):
+        origins = {
+            item.origin for item in fin.repo.transactions_where(fin.user_id, import_id=import_id)
+        }
+        if "bank" in origins:
+            raise FinanceConflictError(
+                "Desligue esta conta do Open Finance antes: ligada, ela traria tudo de novo."
+            )
     groups = {
         row.transfer_id
         for row in fin.repo.transactions_where(fin.user_id, import_id=import_id)

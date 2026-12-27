@@ -55,10 +55,10 @@ STATEMENT_TIMEOUT_MS = 15_000
 # Transação aberta e parada (esperando o Yahoo, pedido travado): o servidor a encerra.
 # Folgado acima do prazo total dos provedores, que fica em segundos.
 IDLE_IN_TRANSACTION_TIMEOUT_MS = 60_000
-# Pool (DE-1): as travas das leituras pesadas (`report_gate`, 18 x 2 hoje) mais folga para
+# Pool (DE-1): as travas das leituras pesadas (`report_gate`, 19 x 2 hoje) mais folga para
 # os pedidos leves. O padrão do SQLAlchemy (5 + 10) era menor que só as travas.
 POOL_SIZE = 10
-POOL_MAX_OVERFLOW = 36
+POOL_MAX_OVERFLOW = 38
 LIGHT_REQUESTS_HEADROOM = 10
 # Sem conexão livre, falha em segundos (503) em vez de segurar o pedido 30 s.
 POOL_TIMEOUT_SECONDS = 10

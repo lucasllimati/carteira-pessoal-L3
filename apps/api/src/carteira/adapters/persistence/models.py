@@ -1129,6 +1129,47 @@ class FinanceImportRow(_Timestamps, Base):
     bank_balance_date: Mapped[date | None] = mapped_column(Date)
 
 
+class FinanceBankAccessRow(_Timestamps, Base):
+    """As chaves da pessoa na Pluggy (Open Finance, ADR 0046), cifradas com a chave dela."""
+
+    __tablename__ = "finance_bank_access"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    client_id: Mapped[bytes] = mapped_column(LargeBinary)
+    client_secret: Mapped[bytes] = mapped_column(LargeBinary)
+
+
+class FinanceBankLinkRow(_Timestamps, Base):
+    """Uma conta do banco ligada a uma conta de Finanças. `since`: nada de antes é buscado.
+    Os ids da Pluggy ficam cifrados; `external_mac` impede ligar a mesma conta duas vezes."""
+
+    __tablename__ = "finance_bank_links"
+    __table_args__ = (
+        UniqueConstraint("user_id", "account_id"),
+        UniqueConstraint("user_id", "external_mac"),
+        CheckConstraint("status IN ('ok', 'renew', 'failed')", name="status_valid"),
+        ForeignKeyConstraint(
+            ["user_id", "account_id"],
+            ["finance_accounts.user_id", "finance_accounts.id"],
+            ondelete="CASCADE",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    account_id: Mapped[uuid.UUID] = mapped_column()
+    item_id: Mapped[bytes] = mapped_column(LargeBinary)
+    external_id: Mapped[bytes] = mapped_column(LargeBinary)
+    external_mac: Mapped[str] = mapped_column(String(64))
+    bank: Mapped[str] = mapped_column(String(60))
+    since: Mapped[date] = mapped_column(Date)
+    status: Mapped[str] = mapped_column(String(6), server_default="ok", default="ok")
+    synced_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))  # última leitura boa
+    tried_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class FinanceTransactionRow(_Timestamps, Base):
     """Lançamento de Finanças: saída negativa, na moeda da conta. A descrição (PIX traz
     nome de terceiros) e a observação ficam cifradas com a chave da pessoa.
@@ -1152,7 +1193,7 @@ class FinanceTransactionRow(_Timestamps, Base):
             postgresql_where=text("transfer_id IS NOT NULL"),
         ),
         CheckConstraint("amount <> 0", name="amount_not_zero"),
-        CheckConstraint("origin IN ('manual', 'ofx', 'table')", name="origin_valid"),
+        CheckConstraint("origin IN ('manual', 'ofx', 'table', 'bank')", name="origin_valid"),
         CheckConstraint(
             "own_share IS NULL OR (amount < 0 AND own_share >= 0 AND own_share < -amount)",
             name="own_share_of_expense",

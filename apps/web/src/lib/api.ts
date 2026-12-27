@@ -3059,7 +3059,7 @@ export type FinanceTransaction = {
   category_id: string | null;
   /** `auto`: a que a pessoa sempre usa ali, posta pelo app ao importar. */
   category_source: "rule" | "manual" | "auto" | null;
-  origin: "manual" | "ofx";
+  origin: "manual" | "ofx" | "table" | "bank";
   import_id: string | null;
   transfer_id: string | null;
   tags: string[];
@@ -3487,6 +3487,54 @@ export const undoFinanceImport = (importId: string) =>
 
 export const getFinanceSummary = (month: string) =>
   request<FinanceSummary>(`/finance/summary?month=${encodeURIComponent(month)}`);
+
+// --- Open Finance (ADR 0046) -------------------------------------------------------
+
+/** `renew`: a autorização venceu ou as chaves foram recusadas. */
+export type BankStatus = "ok" | "renew" | "failed";
+export type BankLink = {
+  id: string;
+  account_id: string;
+  bank: string;
+  since: string;
+  status: BankStatus;
+  /** Última leitura que deu certo. */
+  synced_at: string;
+  due: boolean;
+};
+export type BankOverview = { connected: boolean; links: BankLink[] };
+export type BankOffer = {
+  external_id: string;
+  kind: string;
+  bank: string;
+  currency: string;
+  balance: string | null;
+  linked_to: string | null;
+};
+export type BankSynced = {
+  account_id: string;
+  bank: string;
+  status: BankStatus;
+  inserted: number;
+  already: number;
+  unread: number;
+};
+
+export const getBanks = () => request<BankOverview>("/finance/bank");
+export const saveBankAccess = (client_id: string, client_secret: string) =>
+  jsonRequest<void>("/finance/bank/access", "PUT", { client_id, client_secret, consent: true });
+export const forgetBankAccess = () => jsonRequest<void>("/finance/bank/access", "DELETE");
+export const getBankOffers = (item_id: string) =>
+  jsonRequest<BankOffer[]>("/finance/bank/accounts", "POST", { item_id });
+export const linkBank = (
+  item_id: string,
+  since: string,
+  accounts: { external_id: string; account_id: string | null }[],
+) => jsonRequest<BankSynced[]>("/finance/bank/links", "POST", { item_id, since, accounts });
+export const syncBanks = (only_due: boolean) =>
+  jsonRequest<BankSynced[]>("/finance/bank/sync", "POST", { only_due });
+export const unlinkBank = (linkId: string) =>
+  jsonRequest<void>(`/finance/bank/links/${id(linkId)}`, "DELETE");
 
 // --- Histórico e calendário (Finanças) ---------------------------------------------
 

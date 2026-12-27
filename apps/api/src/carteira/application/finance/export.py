@@ -111,6 +111,7 @@ def export_finance(fin: Finance) -> dict[str, Json]:
             "recurring": [],
             "recurring_months": [],
             "attachments": [],
+            "bank_links": [],
         }
     mappings: dict[object, Json] = {
         row.id: _mapping(row.table_mapping) for row in fin.repo.accounts(fin.user_id)
@@ -136,6 +137,16 @@ def export_finance(fin: Finance) -> dict[str, Json]:
                 "table_mapping": mappings.get(a.id),
             }
             for a in list_accounts(fin)
+        ],
+        # As chaves e os ids da Pluggy não saem: abrem o extrato da pessoa fora daqui.
+        "bank_links": [
+            {
+                "account_id": str(b.account_id),
+                "bank": b.bank,
+                "since": b.since.isoformat(),
+                "synced_at": _plain(b.synced_at),
+            }
+            for b in fin.repo.bank_links(fin.user_id)
         ],
         "categories": [
             {

@@ -172,6 +172,16 @@ def get_finance_savings_gate() -> ReportGate:
     return _FINANCE_SAVINGS_GATE
 
 
+# Open Finance: espera a Pluggy por até 45 s. Trava própria: as telas de Finanças abrem enquanto
+# ele traz os lançamentos.
+_FINANCE_BANK_GATE = ReportGate()
+
+
+def get_finance_bank_gate() -> ReportGate:
+    """Um por processo (substituível nos testes)."""
+    return _FINANCE_BANK_GATE
+
+
 # Notas de corretagem: abrir um PDF sobe um processo; uma por pessoa e duas no app.
 _NOTES_GATE = ReportGate()
 
