@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.174.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.173.0...v1.174.0) (2026-12-27)
+
+
+### Features
+
+* **finance:** gráficos do mês, sobra do orçamento e próximas faturas ([a4087d4](https://github.com/lucasllimati/carteira-pessoal-L3/commit/a4087d4fafe6af69966d8fffaa94ff2d80bedfe5))
+
 ## [1.173.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.172.0...v1.173.0) (2026-12-27)
 
 
