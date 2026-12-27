@@ -156,6 +156,8 @@ export function EntryForm({
   const [draft, setDraft] = useState(suggested ? { ...opened, category_id: suggested } : opened);
   const set = (patch: Partial<Draft>) => setDraft((old) => ({ ...old, ...patch }));
   const [similar, setSimilar] = useState(false);
+  const [details, setDetails] = useState(false);
+  const [fixRule, setFixRule] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [warranty, setWarranty] = useState("");
   const [busy, setBusy] = useState(false);
@@ -179,8 +181,19 @@ export function EntryForm({
   const splits = transfer === null && !category?.neutral && draft.category_id !== OWN_MONEY;
   const subcategory = subcategories.find((s) => s.id === draft.subcategory_id);
   const fixed = draft.is_fixed ?? subcategory?.is_fixed ?? false;
+  const rule = entry?.rule ?? null;
+  // A escolha difere da regra que vale aqui: em vez de outra regra, corrige-se essa.
+  const differs =
+    rule !== null &&
+    category !== undefined &&
+    !category.neutral &&
+    transfer === null &&
+    rule.category_id !== category.id;
   const canTeach =
-    category !== undefined && draft.category_id !== opened.category_id && transfer === null;
+    !differs &&
+    category !== undefined &&
+    draft.category_id !== opened.category_id &&
+    transfer === null;
 
   /** Trocar o sentido ou a conta pode deixar a categoria do tipo errado. */
   function turn(patch: Partial<Draft>) {
@@ -219,7 +232,13 @@ export function EntryForm({
       else ({ id } = await api.createEntry({ ...ready.body, repeat: ready.repeat }));
       try {
         if (draft.category_id === OWN_MONEY) await api.markOwnMoney(id);
-        if (similar && canTeach) await api.createRuleFrom(id, draft.category_id);
+        if (similar && canTeach) await api.createRuleFrom(id, draft.category_id, details);
+        if (fixRule && differs)
+          await api.updateFinanceRule(rule.id, {
+            ...rule,
+            category_id: draft.category_id,
+            subcategory_id: draft.subcategory_id || null,
+          });
         if (file) await api.addReceipt(id, file);
         // Por último: repetir o "Salvar" depois de uma falha não cria a garantia duas vezes.
         if (warranty)
@@ -415,6 +434,20 @@ export function EntryForm({
         {canTeach && (
           <Check checked={similar} onChange={setSimilar}>
             Usar esta categoria também nos parecidos, agora e nos próximos
+          </Check>
+        )}
+        {canTeach && similar && (draft.name.trim() !== "" || draft.tags.trim() !== "") && (
+          <Check checked={details} onChange={setDetails}>
+            Levar junto o nome e as etiquetas
+          </Check>
+        )}
+        {differs && (
+          <Check checked={fixRule} onChange={setFixRule}>
+            <span className="min-w-0 break-words">
+              A regra “{rule.pattern}” diz{" "}
+              {categories.find((c) => c.id === rule.category_id)?.name ?? "outra categoria"}. Mudar
+              a regra para {category.name}
+            </span>
           </Check>
         )}
         {splits && out && (

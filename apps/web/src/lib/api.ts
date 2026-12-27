@@ -3038,6 +3038,12 @@ export type TableMapping = {
   identifier?: string | null;
   date_format: "dmy" | "ymd";
   invert: boolean;
+  /** Da planilha da própria pessoa: o que ela já anotou de cada compra. */
+  category?: string | null;
+  subcategory?: string | null;
+  title?: string | null;
+  installment?: string | null;
+  installments?: string | null;
 };
 
 export type FinanceTransaction = {
@@ -3051,7 +3057,8 @@ export type FinanceTransaction = {
   title: string | null;
   note: string | null;
   category_id: string | null;
-  category_source: "rule" | "manual" | null;
+  /** `auto`: a que a pessoa sempre usa ali, posta pelo app ao importar. */
+  category_source: "rule" | "manual" | "auto" | null;
   origin: "manual" | "ofx";
   import_id: string | null;
   transfer_id: string | null;
@@ -3104,6 +3111,8 @@ export type Entry = {
   transaction: FinanceTransaction;
   links: { id: string; other: FinanceTransaction; amount: string }[];
   people: EntryPerson[];
+  /** A regra que vale nele, mesmo quando a pessoa escolheu outra categoria. */
+  rule: FinanceRule | null;
 };
 export type EntryInput = {
   /** Só o lançamento à mão muda isto. */
@@ -3167,6 +3176,11 @@ export type FinanceRule = {
   account_id: string | null;
   min_amount: string | null;
   max_amount: string | null;
+  /** O que mais ela põe no lançamento, sem apagar o que a pessoa escreveu. */
+  title: string | null;
+  subcategory_id: string | null;
+  tags: string[];
+  reconciled: boolean;
 };
 
 /** Mês fechado em que pode faltar extrato, e os nomes das contas. */
@@ -3205,6 +3219,10 @@ export type FinancePreview = {
     transfer?: boolean;
     /** Parece o lançamento que um recorrente já criou (a importação a deixa de fora, se pedido). */
     recurring?: { description: string; posted_on: string; amount: string } | null;
+    /** A categoria é a que a pessoa sempre usa ali. */
+    automatic?: boolean;
+    /** A que a planilha traz e a pessoa ainda não tem. */
+    category_name?: string;
   }[];
   errors: { line: number; message: string }[];
   already_imported: boolean;
@@ -3221,6 +3239,8 @@ export type FinancePreview = {
   needs_mapping: boolean;
   headers: string[];
   sample: string[][];
+  /** Planilha: as categorias e subcategorias ("Casa / Luz") que a pessoa ainda não tem. */
+  new_categories?: string[];
 };
 
 export type FinanceImportResult = {
@@ -3231,8 +3251,12 @@ export type FinanceImportResult = {
   categorized: number;
   already_imported: boolean;
   errors: { line: number; message: string }[];
-  /** Linhas que um recorrente já lançou e ficaram de fora. */
+  /** Linhas que já estavam no app (de um recorrente, digitadas ou de outro arquivo). */
   recurring_skipped: number;
+  /** Com a categoria que a pessoa sempre usa ali. */
+  automatic?: number;
+  /** Já estavam no app e ganharam a categoria ou o nome que a planilha trazia. */
+  completed?: number;
 };
 
 export type FinanceImport = {
@@ -3300,11 +3324,12 @@ export const categorizeFinanceTransaction = (
   body: { category_id: string | null; note?: string | null; change_note?: boolean },
 ) => jsonRequest<void>(`/finance/transactions/${id(transactionId)}`, "PATCH", body);
 /** "Aplicar a parecidos": a categoria no lançamento e a regra para os outros. */
-export const createRuleFrom = (transactionId: string, categoryId: string, pattern?: string) =>
+/** `details`: a regra leva também o nome e as etiquetas do lançamento. */
+export const createRuleFrom = (transactionId: string, categoryId: string, details = false) =>
   postJson<{ rule_id: string; recategorized: number }>("/finance/rules", {
     transaction_id: transactionId,
     category_id: categoryId,
-    pattern: pattern ?? null,
+    details,
   });
 export const deleteFinanceTransaction = (transactionId: string) =>
   jsonRequest<void>(`/finance/transactions/${id(transactionId)}`, "DELETE");
@@ -3314,7 +3339,11 @@ export const deleteFinanceRule = (ruleId: string) =>
   jsonRequest<{ recategorized: number }>(`/finance/rules/${id(ruleId)}`, "DELETE");
 
 /** Regra feita na tela de regras (F3c): conta e faixa de valor (absoluto) opcionais. */
-export type FinanceRuleInput = Omit<FinanceRule, "id">;
+export type FinanceRuleInput = Omit<
+  FinanceRule,
+  "id" | "title" | "subcategory_id" | "tags" | "reconciled"
+> &
+  Partial<Pick<FinanceRule, "title" | "subcategory_id" | "tags" | "reconciled">>;
 
 /** O que a regra faria antes de gravar: onde casa, o que muda e o que fica (à mão). */
 export type FinanceRulePreview = {
@@ -3337,6 +3366,35 @@ export const updateFinanceRule = (ruleId: string, input: FinanceRuleInput) =>
 /** POST com corpo: o texto e a faixa da regra não vão para a URL (nem para os logs). */
 export const previewFinanceRule = (input: FinanceRuleInput, ruleId: string | null) =>
   postJson<FinanceRulePreview>("/finance/rules/preview", { ...input, rule_id: ruleId });
+
+export type RuleTableLine = {
+  line: number;
+  pattern: string;
+  category: string;
+  subcategory: string;
+  title: string;
+  tag: string;
+  status: "new" | "new_category" | "exists" | "repeated" | "invalid";
+  message: string;
+};
+export type RuleTablePreview = {
+  lines: RuleTableLine[];
+  new_categories: string[];
+  /** Quantos lançamentos mudariam de categoria. */
+  changed: number;
+};
+/** A tabela de palavras-chave colada da planilha: uma regra por linha. */
+export const previewRuleTable = (text: string) =>
+  postJson<RuleTablePreview>("/finance/rules/table/preview", { text });
+export const createRuleTable = (text: string, createCategories: boolean) =>
+  postJson<{ created: number; recategorized: number }>("/finance/rules/table", {
+    text,
+    create_categories: createCategories,
+  });
+
+/** Onde a pessoa vem escolhendo outra categoria que não a da regra. */
+export type RuleDifference = { rule: FinanceRule; category_id: string; times: number };
+export const listRuleDifferences = () => request<RuleDifference[]>("/finance/rules/differences");
 
 export const listTransferSuggestions = () =>
   request<{ outgoing: FinanceTransaction; incoming: FinanceTransaction }[]>(
@@ -3371,11 +3429,13 @@ export const importStatement = (
   file: File,
   mapping?: TableMapping | null,
   leaveOut = true,
-) =>
-  request<FinanceImportResult>("/finance/imports", {
-    method: "POST",
-    body: statementForm(accountId, file, mapping, leaveOut),
-  });
+  createCategories = false,
+) => {
+  const body = statementForm(accountId, file, mapping, leaveOut);
+  // As categorias que a planilha traz e a pessoa não tem.
+  if (createCategories) body.append("create_categories", "true");
+  return request<FinanceImportResult>("/finance/imports", { method: "POST", body });
+};
 /** Um arquivo na prévia do lote: a conta (descoberta pelo número ou a padrão) e o resultado. */
 export type BatchPreviewItem = {
   account_id: string;
@@ -4335,6 +4395,8 @@ export type Reconciliation = {
   pending: string[];
   /** O gasto que cada entrada por resolver parece devolver, para a pessoa confirmar. */
   suggestions: { income_id: string; expense: FinanceTransaction; reason: MatchReason }[];
+  /** Entradas do mês que, juntas, fecham um gasto ao centavo. */
+  sums: { expense: FinanceTransaction; income_ids: string[] }[];
   /** A categoria que as sem categoria parecem ter, para a pessoa confirmar. */
   guesses: CategoryGuess[];
   reimbursements: Reimbursement[];
@@ -4348,6 +4410,9 @@ export const getReconciliation = (month: string) =>
 /** `amount` nulo: o maior possível. */
 export const linkReimbursement = (expense_id: string, income_id: string, amount: string | null) =>
   postJson<{ id: string }>("/finance/reimbursements", { expense_id, income_id, amount });
+/** Várias entradas que devolvem o mesmo gasto: todas ou nenhuma. */
+export const linkSeveralReimbursements = (expense_id: string, income_ids: string[]) =>
+  postJson<void>("/finance/reimbursements/several", { expense_id, income_ids });
 export const unlinkReimbursement = (reimbursementId: string) =>
   jsonRequest<void>(`/finance/reimbursements/${id(reimbursementId)}`, "DELETE");
 /** O outro lado de um reembolso, de qualquer período. */

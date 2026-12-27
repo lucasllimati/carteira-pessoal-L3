@@ -122,21 +122,45 @@ export function nextPending(
 export type Hint =
   | { kind: "transfer"; other: FinanceTransaction }
   | { kind: "refund"; expense: FinanceTransaction }
+  /** Com outras entradas, fecha um gasto: `others` são as outras, `ids` todas. */
+  | { kind: "sum"; expense: FinanceTransaction; others: FinanceTransaction[]; ids: string[] }
   | { kind: "category"; guess: CategoryGuess };
 
-/** Uma dúvida por lançamento: transferência antes de devolução, e as duas antes da categoria. */
+/** Uma dúvida por lançamento: transferência, devolução, soma de devoluções e, por fim, categoria. */
 export function hintsOf(data: Reconciliation): Map<string, Hint> {
   const refunds = new Map(data.suggestions.map((s) => [s.income_id, s.expense]));
   const guesses = new Map(data.guesses.map((g) => [g.transaction_id, g]));
+  const byId = new Map(data.transactions.map((t) => [t.id, t]));
+  const sums = new Map(
+    data.sums.flatMap((sum) =>
+      sum.income_ids.map(
+        (id) =>
+          [
+            id,
+            {
+              kind: "sum" as const,
+              expense: sum.expense,
+              ids: sum.income_ids,
+              others: sum.income_ids.flatMap((other) => {
+                const item = other === id ? undefined : byId.get(other);
+                return item ? [item] : [];
+              }),
+            },
+          ] as const,
+      ),
+    ),
+  );
   const pending = new Set(data.pending);
   const found = new Map<string, Hint>();
   for (const item of data.transactions) {
     if (!pending.has(item.id)) continue;
     const other = transferPair(item, data.transactions);
     const expense = refunds.get(item.id);
+    const sum = sums.get(item.id);
     const guess = guesses.get(item.id);
     if (other) found.set(item.id, { kind: "transfer", other });
     else if (expense) found.set(item.id, { kind: "refund", expense });
+    else if (sum) found.set(item.id, sum);
     else if (guess) found.set(item.id, { kind: "category", guess });
   }
   return found;

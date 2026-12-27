@@ -6,6 +6,8 @@ Três pistas, nesta ordem:
 - **costume:** a mesma pessoa já devolveu esse mesmo gasto antes (a internet de todo mês);
 - **valor:** é o gasto inteiro, com pequena folga, ou uma parte igual entre 2 e 6 pessoas.
 
+Várias entradas que juntas fecham um gasto também são sugeridas (`suggest_sums`).
+
 E o **troco**: quem deve 79,90 manda 80. A sobra pequena não deixa a entrada por resolver.
 """
 
@@ -14,6 +16,7 @@ from collections.abc import Collection, Sequence
 from dataclasses import dataclass, replace
 from datetime import date
 from decimal import Decimal
+from itertools import combinations
 from typing import Literal
 
 CENT = Decimal("0.01")
@@ -117,4 +120,43 @@ def suggest(
                 del open_ones[chosen.id]
         elif _whole(income.left, chosen.left) or income.left > chosen.left:
             del open_ones[chosen.id]
+    return found
+
+
+@dataclass(frozen=True, slots=True)
+class SumSuggestion:
+    """Várias entradas que, juntas, fecham um gasto ao centavo."""
+
+    expense_id: uuid.UUID
+    income_ids: tuple[uuid.UUID, ...]
+
+
+MAX_IN_SUM = 3
+# Com muitas entradas soltas, alguma soma bate por acaso.
+MAX_NEAR = 20
+
+
+def suggest_sums(incomes: Sequence[Side], expenses: Sequence[Side]) -> list[SumSuggestion]:
+    """Duas ou três entradas perto do gasto que somam o que falta dele. Só quando há um jeito
+    só: com dois possíveis, seria chute. Cada entrada entra em uma soma no máximo."""
+    free = {income.id: income for income in incomes}
+    found = []
+    for expense in sorted(expenses, key=lambda e: (e.missing <= 0, e.on, str(e.id))):
+        target = expense.missing if expense.missing > 0 else expense.left
+        near = [
+            income
+            for income in free.values()
+            if 0 < income.left < target and (income.on - expense.on).days in AMOUNT_DAYS
+        ]
+        if len(near) > MAX_NEAR:
+            continue
+        for size in range(2, MAX_IN_SUM + 1):
+            fits = [c for c in combinations(near, size) if sum(i.left for i in c) == target]
+            if fits:
+                if len(fits) == 1:
+                    ids = tuple(income.id for income in fits[0])
+                    found.append(SumSuggestion(expense.id, ids))
+                    for key in ids:
+                        del free[key]
+                break
     return found

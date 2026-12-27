@@ -7,6 +7,7 @@ import type { Hint } from "@/lib/reconcile";
 /** O "sim" de cada pergunta. */
 export function acceptHint(item: api.FinanceTransaction, hint: Hint): Promise<unknown> {
   if (hint.kind === "refund") return api.linkReimbursement(hint.expense.id, item.id, null);
+  if (hint.kind === "sum") return api.linkSeveralReimbursements(hint.expense.id, hint.ids);
   if (hint.kind === "category") return api.acceptGuesses([hint.guess]);
   return item.amount.startsWith("-")
     ? api.linkTransfer(item.id, hint.other.id)
@@ -44,6 +45,20 @@ export function HintNote({
           <>
             É a devolução de <strong>{entryOf(hint.expense).name}</strong> (
             {formatDate(hint.expense.posted_on)}, {money(hint.expense.amount)})?
+          </>
+        )}
+        {hint.kind === "sum" && (
+          <>
+            Com{" "}
+            {hint.others.map((other, index) => (
+              <span key={other.id}>
+                {index > 0 && " e "}
+                <strong>{entryOf(other).name}</strong> ({money(other.amount)})
+              </span>
+            ))}
+            , fecha <strong>{entryOf(hint.expense).name}</strong> (
+            {formatDate(hint.expense.posted_on)}, {money(hint.expense.amount)}). São a devolução
+            dele?
           </>
         )}
         {hint.kind === "category" && (

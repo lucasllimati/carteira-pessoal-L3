@@ -20,7 +20,9 @@ from decimal import ROUND_DOWN, Decimal
 
 from carteira.adapters.persistence.models import FinanceRecurringMonthRow, FinanceTransactionRow
 from carteira.application.finance.accounts import InvalidFinanceInputError, category_or_raise
+from carteira.application.finance.categorize import rules
 from carteira.application.finance.context import (
+    DESCRIPTION,
     Finance,
     FinanceConflictError,
     FinanceNotFoundError,
@@ -44,6 +46,8 @@ from carteira.domain.calendar import YearMonth
 from carteira.domain.finance.accounts import AccountKind
 from carteira.domain.finance.cards import MAX_INSTALLMENTS, MIN_INSTALLMENTS
 from carteira.domain.finance.categories import CategoryKind
+from carteira.domain.finance.rules import Rule, pick
+from carteira.domain.finance.text import normalize
 
 MAX_PARTS = 10
 MAX_LINKS = 30
@@ -103,6 +107,7 @@ class EntryView:
     transaction: TransactionView
     links: list[LinkView]
     people: list[PersonShare]
+    rule: Rule | None = None  # a que vale neste lançamento, escolhida a categoria à mão ou não
 
 
 def _row(fin: Finance, transaction_id: uuid.UUID) -> FinanceTransactionRow:
@@ -137,6 +142,14 @@ def entry(fin: Finance, transaction_id: uuid.UUID) -> EntryView:
             if key in others
         ],
         people_of(fin, row.id),
+        None
+        if row.transfer_id is not None
+        else pick(
+            rules(fin),
+            normalize(fin.open(DESCRIPTION, row.description)),
+            row.account_id,
+            row.amount,
+        ),
     )
 
 
@@ -168,7 +181,7 @@ def _save_details(fin: Finance, row: FinanceTransactionRow, data: Details) -> No
     _check_parts(fin, row, data)
     set_title(fin, row.id, data.title)
     set_marks(fin, row.id, data.tags, reconciled=data.reconciled)
-    kept = row.category_source == "rule" and row.category_id == data.category_id
+    kept = row.category_source in {"rule", "auto"} and row.category_id == data.category_id
     categorize(fin, row.id, data.category_id, note=data.note, keep_note=False, keep_rule=kept)
     if data.subcategory_id is not None:
         require_in(fin, row.category_id, data.subcategory_id)

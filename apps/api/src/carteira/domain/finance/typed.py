@@ -3,6 +3,8 @@
 - **Compra comum:** a linha é a mesma compra com o mesmo valor, a até 3 dias dela.
 - **Parcela:** a linha tem o mesmo número e total ("2/10"), com valor até 2% diferente (os
   centavos da divisão) e a até 40 dias: a fatura traz a data da compra ou a do mês.
+- **De outro arquivo** (a planilha da pessoa e o OFX do banco): só no mesmo dia, ou dois
+  gastos iguais em dias seguidos virariam um.
 - **Parcela seguinte:** a fatura começou pela 2ª e a digitada é a 1ª da mesma compra. Não é
   duplicata, mas as duas precisam do mesmo texto para a projeção não contar em dobro.
 
@@ -26,6 +28,8 @@ class Entry:
     day: date
     amount: Decimal
     installment: tuple[int, int] | None = None  # (número, total)
+    # Veio de outro arquivo do banco: a data já é a certa, então só vale o mesmo dia.
+    exact_day: bool = False
 
 
 def _close(a: Decimal, b: Decimal) -> bool:
@@ -60,6 +64,8 @@ def same_purchase(lines: Sequence[Entry], typed: Sequence[Entry]) -> dict[int, i
             near, limit = by_number.get(line.installment, []), INSTALLMENT_DAYS
         for j in near:
             gap = abs((line.day - typed[j].day).days)
+            if line.installment is None and typed[j].exact_day and gap > 0:
+                continue
             if gap <= limit and _close(line.amount, typed[j].amount):
                 found.append((abs(line.amount - typed[j].amount), gap, i, j))
     return _pairs(found)

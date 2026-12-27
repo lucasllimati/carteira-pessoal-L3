@@ -11,13 +11,13 @@ from datetime import date
 from decimal import Decimal
 
 from carteira.application.finance.accounts import InvalidFinanceInputError
+from carteira.application.finance.categorize import MAX_TAGS
 from carteira.application.finance.context import Finance, FinanceNotFoundError
 from carteira.application.finance.transactions import currencies
 from carteira.application.holdings import clean_text, looks_like_account
 from carteira.domain.errors import InvalidTransactionError
 from carteira.domain.money import Currency
 
-MAX_TAGS = 5
 MAX_TAG = 24
 
 

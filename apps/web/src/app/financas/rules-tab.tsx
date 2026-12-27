@@ -12,8 +12,11 @@ import { formatDate, formatMoney } from "@/lib/format";
 import { DECIMAL_HINT, parseDecimalInput } from "@/lib/forms";
 import { count, pick } from "@/lib/plural";
 
+import { RuleDifferences } from "./rule-differences";
+import { RuleTable } from "./rule-table";
+import { SubcategoryField } from "./subcategory-field";
 import { RuleSuggestions } from "./suggestions";
-import { ROW_QUIET } from "@/components/ui";
+import { BTN_SECONDARY, ROW_QUIET } from "@/components/ui";
 
 /**
  * Regras de categoria (Finanças F3c): "descrição contém X" leva à categoria Y, só numa
@@ -39,7 +42,10 @@ export function RulesTab({
   onSuggestionsChanged: () => Promise<void>;
 }) {
   const rules = useResource(api.listFinanceRules);
+  const subcategories = useResource(api.listSubcategories);
+  const subs = subcategories.state.kind === "ready" ? subcategories.state.data : [];
   const [editing, setEditing] = useState<string | null>(null);
+  const [version, setVersion] = useState(0);
   const [query, setQuery] = useState("");
   const [message, setMessage] = useState<string | null>(null);
   const names = new Map(categories.map((c) => [c.id, c.name]));
@@ -48,6 +54,7 @@ export function RulesTab({
   const saved = async (text: string) => {
     setEditing(null);
     setMessage(text);
+    setVersion((n) => n + 1);
     await Promise.all([rules.reload(), onChanged()]);
   };
 
@@ -57,8 +64,8 @@ export function RulesTab({
         <p>
           Uma regra põe na categoria todo lançamento cuja descrição contém o texto. Quando duas
           casam, vale a mais específica: a de uma conta antes da que vale para todas, o texto mais
-          longo antes do mais curto e, no empate, a mais nova. A categoria que você escolheu à mão
-          num lançamento nunca muda.
+          longo antes do mais curto e, no empate, a mais nova. A regra também pode pôr nome,
+          subcategoria e etiquetas. O que você escolheu ou escreveu à mão num lançamento nunca muda.
         </p>
       </div>
 
@@ -68,23 +75,43 @@ export function RulesTab({
             <h2 id="nova-regra" className="font-display text-lg font-semibold">
               Nova regra
             </h2>
-            {editing !== "new" && (
-              <button type="button" className={PRIMARY} onClick={() => setEditing("new")}>
-                Criar regra
-              </button>
+            {editing !== "new" && editing !== "table" && (
+              <div className="flex flex-wrap justify-end gap-2">
+                <button type="button" className={BTN_SECONDARY} onClick={() => setEditing("table")}>
+                  Colar várias
+                </button>
+                <button type="button" className={PRIMARY} onClick={() => setEditing("new")}>
+                  Criar regra
+                </button>
+              </div>
             )}
           </div>
+          {editing === "table" && (
+            <RuleTable
+              onCancel={() => setEditing(null)}
+              onSaved={async (text) => {
+                await Promise.all([saved(text), subcategories.reload()]);
+              }}
+            />
+          )}
           {editing === "new" && (
             <RuleForm
               current={null}
               accounts={accounts}
               categories={categories}
+              subcategories={subs}
+              onSubcategories={subcategories.reload}
               hidden={hidden}
               onCancel={() => setEditing(null)}
               onSaved={saved}
             />
           )}
         </section>
+      )}
+
+      {!hidden && (
+        // Relê quando uma regra muda: a diferença pode ter acabado.
+        <RuleDifferences key={version} categories={categories} onSaved={saved} />
       )}
 
       <RuleSuggestions
@@ -139,6 +166,8 @@ export function RulesTab({
               accountOf={accountOf}
               accounts={accounts}
               categories={categories}
+              subcategories={subs}
+              onSubcategories={subcategories.reload}
               hidden={hidden}
               onSaved={saved}
             />
@@ -160,6 +189,8 @@ function RuleList({
   accountOf,
   accounts,
   categories,
+  subcategories,
+  onSubcategories,
   hidden,
   onSaved,
 }: {
@@ -171,6 +202,8 @@ function RuleList({
   accountOf: Map<string, api.FinanceAccount>;
   accounts: api.FinanceAccount[];
   categories: FinanceCategory[];
+  subcategories: api.Subcategory[];
+  onSubcategories: () => Promise<void>;
   hidden: boolean;
   onSaved: (text: string) => Promise<void>;
 }) {
@@ -208,6 +241,18 @@ function RuleList({
                 </button>
               )}
             </div>
+            {rule.title || rule.subcategory_id || rule.tags.length > 0 || rule.reconciled ? (
+              <p className="text-muted break-words">
+                {[
+                  rule.title && `nome “${rule.title}”`,
+                  subcategories.find((s) => s.id === rule.subcategory_id)?.name,
+                  ...rule.tags.map((tag) => `#${tag}`),
+                  rule.reconciled && "marca como conferido",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+            ) : null}
             {(account || range) && (
               <p className="text-muted">
                 {account ? `só em ${account.name}` : "em todas as contas"}
@@ -219,6 +264,8 @@ function RuleList({
                 current={rule}
                 accounts={accounts}
                 categories={categories}
+                subcategories={subcategories}
+                onSubcategories={onSubcategories}
                 hidden={hidden}
                 onCancel={() => setEditing(null)}
                 onSaved={onSaved}
@@ -235,6 +282,8 @@ function RuleForm({
   current,
   accounts,
   categories,
+  subcategories,
+  onSubcategories,
   hidden,
   onCancel,
   onSaved,
@@ -242,6 +291,8 @@ function RuleForm({
   current: api.FinanceRule | null;
   accounts: api.FinanceAccount[];
   categories: FinanceCategory[];
+  subcategories: api.Subcategory[];
+  onSubcategories: () => Promise<void>;
   hidden: boolean;
   onCancel: () => void;
   onSaved: (text: string) => Promise<void>;
@@ -253,6 +304,11 @@ function RuleForm({
   const [account, setAccount] = useState(current?.account_id ?? "");
   const [min, setMin] = useState(current?.min_amount?.replace(".", ",") ?? "");
   const [max, setMax] = useState(current?.max_amount?.replace(".", ",") ?? "");
+  const [name, setName] = useState(current?.title ?? "");
+  const [subcategory, setSubcategory] = useState(current?.subcategory_id ?? "");
+  const [tags, setTags] = useState(current?.tags.join(", ") ?? "");
+  const [reconciled, setReconciled] = useState(current?.reconciled ?? false);
+  const [more] = useState(Boolean(name || subcategory || tags || reconciled));
   const [preview, setPreview] = useState<api.FinanceRulePreview | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -281,6 +337,13 @@ function RuleForm({
       account_id: account || null,
       min_amount: low,
       max_amount: high,
+      title: name.trim() || null,
+      subcategory_id: subcategory || null,
+      tags: tags
+        .split(",")
+        .map((tag) => tag.trim())
+        .filter(Boolean),
+      reconciled,
     };
   }
 
@@ -353,6 +416,7 @@ function RuleForm({
             value={category}
             onChange={(e) => {
               setCategory(e.target.value);
+              setSubcategory("");
               setPreview(null);
             }}
             className={FIELD}
@@ -414,6 +478,54 @@ function RuleForm({
           />
         </label>
       </div>
+      <details open={more} className="border-line border-y">
+        <summary className="focus-visible:outline-brand flex min-h-12 cursor-pointer items-center text-sm font-semibold focus-visible:outline-2">
+          Preencher também (opcional)
+        </summary>
+        <div className="flex flex-col gap-3 pb-4">
+          <div className="grid gap-3 sm:grid-cols-3">
+            <SubcategoryField
+              category={category}
+              value={subcategory}
+              options={subcategories}
+              onChange={setSubcategory}
+              onCreated={onSubcategories}
+              label="Subcategoria"
+            />
+            <label className={LABEL}>
+              Nome
+              <input
+                value={name}
+                maxLength={80}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Google Play"
+                className={FIELD}
+              />
+            </label>
+            <label className={LABEL}>
+              Etiquetas, separadas por vírgula
+              <input
+                value={tags}
+                onChange={(e) => setTags(e.target.value)}
+                placeholder="viagem, saúde"
+                className={FIELD}
+              />
+            </label>
+          </div>
+          <label className="flex min-h-11 items-center gap-3 text-sm">
+            <input
+              type="checkbox"
+              checked={reconciled}
+              onChange={(e) => setReconciled(e.target.checked)}
+              className="accent-brand size-4 shrink-0"
+            />
+            Marcar como conferido com o banco
+          </label>
+          <p className="text-muted text-sm">
+            Vale também para os lançamentos que já existem, e só no que estiver em branco neles.
+          </p>
+        </div>
+      </details>
       <div className="flex flex-wrap items-center gap-3">
         <button type="submit" disabled={busy} className={PRIMARY}>
           {current ? "Salvar regra" : "Criar regra"}

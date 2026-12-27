@@ -45,6 +45,10 @@ class OfxTransaction:
     amount: Decimal  # saída negativa
     description: str
     kind: str  # TRNTYPE (DEBIT, CREDIT, PAYMENT...), informativo
+    # Só da planilha da própria pessoa (nomes como estão nela).
+    category: str = ""
+    subcategory: str = ""
+    title: str = ""
 
 
 @dataclass(slots=True)

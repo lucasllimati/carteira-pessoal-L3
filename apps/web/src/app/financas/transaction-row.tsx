@@ -186,6 +186,29 @@ export function TransactionRow({
           }
         />
       )}
+      {item.category_source === "auto" && !similar && picked === null && (
+        <p className="text-muted flex flex-wrap items-center gap-x-2 text-sm">
+          <span>
+            <span className="bg-mist text-ink rounded-full px-2 py-0.5 text-xs font-medium">
+              automático
+            </span>{" "}
+            A categoria que você sempre usa aqui.
+          </span>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() =>
+              void run(async () => {
+                await api.categorizeFinanceTransaction(item.id, { category_id: null });
+                return "Voltou a ficar sem categoria.";
+              })
+            }
+            className={ROW_LINK}
+          >
+            Desfazer<span className="sr-only"> a categoria de {name}</span>
+          </button>
+        </p>
+      )}
       {similar && (
         <p className="flex flex-wrap items-center gap-2 text-sm sm:basis-full">
           <span className="text-muted">

@@ -1133,9 +1133,9 @@ class FinanceTransactionRow(_Timestamps, Base):
     """Lançamento de Finanças: saída negativa, na moeda da conta. A descrição (PIX traz
     nome de terceiros) e a observação ficam cifradas com a chave da pessoa.
 
-    `category_source`: `rule` (regra aplicou) ou `manual` (a pessoa escolheu; regra nunca
-    troca). `transfer_id`: o mesmo nos dois lados de uma transferência (não é gasto nem
-    receita)."""
+    `category_source`: `rule` (regra aplicou), `auto` (a que a pessoa sempre usa ali; uma regra
+    passa na frente) ou `manual` (a pessoa escolheu; regra nunca troca).
+    `transfer_id`: o mesmo nos dois lados de uma transferência (não é gasto nem receita)."""
 
     __tablename__ = "finance_transactions"
     __table_args__ = (
@@ -1158,7 +1158,7 @@ class FinanceTransactionRow(_Timestamps, Base):
             name="own_share_of_expense",
         ),
         CheckConstraint(
-            "category_source IS NULL OR category_source IN ('rule', 'manual')",
+            "category_source IS NULL OR category_source IN ('rule', 'manual', 'auto')",
             name="category_source_valid",
         ),
         CheckConstraint(
@@ -1714,8 +1714,9 @@ class FinanceRewardRow(_Timestamps, Base):
 
 
 class FinanceRuleRow(_Timestamps, Base):
-    """Regra de categoria: "descrição contém o texto" (cifrado: costuma trazer nomes),
-    opcionalmente numa conta e numa faixa de valor absoluto."""
+    """Regra: "descrição contém o texto" (cifrado: costuma trazer nomes), opcionalmente numa
+    conta e numa faixa de valor absoluto. Dá a categoria e, se a pessoa quiser, a subcategoria,
+    o nome (cifrado), as etiquetas e a marca de conferido."""
 
     __tablename__ = "finance_rules"
     __table_args__ = (
@@ -1733,11 +1734,24 @@ class FinanceRuleRow(_Timestamps, Base):
             ["finance_accounts.user_id", "finance_accounts.id"],
             ondelete="CASCADE",
         ),
+        ForeignKeyConstraint(
+            ["user_id", "category_id", "subcategory_id"],
+            [
+                "finance_subcategories.user_id",
+                "finance_subcategories.category_id",
+                "finance_subcategories.id",
+            ],
+            name="fk_finance_rules__subcategory",
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     pattern: Mapped[bytes] = mapped_column(LargeBinary)
+    title: Mapped[bytes | None] = mapped_column(LargeBinary)
+    subcategory_id: Mapped[uuid.UUID | None] = mapped_column()
+    tags: Mapped[list[str]] = mapped_column(ARRAY(String(24)), server_default="{}")
+    reconciled: Mapped[bool] = mapped_column(Boolean, server_default="false")
     category_id: Mapped[uuid.UUID] = mapped_column()
     account_id: Mapped[uuid.UUID | None] = mapped_column()
     min_amount: Mapped[Decimal | None] = mapped_column(Numeric(20, 2))

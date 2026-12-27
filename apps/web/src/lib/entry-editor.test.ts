@@ -113,7 +113,7 @@ describe("partes e ligações", () => {
 describe("o que vai no pedido", () => {
   it("do banco: sem data nem valor, e pessoas e ligações só se mudaram", () => {
     const item = tx({ own_share: "40.00" });
-    const opened = draftOf({ transaction: item, links: [], people: [] });
+    const opened = draftOf({ transaction: item, links: [], people: [], rule: null });
     const saved = { item, draft: opened };
     const { body } = ready(readDraft({ ...opened, name: "Aspirador" }, saved));
     expect(body).toMatchObject({ base: null, title: "Aspirador", people: null, links: null });
@@ -125,11 +125,11 @@ describe("o que vai no pedido", () => {
 
   it("à mão: o nome é a descrição; com nome próprio, muda só ele", () => {
     const item = tx({ origin: "manual", description: "Feira" });
-    const opened = draftOf({ transaction: item, links: [], people: [] });
+    const opened = draftOf({ transaction: item, links: [], people: [], rule: null });
     const plain = ready(readDraft({ ...opened, name: "Mercado" }, { item, draft: opened })).body;
     expect([plain.base?.description, plain.title]).toEqual(["Mercado", null]);
     const named = tx({ origin: "manual", description: "TV parcela 1/3", title: "TV" });
-    const start = draftOf({ transaction: named, links: [], people: [] });
+    const start = draftOf({ transaction: named, links: [], people: [], rule: null });
     const body = ready(readDraft({ ...start, name: "Tela" }, { item: named, draft: start })).body;
     expect([body.base?.description, body.title]).toEqual(["TV parcela 1/3", "Tela"]);
   });
@@ -137,7 +137,7 @@ describe("o que vai no pedido", () => {
   it("valor novo à mão: refaz a divisão com ele", () => {
     const item = tx({ origin: "manual", description: "Jantar", own_share: "50.00" });
     const people = [{ who: "Bia", amount: "50.00", remind_on: "2026-12-01", note: null }];
-    const opened = draftOf({ transaction: item, links: [], people });
+    const opened = draftOf({ transaction: item, links: [], people, rule: null });
     const saved = { item, draft: opened };
     expect(ready(readDraft(opened, saved)).body.people).toBeNull();
     expect(ready(readDraft({ ...opened, amount: "80" }, saved)).body.people).toHaveLength(1);

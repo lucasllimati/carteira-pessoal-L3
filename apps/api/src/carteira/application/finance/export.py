@@ -6,6 +6,7 @@ Valores como string decimal; sem `dedupe_key`, sem o HMAC do número da conta (s
 
 from carteira.application.finance.accounts import list_accounts
 from carteira.application.finance.attachments import all_attachments
+from carteira.application.finance.categorize import rules
 from carteira.application.finance.context import Finance
 from carteira.application.finance.forecasts import list_forecasts
 from carteira.application.finance.imports import list_imports
@@ -14,7 +15,7 @@ from carteira.application.finance.receivables import NOTE as RECEIVABLE_NOTE
 from carteira.application.finance.receivables import WHO as RECEIVABLE_WHO
 from carteira.application.finance.recurring import list_recurring
 from carteira.application.finance.rewards import reward_inputs
-from carteira.application.finance.transactions import all_transactions, list_rules
+from carteira.application.finance.transactions import all_transactions
 from carteira.application.finance.warranties import list_warranties
 
 type Json = str | int | bool | list[Json] | dict[str, Json] | None
@@ -194,8 +195,12 @@ def export_finance(fin: Finance) -> dict[str, Json]:
                 "account_id": _plain(r.account_id),
                 "min_amount": _plain(r.min_amount),
                 "max_amount": _plain(r.max_amount),
+                "title": r.title,
+                "subcategory_id": _plain(r.subcategory_id),
+                "tags": list(r.tags),
+                "reconciled": r.reconciled,
             }
-            for r in list_rules(fin)
+            for r in rules(fin)
         ],
         "imports": [
             {

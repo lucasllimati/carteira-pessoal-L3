@@ -14,7 +14,12 @@ sem duplicar.
 - Número da conta: o primeiro OFX grava o HMAC e os 4 últimos dígitos; um arquivo de
   outra conta é recusado (a prévia avisa e sugere a conta certa).
 - Moeda do arquivo diferente da conta: recusado.
-- Categorias pelas regras da pessoa; o saldo que o banco informa fica para conferência.
+- Categorias pelas regras da pessoa e, sem regra, a que ela sempre usa ali (`automatic.py`).
+- Planilha da própria pessoa: a categoria, a subcategoria, a loja e a parcela da linha valem
+  antes das regras. O que já está no app não entra de novo: ganha o que faltava (`_complete`).
+- O mesmo gasto vindo de outro tipo de arquivo (OFX e planilha), no mesmo dia e valor, também
+  fica de fora.
+- O saldo que o banco informa fica para conferência.
 - Linha que um recorrente já lançou (mesma conta e sentido, valor até 10% diferente, até 7
   dias da data): a prévia avisa e a importação a deixa de fora, para não entrar em dobro;
   `skip_recurring=False` importa mesmo assim. Um lançamento do recorrente cobre uma linha
@@ -47,6 +52,7 @@ from carteira.adapters.connectors.ofx.parser import (
 from carteira.adapters.persistence.finance import NewTransaction, PostedEntry
 from carteira.adapters.persistence.models import FinanceAccountRow, FinanceImportRow
 from carteira.application.finance.accounts import InvalidFinanceInputError, account_mac
+from carteira.application.finance.automatic import usual_categories
 from carteira.application.finance.categorize import rules, unlink_groups
 from carteira.application.finance.context import (
     DESCRIPTION,
@@ -55,6 +61,13 @@ from carteira.application.finance.context import (
     Finance,
     FinanceConflictError,
     FinanceNotFoundError,
+)
+from carteira.application.finance.named_categories import (
+    Missing,
+    category_finder,
+    create_missing,
+    kind_of,
+    missing_named,
 )
 from carteira.application.finance.transactions import (
     MAX_DESCRIPTION,
@@ -110,6 +123,8 @@ class PreviewRow:
     transfer: bool = False
     # Parece o lançamento que um recorrente já criou (a importação o deixa de fora).
     recurring: RecurringMatch | None = None
+    automatic: bool = False  # a categoria é a que a pessoa sempre usa ali
+    category_name: str = ""  # planilha: a que a linha traz e a pessoa ainda não tem
 
 
 @dataclass(frozen=True, slots=True)
@@ -130,6 +145,8 @@ class ImportPreview:
     # Para o lote: chaves das linhas e HMAC do número da conta do arquivo (não saem na API).
     keys: list[str] = field(default_factory=list)
     number_mac: str | None = None
+    # Planilha: as categorias e subcategorias ("Casa / Luz") que a pessoa ainda não tem.
+    new_categories: list[str] = field(default_factory=list)
 
 
 @dataclass(frozen=True, slots=True)
@@ -142,6 +159,20 @@ class ImportResult:
     already_imported: bool
     errors: list[ParseError]
     recurring_skipped: int = 0  # linhas que um recorrente já lançou e ficaram de fora
+    automatic: int = 0  # com a categoria que a pessoa sempre usa ali
+    completed: int = 0  # planilha: já estavam no app e ganharam categoria, nome ou parcela
+
+
+@dataclass(frozen=True, slots=True)
+class _Label:
+    """O que a linha vai ter além de data, valor e texto."""
+
+    category_id: uuid.UUID | None = None
+    subcategory_id: uuid.UUID | None = None
+    source: str | None = None
+    title: str | None = None
+    tags: tuple[str, ...] = ()
+    reconciled: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -149,7 +180,9 @@ class _Plan:
     statement: OfxStatement
     keys: list[str]
     known: set[str]
-    categories: list[uuid.UUID | None]
+    labels: list[_Label]
+    origin: str = "ofx"
+    history: bool = False  # planilha da própria pessoa, com categoria ou loja
 
 
 class MappingNeededError(DomainError):
@@ -246,17 +279,42 @@ def _account_or_raise(fin: Finance, account_id: uuid.UUID) -> FinanceAccountRow:
     return row
 
 
-def _plan(
-    fin: Finance, account: FinanceAccountRow, statement: OfxStatement, origin: str = "ofx"
-) -> _Plan:
-    keys = _keys(fin, statement.transactions, origin)
+def _missing(fin: Finance, items: Sequence[OfxTransaction], *, card: bool) -> list[Missing]:
+    return missing_named(fin, [(kind_of(item.amount, card=card), item) for item in items])
+
+
+def _plan(fin: Finance, account: FinanceAccountRow, source: _Source) -> _Plan:
+    statement = source.statement
+    keys = _keys(fin, statement.transactions, source.origin)
     known = fin.repo.existing_keys(fin.user_id, account.id, keys)
     current = rules(fin)
-    categories = []
+    card = account.kind == AccountKind.CREDIT_CARD.value
+    named = category_finder(fin)
+    days = [item.posted for item in statement.transactions]
+    usual = usual_categories(fin, max(days)) if days else None
+    labels = []
     for item in statement.transactions:
-        rule = pick(current, normalize(item.description), account.id, item.amount)
-        categories.append(rule.category_id if rule else None)
-    return _Plan(statement, keys, known, categories)
+        text = normalize(item.description)
+        rule = pick(current, text, account.id, item.amount)
+        # A escolha da pessoa na planilha, depois a regra, depois o costume.
+        category, subcategory = named(kind_of(item.amount, card=card), item)
+        origin = "manual" if category else None
+        if category is None and rule is not None:
+            category, subcategory, origin = rule.category_id, rule.subcategory_id, "rule"
+        elif category is None and usual is not None and (found := usual(text, item.amount)):
+            (category, subcategory), origin = found, "auto"
+        labels.append(
+            _Label(
+                category,
+                subcategory,
+                origin,
+                item.title or (rule.title if rule else None),
+                rule.tags if rule else (),
+                reconciled=rule is not None and rule.reconciled,
+            )
+        )
+    history = source.mapping is not None and source.mapping.is_history
+    return _Plan(statement, keys, known, labels, source.origin, history)
 
 
 def _recurring_matches(
@@ -303,21 +361,35 @@ def _recurring_matches(
 
 
 def _typed(
-    fin: Finance, account: FinanceAccountRow, days: Sequence[date], back: int
+    fin: Finance,
+    account: FinanceAccountRow,
+    days: Sequence[date],
+    back: int,
+    plan: _Plan | None = None,
 ) -> tuple[list[PostedEntry], list[Entry]]:
-    """Os digitados da conta perto do arquivo, com o texto e a parcela já lidos."""
+    """Os digitados da conta perto do arquivo, com o texto e a parcela já lidos. Com `plan`,
+    também os que vieram de outro tipo de arquivo: o OFX do banco e a planilha da pessoa trazem
+    a mesma compra com chaves diferentes."""
+    origins = [] if plan is None else ["ofx" if plan.origin == "table" else "table"]
+    if plan is not None and plan.history:
+        origins = ["ofx", "table"]
     rows = fin.repo.typed_entries(
         fin.user_id,
         account.id,
         start=min(days) - timedelta(days=back),
         end=max(days) + timedelta(days=INSTALLMENT_DAYS),
+        origins=origins,
+        not_keys=plan.keys if plan else (),
     )
-    return rows, [_entry(r.posted_on, r.amount, fin.open(DESCRIPTION, r.description)) for r in rows]
+    return rows, [_entry(fin, row) for row in rows]
 
 
-def _entry(day: date, amount: Decimal, description: str) -> Entry:
-    found = read_installment(description)
-    return Entry(day, amount, (found.number, found.total) if found and found.explicit else None)
+def _entry(fin: Finance, row: PostedEntry) -> Entry:
+    """No que veio do banco, "05/10" no fim já é a parcela, como na linha do arquivo."""
+    found = read_installment(fin.open(DESCRIPTION, row.description))
+    from_file = row.origin != "manual"
+    installment = (found.number, found.total) if found and (found.explicit or from_file) else None
+    return Entry(row.posted_on, row.amount, installment, exact_day=from_file)
 
 
 def _line_entry(item: OfxTransaction) -> Entry:
@@ -329,15 +401,16 @@ def _line_entry(item: OfxTransaction) -> Entry:
 def _typed_matches(
     fin: Finance,
     account: FinanceAccountRow,
-    statement: OfxStatement,
+    plan: _Plan,
     lines: Sequence[int],
     claimed: set[uuid.UUID],
 ) -> dict[int, RecurringMatch]:
-    """Posição da linha → o lançamento digitado que já é ela (compra ou parcela)."""
+    """Posição da linha → o lançamento que já é ela (compra ou parcela)."""
     if not lines:
         return {}
-    items = [statement.transactions[i] for i in lines]
-    rows, typed = _typed(fin, account, [item.posted for item in items], INSTALLMENT_DAYS)
+    items = [plan.statement.transactions[i] for i in lines]
+    days = [item.posted for item in items]
+    rows, typed = _typed(fin, account, days, INSTALLMENT_DAYS, plan)
     free = [j for j, row in enumerate(rows) if row.id not in claimed]
     if not free:
         return {}
@@ -394,7 +467,39 @@ def _already_there(
     """As linhas novas que já estão no app: de um recorrente ou digitadas."""
     found = _recurring_matches(fin, account, statement, plan, claimed)
     rest = [i for i, key in enumerate(plan.keys) if key not in plan.known and i not in found]
-    return found | _typed_matches(fin, account, statement, rest, claimed)
+    return found | _typed_matches(fin, account, plan, rest, claimed)
+
+
+def _complete(fin: Finance, plan: _Plan, found: Mapping[int, RecurringMatch]) -> int:
+    """A planilha da pessoa completa o que já está no app: categoria (se a de lá não foi
+    escolhida à mão), subcategoria e nome. Quantos ganharam algo."""
+    if not plan.history:
+        return 0
+    rows = {
+        row.id: row
+        for row in fin.repo.transactions_by_ids(
+            fin.user_id, {match.transaction_id for match in found.values()}
+        )
+    }
+    done = 0
+    for line, match in found.items():
+        label, row = plan.labels[line], rows[match.transaction_id]
+        changed = False
+        if label.source == "manual" and row.transfer_id is None and row.category_source != "manual":
+            fin.repo.set_category(fin.user_id, [row.id], label.category_id, "manual")
+            changed = True
+        if (
+            label.subcategory_id is not None
+            and row.subcategory_id is None
+            and row.category_id == label.category_id
+        ):
+            row.subcategory_id = label.subcategory_id
+            changed = True
+        if label.title and row.title is None:
+            row.title = fin.seal(TITLE, label.title)
+            changed = True
+        done += changed
+    return done
 
 
 def _file_mac(fin: Finance, statement: OfxStatement) -> str | None:
@@ -434,8 +539,10 @@ def preview(
     account = _account_or_raise(fin, account_id)
     source = _parse(content, account, mapping)
     statement = source.statement
-    plan = _plan(fin, account, statement, source.origin)
+    plan = _plan(fin, account, source)
     plan.known.update(earlier or ())
+    card = account.kind == AccountKind.CREDIT_CARD.value
+    missing = _missing(fin, statement.transactions, card=card)
     found = _already_there(fin, account, statement, plan, claimed or set())
     mismatch, other = _number_owner(fin, account, statement)
     sha = hashlib.sha256(content).hexdigest()
@@ -445,12 +552,14 @@ def preview(
                 item.posted,
                 item.amount,
                 item.description,
-                category,
+                label.category_id,
                 key in plan.known,
                 recurring=found.get(line),
+                automatic=label.source == "auto",
+                category_name=item.category if label.source != "manual" else "",
             )
-            for line, (item, key, category) in enumerate(
-                zip(statement.transactions, plan.keys, plan.categories, strict=True)
+            for line, (item, key, label) in enumerate(
+                zip(statement.transactions, plan.keys, plan.labels, strict=True)
             )
         ],
         errors=statement.errors,
@@ -466,6 +575,7 @@ def preview(
         headers=source.table.headers if source.table else [],
         sample=source.table.rows[:_SAMPLE_ROWS] if source.table else [],
         keys=plan.keys,
+        new_categories=[item.label for item in missing],
         # Só um número que a importação guardaria (o mesmo mínimo de dígitos).
         number_mac=_file_mac(fin, statement)
         if sum(ch.isdigit() for ch in statement.account_number or "") >= _MIN_DIGITS
@@ -481,12 +591,14 @@ def import_statement(
     mapping: TableMapping | None = None,
     *,
     skip_recurring: bool = True,
+    create_categories: bool = False,
     claimed: set[uuid.UUID] | None = None,
     left_out: set[str] | None = None,
 ) -> ImportResult:
-    """No lote, `claimed` são os lançamentos de recorrente que os arquivos anteriores já
-    cobrem e `left_out` as chaves (da conta) das linhas que eles deixaram de fora: não foram
-    gravadas, mas se o mesmo pagamento vier de novo é a mesma linha, não outra."""
+    """`create_categories`: cria as que a planilha traz e a pessoa não tem. No lote, `claimed`
+    são os lançamentos de recorrente que os arquivos anteriores já cobrem e `left_out` as chaves
+    (da conta) das linhas que eles deixaram de fora: não foram gravadas, mas se o mesmo pagamento
+    vier de novo é a mesma linha, não outra."""
     fin.repo.lock_user(fin.user_id)
     account = _account_or_raise(fin, account_id)
     source = _parse(content, account, mapping)
@@ -506,7 +618,10 @@ def import_statement(
         raise FinanceConflictError("A moeda do extrato é diferente da moeda da conta.")
     if not statement.transactions:
         raise UnreadableStatementError("Nenhum lançamento válido no extrato.")
-    plan = _plan(fin, account, statement, source.origin)
+    if create_categories:
+        card = account.kind == AccountKind.CREDIT_CARD.value
+        create_missing(fin, _missing(fin, statement.transactions, card=card))
+    plan = _plan(fin, account, source)
     plan.known.update(left_out or ())
     # Linhas que um recorrente já lançou: ficam de fora (só se a pessoa não pediu o contrário).
     found = (
@@ -520,11 +635,15 @@ def import_statement(
             description=fin.seal(DESCRIPTION, item.description or item.kind or "Lançamento"),
             dedupe_key=key,
             origin=source.origin,
-            category_id=category,
-            category_source="rule" if category else None,
+            category_id=label.category_id,
+            category_source=label.source,
+            subcategory_id=label.subcategory_id,
+            title=fin.seal(TITLE, label.title) if label.title else None,
+            tags=label.tags,
+            reconciled=label.reconciled,
         )
-        for line, (item, key, category) in enumerate(
-            zip(statement.transactions, plan.keys, plan.categories, strict=True)
+        for line, (item, key, label) in enumerate(
+            zip(statement.transactions, plan.keys, plan.labels, strict=True)
         )
         if key not in plan.known and line not in found
     ]
@@ -541,6 +660,7 @@ def import_statement(
             bank_balance_date=statement.balance_date,
         )
     )
+    completed = _complete(fin, plan, found)
     _same_text(fin, account, statement, found)
     inserted = fin.repo.add_transactions(fin.user_id, row.id, new)
     row.rows_inserted = len(inserted)
@@ -569,6 +689,8 @@ def import_statement(
         already_imported=False,
         errors=statement.errors,
         recurring_skipped=len(found),
+        automatic=sum(1 for item in new if item.category_source == "auto"),
+        completed=completed,
     )
 
 
