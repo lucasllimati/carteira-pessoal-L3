@@ -29,18 +29,31 @@ export function LinkedAccount({
   onChanged: () => Promise<void>;
 }) {
   const [name, setName] = useState<string | null>(null);
+  const [error, setError] = useState("");
   const shown = account?.name ?? "Conta";
   const problem = problemText(link.status);
+
+  function close() {
+    setName(null);
+    setError("");
+  }
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
     const wanted = (name ?? "").trim();
     if (!wanted) return;
-    const saved = await run(async () => {
-      if (wanted !== shown) await api.renameFinanceAccount(link.account_id, wanted);
+    setError("");
+    // O erro fica ao lado do campo: com muitas contas, o do topo da página não aparece.
+    await run(async () => {
+      try {
+        if (wanted !== shown) await api.renameFinanceAccount(link.account_id, wanted);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Não deu certo.");
+        return;
+      }
+      setName(null);
       await onChanged();
     });
-    if (saved) setName(null);
   }
 
   return (
@@ -68,7 +81,7 @@ export function LinkedAccount({
       ) : (
         <form
           onSubmit={(event) => void save(event)}
-          onKeyDown={(event) => event.key === "Escape" && setName(null)}
+          onKeyDown={(event) => event.key === "Escape" && close()}
           className="flex w-full flex-wrap items-end gap-3"
         >
           <label className={`${LABEL} min-w-0 flex-1 basis-56`}>
@@ -88,9 +101,12 @@ export function LinkedAccount({
           <button type="submit" disabled={busy} className={BTN_PRIMARY}>
             Salvar
           </button>
-          <button type="button" onClick={() => setName(null)} className={BTN_SECONDARY}>
+          <button type="button" onClick={close} className={BTN_SECONDARY}>
             Cancelar
           </button>
+          <p role="alert" className="text-loss w-full text-sm empty:hidden">
+            {error}
+          </p>
         </form>
       )}
     </li>
