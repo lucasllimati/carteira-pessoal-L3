@@ -20,7 +20,9 @@ import * as api from "@/lib/api";
 import {
   accountsFor,
   defaultSince,
+  CODE_EXAMPLE,
   isCode,
+  NOT_A_CODE,
   offerLabel,
   oldestDay,
   problemText,
@@ -263,17 +265,8 @@ function AccessForm({
       </div>
       <ol className="flex max-w-prose list-decimal flex-col gap-2 pl-5 text-sm">
         <li>
-          Em{" "}
-          <a
-            href="https://passport.pluggy.ai"
-            target="_blank"
-            rel="noreferrer"
-            className="text-brand font-semibold hover:underline"
-          >
-            passport.pluggy.ai<span className="sr-only"> (abre em outra aba)</span>
-          </a>
-          , crie sua conta e conecte seus bancos. Não é o dashboard.pluggy.ai, que é para empresas e
-          programadores.
+          Em <PassportLink />, crie sua conta e conecte seus bancos. Não é o dashboard.pluggy.ai,
+          que é para empresas e programadores.
         </li>
         <li>Abra “Acesso via API”, escolha as conexões e crie o acesso.</li>
         <li>Copie o Client ID e o Client Secret para cá. O segredo só aparece uma vez lá.</li>
@@ -349,8 +342,7 @@ function LinkBank({
 
   function look(event: React.FormEvent) {
     event.preventDefault();
-    if (!isCode(item))
-      return setError("Cole o código da conexão (Item ID) como aparece na Pluggy.");
+    if (!isCode(item)) return setError(NOT_A_CODE);
     setError(null);
     void run(async () => {
       const found = await api.getBankOffers(item.trim());
@@ -393,10 +385,18 @@ function LinkBank({
           Ligar um banco
         </h2>
         <p className={SUBTITLE}>
-          Na Pluggy, espere a conexão ficar “Disponível na API” e copie o código dela (Item ID).
-          Cada banco tem o seu.
+          Cada banco conectado na Pluggy tem um código só dele, o Item ID. É por ele que o app sabe
+          de onde ler.
         </p>
       </div>
+      <ol className="flex max-w-prose list-decimal flex-col gap-2 pl-5 text-sm">
+        <li>
+          Em <PassportLink />, abra “Acesso via API” e espere o banco ficar “Disponível na API”.
+        </li>
+        <li>
+          Copie o código que fica embaixo do nome do banco. Não é o Client ID nem o Client Secret.
+        </li>
+      </ol>
       <form onSubmit={look} noValidate className="flex max-w-xl flex-wrap items-end gap-3">
         <label className={`${LABEL} min-w-0 flex-1 basis-64`}>
           Código da conexão (Item ID)
@@ -409,6 +409,7 @@ function LinkBank({
             autoComplete="off"
             spellCheck={false}
             maxLength={60}
+            placeholder={`Ex.: ${CODE_EXAMPLE}`}
             className={FIELD}
           />
         </label>
@@ -478,5 +479,18 @@ function LinkBank({
         {error ?? ""}
       </p>
     </section>
+  );
+}
+
+function PassportLink() {
+  return (
+    <a
+      href="https://passport.pluggy.ai"
+      target="_blank"
+      rel="noreferrer"
+      className="text-brand font-semibold hover:underline"
+    >
+      passport.pluggy.ai<span className="sr-only"> (abre em outra aba)</span>
+    </a>
   );
 }

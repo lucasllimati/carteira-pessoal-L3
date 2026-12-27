@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { AssetLink } from "@/components/asset-link";
+import { Pulse } from "@/components/card";
 import type { Position } from "@/lib/api";
 
 /**
@@ -123,5 +124,28 @@ export function SideBySide<T extends { position: Position }, K extends string>({
         </table>
       </div>
     </>
+  );
+}
+
+/** O lugar da tabela enquanto ela carrega, já do tamanho certo: o que vem embaixo não pula. */
+export function SideBySidePulse({
+  label,
+  rows,
+  columns,
+}: {
+  label: string;
+  rows: number;
+  columns: number;
+}) {
+  const lines = Math.ceil((columns - 2) / 2);
+  // No celular, um cartão por ativo; no computador, o cabeçalho e uma linha por ativo.
+  const size = {
+    "--phone": `${56 + rows * (57 + lines * 44)}px`,
+    "--wide": `${41 + rows * 45}px`,
+  } as React.CSSProperties;
+  return (
+    <div style={size}>
+      <Pulse label={label} className="bg-mist h-(--phone) rounded-xl md:h-(--wide)" />
+    </div>
   );
 }

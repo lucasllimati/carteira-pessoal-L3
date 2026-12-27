@@ -68,7 +68,11 @@ export function MonthCloseView() {
       ? before.state.data
       : null;
 
-  const loading = [history, income].some((r) => r.state.kind === "loading");
+  // Tudo de uma vez: chegando aos poucos, cada parte empurrava as de baixo. Só carteira e
+  // proventos impedem o fechamento; as outras, se falharem, avisam no lugar delas.
+  const loading = [history, income, contribution, finance, categories, before].some(
+    (r) => r.state.kind === "loading",
+  );
   // Ao trocar de mês, a resposta anterior continua no estado até a nova chegar: só vale
   // a do mês escolhido (senão os gastos de outubro apareceriam sob novembro).
   const financeData =

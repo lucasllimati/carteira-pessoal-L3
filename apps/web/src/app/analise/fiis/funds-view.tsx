@@ -12,7 +12,7 @@ import { ReturnsCard } from "@/components/returns-card";
 import { PortfolioUnavailable } from "@/components/service-status";
 import { CARD, CARD_TITLE, SUBTITLE } from "@/components/ui";
 import { useResource } from "@/components/use-resource";
-import { SideBySide } from "@/components/side-by-side";
+import { SideBySide, SideBySidePulse } from "@/components/side-by-side";
 import { TableDownload } from "@/components/table-download";
 import { FUND_TABLE_COLUMNS } from "@/lib/screen-tables";
 import * as api from "@/lib/api";
@@ -111,7 +111,11 @@ function FundsCard({
         )}
       </div>
       {reports.state.kind === "loading" ? (
-        <Pulse label="Lendo os informes da CVM…" className="bg-mist h-48 rounded-xl" />
+        <SideBySidePulse
+          label="Lendo os informes da CVM…"
+          rows={funds.length}
+          columns={FUND_COLUMNS.length}
+        />
       ) : reports.state.kind === "error" ? (
         <LoadError message={reports.state.message} onRetry={reports.reload} />
       ) : (

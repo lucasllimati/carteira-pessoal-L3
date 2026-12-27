@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { BankLink, BankOffer, BankSynced, FinanceAccount } from "./api";
-import { accountsFor, defaultSince, isCode, problemText, syncedText } from "./banks";
+import { accountsFor, CODE_EXAMPLE, defaultSince, isCode, problemText, syncedText } from "./banks";
 
 const link = (since: string, account_id = "a") => ({ since, account_id }) as BankLink;
 const synced = (inserted: number, already = 0, unread = 0) =>
@@ -54,4 +54,5 @@ it("só fala de problema quando há um", () => {
 it("reconhece o código da Pluggy", () => {
   expect(isCode(" 00000000-0000-4000-8000-00000000000a ")).toBe(true);
   expect(isCode("meu-banco")).toBe(false);
+  expect(isCode(CODE_EXAMPLE)).toBe(true);
 });
