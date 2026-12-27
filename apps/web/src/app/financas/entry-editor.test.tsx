@@ -1,0 +1,156 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+
+import type { Entry, FinanceAccount, FinanceTransaction, Subcategory } from "@/lib/api";
+import { type Draft, newDraft } from "@/lib/entry-editor";
+import type { FinanceCategory } from "@/lib/finance";
+
+import { EntryForm } from "./entry-editor";
+import { PeopleSection } from "./entry-split";
+import { CategoryDetails } from "./subcategory-list";
+
+vi.mock("@/components/confirm-dialog", () => ({ useConfirm: () => async () => true }));
+vi.mock("@/components/use-resource", () => ({
+  useResource: () => ({ state: { kind: "loading" }, reload: async () => undefined }),
+}));
+
+const text = (node: React.ReactElement) =>
+  renderToStaticMarkup(node)
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ");
+const nothing = async () => undefined;
+const accounts = [
+  { id: "a", name: "Conta azul", kind: "checking", currency: "BRL" },
+  { id: "c", name: "Cartão", kind: "credit_card", currency: "BRL" },
+] as FinanceAccount[];
+const categories = [
+  { id: "m", kind: "expense", name: "Mercado", neutral: false, fallback: false },
+  { id: "l", kind: "expense", name: "Lazer", neutral: false, fallback: false },
+  { id: "s", kind: "income", name: "Salário", neutral: false, fallback: false },
+] as FinanceCategory[];
+const wine: Subcategory = {
+  id: "v",
+  category_id: "l",
+  name: "Vinho",
+  nature: null,
+  is_fixed: false,
+};
+const tx = (over: Partial<FinanceTransaction>) =>
+  ({
+    id: "t",
+    account_id: "a",
+    posted_on: "2026-11-10",
+    amount: "-100.00",
+    currency: "BRL",
+    description: "SUPERMERCADO EXEMPLO 123",
+    title: null,
+    note: null,
+    category_id: "m",
+    subcategory_id: null,
+    is_fixed: null,
+    origin: "ofx",
+    transfer_id: null,
+    tags: [],
+    reconciled: false,
+    reimbursed: "0.00",
+    own_share: null,
+    parts: [],
+    installment: null,
+    invoice: null,
+    ...over,
+  }) as FinanceTransaction;
+const form = (entry: Entry | null, more: { onNext?: () => void; initial?: Partial<Draft> } = {}) =>
+  text(
+    <EntryForm
+      entry={entry}
+      subcategories={[wine]}
+      accounts={accounts}
+      categories={categories}
+      notice={null}
+      onReload={nothing}
+      onCreated={() => undefined}
+      onChanged={nothing}
+      onClose={() => undefined}
+      {...more}
+    />,
+  );
+
+describe("lançamento por inteiro", () => {
+  it("novo: valor, data e conta, com parcelas e tudo no mesmo lugar", () => {
+    const shown = form(null, { initial: { amount: "100", repeat: "installments", count: "3" } });
+    for (const part of [
+      "Valor total da compra",
+      "Parcelas e repetição",
+      "Várias categorias",
+      "Dividir com pessoas",
+      "Já me devolveram",
+      "Garantia até",
+    ])
+      expect(shown).toContain(part);
+    expect(shown).toMatch(/A 1ª de R\$\s33,34 e 2 outras de R\$\s33,33/);
+    expect(shown).not.toContain("Excluir");
+  });
+
+  it("do banco: data, valor e conta só aparecem; não dá para excluir", () => {
+    const item = tx({ installment: { number: 5, total: 10 }, invoice: "2026-12-01" });
+    const shown = form({ transaction: item, links: [], people: [] }, { onNext: () => undefined });
+    expect(shown).toContain("SUPERMERCADO EXEMPLO 123");
+    expect(shown).toMatch(/Parcela 5 de 10 · fatura que vence em dezembro de 2026/);
+    expect(shown).toContain("Salvar e ir para o próximo");
+    for (const part of ["Valor total", "Conta ou cartão", "Parcelas e repetição", "Excluir"])
+      expect(shown).not.toContain(part);
+  });
+
+  it("o que já tem partes, pessoas e ligações abre com a soma", () => {
+    const other = tx({ id: "o", amount: "20.00", description: "Pix da Bia", reimbursed: "20.00" });
+    const shown = form({
+      transaction: tx({
+        own_share: "50.00",
+        parts: [{ category_id: "l", subcategory_id: "v", amount: "40.00" }],
+      }),
+      links: [{ id: "k", other, amount: "20.00" }],
+      people: [{ who: "Caio", amount: "30.00", remind_on: "2026-12-01", note: null }],
+    });
+    expect(shown).toMatch(/R\$\s40,00 em outras categorias; R\$\s60,00 em Mercado/);
+    expect(shown).toMatch(/Te devem R\$\s30,00\. São seus R\$\s50,00/);
+    expect(shown).toMatch(/Voltaram R\$\s20,00 de R\$\s100,00\. Ficam R\$\s50,00 seus/);
+  });
+
+  it("transferência não tem categoria nem divisão", () => {
+    const shown = form({ transaction: tx({ transfer_id: "x" }), links: [], people: [] });
+    expect(shown).toContain("Não é transferência");
+    expect(shown).not.toContain("Dividir com pessoas");
+  });
+
+  it("a entrada usa receitas; no cartão, a entrada é estorno de um gasto", () => {
+    const entry = (over: Partial<FinanceTransaction>) =>
+      form({
+        transaction: tx({ amount: "100.00", category_id: null, ...over }),
+        links: [],
+        people: [],
+      });
+    expect(entry({})).toMatch(/Salário .*Caixinha ou outra conta minha/);
+    const card = entry({ account_id: "c" });
+    expect(card).toContain("Mercado");
+    expect(card).not.toMatch(/Salário|Caixinha/);
+  });
+});
+
+it("dividido sem dizer com quem: avisa que a divisão nova vale", () => {
+  const shown = text(
+    <PeopleSection
+      draft={newDraft({ account_id: "a", posted_on: "2026-11-10", amount: "100" })}
+      set={() => undefined}
+      money={(value) => value}
+      unnamed="40.00"
+    />,
+  );
+  expect(shown).toContain("40.00 são seus, sem dizer quem deve o resto");
+});
+
+it("a categoria de receita não tem para que serve nem gasto fixo", () => {
+  const details = (category: FinanceCategory) =>
+    text(<CategoryDetails category={category} items={[wine]} run={nothing} />);
+  expect(details(categories[1])).toMatch(/Para que serve.*Gasto fixo/);
+  expect(details(categories[2])).not.toMatch(/Para que serve|Gasto fixo/);
+});

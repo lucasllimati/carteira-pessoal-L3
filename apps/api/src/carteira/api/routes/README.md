@@ -30,6 +30,7 @@
 | `finance_reconciliation.py` | Conciliar: `GET /finance/reconciliation` (renda por origem, transações do mês, sugestões e pendências dos outros meses), `GET /finance/reconciliation/{id}/matches` (o outro lado, de qualquer período), `POST`/`DELETE /finance/reimbursements`, `PUT /finance/reconciliation/{id}/own-money` e `/share` (gasto dividido) e `GET`/`POST /finance/savings` (caixinhas). Alheio = 404. |
 | `finance_receivables.py` | A receber: `GET`/`POST /finance/receivables`, `PUT`/`DELETE /finance/receivables/{id}` e `PUT`/`DELETE .../{id}/received` (recebi, desfazer). Alheio = 404. |
 | `finance_closing.py` | Saldo e fechamento: `GET /finance/closing`, `PUT .../accounts/{id}/balance` (quanto há no banco), `POST .../accounts/{id}/adjustment` e `PUT`/`DELETE /finance/closing/{month}` (fecha, reabre). Alheio = 404. |
+| `finance_entries.py` | O lançamento por inteiro: `GET`/`PUT /finance/entries/{id}`, `POST /finance/entries` (parcelas ou repetição); `GET`/`POST /finance/subcategories`, `PUT`/`DELETE .../{id}` e `PUT /finance/categories/{id}/nature`. Alheio = 404. |
 | `finance_warranties.py` | Garantias e notas: `GET`/`POST /finance/warranties`, `PUT`/`DELETE /finance/warranties/{id}` e `PUT`/`GET /finance/warranties/{id}/file` (nota cifrada, sempre como download). Alheio = 404. |
 | `unsold.py` | `GET /portfolio/unsold` (A5): cada venda contra ter ficado; só pelo clique, uma por pessoa. |
 | `dollar_cost.py` | `GET /portfolio/dollar-cost` (H6): custo de cada posição em dólar nas duas moedas, cada compra pela PTAX do dia. |

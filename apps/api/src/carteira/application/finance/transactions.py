@@ -16,7 +16,12 @@ from datetime import date
 from decimal import Decimal
 
 from carteira.adapters.persistence.finance import NewTransaction
-from carteira.adapters.persistence.models import FinanceRuleRow, FinanceTransactionRow
+from carteira.adapters.persistence.models import (
+    FinanceAccountRow,
+    FinanceRuleRow,
+    FinanceTransactionPartRow,
+    FinanceTransactionRow,
+)
 from carteira.application.finance.accounts import (
     InvalidFinanceInputError,
     category_or_raise,
@@ -39,6 +44,7 @@ from carteira.application.finance.context import (
 )
 from carteira.application.limits import require_room
 from carteira.domain.calendar import YearMonth
+from carteira.domain.finance.cards import invoice_of, read_installment
 from carteira.domain.finance.rules import MAX_PATTERN, pick, suggest_pattern
 from carteira.domain.finance.text import normalize
 from carteira.domain.finance.transfers import Movement, suggest_transfers
@@ -53,6 +59,13 @@ MAX_NOTE = 500
 MAX_TITLE = 80
 MIN_PATTERN = 3
 _LIMIT = Decimal("1e13")
+
+
+@dataclass(frozen=True, slots=True)
+class PartView:
+    category_id: uuid.UUID
+    subcategory_id: uuid.UUID | None
+    amount: Decimal  # sem sinal
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,6 +86,11 @@ class TransactionView:
     reimbursed: Decimal = Decimal(0)  # positivo: quanto está ligado a um reembolso
     own_share: Decimal | None = None  # gasto dividido: a parte da pessoa, positiva
     title: str | None = None  # o nome que a pessoa deu
+    subcategory_id: uuid.UUID | None = None
+    is_fixed: bool | None = None  # nulo = vale o da subcategoria
+    parts: tuple[PartView, ...] = ()  # o que é de outra categoria
+    installment: tuple[int, int] | None = None  # (5, 10)
+    invoice: date | None = None  # cartão: o mês em que a fatura desta compra vence
 
 
 @dataclass(frozen=True, slots=True)
@@ -141,13 +159,23 @@ def view(
     row: FinanceTransactionRow,
     currency: Currency,
     linked: Mapping[uuid.UUID, Decimal] | None = None,
+    parts: Iterable[FinanceTransactionPartRow] = (),
+    *,
+    card: FinanceAccountRow | None = None,
 ) -> TransactionView:
+    description = fin.open(DESCRIPTION, row.description)
+    installment = read_installment(description) if row.amount < 0 else None
+    invoice = (
+        invoice_of(row.posted_on, closing_day=card.closing_day, due_day=card.due_day).month
+        if card is not None and card.closing_day and card.due_day
+        else None
+    )
     return TransactionView(
         id=row.id,
         account_id=row.account_id,
         posted_on=row.posted_on,
         amount=Money(row.amount, currency),
-        description=fin.open(DESCRIPTION, row.description),
+        description=description,
         note=fin.open(NOTE, row.note) if row.note else None,
         category_id=row.category_id,
         category_source=row.category_source,
@@ -159,6 +187,14 @@ def view(
         reimbursed=abs((linked or {}).get(row.id, Decimal(0))),
         own_share=row.own_share,
         title=fin.open(TITLE, row.title) if row.title else None,
+        subcategory_id=row.subcategory_id,
+        is_fixed=row.is_fixed,
+        parts=tuple(PartView(p.category_id, p.subcategory_id, p.amount) for p in parts),
+        # Sem a palavra parcela, "05/11" pode ser uma data.
+        installment=(installment.number, installment.total)
+        if installment and installment.explicit
+        else None,
+        invoice=date(*invoice, 1) if invoice else None,
     )
 
 
@@ -192,20 +228,31 @@ def list_transactions(
     """Os lançamentos de um período (obrigatório): decifra só o que cai nele. A
     exportação, que precisa de tudo, usa `all_transactions`."""
     money, linked = currencies(fin), fin.repo.linked_amounts(fin.user_id)
+    accounts = {row.id: row for row in fin.repo.accounts(fin.user_id)}
+    parts = fin.repo.parts(fin.user_id)
     found: list[TransactionView] = []
     for row in fin.repo.transactions(fin.user_id, start=start, end=end, account_id=account_id):
-        if category_id is not None and row.category_id != category_id:
+        cut = parts.get(row.id, [])
+        if category_id is not None and category_id not in {
+            row.category_id,
+            *(part.category_id for part in cut),
+        }:
             continue
         if uncategorized and (row.category_id is not None or row.transfer_id is not None):
             continue
-        found.append(view(fin, row, money[row.account_id], linked))
+        found.append(
+            view(fin, row, money[row.account_id], linked, cut, card=accounts[row.account_id])
+        )
     return found
 
 
 def all_transactions(fin: Finance) -> list[TransactionView]:
     """Todo o histórico decifrado: só para a exportação dos dados da pessoa (LGPD)."""
-    money = currencies(fin)
-    return [view(fin, row, money[row.account_id]) for row in fin.repo.transactions(fin.user_id)]
+    money, parts = currencies(fin), fin.repo.parts(fin.user_id)
+    return [
+        view(fin, row, money[row.account_id], None, parts.get(row.id, ()))
+        for row in fin.repo.transactions(fin.user_id)
+    ]
 
 
 def list_rules(fin: Finance) -> list[RuleView]:
@@ -294,6 +341,10 @@ def update_transaction(fin: Finance, transaction_id: uuid.UUID, data: Transactio
     if data.amount != row.amount:
         refuse_if_reimbursed(fin, [row.id], "mudar o valor")
         refuse_if_shared([row], "mudar o valor")
+        if sum(p.amount for p in fin.repo.parts(fin.user_id, [row.id]).get(row.id, [])) >= abs(
+            data.amount
+        ):
+            raise FinanceConflictError("As partes somam mais que o valor novo: mude-as antes.")
     changes: dict[str, object] = {
         "account_id": data.account_id,
         "posted_on": data.posted_on,
@@ -304,6 +355,8 @@ def update_transaction(fin: Finance, transaction_id: uuid.UUID, data: Transactio
     if data.category_id is not None and row.transfer_id is None:
         category_or_raise(fin, data.category_id)
         changes |= {"category_id": data.category_id, "category_source": "manual"}
+        if data.category_id != row.category_id:
+            changes["subcategory_id"] = None
     fin.repo.update_transaction(fin.user_id, transaction_id, changes)
     if row.category_source != "manual" and data.category_id is None:
         recompute(fin, [row])  # descrição ou valor novos: a regra pode ser outra
@@ -317,11 +370,14 @@ def categorize(
     *,
     note: str | None = None,
     keep_note: bool = True,
+    keep_rule: bool = False,
 ) -> None:
-    """Categoria escolhida à mão (nula = volta a valer a regra) e a observação."""
+    """Categoria escolhida à mão (nula = volta a valer a regra) e a observação. Com
+    `keep_rule`, a categoria segue como a regra deixou."""
     fin.repo.lock_user(fin.user_id)
     row = _row_or_raise(fin, transaction_id)
-    _choose(fin, row, category_id)
+    if not keep_rule:
+        _choose(fin, row, category_id)
     if not keep_note:
         text = _clean_text(note or "", MAX_NOTE, "Observação")
         fin.repo.update_transaction(
@@ -337,11 +393,9 @@ def _choose(fin: Finance, row: FinanceTransactionRow, category_id: uuid.UUID | N
         raise FinanceConflictError("Transferência não tem categoria: desfaça-a antes.")
     if category_id is not None:
         category_or_raise(fin, category_id)
-    fin.repo.update_transaction(
-        fin.user_id,
-        row.id,
-        {"category_id": category_id, "category_source": "manual" if category_id else None},
-    )
+    if category_id is None:
+        fin.repo.set_parts(fin.user_id, row.id, [])  # sem a do que sobra, não há partes
+    fin.repo.set_category(fin.user_id, [row.id], category_id, "manual" if category_id else None)
 
 
 def rule_from(

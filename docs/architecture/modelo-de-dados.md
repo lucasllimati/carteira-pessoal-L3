@@ -89,7 +89,10 @@ erDiagram
     finance_transactions |o--o| finance_recurring_months : "realiza"
     finance_transactions ||--o{ finance_attachments : "comprova"
     finance_transactions ||--o{ finance_reimbursements : "devolve ou é devolvido"
-    finance_transactions ||--o| finance_receivables : "falta receber"
+    finance_transactions ||--o{ finance_receivables : "falta receber"
+    finance_transactions ||--o{ finance_transaction_parts : "separa em categorias"
+    finance_categories ||--o{ finance_subcategories : "detalha"
+    finance_subcategories |o--o{ finance_transactions : "detalha"
     finance_transactions ||--o{ finance_box_uses : "paga ou é pago"
     finance_accounts ||--o{ finance_balance_checks : "é conferida"
     users ||--o{ finance_closed_months : fecha
@@ -541,6 +544,20 @@ Por pessoa (não por carteira de investimentos). FKs compostas `(user_id, ...)`:
 | kind | VARCHAR(8) | não | P3 | `expense` ou `income` (check) |
 | name | VARCHAR(40) | não | P3 | Nome (único por pessoa e tipo); as padrão entram no primeiro acesso |
 | is_neutral | BOOLEAN | não | P3 | Fora dos totais de gasto e receita (desde a 0026) |
+| nature | VARCHAR(9) | sim | P3 | Para que serve, só nas de gasto: `essential`, `lifestyle`, `growth`, `giving`, `fees` ou `owed` (check; desde a 0091) |
+
+### `finance_subcategories`
+
+Segundo nível, opcional, dentro de uma categoria (ADR 0043, desde a 0091). Apagar a categoria apaga as dela.
+
+| Coluna | Tipo | Nulo | Classificação | Descrição |
+| --- | --- | --- | --- | --- |
+| id / user_id | UUID | não | P3 | Identificador e dono (FK, cascade) |
+| category_id | UUID | não | P3 | A categoria (FK composta com `user_id`, cascade) |
+| name | VARCHAR(40) | não | P3 | Nome, único na categoria |
+| nature | VARCHAR(9) | sim | P3 | Troca a da categoria; nulo = a mesma |
+| is_fixed | BOOLEAN | não | P3 | Os lançamentos dela são gasto fixo, salvo escolha no lançamento |
+| created_at, updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
 
 ### `finance_imports`
 
@@ -571,6 +588,8 @@ Por pessoa (não por carteira de investimentos). FKs compostas `(user_id, ...)`:
 | own_share | NUMERIC(20,2) | sim | P2 | Gasto dividido: a parte da pessoa, sem sinal, menor que o valor (ADR 0039) |
 | title | BYTEA | sim | **P1, cifrado** | O nome que a pessoa deu ("Aspirador"); a descrição do banco não muda (ADR 0040) |
 | transfer_id | UUID | sim | P3 | O mesmo nos dois lados de uma transferência |
+| subcategory_id | UUID | sim | P3 | Subcategoria, sempre da mesma categoria (FK composta; desde a 0091) |
+| is_fixed | BOOLEAN | sim | P3 | Gasto fixo; nulo = vale o da subcategoria (desde a 0091) |
 
 - **Índices:** `(user_id, posted_on)`, `(account_id, posted_on)`, `import_id`, `(user_id, transfer_id)` parcial (só transferências); único `(account_id, dedupe_key)`.
 
@@ -663,6 +682,18 @@ O que a pessoa fez com um mês de um modelo (desde a 0062). Sem linha, o mês es
 | transaction_id | UUID | sim | P3 | O lançamento criado (FK composta, cascade: apagar o lançamento reabre o mês); preenchido só em `posted` (check) |
 | created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
 
+### `finance_transaction_parts`
+
+O que, numa compra, é de outra categoria (ADR 0043, desde a 0091). O resto fica na categoria do lançamento; a soma das partes é menor que o valor (conferida no app).
+
+| Coluna | Tipo | Nulo | Classificação | Descrição |
+| --- | --- | --- | --- | --- |
+| id / user_id | UUID | não | P3 | Identificador e dono (FK, cascade) |
+| transaction_id | UUID | não | P3 | O lançamento (FK composta com `user_id`, cascade) |
+| category_id / subcategory_id | UUID | não / sim | P3 | Para onde vai a parte (FKs compostas) |
+| amount | NUMERIC(20,2) | não | P2 | Quanto, sem sinal, maior que zero |
+| created_at, updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
+
 ### `finance_reimbursements`
 
 Quanto de uma entrada devolve um gasto (ADR 0039). Apagar um dos lançamentos apaga a ligação.
@@ -683,7 +714,8 @@ Dinheiro a receber de alguém e o dia de cobrar (ADR 0040, desde a 0088). Com `e
 | Coluna | Tipo | Nulo | Classificação | Descrição |
 | --- | --- | --- | --- | --- |
 | id / user_id | UUID | não | P3 | Identificador e dono (FK, cascade) |
-| expense_id | UUID | sim | P3 | O gasto dividido (FK composta com `user_id`, cascade); único |
+| expense_id | UUID | sim | P3 | O gasto dividido (FK composta com `user_id`, cascade); vários por gasto desde a 0091 |
+| share | NUMERIC(20,2) | sim | P2 | Quanto esta pessoa deve do gasto (desde a 0091); nulo = tudo o que falta |
 | who | BYTEA | não | **P1, cifrado** | Quem deve (nome de terceiro) |
 | note | BYTEA | sim | **P1, cifrado** | Motivo |
 | amount | NUMERIC(20,2) | sim | P2 | Só no avulso, maior que zero |

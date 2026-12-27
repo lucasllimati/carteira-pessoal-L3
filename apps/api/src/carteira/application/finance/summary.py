@@ -189,17 +189,15 @@ def _totals(
     fin: Finance, month: YearMonth, book: _Book
 ) -> tuple[list[CategoryTotal], list[CardCredit]]:
     """Os totais do mês e, à parte, o que entrou nos cartões sem categoria."""
-    rows = fin.repo.transactions(fin.user_id, start=month.first_day(), end=month.last_day())
-    own = fin.repo.own_adjustments(fin.user_id)
     sums: dict[tuple[uuid.UUID | None, CategoryKind | None, Currency], tuple[Decimal, int]] = {}
-    for row in rows:
-        if row.transfer_id is not None or row.category_id in book.neutral:
+    # Sem o devolvido por inteiro e a entrada que só devolveu um gasto (valor zero).
+    for account, category, amount in fin.repo.category_values(
+        fin.user_id, start=month.first_day(), end=month.last_day()
+    ):
+        if category in book.neutral:
             continue
-        amount = row.amount + own.get(row.id, Decimal(0))
-        if amount == 0:  # devolvido por inteiro, ou entrada que só devolveu um gasto
-            continue
-        kind = book.kind(row.account_id, row.category_id, amount)
-        key = (row.category_id, kind, book.money[row.account_id])
+        kind = book.kind(account, category, amount)
+        key = (category, kind, book.money[account])
         total, count = sums.get(key, (Decimal(0), 0))
         signed = -amount if kind is CategoryKind.EXPENSE else amount
         sums[key] = (total + signed, count + 1)

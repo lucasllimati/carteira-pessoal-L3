@@ -1045,6 +1045,9 @@ class FinanceAccountRow(_Timestamps, Base):
     table_mapping: Mapped[dict[str, object] | None] = mapped_column(JSONB)
 
 
+_NATURES = "('essential', 'lifestyle', 'growth', 'giving', 'fees', 'owed')"
+
+
 class FinanceCategoryRow(_Timestamps, Base):
     """Categoria de gasto ou receita da pessoa (as padrão entram no primeiro acesso)."""
 
@@ -1054,6 +1057,9 @@ class FinanceCategoryRow(_Timestamps, Base):
         UniqueConstraint("user_id", "kind", "name"),
         CheckConstraint(f"kind IN {_CATEGORY_KINDS}", name="kind_valid"),
         CheckConstraint("char_length(name) BETWEEN 1 AND 40", name="name_length"),
+        CheckConstraint(
+            f"nature IS NULL OR (kind = 'expense' AND nature IN {_NATURES})", name="nature_valid"
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
@@ -1063,6 +1069,34 @@ class FinanceCategoryRow(_Timestamps, Base):
     # Fora dos totais de gasto e receita (ex.: dinheiro que foi para investimentos); o
     # saldo da conta continua contando.
     is_neutral: Mapped[bool] = mapped_column(Boolean, server_default=text("false"), default=False)
+    # Para que serve o gasto (essencial, estilo de vida…); nulo = a pessoa não disse.
+    nature: Mapped[str | None] = mapped_column(String(9))
+
+
+class FinanceSubcategoryRow(_Timestamps, Base):
+    """Divisão opcional de uma categoria ("Ifood" em Alimentação). `nature` troca a da
+    categoria; `is_fixed` já marca o lançamento como gasto fixo."""
+
+    __tablename__ = "finance_subcategories"
+    __table_args__ = (
+        # Alvo da FK composta: a subcategoria do lançamento é sempre da categoria dele.
+        UniqueConstraint("user_id", "category_id", "id"),
+        UniqueConstraint("user_id", "category_id", "name"),
+        CheckConstraint("char_length(name) BETWEEN 1 AND 40", name="name_length"),
+        CheckConstraint(f"nature IS NULL OR nature IN {_NATURES}", name="nature_valid"),
+        ForeignKeyConstraint(
+            ["user_id", "category_id"],
+            ["finance_categories.user_id", "finance_categories.id"],
+            ondelete="CASCADE",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    category_id: Mapped[uuid.UUID] = mapped_column()
+    name: Mapped[str] = mapped_column(String(40))
+    nature: Mapped[str | None] = mapped_column(String(9))
+    is_fixed: Mapped[bool] = mapped_column(Boolean, server_default=text("false"), default=False)
 
 
 class FinanceImportRow(_Timestamps, Base):
@@ -1127,6 +1161,18 @@ class FinanceTransactionRow(_Timestamps, Base):
             "category_source IS NULL OR category_source IN ('rule', 'manual')",
             name="category_source_valid",
         ),
+        CheckConstraint(
+            "subcategory_id IS NULL OR category_id IS NOT NULL", name="subcategory_needs_category"
+        ),
+        ForeignKeyConstraint(
+            ["user_id", "category_id", "subcategory_id"],
+            [
+                "finance_subcategories.user_id",
+                "finance_subcategories.category_id",
+                "finance_subcategories.id",
+            ],
+            name="fk_finance_transactions__subcategory",
+        ),
         ForeignKeyConstraint(
             ["user_id", "account_id"],
             ["finance_accounts.user_id", "finance_accounts.id"],
@@ -1155,6 +1201,9 @@ class FinanceTransactionRow(_Timestamps, Base):
     note: Mapped[bytes | None] = mapped_column(LargeBinary)
     category_id: Mapped[uuid.UUID | None] = mapped_column()
     category_source: Mapped[str | None] = mapped_column(String(6))
+    subcategory_id: Mapped[uuid.UUID | None] = mapped_column()
+    # Gasto fixo: nulo = vale o da subcategoria.
+    is_fixed: Mapped[bool | None] = mapped_column(Boolean)
     origin: Mapped[str] = mapped_column(String(6))
     # Gasto dividido: a parte da pessoa, positiva; o resto alguém vai devolver.
     own_share: Mapped[Decimal | None] = mapped_column(Numeric(20, 2))
@@ -1163,6 +1212,44 @@ class FinanceTransactionRow(_Timestamps, Base):
     # Etiquetas escolhidas pela pessoa e a marca de "conferi com o banco".
     tags: Mapped[list[str]] = mapped_column(ARRAY(String(24)), server_default="{}")
     reconciled: Mapped[bool] = mapped_column(Boolean, server_default="false")
+
+
+class FinanceTransactionPartRow(_Timestamps, Base):
+    """A parte de um lançamento que é de outra categoria (o vinho da conta do mercado), sem
+    sinal. O que não está em parte nenhuma fica na categoria do próprio lançamento."""
+
+    __tablename__ = "finance_transaction_parts"
+    __table_args__ = (
+        Index(None, "user_id", "transaction_id"),
+        CheckConstraint("amount > 0", name="amount_positive"),
+        ForeignKeyConstraint(
+            ["user_id", "transaction_id"],
+            ["finance_transactions.user_id", "finance_transactions.id"],
+            name="fk_finance_transaction_parts__transaction",
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["user_id", "category_id"],
+            ["finance_categories.user_id", "finance_categories.id"],
+            name="fk_finance_transaction_parts__category",
+        ),
+        ForeignKeyConstraint(
+            ["user_id", "category_id", "subcategory_id"],
+            [
+                "finance_subcategories.user_id",
+                "finance_subcategories.category_id",
+                "finance_subcategories.id",
+            ],
+            name="fk_finance_transaction_parts__subcategory",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    transaction_id: Mapped[uuid.UUID] = mapped_column()
+    category_id: Mapped[uuid.UUID] = mapped_column()
+    subcategory_id: Mapped[uuid.UUID | None] = mapped_column()
+    amount: Mapped[Decimal] = mapped_column(Numeric(20, 2))
 
 
 class FinanceReimbursementRow(_Timestamps, Base):
@@ -1196,13 +1283,15 @@ class FinanceReimbursementRow(_Timestamps, Base):
 
 class FinanceReceivableRow(_Timestamps, Base):
     """Dinheiro a receber de alguém e o dia de cobrar. Com `expense_id`, o valor é o que falta
-    do gasto dividido (derivado); sem ele, é o que a pessoa digitou, em reais. Quem deve e o
-    motivo ficam cifrados."""
+    do gasto dividido (derivado), ou a parte desta pessoa nele (`share`, uma linha por pessoa);
+    sem ele, é o que a pessoa digitou, em reais. Quem deve e o motivo ficam cifrados."""
 
     __tablename__ = "finance_receivables"
     __table_args__ = (
-        UniqueConstraint("expense_id"),
         Index(None, "user_id", "expense_id"),
+        CheckConstraint(
+            "share IS NULL OR (share > 0 AND expense_id IS NOT NULL)", name="share_of_expense"
+        ),
         CheckConstraint(
             "(amount IS NULL OR amount > 0) AND NOT (settled_on IS NOT NULL AND given_up_on"
             " IS NOT NULL) AND ((expense_id IS NULL AND amount IS NOT NULL)"
@@ -1223,6 +1312,8 @@ class FinanceReceivableRow(_Timestamps, Base):
     who: Mapped[bytes] = mapped_column(LargeBinary)
     note: Mapped[bytes | None] = mapped_column(LargeBinary)
     amount: Mapped[Decimal | None] = mapped_column(Numeric(20, 2))
+    # Quanto esta pessoa ainda deve do gasto dividido entre várias; nulo = tudo o que falta.
+    share: Mapped[Decimal | None] = mapped_column(Numeric(20, 2))
     remind_on: Mapped[date] = mapped_column(Date)
     monthly: Mapped[bool] = mapped_column(Boolean, server_default="false")
     settled_on: Mapped[date | None] = mapped_column(Date)

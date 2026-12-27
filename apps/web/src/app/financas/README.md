@@ -38,7 +38,13 @@ Por pessoa (não pela carteira de investimentos em uso). Contas e categorias sã
 | `reconcile-tab.tsx` | Aba Conciliar (`?aba=conciliar`): renda por origem, todas as transações do mês e os reembolsos ligados. |
 | `resolve-panel.tsx` | "O que é este dinheiro?": a janela do Conciliar, com uma pergunta e as respostas de cada lado (renda, gasto, devolução, já era meu). |
 | `match-picker.tsx` | O outro lado de uma devolução, de qualquer período: busca, mostra a conta e cria o lançamento que falta. |
-| `transaction-form.tsx` | Formulário do lançamento à mão e as opções de categoria, usados em Lançamentos e Conciliar. |
+| `transaction-form.tsx` | Formulário curto do lançamento que falta numa devolução (Conciliar) e as opções de categoria. |
+| `entry-editor.tsx` | O lançamento por inteiro, novo ou aberto da lista (ADR 0043): `EntryEditor` lê e `EntryForm` mostra tudo num formulário só, com partes que abrem e fecham. |
+| `entry-editor.test.tsx` | Testes de marcação: novo parcelado, do banco, com partes, pessoas e ligações, transferência e estorno. |
+| `entry-split.tsx` | `PartsSection` (várias categorias) e `PeopleSection` (quem deve, igual, por valor ou por %). |
+| `entry-links.tsx` | Várias devoluções de uma vez, com quanto conta em cada e a soma na hora. |
+| `subcategory-field.tsx` | Escolher ou criar a subcategoria no formulário. |
+| `subcategory-list.tsx` | Em Contas e categorias: para que serve a categoria e as subcategorias. |
 | `reconcile-list.tsx` | "Transações do mês" do Conciliar: uma linha e um botão por transação, sugestões, filtros, a fila "uma por uma" e os outros meses com pendência. |
 | `reconcile-tab.test.tsx` | Testes da aba Conciliar, do cartão de caixinhas e do aviso no Resumo. |
 | `share-form.tsx` | "Dividi com alguém" no Conciliar: a parte da pessoa num gasto, com atalhos para dividir em partes iguais. |

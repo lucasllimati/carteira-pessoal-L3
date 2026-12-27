@@ -33,6 +33,7 @@ from carteira.domain.finance.categories import (
     CategoryKind,
     fallback_name,
 )
+from carteira.domain.finance.nature import default_nature
 from carteira.domain.ledger import require_business_date
 from carteira.domain.money import Currency, Money
 from carteira.domain.portfolio.profile import clean_label
@@ -94,6 +95,7 @@ class CategoryView:
     name: str
     fallback: bool  # a de sobra do tipo (não se apaga)
     neutral: bool = False  # fora dos totais de gasto e receita
+    nature: str | None = None  # para que serve o gasto
 
 
 def clean_name(raw: str, limit: int) -> str:
@@ -307,6 +309,9 @@ def ensure_categories(fin: Finance) -> None:
         fin.repo.add_categories(
             fin.user_id, [(item.kind.value, item.name) for item in DEFAULT_CATEGORIES]
         )
+        for row in fin.repo.categories(fin.user_id):
+            if row.kind == CategoryKind.EXPENSE:
+                row.nature = default_nature(row.name)
 
 
 def list_categories(fin: Finance) -> list[CategoryView]:
@@ -317,7 +322,7 @@ def list_categories(fin: Finance) -> list[CategoryView]:
 def _category_view(row: FinanceCategoryRow) -> CategoryView:
     kind = CategoryKind(row.kind)
     fallback = row.name == fallback_name(kind)
-    return CategoryView(row.id, kind, row.name, fallback, row.is_neutral)
+    return CategoryView(row.id, kind, row.name, fallback, row.is_neutral, row.nature)
 
 
 def category_or_raise(fin: Finance, category_id: uuid.UUID) -> FinanceCategoryRow:

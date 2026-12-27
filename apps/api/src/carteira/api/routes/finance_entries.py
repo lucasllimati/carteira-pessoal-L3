@@ -1,0 +1,256 @@
+"""Criar e editar um lançamento por inteiro, sempre da pessoa da sessão.
+
+- `GET /finance/entries/{id}`: o lançamento, as ligações e quem deve uma parte.
+- `POST /finance/entries`: novo, com parcelas ou repetição.
+- `PUT /finance/entries/{id}`: tudo de uma vez; do banco, data, valor, conta e texto não mudam.
+- `GET`/`POST /finance/subcategories`, `PUT`/`DELETE /finance/subcategories/{id}`.
+- `PUT /finance/categories/{id}/nature`: para que serve a categoria.
+
+De outra pessoa = 404. Anti-CSRF no roteador inteiro.
+"""
+
+import uuid
+from datetime import date
+from decimal import Decimal
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Depends, Response, status
+from pydantic import BaseModel, Field
+
+from carteira.api.deps import require_web_client
+from carteira.api.routes.finance import (
+    Amount,
+    CreatedOut,
+    Fin,
+    TransactionOut,
+    calendar_month,
+    finance_errors,
+    transaction_out,
+)
+from carteira.application.finance import editor, receivables, subcategories
+from carteira.application.finance.transactions import (
+    MAX_DESCRIPTION,
+    MAX_NOTE,
+    MAX_TITLE,
+    TransactionInput,
+)
+from carteira.domain.finance.cards import MAX_INSTALLMENTS, MIN_INSTALLMENTS
+from carteira.domain.finance.nature import Nature
+
+router = APIRouter(prefix="/finance", tags=["finanças"], dependencies=[Depends(require_web_client)])
+
+_NO_CONTENT = status.HTTP_204_NO_CONTENT
+Positive = Annotated[Decimal, Field(gt=0, max_digits=15, decimal_places=2)]
+
+
+class PartIn(BaseModel):
+    category_id: uuid.UUID
+    subcategory_id: uuid.UUID | None = None
+    amount: Positive
+
+
+class PersonIn(BaseModel):
+    who: str = Field(min_length=1, max_length=receivables.MAX_WHO)
+    amount: Positive
+    remind_on: date = Field(ge=date(2000, 1, 1), le=date(2099, 12, 31))
+    note: Annotated[str, Field(max_length=receivables.MAX_NOTE)] | None = None
+
+
+class LinkIn(BaseModel):
+    other_id: uuid.UUID
+    amount: Positive | None = None
+
+
+class BaseIn(BaseModel):
+    """O que só o lançamento à mão muda."""
+
+    account_id: uuid.UUID
+    posted_on: date
+    amount: Amount
+    description: str = Field(min_length=1, max_length=MAX_DESCRIPTION)
+
+    def to_input(self) -> TransactionInput:
+        return TransactionInput(self.account_id, self.posted_on, self.amount, self.description)
+
+
+class EntryIn(BaseModel):
+    base: BaseIn | None = None
+    title: Annotated[str, Field(max_length=MAX_TITLE)] | None = None
+    category_id: uuid.UUID | None = None
+    subcategory_id: uuid.UUID | None = None
+    is_fixed: bool | None = None
+    note: Annotated[str, Field(max_length=MAX_NOTE)] | None = None
+    tags: list[Annotated[str, Field(max_length=60)]] = Field(default=[], max_length=20)
+    reconciled: bool = False
+    parts: list[PartIn] = Field(default=[], max_length=editor.MAX_PARTS)
+    # Nulo = deixa como está.
+    people: Annotated[list[PersonIn], Field(max_length=20)] | None = None
+    links: Annotated[list[LinkIn], Field(max_length=editor.MAX_LINKS)] | None = None
+
+    def details(self) -> editor.Details:
+        return editor.Details(
+            title=self.title,
+            category_id=self.category_id,
+            subcategory_id=self.subcategory_id,
+            is_fixed=self.is_fixed,
+            note=self.note,
+            tags=self.tags,
+            reconciled=self.reconciled,
+            parts=[editor.Part(p.category_id, p.subcategory_id, p.amount) for p in self.parts],
+            people=None
+            if self.people is None
+            else [
+                receivables.PersonShare(p.who, p.amount, p.remind_on, p.note) for p in self.people
+            ],
+            links=None
+            if self.links is None
+            else [editor.LinkInput(item.other_id, item.amount) for item in self.links],
+        )
+
+
+class InstallmentsIn(BaseModel):
+    """O valor do lançamento é o total da compra."""
+
+    kind: Literal["installments"]
+    count: int = Field(ge=MIN_INSTALLMENTS, le=MAX_INSTALLMENTS)
+    number: int = Field(default=1, ge=1, le=MAX_INSTALLMENTS)
+
+
+class EveryIn(BaseModel):
+    kind: Literal["every"]
+    months: int = Field(ge=1, le=60)
+    end: Annotated[str, Field(pattern=r"^\d{4}-\d{2}$")] | None = None
+
+
+class NewEntryIn(EntryIn):
+    base: BaseIn
+    repeat: Annotated[InstallmentsIn | EveryIn, Field(discriminator="kind")] | None = None
+
+
+class LinkOut(BaseModel):
+    id: uuid.UUID
+    other: TransactionOut
+    amount: str
+
+
+class PersonOut(BaseModel):
+    who: str
+    amount: str
+    remind_on: date
+    note: str | None
+
+
+class EntryOut(BaseModel):
+    transaction: TransactionOut
+    links: list[LinkOut]
+    people: list[PersonOut]
+
+
+@router.get("/entries/{transaction_id}")
+def get_entry(transaction_id: uuid.UUID, fin: Fin) -> EntryOut:
+    with finance_errors():
+        found = editor.entry(fin, transaction_id)
+    return EntryOut(
+        transaction=transaction_out(found.transaction),
+        links=[
+            LinkOut(id=item.id, other=transaction_out(item.other), amount=f"{item.amount:.2f}")
+            for item in found.links
+        ],
+        people=[
+            PersonOut(who=p.who, amount=f"{p.amount:.2f}", remind_on=p.remind_on, note=p.note)
+            for p in found.people
+        ],
+    )
+
+
+@router.post("/entries", status_code=status.HTTP_201_CREATED)
+def create_entry(body: NewEntryIn, fin: Fin) -> CreatedOut:
+    repeat: editor.Installments | editor.Every | None = None
+    if isinstance(body.repeat, InstallmentsIn):
+        repeat = editor.Installments(body.repeat.count, body.repeat.number)
+    elif body.repeat is not None:
+        end = calendar_month(body.repeat.end) if body.repeat.end else None
+        repeat = editor.Every(body.repeat.months, end)
+    with finance_errors():
+        return CreatedOut(id=editor.create_entry(fin, body.base.to_input(), body.details(), repeat))
+
+
+@router.put("/entries/{transaction_id}", status_code=_NO_CONTENT)
+def update_entry(transaction_id: uuid.UUID, body: EntryIn, fin: Fin) -> Response:
+    with finance_errors():
+        editor.update_entry(
+            fin, transaction_id, body.details(), body.base.to_input() if body.base else None
+        )
+    return Response(status_code=_NO_CONTENT)
+
+
+# --- Subcategorias --------------------------------------------------------------------
+
+
+class SubcategoryIn(BaseModel):
+    name: str = Field(min_length=1, max_length=subcategories.MAX_NAME)
+    nature: Nature | None = None  # nulo = a da categoria
+    is_fixed: bool = False
+
+    def to_input(self) -> subcategories.SubcategoryInput:
+        return subcategories.SubcategoryInput(self.name, self.nature, self.is_fixed)
+
+
+class SubcategoryNewIn(SubcategoryIn):
+    category_id: uuid.UUID
+
+
+class SubcategoryOut(BaseModel):
+    id: uuid.UUID
+    category_id: uuid.UUID
+    name: str
+    nature: str | None
+    is_fixed: bool
+
+
+class NatureIn(BaseModel):
+    nature: Nature | None
+
+
+@router.get("/subcategories")
+def list_subcategories(fin: Fin) -> list[SubcategoryOut]:
+    with finance_errors():
+        return [
+            SubcategoryOut(
+                id=row.id,
+                category_id=row.category_id,
+                name=row.name,
+                nature=row.nature,
+                is_fixed=row.is_fixed,
+            )
+            for row in subcategories.list_subcategories(fin)
+        ]
+
+
+@router.post("/subcategories", status_code=status.HTTP_201_CREATED)
+def create_subcategory(body: SubcategoryNewIn, fin: Fin) -> CreatedOut:
+    with finance_errors():
+        return CreatedOut(
+            id=subcategories.create_subcategory(fin, body.category_id, body.to_input())
+        )
+
+
+@router.put("/subcategories/{subcategory_id}", status_code=_NO_CONTENT)
+def update_subcategory(subcategory_id: uuid.UUID, body: SubcategoryIn, fin: Fin) -> Response:
+    with finance_errors():
+        subcategories.update_subcategory(fin, subcategory_id, body.to_input())
+    return Response(status_code=_NO_CONTENT)
+
+
+@router.delete("/subcategories/{subcategory_id}", status_code=_NO_CONTENT)
+def delete_subcategory(subcategory_id: uuid.UUID, fin: Fin) -> Response:
+    with finance_errors():
+        subcategories.delete_subcategory(fin, subcategory_id)
+    return Response(status_code=_NO_CONTENT)
+
+
+@router.put("/categories/{category_id}/nature", status_code=_NO_CONTENT)
+def set_nature(category_id: uuid.UUID, body: NatureIn, fin: Fin) -> Response:
+    with finance_errors():
+        subcategories.set_nature(fin, category_id, body.nature)
+    return Response(status_code=_NO_CONTENT)

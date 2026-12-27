@@ -19,7 +19,7 @@ O app não cobra ninguém: só lembra a pessoa.
 """
 
 import uuid
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from decimal import Decimal
@@ -35,6 +35,7 @@ from carteira.application.finance.context import (
 from carteira.application.finance.reconciliation import (
     link_reimbursement,
     mark_own_money,
+    share_expense,
     undecided_categories,
 )
 from carteira.application.finance.transactions import TransactionView, currencies, view
@@ -93,6 +94,24 @@ def _missing(fin: Finance) -> dict[uuid.UUID, tuple[TransactionView, Decimal]]:
         if left > 0:
             found[row.id] = (view(fin, row, money[row.account_id], linked), left)
     return found
+
+
+def _by_person(
+    rows: Sequence[FinanceReceivableRow], missing: Mapping[uuid.UUID, Decimal]
+) -> tuple[dict[uuid.UUID, Decimal], dict[uuid.UUID, Decimal]]:
+    """(lembrete → quanto a pessoa dele ainda deve, gasto → o que falta e é de ninguém).
+
+    Quem tem parte marcada (`share`) vem antes; o lembrete sem parte fica com tudo o que resta.
+    Se já voltou dinheiro sem dizer de quem, quem se cobra por último deve menos."""
+    left = dict(missing)
+    owed: dict[uuid.UUID, Decimal] = {}
+    waiting = [r for r in rows if r.expense_id is not None and r.given_up_on is None]
+    for row in sorted(waiting, key=lambda r: (r.share is None, r.remind_on, str(r.id))):
+        if row.expense_id is None or (rest := left.get(row.expense_id, Decimal(0))) <= 0:
+            continue  # já voltou, ou a divisão foi desfeita: não há o que cobrar
+        owed[row.id] = rest if row.share is None else min(row.share, rest)
+        left[row.expense_id] = rest - owed[row.id]
+    return owed, {key: rest for key, rest in left.items() if rest > 0}
 
 
 def _view(
@@ -178,13 +197,13 @@ def list_receivables(fin: Finance, today: date) -> Receivables:
     missing = _missing(fin)
     waiting, received = [], []
     rows = fin.repo.receivables(fin.user_id)
+    owed, loose = _by_person(rows, {key: left for key, (_, left) in missing.items()})
     for row in rows:
         if row.given_up_on is not None:
             continue
         if row.expense_id is not None:
-            # Já voltou, ou a divisão foi desfeita: não há o que cobrar.
-            if (owed := missing.pop(row.expense_id, None)) is not None:
-                waiting.append(_view(fin, row, *owed))
+            if row.id in owed:
+                waiting.append(_view(fin, row, missing[row.expense_id][0], owed[row.id]))
         elif row.settled_on is None:
             waiting.append(_view(fin, row, None, row.amount or Decimal(0)))
         else:
@@ -202,7 +221,7 @@ def list_receivables(fin: Finance, today: date) -> Receivables:
             expense=item,
             since=item.posted_on,
         )
-        for item, left in missing.values()
+        for item, left in ((missing[key][0], left) for key, left in loose.items())
     ]
     waiting.sort(key=lambda v: (v.remind_on is None, v.remind_on or date.max))
     received.sort(key=lambda row: row.settled_on or date.min, reverse=True)
@@ -253,13 +272,16 @@ def reminders(fin: Finance, today: date) -> list[Reminder]:
     if not rows:
         return []
     missing = _missing(fin) if any(row.expense_id for row in rows) else {}
+    owed, _ = _by_person(
+        fin.repo.receivables(fin.user_id), {key: left for key, (_, left) in missing.items()}
+    )
     days: dict[date, list[tuple[str, Decimal, Currency, date]]] = {}
     for row in rows:
         amount, currency = row.amount or Decimal(0), Currency.BRL
         if row.expense_id is not None:
-            if (owed := missing.get(row.expense_id)) is None:
+            if row.id not in owed:
                 continue
-            amount, currency = owed[1], owed[0].amount.currency
+            amount, currency = owed[row.id], missing[row.expense_id][0].amount.currency
         day = today - timedelta(days=(today - row.remind_on).days % 7)
         days.setdefault(day, []).append((fin.open(WHO, row.who), amount, currency, row.remind_on))
     return [Reminder(day, tuple(items)) for day, items in sorted(days.items())]
@@ -304,14 +326,17 @@ def create_receivable(
     if expense_id is not None:
         if fin.repo.transaction(fin.user_id, expense_id) is None:
             raise FinanceNotFoundError("Lançamento não encontrado.")
-        same = next((row for row in rows if row.expense_id == expense_id), None)
-        if same is not None and same.given_up_on is None:
+        same = [row for row in rows if row.expense_id == expense_id]
+        missing = {key: left for key, (_, left) in _missing(fin).items() if key == expense_id}
+        waiting = any(row.given_up_on is None for row in same)
+        if waiting and expense_id not in _by_person(same, missing)[1]:
             raise FinanceConflictError("Este gasto já tem um lembrete.")
-        if expense_id not in _missing(fin):
+        if expense_id not in missing:
             raise FinanceConflictError("Não falta receber nada deste gasto.")
-        if same is not None:
+        if not waiting:
             # Dividiu de novo um gasto de que tinha desistido: vale o lembrete novo.
-            fin.repo.delete_receivable(same)
+            for row in same:
+                fin.repo.delete_receivable(row)
     row = FinanceReceivableRow(user_id=fin.user_id, expense_id=expense_id)
     _fill(fin, row, data)
     fin.repo.add_receivable(row)
@@ -350,7 +375,7 @@ def receive(
             raise FinanceConflictError(
                 "Este vem de um gasto dividido: ligue a entrada em Conciliar."
             )
-        link_reimbursement(fin, row.expense_id, income_id, None)
+        _receive_share(fin, row, row.expense_id, income_id)
         fin.audit.record(fin.user_id, "finance.receivable_received", "dinheiro recebido")
         return
     on = today
@@ -382,19 +407,109 @@ def receive(
     fin.audit.record(fin.user_id, "finance.receivable_received", "dinheiro recebido")
 
 
+def _receive_share(
+    fin: Finance, row: FinanceReceivableRow, expense_id: uuid.UUID, income_id: uuid.UUID
+) -> None:
+    """Liga a entrada ao gasto. Com várias pessoas, só até o que esta devia."""
+    if row.share is None:
+        link_reimbursement(fin, expense_id, income_id, None)
+        return
+    income = fin.repo.transaction(fin.user_id, income_id)
+    if income is None:
+        raise FinanceNotFoundError("Lançamento não encontrado.")
+    amount = _owed_by(fin, row)
+    left = abs(income.amount + fin.repo.linked_amounts(fin.user_id).get(income_id, Decimal(0)))
+    value = min(amount, left)
+    link_reimbursement(fin, expense_id, income_id, value)
+    if value < amount:
+        row.share = amount - value
+    else:
+        fin.repo.delete_receivable(row)
+
+
+def _owed_by(fin: Finance, row: FinanceReceivableRow) -> Decimal:
+    owed, _ = _by_person(
+        [r for r in fin.repo.receivables(fin.user_id) if r.expense_id == row.expense_id],
+        {key: left for key, (_, left) in _missing(fin).items()},
+    )
+    if row.id not in owed:
+        raise FinanceConflictError("Não falta receber nada deste gasto.")
+    return owed[row.id]
+
+
+@dataclass(frozen=True, slots=True)
+class PersonShare:
+    who: str
+    amount: Decimal
+    remind_on: date
+    note: str | None = None
+
+
+def people_of(fin: Finance, expense_id: uuid.UUID) -> list[PersonShare]:
+    """Quem ainda deve uma parte deste gasto."""
+    missing = _missing(fin).get(expense_id)
+    if missing is None:
+        return []
+    rows = [r for r in fin.repo.receivables(fin.user_id) if r.expense_id == expense_id]
+    owed, _ = _by_person(rows, {expense_id: missing[1]})
+    return [
+        PersonShare(
+            fin.open(WHO, row.who),
+            owed[row.id],
+            row.remind_on,
+            fin.open(NOTE, row.note) if row.note else None,
+        )
+        for row in rows
+        if row.id in owed
+    ]
+
+
+def split_people(fin: Finance, expense_id: uuid.UUID, people: Sequence[PersonShare]) -> None:
+    """Quanto cada pessoa ainda deve deste gasto; o resto é da pessoa da sessão. Troca a lista
+    inteira; vazia, desfaz a divisão."""
+    fin.repo.lock_user(fin.user_id)
+    expense = fin.repo.transaction(fin.user_id, expense_id)
+    if expense is None:
+        raise FinanceNotFoundError("Lançamento não encontrado.")
+    if not people:
+        if expense.own_share is not None:
+            share_expense(fin, expense_id, None)
+    else:
+        if any(p.amount <= 0 or p.amount != round(p.amount, 2) for p in people):
+            raise InvalidFinanceInputError("Diga quanto cada pessoa deve, até 2 casas.")
+        returned = fin.repo.linked_amounts(fin.user_id).get(expense_id, Decimal(0))
+        own = -expense.amount - returned - sum(p.amount for p in people)
+        if expense.amount < 0 and own < 0:
+            raise InvalidFinanceInputError("As partes das pessoas passam do valor do gasto.")
+        share_expense(fin, expense_id, own)
+    old = [
+        row
+        for row in fin.repo.receivables(fin.user_id)
+        if row.expense_id == expense_id and row.given_up_on is None
+    ]
+    for row in old:
+        fin.repo.delete_receivable(row)
+    require_room(len(fin.repo.receivables(fin.user_id)), len(people), MAX_RECEIVABLES)
+    for person in people:
+        row = FinanceReceivableRow(user_id=fin.user_id, expense_id=expense_id)
+        _fill(fin, row, ReceivableInput(person.who, person.note, None, person.remind_on))
+        row.share = person.amount
+        fin.repo.add_receivable(row)
+
+
 def give_up(fin: Finance, receivable_id: uuid.UUID, today: date) -> None:
     """Não vai voltar: sai da lista e dos lembretes. A parte de um gasto passa a ser da pessoa."""
     fin.repo.lock_user(fin.user_id)
     row = _open_row(fin, receivable_id)
     if row.expense_id is not None:
-        owed = _missing(fin).get(row.expense_id)
+        amount = _owed_by(fin, row)
         expense = fin.repo.transaction(fin.user_id, row.expense_id)
-        if owed is None or expense is None:
-            raise FinanceConflictError("Não falta receber nada deste gasto.")
-        row.amount = owed[1]
-        share = (expense.own_share or Decimal(0)) + owed[1]
+        if expense is None:
+            raise FinanceNotFoundError("Lançamento não encontrado.")
+        share = (expense.own_share or Decimal(0)) + amount
         # A parte inteira é o gasto comum: sem divisão.
         expense.own_share = None if share >= -expense.amount else share
+        row.amount = amount
     row.given_up_on, row.monthly = today, False
     fin.audit.record(fin.user_id, "finance.receivable_given_up", "desistiu de receber")
 

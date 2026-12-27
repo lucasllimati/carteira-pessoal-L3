@@ -167,8 +167,8 @@ def test_the_amount_may_differ_a_little(api: TestClient) -> None:
     assert body.json()["rows"][0]["recurring"]["description"] == "Aluguel"
 
 
-def test_only_entries_a_recurring_created_count(api: TestClient) -> None:
-    """Um lançamento à mão com o mesmo valor, sem recorrente por trás, não tira a linha."""
+def test_a_typed_entry_with_the_same_amount_also_counts(api: TestClient) -> None:
+    """Sem recorrente por trás, vale o valor exato a até 3 dias, e dá para importar assim mesmo."""
     sign_up(api)
     bank = account(api)
     typed = {
@@ -181,8 +181,8 @@ def test_only_entries_a_recurring_created_count(api: TestClient) -> None:
 
     body = send(api, bank, ofx(RENT), preview=True).json()
 
-    assert body["rows"][0]["recurring"] is None
-    assert send(api, bank, ofx(RENT)).json()["inserted"] == 1
+    assert body["rows"][0]["recurring"]["description"] == "Aluguel"
+    assert send(api, bank, ofx(RENT), skip_recurring="false").json()["inserted"] == 1
 
 
 def test_another_account_is_not_matched(api: TestClient) -> None:
@@ -486,4 +486,4 @@ def test_the_audit_trail_counts_the_lines_left_out_without_naming_them(
                 text("SELECT detail FROM audit_events WHERE action = 'finance.import'")
             )
         ]
-    assert details == ["extrato OFX: 1 lançamento novo, 1 de fora (recorrente)"]
+    assert details == ["extrato OFX: 1 lançamento novo, 1 de fora (já lançado)"]

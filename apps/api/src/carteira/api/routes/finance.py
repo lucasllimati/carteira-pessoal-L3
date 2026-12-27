@@ -312,6 +312,7 @@ class CategoryOut(BaseModel):
     name: str
     fallback: bool
     neutral: bool  # fora dos totais de gasto e receita
+    nature: str | None  # para que serve o gasto (essencial, estilo de vida…)
 
 
 @router.get("/categories")
@@ -319,7 +320,12 @@ def list_categories(fin: Fin) -> list[CategoryOut]:
     with finance_errors():
         return [
             CategoryOut(
-                id=c.id, kind=c.kind.value, name=c.name, fallback=c.fallback, neutral=c.neutral
+                id=c.id,
+                kind=c.kind.value,
+                name=c.name,
+                fallback=c.fallback,
+                neutral=c.neutral,
+                nature=c.nature,
             )
             for c in account_cases.list_categories(fin)
         ]
@@ -403,6 +409,17 @@ class CategorizeOut(BaseModel):
     recategorized: int
 
 
+class PartOut(BaseModel):
+    category_id: uuid.UUID
+    subcategory_id: uuid.UUID | None
+    amount: str
+
+
+class InstallmentOut(BaseModel):
+    number: int
+    total: int
+
+
 class TransactionOut(BaseModel):
     id: uuid.UUID
     account_id: uuid.UUID
@@ -424,6 +441,14 @@ class TransactionOut(BaseModel):
     reimbursed: str
     # Gasto dividido: a parte da pessoa, sem sinal (nulo = não dividido).
     own_share: str | None
+    subcategory_id: uuid.UUID | None
+    # Gasto fixo (nulo = vale o da subcategoria).
+    is_fixed: bool | None
+    # O que é de outra categoria; o resto fica na do lançamento.
+    parts: list[PartOut]
+    installment: InstallmentOut | None
+    # Cartão: primeiro dia do mês em que vence a fatura desta compra.
+    invoice: date | None
 
 
 def transaction_out(item: tx_cases.TransactionView) -> TransactionOut:
@@ -445,6 +470,18 @@ def transaction_out(item: tx_cases.TransactionView) -> TransactionOut:
         reconciled=item.reconciled,
         reimbursed=f"{item.reimbursed:.2f}",
         own_share=None if item.own_share is None else f"{item.own_share:.2f}",
+        subcategory_id=item.subcategory_id,
+        is_fixed=item.is_fixed,
+        parts=[
+            PartOut(
+                category_id=p.category_id, subcategory_id=p.subcategory_id, amount=f"{p.amount:.2f}"
+            )
+            for p in item.parts
+        ],
+        installment=InstallmentOut(number=item.installment[0], total=item.installment[1])
+        if item.installment
+        else None,
+        invoice=item.invoice,
     )
 
 
