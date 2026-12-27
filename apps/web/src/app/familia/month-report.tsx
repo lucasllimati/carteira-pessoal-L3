@@ -163,23 +163,26 @@ function Evolution({
   footer?: { total: number[]; mean: number[] };
 }) {
   if (points.length < 3) return null;
+  // No papel, o relatório cabe numa página: as frases do topo já trazem a comparação.
   return (
-    <ColumnChart
-      hidden={hidden}
-      heightClass="h-40"
-      compare
-      footer={footer}
-      ariaLabel={`${name} por mês, em reais`}
-      series={[{ name, colorClass: "bg-series-1" }]}
-      formatTick={compact}
-      columns={points.map((point) => ({
-        key: point.month,
-        label: formatMonth(point.month),
-        title: formatMonthLong(point.month),
-        values: [toChartNumber(point.value)],
-        texts: [formatMoney(point.value, "BRL", hidden)],
-      }))}
-    />
+    <div className="print:hidden">
+      <ColumnChart
+        hidden={hidden}
+        heightClass="h-40"
+        compare
+        footer={footer}
+        ariaLabel={`${name} por mês, em reais`}
+        series={[{ name, colorClass: "bg-series-1" }]}
+        formatTick={compact}
+        columns={points.map((point) => ({
+          key: point.month,
+          label: formatMonth(point.month),
+          title: formatMonthLong(point.month),
+          values: [toChartNumber(point.value)],
+          texts: [formatMoney(point.value, "BRL", hidden)],
+        }))}
+      />
+    </div>
   );
 }
 

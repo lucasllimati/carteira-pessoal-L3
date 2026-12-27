@@ -19,6 +19,7 @@ from pathlib import Path
 from threading import Lock
 from typing import Annotated, Literal
 
+import httpx
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session, sessionmaker
@@ -26,9 +27,10 @@ from sqlalchemy.orm import Session, sessionmaker
 from carteira import __version__
 from carteira import admin as server
 from carteira.adapters import postgres_backup
-from carteira.adapters.market_data.b3_http import no_cookie_client as source_client
+from carteira.adapters.market_data.b3_http import HEADERS
 from carteira.adapters.persistence.db import transaction
 from carteira.adapters.persistence.repositories import AuditRepository, InviteRepository
+from carteira.adapters.watched_http import WatchedTransport
 from carteira.api import maintenance
 from carteira.api.deps import (
     SESSION_COOKIE,
@@ -466,6 +468,16 @@ def monitor(_admin: AdminId, db: DbSession) -> MonitorOut:
             max_connections=database.max_connections,
             tables=[TableOut(name=name, bytes=size) for name, size in database.tables],
         ),
+    )
+
+
+def source_client() -> httpx.Client:
+    return httpx.Client(
+        headers=HEADERS,
+        timeout=5.0,
+        follow_redirects=False,
+        trust_env=False,
+        transport=WatchedTransport(knocking=True),
     )
 
 

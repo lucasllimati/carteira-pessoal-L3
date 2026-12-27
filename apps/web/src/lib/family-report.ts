@@ -60,11 +60,10 @@ export function reportSentences(
   const year = longChange(report);
   if (change !== null && !running) {
     const told = moreOrLess(change, money);
+    const since = year && moreOrLess(year.change, money);
     out.push(
-      `O patrimônio ${told ? `fechou o mês com ${told}` : "ficou igual no mês"}${
-        year && moved(year.change)
-          ? ` e ${moreOrLess(year.change, money)} do que ${count(year.months, "mês", "meses")} antes`
-          : ""
+      `${told ? `O patrimônio fechou o mês com ${told}` : "O patrimônio ficou igual no mês"}${
+        since && year ? `. Em ${count(year.months, "mês", "meses")}, foram ${since}` : ""
       }.`,
     );
   }
@@ -82,7 +81,9 @@ export function reportSentences(
   if (result && moved(result.income, result.expense)) {
     const short = result.net.startsWith("-");
     const rate =
-      !short && !running && moved(result.income) ? percentOf(result.net, result.income) : null;
+      moved(result.net) && !short && !running && moved(result.income)
+        ? percentOf(result.net, result.income)
+        : null;
     out.push(
       `Entrou ${money(result.income)} e saiu ${money(result.expense)}: ${
         short ? `faltou ${money(result.net.slice(1))}` : `sobrou ${money(result.net)}`

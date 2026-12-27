@@ -90,6 +90,19 @@ def test_the_api_records_the_template_and_never_what_was_asked() -> None:
     assert "PETR4" not in repr(shot)
 
 
+def test_knocking_on_the_door_a_refusal_still_means_it_is_up() -> None:
+    def refuse(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(403)
+
+    for knocking, expected in ((True, (1, 0)), (False, (0, 1))):
+        seen = Telemetry()
+        transport = WatchedTransport(httpx.MockTransport(refuse), telemetry=seen, knocking=knocking)
+        with httpx.Client(transport=transport) as client:
+            client.get("https://fonte.example/")
+        [source] = seen.snapshot().sources
+        assert (source.ok, source.failed) == expected
+
+
 def test_a_source_is_known_by_the_host_only() -> None:
     seen = Telemetry()
 

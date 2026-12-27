@@ -63,6 +63,10 @@ Estrutura, qualidade, segurança de pipeline, configuração do Claude Code (ADR
 - Notificações push no PWA (depende de M6: o push exige HTTPS). O manifesto e os ícones já existem e Conta tem o cartão "Instalar no celular" (2026-12-23); instalar no celular de verdade também depende do endereço https (M6).
 - ✅ Privacidade neste navegador (2026-12-24): abrir sempre com os valores ocultos e sair sozinho depois de ficar parado. Falta a lista "Aparelhos conectados" e a sessão que renova (E4b).
 
+- ✅ Eventos da B3 com preço oficial e busca diária ([ADR 0048](adr/0048-precos-oficiais-dos-eventos.md)); rotina automática com Pendências, proventos e backup diários, pasta de notas e volta de empréstimo ([ADR 0049](adr/0049-rotina-automatica.md)) (2026-12-27).
+- ✅ Central da Administração: requisições, erros, fontes externas, tarefas, banco e disco ([ADR 0050](adr/0050-central-da-administracao.md)) (2026-12-27).
+- ✅ Relatórios com comparação (2026-12-27): o da família abre em frases e mostra a evolução; o Fechamento diz se o mês foi comum; a revisão do trimestre e o relatório anual comparam os proventos.
+
 ## Primeiras prioridades, todas entregues
 
 | # | Ideia | Situação |

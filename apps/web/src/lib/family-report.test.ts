@@ -69,7 +69,7 @@ const money = (value: string) => `R$ ${value}`;
 it("conta o mês em frases, contra a média", () => {
   expect(longChange(full)).toEqual({ change: "500.10", months: 3 });
   expect(reportSentences(full, false, money)).toEqual([
-    "O patrimônio fechou o mês com R$ 499.90 a menos e R$ 500.10 a mais do que 3 meses antes.",
+    "O patrimônio fechou o mês com R$ 499.90 a menos. Em 3 meses, foram R$ 500.10 a mais.",
     "Os proventos somaram R$ 50.00, R$ 30.00 a mais do que a média dos 3 meses anteriores.",
     "Entrou R$ 5000.00 e saiu R$ 2500.00: sobrou R$ 2500.00 (50,0% do que entrou).",
     "Os gastos foram R$ 500.00 a menos do que a média dos 3 meses anteriores.",

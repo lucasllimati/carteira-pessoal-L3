@@ -13,7 +13,7 @@ export function AverageCard({
   money: (value: string) => string;
 }) {
   return (
-    <section aria-labelledby="fech-media" className={CARD}>
+    <section aria-labelledby="fech-media" className={`${CARD} print:hidden`}>
       <div>
         <h2 id="fech-media" className={CARD_TITLE}>
           Foi um mês comum?

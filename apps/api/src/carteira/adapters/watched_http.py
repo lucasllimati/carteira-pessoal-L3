@@ -20,9 +20,12 @@ class WatchedTransport(httpx.BaseTransport):
         *,
         trust_env: bool = False,
         telemetry: Telemetry = TELEMETRY,
+        knocking: bool = False,
     ) -> None:
         self._inner = inner or httpx.HTTPTransport(trust_env=trust_env)
         self._telemetry = telemetry
+        # Só batendo à porta: a B3 e a Pluggy recusam a página inicial mesmo no ar.
+        self._refusals = {httpx.codes.TOO_MANY_REQUESTS} if knocking else _REFUSALS
 
     @override
     def handle_request(self, request: httpx.Request) -> httpx.Response:
@@ -34,7 +37,7 @@ class WatchedTransport(httpx.BaseTransport):
             raise
         # 404 é resposta: a fonte está de pé e não tem aquele ativo.
         refused = httpx.codes.is_server_error(response.status_code) or (
-            response.status_code in _REFUSALS
+            response.status_code in self._refusals
         )
         failure = str(response.status_code) if refused else None
         self._telemetry.source(request.url.host, elapsed_ms(since), failure)
