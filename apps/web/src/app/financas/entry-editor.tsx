@@ -693,14 +693,16 @@ export function EntryForm({
             Salvar e fechar
           </button>
         )}
-        {item && item.origin === "manual" && (
+        {item && (item.origin === "manual" || item.origin === "bank") && (
           <button
             type="button"
             disabled={busy}
             onClick={() =>
               void run(async () => {
                 const sure = await confirm(
-                  "Ele sai do saldo da conta e dos totais. Não dá para recuperar.",
+                  item.origin === "bank"
+                    ? "Ele sai do saldo da conta e dos totais. Se o banco ainda mostrar esta compra, ela volta na próxima atualização."
+                    : "Ele sai do saldo da conta e dos totais. Não dá para recuperar.",
                   { title: "Excluir este lançamento?", confirmLabel: "Excluir" },
                 );
                 if (!sure) return;

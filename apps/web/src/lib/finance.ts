@@ -547,6 +547,7 @@ export const TAB_SLUGS = {
   regras: "rules",
   contas: "accounts",
   importar: "import",
+  bancos: "banks",
 } as const;
 
 export function tabFromQuery(value: string | null) {

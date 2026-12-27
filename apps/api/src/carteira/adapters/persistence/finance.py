@@ -35,6 +35,8 @@ from carteira.adapters.persistence.models import (
     FinanceAccountRow,
     FinanceAttachmentRow,
     FinanceBalanceCheckRow,
+    FinanceBankAccessRow,
+    FinanceBankLinkRow,
     FinanceBoxUseRow,
     FinanceBudgetGroupMemberRow,
     FinanceBudgetGroupRow,
@@ -898,6 +900,25 @@ class FinanceRepository:
         )
         return found is not None
 
+    # --- Open Finance -------------------------------------------------------------
+
+    def bank_access(self, user_id: uuid.UUID) -> FinanceBankAccessRow | None:
+        return self._session.get(FinanceBankAccessRow, user_id, populate_existing=True)
+
+    def bank_links(self, user_id: uuid.UUID) -> Sequence[FinanceBankLinkRow]:
+        row = FinanceBankLinkRow
+        return self._session.scalars(
+            select(row).where(row.user_id == user_id).order_by(row.created_at, row.id)
+        ).all()
+
+    def add_bank_row(self, row: FinanceBankAccessRow | FinanceBankLinkRow) -> None:
+        self._session.add(row)
+        self._session.flush()
+
+    def delete_bank_row(self, row: FinanceBankAccessRow | FinanceBankLinkRow) -> None:
+        self._session.delete(row)
+        self._session.flush()
+
     # --- Lançamentos --------------------------------------------------------------
 
     def month_flows(
@@ -1110,6 +1131,23 @@ class FinanceRepository:
                 )
             )
         return found
+
+    def transactions_by_keys(
+        self, user_id: uuid.UUID, account_id: uuid.UUID, keys: Sequence[str]
+    ) -> Sequence[FinanceTransactionRow]:
+        """Os lançamentos da conta com essas chaves (até o que cabe numa consulta)."""
+        row = FinanceTransactionRow
+        return [
+            found
+            for start in range(0, len(keys), _BATCH)
+            for found in self._session.scalars(
+                select(row).where(
+                    row.user_id == user_id,
+                    row.account_id == account_id,
+                    row.dedupe_key.in_(keys[start : start + _BATCH]),
+                )
+            )
+        ]
 
     def add_transactions(
         self, user_id: uuid.UUID, import_id: uuid.UUID | None, items: Sequence[NewTransaction]

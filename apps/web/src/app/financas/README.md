@@ -65,6 +65,9 @@ Por pessoa (não pela carteira de investimentos em uso). Contas e categorias sã
 | `balance-chart.tsx` | Saldo no fim de cada dia e, embaixo, quanto entrou e saiu, com o menor saldo do mês. |
 | `balance-check-card.tsx` | "Bate com o banco?": informa o saldo (ou usa o do extrato), mostra a diferença, as causas com a ação de cada uma e o ajuste. |
 | `balance-tab.test.tsx` | Testes de marcação: gráfico, diferença, causas, mês fechado e valores ocultos. |
+| `banks-tab.tsx` | Aba Bancos (`?aba=bancos`): chaves da Pluggy com o aceite, contas ligadas, ligar um banco a partir de um dia e desligar. |
+| `banks-tab.test.tsx` | Testes de marcação: desligado, ligado e autorização vencida. |
+| `bank-refresh.tsx` | Ao abrir Finanças, traz o que é novo das contas ligadas (no máximo a cada 12 horas) e avisa o que renovar. |
 | `cash-ahead-card.tsx` | Próximos dias, na aba Saldo: o dia em que falta dinheiro, o que resolveria e as contas marcadas. |
 | `paying-card.tsx` | "Você está pagando pelos outros", no topo de A receber: total, há quanto tempo, por pessoa e o que já desistiu no ano. |
 | `receivable-form.tsx` | Formulário do lembrete: quem, quanto (só no avulso), quando, motivo e todo mês. |

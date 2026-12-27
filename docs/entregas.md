@@ -43,7 +43,7 @@ Estrutura, qualidade, segurança de pipeline, configuração do Claude Code (ADR
 ## Fase 3: Família e planejamento
 
 - ✅ Família (2026-12-05, ADR 0018): compartilhar uma carteira, só para ver, com outra conta; convite de cadastro de uso único gerado pelo administrador, com lista e revogação (2026-12-06). Visão consolidada da família, somando o que foi compartilhado (2026-12-09, ADR 0021); a família vê os totais de Finanças (2026-12-15, ADR 0026).
-- Pluggy/Open Finance, opt-in (depende de M7).
+- Pluggy/Open Finance, opt-in: feito em 2026-12-27 (ADR 0046).
 - ✅ Metas: reserva de emergência (2026-11-19), rebalanceamento por classe e por ativo (2026-11-19), metas de patrimônio e renda passiva (2026-12-04), número mágico e metas por ativo em etapas (2026-12-05), objetivos com nome e prazo (2026-12-05) e simulador de meta e de "viver de renda" (2026-12-01 e 2026-12-05). Revisão anual das premissas (2026-12-07).
 - ✅ Distribuição automática das metas por ativo (2026-12-23): na janela "Metas dos ativos", dividir igualmente ou pelo valor atual; só preenche os campos, a pessoa confere e salva.
 - ✅ Excluir uma compra ou venda na própria janela Corrigir, da tela do ativo e da central de inconsistências (2026-12-23); antes só dava em Compras e vendas.

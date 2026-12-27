@@ -33,6 +33,7 @@
 | `finance_entries.py` | O lançamento por inteiro: `GET`/`PUT /finance/entries/{id}`, `POST /finance/entries` (parcelas ou repetição), `PUT /finance/entries/several` (vários, todos ou nenhum); `GET`/`POST /finance/subcategories`, `PUT`/`DELETE .../{id}` e `PUT /finance/categories/{id}/nature`. Alheio = 404. |
 | `finance_learning.py` | Regras em lote e regras que envelheceram: `POST /finance/rules/table/preview` e `/finance/rules/table` (colar da planilha) e `GET /finance/rules/differences`. |
 | `finance_insights.py` | Gráficos do mês: `GET /finance/insights` (natureza, subcategorias e gasto acumulado contra o normal), `GET /finance/cards/{id}/upcoming` (6 faturas) e `POST /finance/budgets/move` (remanejar no mês). |
+| `finance_bank.py` | Open Finance (ADR 0046): `GET /finance/bank`, chaves (`PUT` e `DELETE /finance/bank/access`), contas de uma conexão (`POST /finance/bank/accounts`), ligar e desligar (`/finance/bank/links`) e `POST /finance/bank/sync`. As chaves nunca voltam. |
 | `finance_warranties.py` | Garantias e notas: `GET`/`POST /finance/warranties`, `PUT`/`DELETE /finance/warranties/{id}` e `PUT`/`GET /finance/warranties/{id}/file` (nota cifrada, sempre como download). Alheio = 404. |
 | `unsold.py` | `GET /portfolio/unsold` (A5): cada venda contra ter ficado; só pelo clique, uma por pessoa. |
 | `dollar_cost.py` | `GET /portfolio/dollar-cost` (H6): custo de cada posição em dólar nas duas moedas, cada compra pela PTAX do dia. |

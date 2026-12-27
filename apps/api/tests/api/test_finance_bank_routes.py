@@ -1,0 +1,360 @@
+"""Open Finance (ADR 0046): chaves, ligação, começo na data escolhida e isolamento.
+A Pluggy é de mentira: nada sai do teste. Dados sintéticos."""
+
+import json
+from collections.abc import Callable
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
+from typing import Any
+from uuid import UUID
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from sqlalchemy import text
+from sqlalchemy.orm import Session, sessionmaker
+
+from carteira.adapters.connectors.pluggy.client import BankKeys, BankProblem, BankSourceError
+from carteira.api.deps import today as today_dep
+from carteira.api.routes.finance_bank import get_bank_source
+
+pytestmark = pytest.mark.integration
+
+WEB = {"x-carteira-client": "web"}
+PASSWORD = "cavalo bateria grampo correto"
+ITEM = "00000000-0000-4000-8000-000000000001"
+BANK = "00000000-0000-4000-8000-000000000002"
+CARD = "00000000-0000-4000-8000-000000000003"
+ACCESS = {
+    "client_id": "00000000-0000-4000-8000-00000000000a",
+    "client_secret": "segredo-de-teste",
+    "consent": True,
+}
+TODAY = date(2026, 12, 27)
+
+
+def real(value: Any) -> Any:
+    """Como chega do cliente: número com vírgula vira `Decimal`."""
+    return json.loads(json.dumps(value), parse_float=Decimal)
+
+
+def tx(number: int, on: str, amount: float, what: str = "Mercado", **more: Any) -> dict[str, Any]:
+    row = {"id": str(UUID(int=number)), "date": on, "amount": amount, "description": what}
+    return row | {"currencyCode": "BRL", "status": "POSTED"} | more
+
+
+class FakeBank:
+    """A Pluggy de mentira: guarda o que foi pedido e responde o que o teste pôs."""
+
+    def __init__(self) -> None:
+        self.asked: list[tuple[str, date]] = []
+        self.problem: BankProblem | None = None
+        self.status = "UPDATED"
+        self.balance = 1000.0
+        self.rows: dict[str, list[dict[str, Any]]] = {
+            BANK: [
+                tx(1, "2026-11-20", -999, "Antigo"),
+                tx(2, "2026-12-02", -200, "Padaria"),
+                tx(3, "2026-12-05", 700, "Salário"),
+            ],
+            CARD: [tx(4, "2026-12-03", 80, "Livraria", status="PENDING")],
+        }
+
+    def open(self, keys: BankKeys) -> "FakeBank":
+        assert keys.client_secret == ACCESS["client_secret"]
+        if self.problem:
+            raise BankSourceError(self.problem)
+        return self
+
+    def item(self, item_id: UUID) -> dict[str, Any]:
+        if str(item_id) != ITEM:
+            raise BankSourceError(BankProblem.NOT_FOUND)
+        return {"status": self.status, "connector": {"name": "Nubank"}}
+
+    def accounts(self, _: UUID) -> list[dict[str, Any]]:
+        return [
+            {
+                "id": BANK,
+                "type": "BANK",
+                "balance": Decimal(str(self.balance)),
+                "currencyCode": "BRL",
+            },
+            {"id": CARD, "type": "CREDIT", "balance": 80, "currencyCode": "BRL"},
+        ]
+
+    def transactions(self, account_id: UUID, since: date) -> list[dict[str, Any]]:
+        self.asked.append((str(account_id), since))
+        return real(self.rows[str(account_id)])  # type: ignore[no-any-return]
+
+
+@pytest.fixture
+def bank(api: TestClient) -> FakeBank:
+    fake = FakeBank()
+    app: FastAPI = api.app  # type: ignore[assignment]
+    app.dependency_overrides[get_bank_source] = lambda: fake
+    app.dependency_overrides[today_dep] = lambda: TODAY
+    return fake
+
+
+def ok(response: Any, status: int = 200) -> Any:
+    assert response.status_code == status, response.text
+    return response.json() if response.content else None
+
+
+def sign_up(api: TestClient, email: str = "ana@example.com") -> None:
+    api.cookies.clear()
+    body = {"email": email, "password": PASSWORD}
+    ok(api.post("/auth/register", json=body, headers=WEB), 201)
+
+
+def connect(api: TestClient) -> None:
+    ok(api.put("/finance/bank/access", json=ACCESS, headers=WEB), 204)
+
+
+def link(api: TestClient, *accounts: tuple[str, str | None], since: str = "2026-12-01") -> Any:
+    chosen = [{"external_id": ext, "account_id": own} for ext, own in accounts]
+    body = {"item_id": ITEM, "since": since, "accounts": chosen}
+    return api.post("/finance/bank/links", json=body, headers=WEB)
+
+
+def sync(api: TestClient, *, only_due: bool = False) -> Any:
+    return ok(api.post("/finance/bank/sync", json={"only_due": only_due}, headers=WEB))
+
+
+def rows(api: TestClient, month: str = "2026-12") -> dict[str, dict[str, Any]]:
+    found = ok(api.get("/finance/transactions", params={"month": month}, headers=WEB))
+    return {t["description"]: t for t in found}
+
+
+def accounts(api: TestClient) -> dict[str, dict[str, Any]]:
+    return {a["name"]: a for a in ok(api.get("/finance/accounts", headers=WEB))}
+
+
+def test_it_is_off_until_the_person_accepts(api: TestClient, bank: FakeBank) -> None:
+    sign_up(api)
+    assert ok(api.get("/finance/bank", headers=WEB)) == {"connected": False, "links": []}
+    assert link(api, (BANK, None)).status_code == 409
+    refused = api.put("/finance/bank/access", json=ACCESS | {"consent": False}, headers=WEB)
+    assert refused.status_code == 422
+    assert ACCESS["client_secret"] not in refused.text
+
+    bank.problem = BankProblem.KEYS
+    assert api.put("/finance/bank/access", json=ACCESS, headers=WEB).status_code == 409
+    assert ok(api.get("/finance/bank", headers=WEB))["connected"] is False
+
+
+def test_the_keys_are_sealed_and_never_come_back(
+    api: TestClient, bank: FakeBank, session_factory: sessionmaker[Session]
+) -> None:
+    sign_up(api)
+    connect(api)
+    ok(link(api, (BANK, None)), 201)
+
+    with session_factory() as session:
+        access = session.execute(text("SELECT * FROM finance_bank_access")).one()
+        linked = session.execute(text("SELECT * FROM finance_bank_links")).one()
+        audit = session.execute(text("SELECT string_agg(detail, ' ') FROM audit_events")).scalar()
+    for secret in (*map(str, ACCESS.values()), ITEM, BANK):
+        assert secret.encode() not in bytes(access.client_id) + bytes(access.client_secret)
+        assert secret.encode() not in bytes(linked.item_id) + bytes(linked.external_id)
+        assert secret not in str(audit)
+    shown = api.get("/finance/bank", headers=WEB).text
+    exported = ok(api.post("/account/export", json={"password": PASSWORD}, headers=WEB))
+    exported = json.dumps(exported)
+    for secret in (ACCESS["client_secret"], ACCESS["client_id"], ITEM, BANK):
+        assert str(secret) not in shown + exported
+    assert '"bank_links"' in exported
+
+
+def test_nothing_before_the_chosen_day_comes_and_the_balance_matches(
+    api: TestClient, bank: FakeBank
+) -> None:
+    sign_up(api)
+    connect(api)
+    offered = ok(api.post("/finance/bank/accounts", json={"item_id": ITEM}, headers=WEB))
+    assert [(o["kind"], o["balance"]) for o in offered] == [
+        ("checking", "1000.00"),
+        ("credit_card", None),
+    ]
+
+    done = ok(link(api, (BANK, None), (CARD, None)), 201)
+
+    assert [item["inserted"] for item in done] == [2, 1]
+    assert bank.asked == [(BANK, date(2026, 12, 1)), (CARD, date(2026, 12, 1))]
+    assert rows(api, "2026-11") == {}
+    found = rows(api)
+    assert {name: t["amount"] for name, t in found.items()} == {
+        "Padaria": "-200.00",
+        "Salário": "700.00",
+        "Livraria": "-80.00",
+    }
+    own = accounts(api)
+    checking, card = own["Nubank conta"], own["Nubank cartão"]
+    assert (checking["opening_balance"], checking["opening_date"]) == ("500.00", "2026-12-01")
+    assert (checking["balance"], checking["bank_balance"]) == ("1000.00", "1000.00")
+    assert (card["balance"], card["institution"]) == ("-80.00", "nubank")
+
+
+def test_reading_again_brings_only_what_is_new(api: TestClient, bank: FakeBank) -> None:
+    sign_up(api)
+    connect(api)
+    ok(link(api, (BANK, None)), 201)
+    assert sync(api, only_due=True) == []  # acabou de ler
+
+    assert [item["inserted"] for item in sync(api)] == [0]
+    bank.rows[BANK].append(tx(9, "2026-12-26", -5, "Café"))
+    bank.balance = 995.0
+    assert [item["inserted"] for item in sync(api)] == [1]
+
+    assert len(rows(api)) == 3
+    assert accounts(api)["Nubank conta"]["balance"] == "995.00"
+    assert all(since >= date(2026, 12, 1) for _, since in bank.asked)
+    assert len(ok(api.get("/finance/imports", headers=WEB))) == 2
+
+
+def test_a_confirmed_purchase_follows_the_bank(api: TestClient, bank: FakeBank) -> None:
+    sign_up(api)
+    connect(api)
+    ok(link(api, (CARD, None)), 201)
+    bank.rows[CARD] = [tx(4, "2026-12-04", 82.5, "Livraria")]
+
+    sync(api)
+
+    (found,) = rows(api).values()
+    assert (found["amount"], found["posted_on"]) == ("-82.50", "2026-12-04")
+
+
+def test_what_was_typed_or_came_with_another_id_is_not_repeated(
+    api: TestClient, bank: FakeBank
+) -> None:
+    sign_up(api)
+    connect(api)
+    body = {"name": "Minha conta", "institution": "nubank", "opening_date": "2026-12-01"}
+    mine = ok(api.post("/finance/accounts", json=body, headers=WEB), 201)["id"]
+    typed = {"account_id": mine, "posted_on": "2026-12-02", "amount": "-200", "description": "Pão"}
+    ok(api.post("/finance/transactions", json=typed, headers=WEB), 201)
+
+    (done,) = ok(link(api, (BANK, mine)), 201)
+    assert (done["inserted"], done["already"]) == (1, 1)
+
+    # Reconectar na Pluggy troca os ids dos lançamentos.
+    bank.rows[BANK] = [tx(52, "2026-12-02", -200, "Padaria"), tx(53, "2026-12-05", 700, "Salário")]
+    assert [item["inserted"] for item in sync(api)] == [0]
+    assert len(rows(api)) == 2
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda fake: setattr(fake, "status", "LOGIN_ERROR"),
+        lambda fake: setattr(fake, "problem", BankProblem.KEYS),
+    ],
+)
+def test_an_expired_authorization_is_shown_and_keeps_the_rest(
+    api: TestClient, bank: FakeBank, change: Callable[[FakeBank], None]
+) -> None:
+    sign_up(api)
+    connect(api)
+    ok(link(api, (BANK, None)), 201)
+    change(bank)
+
+    assert [item["status"] for item in sync(api)] == ["renew"]
+    (shown,) = ok(api.get("/finance/bank", headers=WEB))["links"]
+    assert (shown["status"], shown["due"]) == ("renew", False)
+    assert len(rows(api)) == 2
+
+
+def test_a_long_failure_leaves_no_hole(
+    api: TestClient, bank: FakeBank, session_factory: sessionmaker[Session]
+) -> None:
+    sign_up(api)
+    connect(api)
+    ok(link(api, (BANK, None), since="2026-01-05"), 201)
+    last = datetime.now(UTC) - timedelta(days=100)
+    with session_factory.begin() as session:
+        session.execute(
+            text("UPDATE finance_bank_links SET synced_at = :at, tried_at = now()"), {"at": last}
+        )
+    bank.asked.clear()
+
+    sync(api)
+
+    assert bank.asked == [(BANK, max(date(2026, 1, 5), last.date() - timedelta(days=60)))]
+
+
+def test_choices_that_do_not_fit_are_refused_and_nothing_is_kept(
+    api: TestClient, bank: FakeBank
+) -> None:
+    sign_up(api)
+    connect(api)
+    body = {"name": "Minha conta", "institution": "nubank", "opening_date": "2026-12-01"}
+    mine = ok(api.post("/finance/accounts", json=body, headers=WEB), 201)["id"]
+    unknown = "00000000-0000-4000-8000-0000000000ff"
+
+    assert link(api, (BANK, None), since="2026-12-28").status_code == 422
+    assert link(api, (BANK, None), since="2025-12-01").status_code == 422
+    assert link(api, (BANK, None), (BANK, None)).status_code == 422
+    assert link(api, (BANK, mine), (CARD, mine)).status_code == 422
+    assert link(api, (BANK, None), (CARD, mine)).status_code == 409  # cartão em conta
+    assert link(api, (unknown, None)).status_code == 404
+    assert link(api, (BANK, unknown)).status_code == 404
+    assert list(accounts(api)) == ["Minha conta"]
+
+    ok(link(api, (BANK, mine)), 201)
+    assert link(api, (BANK, None)).status_code == 409
+
+
+def test_undoing_asks_to_unlink_and_leaving_keeps_the_entries(
+    api: TestClient, bank: FakeBank
+) -> None:
+    sign_up(api)
+    connect(api)
+    ok(link(api, (BANK, None)), 201)
+    (made,) = ok(api.get("/finance/imports", headers=WEB))
+    undo = f"/finance/imports/{made['id']}"
+    assert api.delete(undo, headers=WEB).status_code == 409
+
+    (shown,) = ok(api.get("/finance/bank", headers=WEB))["links"]
+    ok(api.delete(f"/finance/bank/links/{shown['id']}", headers=WEB), 204)
+    assert len(rows(api)) == 2
+    ok(api.delete(undo, headers=WEB), 204)
+    assert rows(api) == {}
+
+    ok(link(api, (BANK, accounts(api)["Nubank conta"]["id"])), 201)
+    assert len(rows(api)) == 2
+    ok(api.delete("/finance/bank/access", headers=WEB), 204)
+    assert ok(api.get("/finance/bank", headers=WEB)) == {"connected": False, "links": []}
+    assert len(rows(api)) == 2
+    assert api.delete("/finance/bank/access", headers=WEB).status_code == 404
+
+
+def test_another_person_sees_and_changes_nothing(api: TestClient, bank: FakeBank) -> None:
+    sign_up(api)
+    connect(api)
+    ok(link(api, (BANK, None)), 201)
+    (shown,) = ok(api.get("/finance/bank", headers=WEB))["links"]
+
+    sign_up(api, "bia@example.com")
+    assert ok(api.get("/finance/bank", headers=WEB)) == {"connected": False, "links": []}
+    assert api.delete(f"/finance/bank/links/{shown['id']}", headers=WEB).status_code == 404
+    assert sync(api) == []
+    connect(api)
+    assert link(api, (BANK, shown["account_id"])).status_code == 404
+
+    api.cookies.clear()
+    for method, path in (
+        ("GET", ""),
+        ("PUT", "/access"),
+        ("DELETE", "/access"),
+        ("POST", "/accounts"),
+        ("POST", "/links"),
+        ("POST", "/sync"),
+        ("DELETE", f"/links/{shown['id']}"),
+    ):
+        answer = api.request(method, f"/finance/bank{path}", json={}, headers=WEB)
+        assert answer.status_code == 401, path
+
+
+def test_changes_need_the_web_header(api: TestClient, bank: FakeBank) -> None:
+    sign_up(api)
+    assert api.post("/finance/bank/sync", json={}).status_code == 403
