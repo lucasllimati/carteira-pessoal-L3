@@ -130,7 +130,7 @@ def test_default_categories_and_deleting_moves_to_the_fallback(api: TestClient) 
     sign_up(api)
     account_id = account(api)
     names = categories(api)
-    assert len(names) == 30
+    assert len(names) == 32
     tx = spend(api, account_id, "-10.00", "Pet shop")
     api.patch(f"/finance/transactions/{tx}", json={"category_id": names["Pets"]}, headers=WEB)
 
