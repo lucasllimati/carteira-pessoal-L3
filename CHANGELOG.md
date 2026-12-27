@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.171.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.170.0...v1.171.0) (2026-12-27)
+
+
+### Features
+
+* **finance:** lançamento por inteiro, num lugar só ([0eba548](https://github.com/lucasllimati/carteira-pessoal-L3/commit/0eba5486382fde6f35d074d72a0689d5768cb307))
+
 ## [1.170.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.169.0...v1.170.0) (2026-12-27)
 
 
