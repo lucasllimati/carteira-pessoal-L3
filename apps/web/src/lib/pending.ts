@@ -1,5 +1,5 @@
 /** "Pendências": tudo o que espera uma resposta da pessoa, numa lista só. */
-import type { EventSearch, PortfolioIssue } from "./api";
+import type { EventSearch, PortfolioIssue, RecurringOccurrence } from "./api";
 import type { AgendaItem } from "./agenda";
 import { type CurrencyCode, formatDate, formatMoney } from "./format";
 import type { Freshness } from "./freshness";
@@ -16,8 +16,18 @@ export type PendingItem = {
 };
 export type PendingGroup = { id: string; title: string; items: PendingItem[] };
 
+/** Contas do mês cujo dia passou sem aparecer no extrato. */
+export type MissingBill = Pick<
+  RecurringOccurrence,
+  "recurring_id" | "description" | "date" | "amount"
+>;
 /** O que o dia a dia espera: lançamentos a resolver, contas do mês e contas fixas achadas. */
-export type FinancePending = { toResolve: number; due: number; found: number };
+export type FinancePending = {
+  toResolve: number;
+  due: number;
+  found: number;
+  missing: readonly MissingBill[];
+};
 
 export type PendingSources = {
   issues: readonly PortfolioIssue[];
@@ -39,7 +49,7 @@ function overdueItem(item: AgendaItem, hidden: boolean): PendingItem {
       id: item.id,
       text: `${item.title} já venceu`,
       detail: `Vencimento em ${formatDate(item.date)}${amount}. Se o dinheiro caiu na conta, registre o resgate.`,
-      href: "/renda-fixa",
+      href: "/renda-fixa#venceu",
       action: "Registrar",
     };
   return {
@@ -51,8 +61,19 @@ function overdueItem(item: AgendaItem, hidden: boolean): PendingItem {
   };
 }
 
-function financeItems({ toResolve, due, found }: FinancePending): PendingItem[] {
-  return [
+function missingItem(bill: MissingBill): PendingItem {
+  const income = !bill.amount.startsWith("-");
+  return {
+    id: `missing:${bill.recurring_id}:${bill.date.slice(0, 7)}`,
+    text: `${bill.description} não apareceu no extrato`,
+    detail: `Era para ${formatDate(bill.date)}. ${income ? "Se não vem mais" : "Se foi cancelada"}, pule o mês ou apague dos recorrentes.`,
+    href: "/financas?aba=lancamentos",
+    action: "Conferir",
+  };
+}
+
+function financeItems({ toResolve, due, found, missing }: FinancePending): PendingItem[] {
+  const counted = [
     {
       id: "resolver",
       n: toResolve,
@@ -80,7 +101,14 @@ function financeItems({ toResolve, due, found }: FinancePending): PendingItem[] 
   ]
     .filter((item) => item.n > 0)
     .map(({ id, text, detail, href, action }) => ({ id, text, detail, href, action }));
+  return [...missing.map(missingItem), ...counted];
 }
+
+export const pendingCount = (groups: readonly PendingGroup[]) =>
+  groups.reduce((sum, group) => sum + group.items.length, 0);
+
+/** O que cabe no selo do menu. */
+export const pendingBadge = (total: number) => (total > 99 ? "99+" : String(total));
 
 /** Os grupos com algo a fazer, na ordem do que mais pesa. Vazio = nada pendente. */
 export function pendingGroups(found: PendingSources, hidden: boolean): PendingGroup[] {

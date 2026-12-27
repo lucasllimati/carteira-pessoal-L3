@@ -19,7 +19,10 @@ export function LeftoverCard({
   leftover,
   finance,
   hidden,
+  redeemed = false,
 }: {
+  /** O dinheiro é de um investimento que venceu, não da sobra do mês. */
+  redeemed?: boolean;
   leftover: string;
   finance: api.FinanceSummary;
   hidden: boolean;
@@ -58,14 +61,16 @@ export function LeftoverCard({
     accounts: finance.accounts,
     today: todayIso(),
   });
-  return <LeftoverSteps leftover={leftover} steps={steps} hidden={hidden} />;
+  return <LeftoverSteps leftover={leftover} steps={steps} hidden={hidden} redeemed={redeemed} />;
 }
 
 export function LeftoverSteps({
   leftover,
   steps,
   hidden,
+  redeemed = false,
 }: {
+  redeemed?: boolean;
   leftover: string;
   steps: LeftoverStep[];
   hidden: boolean;
@@ -73,12 +78,14 @@ export function LeftoverSteps({
   if (steps.length === 0) return null;
   const money = (value: string) => formatMoney(value, "BRL", hidden);
   return (
-    <section aria-labelledby="fech-sobra" className={CARD}>
+    <section aria-labelledby="fech-sobra" className={redeemed ? "flex flex-col gap-3" : CARD}>
       <div>
         <h3 id="fech-sobra" className={CARD_TITLE}>
-          Para onde vai o que sobrou
+          {redeemed ? "Para onde vai o que venceu" : "Para onde vai o que sobrou"}
         </h3>
-        <p className={SUBTITLE}>Uma ordem para os {money(leftover)} que sobraram no mês.</p>
+        <p className={SUBTITLE}>
+          Uma ordem para os {money(leftover)} que {redeemed ? "voltaram" : "sobraram no mês"}.
+        </p>
       </div>
       <ol className="divide-line divide-y text-sm">
         {steps.map((step, index) => (

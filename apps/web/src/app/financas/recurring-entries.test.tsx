@@ -34,6 +34,7 @@ const occurrence = (extra: Partial<RecurringOccurrence> = {}): RecurringOccurren
   transaction_id: null,
   suggested_amount: null,
   suggested_count: 0,
+  missing: false,
   ...extra,
 });
 
@@ -203,6 +204,7 @@ describe("CustomAmountForm: valor sugerido", () => {
     amount: "-300.00",
     suggested_amount: "-356.67",
     suggested_count: 3,
+    missing: false,
   });
 
   function form(item: RecurringOccurrence, value: string, hidden = false) {
@@ -267,6 +269,7 @@ describe("CustomAmountForm: valor sugerido", () => {
       amount: "5000.00",
       suggested_amount: "5250.00",
       suggested_count: 2,
+      missing: false,
     });
 
     expect(form(salary, "5250,00")).toMatch(/Média dos últimos 2 lançamentos:\s*R\$\s5\.250,00/);

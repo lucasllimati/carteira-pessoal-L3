@@ -13,6 +13,7 @@ import { AuthScreen } from "./auth-screen";
 import { SecondStepGate } from "./second-step-gate";
 import { BudgetMenuBadge } from "./budget-attention";
 import { DarfAttentionProvider, DarfMenuBadge } from "./darf-attention";
+import { PendingAttentionProvider, PendingMenuBadge } from "./pending-attention";
 import { PriceAlertBadge } from "./price-alert-badge";
 import { OpenAtStartScreen } from "./start-screen";
 import { BrandMark, Wordmark } from "./brand";
@@ -94,6 +95,8 @@ function SideLink({ item, pathname }: { item: NavItem; pathname: string }) {
         <DarfMenuBadge fallback={active ? <ActiveDot /> : null} />
       ) : item.href === "/financas" ? (
         <BudgetMenuBadge fallback={active ? <ActiveDot /> : null} />
+      ) : item.href === "/pendencias" ? (
+        <PendingMenuBadge fallback={active ? <ActiveDot /> : null} />
       ) : item.href === "/analise" ? (
         <PriceAlertBadge fallback={active ? <ActiveDot /> : null} />
       ) : (
@@ -150,142 +153,144 @@ function Frame({ account, children }: { account: Account; children: React.ReactN
 
   return (
     <DarfAttentionProvider>
-      <div className="flex min-h-screen">
-        <a
-          href="#conteudo"
-          className="focus:bg-surface sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:px-3 focus:py-2"
-        >
-          Pular para o conteúdo
-        </a>
-
-        <aside
-          aria-label="Menu lateral"
-          className="sticky top-0 hidden h-screen w-56 shrink-0 flex-col px-3 py-6 lg:flex print:hidden [@media(max-height:900px)]:py-3"
-        >
-          <Link
-            href={home}
-            className="mb-8 px-2 [@media(max-height:900px)]:mb-3"
-            aria-label="Carteira: início"
+      <PendingAttentionProvider>
+        <div className="flex min-h-screen">
+          <a
+            href="#conteudo"
+            className="focus:bg-surface sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:px-3 focus:py-2"
           >
-            <Wordmark />
-          </Link>
-          <nav aria-label="Principal" className="flex flex-1 flex-col overflow-y-auto">
-            {groups.map((group) => (
-              <div key={group.label ?? "principal"} className="flex flex-col gap-0.5">
-                {group.label && (
-                  <p className="text-muted mt-6 mb-1.5 px-3 text-xs [@media(max-height:800px)]:mt-2 [@media(max-height:900px)]:mt-3 [@media(max-height:900px)]:mb-0.5">
-                    {group.label}
-                  </p>
-                )}
-                {group.items.map((item) => (
-                  <SideLink key={item.href} item={item} pathname={pathname} />
-                ))}
-              </div>
-            ))}
-          </nav>
-          <div className="border-line mt-6 flex flex-col gap-1 border-t pt-4 [@media(max-height:900px)]:mt-2 [@media(max-height:900px)]:gap-0 [@media(max-height:900px)]:pt-2">
-            <SideLink item={PORTFOLIOS} pathname={pathname} />
-            <SideLink item={GLOSSARY} pathname={pathname} />
-            <SideLink item={TRASH} pathname={pathname} />
-            {account.admin && <SideLink item={ADMIN} pathname={pathname} />}
-            <Link
-              href={ACCOUNT.href}
-              aria-current={isActive(pathname, ACCOUNT.href) ? "page" : undefined}
-              className="hover:bg-surface/60 focus-visible:outline-brand aria-[current=page]:bg-surface flex items-center gap-3 rounded-xl px-2 py-2 focus-visible:outline-2"
-            >
-              <span
-                aria-hidden="true"
-                className="bg-mist text-ink grid size-8 shrink-0 place-items-center rounded-full text-sm font-semibold"
-              >
-                {initialOf(email)}
-              </span>
-              <span className="min-w-0">
-                <span className="block truncate text-sm font-medium">{email}</span>
-                <span className="text-muted block text-xs">Conta e privacidade</span>
-              </span>
-            </Link>
-            <button
-              type="button"
-              onClick={() => void signOut()}
-              className="text-muted hover:text-ink focus-visible:outline-brand flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium focus-visible:outline-2"
-            >
-              <LogoutIcon className="size-[18px]" />
-              Sair
-            </button>
-            <ThemeCycleButton />
-          </div>
-        </aside>
+            Pular para o conteúdo
+          </a>
 
-        <div className="flex min-w-0 flex-1 flex-col">
-          <header className="bg-bg/85 sticky top-0 z-20 flex w-full max-w-[1600px] items-center justify-between gap-3 px-4 py-3 backdrop-blur sm:px-6 lg:px-8 lg:pt-6 print:hidden">
-            <Link href={home} className="hidden sm:block lg:hidden" aria-label="Carteira: início">
-              <BrandMark className="size-8" />
+          <aside
+            aria-label="Menu lateral"
+            className="sticky top-0 hidden h-screen w-56 shrink-0 flex-col px-3 py-6 lg:flex print:hidden [@media(max-height:900px)]:py-3"
+          >
+            <Link
+              href={home}
+              className="mb-8 px-2 [@media(max-height:900px)]:mb-3"
+              aria-label="Carteira: início"
+            >
+              <Wordmark />
             </Link>
-            <p className="font-display min-w-0 flex-1 truncate text-lg font-semibold sm:text-xl lg:text-2xl">
-              {current?.label ?? OTHER_TITLES[pathname] ?? "Carteira"}
-            </p>
-            <div className="flex shrink-0 items-center gap-2">
-              <AddButton variant="header" />
-              <GoTo items={searchable} />
-              <PortfolioSwitcher />
-              <button
-                type="button"
-                onClick={toggleHidden}
-                aria-label={hidden ? "Mostrar valores" : "Ocultar valores"}
-                className="border-line bg-surface hover:bg-mist focus-visible:outline-brand flex items-center gap-2 rounded-full border px-3 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
-              >
-                {hidden ? <EyeOffIcon className="size-4" /> : <EyeIcon className="size-4" />}
-                <span aria-hidden="true" className="hidden sm:inline">
-                  {hidden ? "Mostrar valores" : "Ocultar valores"}
-                </span>
-              </button>
-              {/* Em 360 px o título precisa do espaço: a conta está em "Mais". */}
+            <nav aria-label="Principal" className="flex flex-1 flex-col overflow-y-auto">
+              {groups.map((group) => (
+                <div key={group.label ?? "principal"} className="flex flex-col gap-0.5">
+                  {group.label && (
+                    <p className="text-muted mt-6 mb-1.5 px-3 text-xs [@media(max-height:800px)]:mt-2 [@media(max-height:900px)]:mt-3 [@media(max-height:900px)]:mb-0.5">
+                      {group.label}
+                    </p>
+                  )}
+                  {group.items.map((item) => (
+                    <SideLink key={item.href} item={item} pathname={pathname} />
+                  ))}
+                </div>
+              ))}
+            </nav>
+            <div className="border-line mt-6 flex flex-col gap-1 border-t pt-4 [@media(max-height:900px)]:mt-2 [@media(max-height:900px)]:gap-0 [@media(max-height:900px)]:pt-2">
+              <SideLink item={PORTFOLIOS} pathname={pathname} />
+              <SideLink item={GLOSSARY} pathname={pathname} />
+              <SideLink item={TRASH} pathname={pathname} />
+              {account.admin && <SideLink item={ADMIN} pathname={pathname} />}
               <Link
                 href={ACCOUNT.href}
-                aria-label={`Conta e privacidade (${email})`}
-                className="bg-mist text-ink focus-visible:outline-brand hidden size-9 shrink-0 place-items-center rounded-full text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 sm:grid lg:hidden"
+                aria-current={isActive(pathname, ACCOUNT.href) ? "page" : undefined}
+                className="hover:bg-surface/60 focus-visible:outline-brand aria-[current=page]:bg-surface flex items-center gap-3 rounded-xl px-2 py-2 focus-visible:outline-2"
               >
-                {initialOf(email)}
+                <span
+                  aria-hidden="true"
+                  className="bg-mist text-ink grid size-8 shrink-0 place-items-center rounded-full text-sm font-semibold"
+                >
+                  {initialOf(email)}
+                </span>
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-medium">{email}</span>
+                  <span className="text-muted block text-xs">Conta e privacidade</span>
+                </span>
               </Link>
+              <button
+                type="button"
+                onClick={() => void signOut()}
+                className="text-muted hover:text-ink focus-visible:outline-brand flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium focus-visible:outline-2"
+              >
+                <LogoutIcon className="size-[18px]" />
+                Sair
+              </button>
+              <ThemeCycleButton />
             </div>
-          </header>
-          {offline && (
-            <div className="print:hidden">
-              <OfflineBanner />
-            </div>
-          )}
-          {/* Fora do `main` (que remonta ao trocar de carteira): a conta é a mesma. */}
-          {!isActive(pathname, ACCOUNT.href) && (
-            <SecurityNotice email={email} twoFactor={account.two_factor} />
-          )}
-          <IdleSignOut email={email} />
+          </aside>
 
-          <main
-            // Trocar de carteira remonta a página: cada tela recarrega os dados dela. A tela
-            // Carteiras não: ela só mostra o que vem do provider e perderia o aviso do que fez.
-            key={pathname === "/carteiras" ? pathname : (activePortfolioId ?? "principal")}
-            id="conteudo"
-            tabIndex={-1}
-            className="w-full max-w-[1600px] flex-1 px-4 pt-4 pb-28 sm:px-6 lg:px-8 lg:pt-6 lg:pb-12"
+          <div className="flex min-w-0 flex-1 flex-col">
+            <header className="bg-bg/85 sticky top-0 z-20 flex w-full max-w-[1600px] items-center justify-between gap-3 px-4 py-3 backdrop-blur sm:px-6 lg:px-8 lg:pt-6 print:hidden">
+              <Link href={home} className="hidden sm:block lg:hidden" aria-label="Carteira: início">
+                <BrandMark className="size-8" />
+              </Link>
+              <p className="font-display min-w-0 flex-1 truncate text-lg font-semibold sm:text-xl lg:text-2xl">
+                {current?.label ?? OTHER_TITLES[pathname] ?? "Carteira"}
+              </p>
+              <div className="flex shrink-0 items-center gap-2">
+                <AddButton variant="header" />
+                <GoTo items={searchable} />
+                <PortfolioSwitcher />
+                <button
+                  type="button"
+                  onClick={toggleHidden}
+                  aria-label={hidden ? "Mostrar valores" : "Ocultar valores"}
+                  className="border-line bg-surface hover:bg-mist focus-visible:outline-brand flex items-center gap-2 rounded-full border px-3 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
+                >
+                  {hidden ? <EyeOffIcon className="size-4" /> : <EyeIcon className="size-4" />}
+                  <span aria-hidden="true" className="hidden sm:inline">
+                    {hidden ? "Mostrar valores" : "Ocultar valores"}
+                  </span>
+                </button>
+                {/* Em 360 px o título precisa do espaço: a conta está em "Mais". */}
+                <Link
+                  href={ACCOUNT.href}
+                  aria-label={`Conta e privacidade (${email})`}
+                  className="bg-mist text-ink focus-visible:outline-brand hidden size-9 shrink-0 place-items-center rounded-full text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 sm:grid lg:hidden"
+                >
+                  {initialOf(email)}
+                </Link>
+              </div>
+            </header>
+            {offline && (
+              <div className="print:hidden">
+                <OfflineBanner />
+              </div>
+            )}
+            {/* Fora do `main` (que remonta ao trocar de carteira): a conta é a mesma. */}
+            {!isActive(pathname, ACCOUNT.href) && (
+              <SecurityNotice email={email} twoFactor={account.two_factor} />
+            )}
+            <IdleSignOut email={email} />
+
+            <main
+              // Trocar de carteira remonta a página: cada tela recarrega os dados dela. A tela
+              // Carteiras não: ela só mostra o que vem do provider e perderia o aviso do que fez.
+              key={pathname === "/carteiras" ? pathname : (activePortfolioId ?? "principal")}
+              id="conteudo"
+              tabIndex={-1}
+              className="w-full max-w-[1600px] flex-1 px-4 pt-4 pb-28 sm:px-6 lg:px-8 lg:pt-6 lg:pb-12"
+            >
+              <SectionTabs pathname={pathname} />
+              <OpenAtStartScreen email={email}>{children}</OpenAtStartScreen>
+            </main>
+          </div>
+
+          <nav
+            aria-label="Principal"
+            className="border-line bg-surface/95 fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden print:hidden"
           >
-            <SectionTabs pathname={pathname} />
-            <OpenAtStartScreen email={email}>{children}</OpenAtStartScreen>
-          </main>
+            {bar.left.map((item) => (
+              <MobileLink key={item.href} item={item} pathname={pathname} />
+            ))}
+            <AddButton />
+            {bar.right.map((item) => (
+              <MobileLink key={item.href} item={item} pathname={pathname} />
+            ))}
+          </nav>
         </div>
-
-        <nav
-          aria-label="Principal"
-          className="border-line bg-surface/95 fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden print:hidden"
-        >
-          {bar.left.map((item) => (
-            <MobileLink key={item.href} item={item} pathname={pathname} />
-          ))}
-          <AddButton />
-          {bar.right.map((item) => (
-            <MobileLink key={item.href} item={item} pathname={pathname} />
-          ))}
-        </nav>
-      </div>
+      </PendingAttentionProvider>
     </DarfAttentionProvider>
   );
 }
@@ -305,10 +310,10 @@ function MobileLink({ item, pathname }: { item: NavItem; pathname: string }) {
       )}
       <span className="relative">
         <item.Icon className="size-5" />
-        {/* O imposto fica dentro de "Mais" no celular: o selo de DARF aparece aqui. */}
+        {/* Imposto e Pendências ficam dentro de "Mais" no celular: o DARF manda no selo. */}
         {item.href === "/mais" && (
           <span className="absolute -top-1.5 left-3.5">
-            <DarfMenuBadge />
+            <DarfMenuBadge fallback={<PendingMenuBadge />} />
           </span>
         )}
       </span>

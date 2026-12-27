@@ -5,7 +5,8 @@
 - `GET /finance/recurring/due?month=AAAA-MM`: as ocorrências do mês e o estado de cada uma
   (`open`, `posted`, `skipped` ou `arrived`: já está nos lançamentos). A em aberto ou que já
   veio traz `suggested_amount` e `suggested_count`: a média dos últimos lançamentos do modelo,
-  para "outro valor".
+  para "outro valor". `missing`: três dias depois do previsto, com lançamento posterior na
+  conta, ela não apareceu.
 - `POST /finance/recurring/{id}/post`: cria o lançamento à mão no dia previsto (só a partir
   dele), com o valor do modelo ou outro, no mesmo sentido; o mesmo mês não lança duas vezes.
 - `POST /finance/recurring/{id}/skip` e `DELETE /finance/recurring/{id}/skip?month=`: pular
@@ -109,6 +110,8 @@ class OccurrenceOut(BaseModel):
     # `suggested_count`), para "outro valor". Sem histórico ou igual ao do modelo: nulo e 0.
     suggested_amount: str | None = None
     suggested_count: int = 0
+    # O dia passou, o extrato da conta já foi além dele e ela não apareceu.
+    missing: bool = False
 
 
 class PostIn(BaseModel):
@@ -165,7 +168,9 @@ def create_recurring(body: RecurringIn, fin: Fin) -> RecurringOut:
 
 
 @router.get("/recurring/due")
-def due(fin: Fin, month: Annotated[str, Query(pattern=_MONTH)]) -> list[OccurrenceOut]:
+def due(
+    fin: Fin, today: Today, month: Annotated[str, Query(pattern=_MONTH)]
+) -> list[OccurrenceOut]:
     with _errors():
         return [
             OccurrenceOut(
@@ -181,8 +186,11 @@ def due(fin: Fin, month: Annotated[str, Query(pattern=_MONTH)]) -> list[Occurren
                     None if item.suggestion is None else f"{item.suggestion.amount:.2f}"
                 ),
                 suggested_count=0 if item.suggestion is None else item.suggestion.count,
+                missing=item.missing,
             )
-            for item in cases.month_occurrences(fin, calendar_month(month))
+            for item in cases.with_missing(
+                fin, cases.month_occurrences(fin, calendar_month(month)), today
+            )
         ]
 
 

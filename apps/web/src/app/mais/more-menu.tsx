@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AccountIcon } from "@/components/icons";
 import { BudgetMenuBadge } from "@/components/budget-attention";
 import { DarfMenuBadge } from "@/components/darf-attention";
+import { PendingMenuBadge } from "@/components/pending-attention";
 import { PriceAlertBadge } from "@/components/price-alert-badge";
 import {
   ADMIN,
@@ -50,6 +51,7 @@ function Row({ item }: { item: NavItem }) {
       </span>
       {item.href === "/imposto" && <DarfMenuBadge />}
       {item.href === "/financas" && <BudgetMenuBadge />}
+      {item.href === "/pendencias" && <PendingMenuBadge />}
       {item.href === "/analise" && <PriceAlertBadge />}
     </Link>
   );

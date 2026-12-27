@@ -633,3 +633,42 @@ def test_the_database_itself_refuses_a_second_mark_for_the_same_month(
             )
         )
     assert "uq_finance_recurring_months__user_id_recurring_id_month" in str(caught.value)
+
+
+# --- A conta que não veio -----------------------------------------------------------------
+
+
+def pay(api: TestClient, account_id: str, day: str, amount: str = "-20.00") -> None:
+    body = {
+        "account_id": account_id,
+        "posted_on": day,
+        "amount": amount,
+        "description": "Padaria",
+    }
+    assert api.post("/finance/transactions", json=body, headers=WEB).status_code == 201
+
+
+def test_a_bill_is_missing_only_when_the_statement_went_past_its_day(api: TestClient) -> None:
+    sign_up(api)
+    inter = account(api)
+    other = account(api, "Conta Nu")
+    assert create(api, model(inter, day=10)).status_code == 201
+    pay(api, other, "2026-12-15")
+    pay(api, inter, "2026-12-10")  # no próprio dia: o extrato pode não ter terminado
+    assert [item["missing"] for item in due(api, "2026-12")] == [False]
+
+    pay(api, inter, "2026-12-11")
+    assert [item["missing"] for item in due(api, "2026-12")] == [True]
+
+
+def test_a_recent_skipped_or_arrived_bill_is_not_missing(api: TestClient) -> None:
+    sign_up(api)
+    inter = account(api)
+    create(api, model(inter, description="Recente", day=20))  # hoje é 22: ainda dentro do prazo
+    skipped = create(api, model(inter, description="Pulada", day=3)).json()["id"]
+    create(api, model(inter, description="Veio", day=4, amount="-80.00"))
+    skip = api.post(f"{URL}/{skipped}/skip", json={"month": "2026-12"}, headers=WEB)
+    assert skip.status_code == 204
+    pay(api, inter, "2026-12-05", "-80.00")
+    pay(api, inter, "2026-12-21")
+    assert not any(item["missing"] for item in due(api, "2026-12"))

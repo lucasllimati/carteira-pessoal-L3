@@ -34,6 +34,7 @@ const due = (over: Partial<RecurringOccurrence>): RecurringOccurrence => ({
   transaction_id: null,
   suggested_amount: null,
   suggested_count: 0,
+  missing: false,
   ...over,
 });
 

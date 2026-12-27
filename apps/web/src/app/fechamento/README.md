@@ -11,5 +11,6 @@ Plano `docs/plans/2026-11-30-insights-and-charts.md`, fase 6. Tudo em reais, a p
 | `flow-card.test.tsx` | Testes de marcação: a ordem do fluxo, o que veio de dinheiro que já existia e valores ocultos. |
 | `month-performance.tsx` | `MonthPerformance`: rentabilidade da bolsa no mês (ponderada no tempo, com o CDI do mês) e o ganho em reais (com dólar na carteira, a bolsa inteira pela PTAX, como na Visão geral), de `GET /portfolio/returns` (só com as cotações ligadas; sem elas, o convite), e o patrimônio no fim do mês de `GET /net-worth/history` (investimentos pelo custo, contas e cartões, o mesmo do mês a mês do Patrimônio). Carregando, erro com "Tentar de novo" e "ocultar valores". |
 | `month-tax.tsx` | Imposto do mês escolhido: DARF, vencimento e situação, com atalho para a apuração. Avisa quando o valor pode mudar porque falta o custo de uma venda. |
-| `leftover-card.tsx` | `LeftoverCard`: para onde vai o que sobrou, só no último mês fechado e com sobra: reserva, dívida cara, objetivos com prazo e investir (conta em `lib/leftover.ts`). |
+| `leftover-card.tsx` | `LeftoverCard`: para onde vai o que sobrou, só no último mês fechado e com sobra: reserva, dívida cara, objetivos com prazo e investir (conta em `lib/leftover.ts`). Também em Renda fixa, para o dinheiro do que venceu. |
 | `leftover-card.test.tsx` | Testes de marcação: ordem, oculto e vazio. |
+| `close-checklist-card.tsx` | `CloseChecklist`: no mês fechado, o que falta conferir antes dos números, numa lista só (`lib/close-checklist.ts`); fora da impressão. |

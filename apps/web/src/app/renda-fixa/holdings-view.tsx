@@ -29,6 +29,7 @@ import { fixedIncomeStory } from "@/lib/screen-stories";
 import { formatDate, formatMoney, formatPercent } from "@/lib/format";
 
 import { FgcCard } from "./fgc-card";
+import { MaturedCard } from "./matured-card";
 import { MaturityCard } from "./maturity-card";
 import { PensionCard } from "./pension-card";
 import { RedeemCard } from "./redeem-card";
@@ -100,6 +101,12 @@ export function HoldingsView() {
         ) : (
           <>
             <Story text={fixedIncomeStory(holdings.state.data, todayIso(), hidden)} />
+            <MaturedCard
+              holdings={holdings.state.data}
+              hidden={hidden}
+              onOpen={setSelected}
+              onChanged={changed}
+            />
             <StaleBalances
               holdings={holdings.state.data}
               onOpen={setSelected}

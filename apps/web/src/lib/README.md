@@ -355,7 +355,7 @@
 | `backup.ts` | `backupWarning`: texto do aviso quando o último backup passou de 7 dias ou não existe. |
 | `freshness.ts` | "Tudo em dia?": quantos dias cada fonte (bancos, extratos, cotações, arquivos da B3, saldos, backup) pode ficar sem leitura e o que fazer com a que parou. |
 | `freshness.test.ts` | Testes de `freshness.ts`. |
-| `pending.ts` | `pendingGroups`: a lista de Pendências (vencido, investimentos, atualizar, lembretes), só com o que tem algo a fazer. |
+| `pending.ts` | `pendingGroups`: a lista de Pendências (vencido, investimentos, atualizar, lembretes), só com o que tem algo a fazer. `pendingCount` e `pendingBadge`: o número do menu. Conta fixa que não veio aparece com o nome. |
 | `pending.test.ts` | Ordem dos grupos, um item por ativo e valores ocultos. |
 | `statement-reminder.ts` | Do dia 1 ao 10, o período do extrato da B3 que falta baixar. |
 | `statement-reminder.test.ts` | Período, prazo e quem não recebe. |
@@ -379,6 +379,12 @@
 | `loans.test.ts` | Soma sem as terminadas, textos e a comparação. |
 | `maturity-ladder.ts` | Renda fixa por prazo de vencimento (já venceu, 30, 90, 365 dias, depois, sem data) e por ano e indexador (`maturityYears`, até dez colunas). |
 | `maturity-ladder.test.ts` | Limites de cada prazo, soma por ano e indexador e o que não entra. |
+| `matured.ts` | O que venceu: `maturedHoldings` (à espera do resgate e encerrados há até 30 dias), `matchCredits` (a entrada do extrato de cada um: do dia anterior a dez dias depois, 5% de diferença ou 30% se o texto fala em resgate, sem repetir) e `redeemedAmount`. |
+| `matured.test.ts` | Prazos, tolerâncias, o que não entra e a mesma entrada para dois. |
+| `income-arrived.ts` | `arrivedIncome` (a renda do mês passou de metade da média) e `missingContribution` (quanto falta do aporte combinado). |
+| `income-arrived.test.ts` | Limite de metade da média, sem histórico e plano cumprido. |
+| `close-checklist.ts` | `closeChecklist`: extratos, lançamentos, categorias, contas fixas, saldos, extrato da B3 e proventos estimados do mês, feitos ou por fazer. |
+| `close-checklist.test.ts` | Tudo certo, tudo faltando, saldo conferido no dia certo e sem Finanças. |
 | `glossary.ts` | Termos do app em palavras simples (patrimônio, valor aplicado, preço médio, resultado, com proventos, reserva, preço teto). Métricas com um nome por conta: ganho, dinheiro novo e rentabilidade (revisão 2026-12-14, item 2). A reserva fica fora do investido hoje e entra no patrimônio líquido (termo próprio no glossário). Também aporte, classe, rebalancear, p.p., taxa de poupança e PTAX, e as siglas das telas (CDI, IPCA, DARF, IRRF, IRPF, JCP, data com, DY, YoC, FII, ETF e BDR; teste garante que estão todas). A lista é `as const`: `GlossaryTerm` (os termos) e `glossaryMeaning` servem ao `TermHint`. |
 | `glossary.test.ts` | Testes Vitest do glossário (sem termo repetido nem explicação vazia). e `glossaryMeaning`. |
 | `health.ts` | Nota da saúde financeira (C3): `RULES` (peso, pior, alvo e texto de cada critério), `healthScore` (pontos em linha reta, só sobre o que foi medido, mínimo de três critérios) e os textos. |
