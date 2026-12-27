@@ -15,6 +15,8 @@ Contas, cartões e gastos (plano [2026-11-23-finance-hub](../../../../../../docs
 | `balance_check.py` | Por que o saldo não bate: repetido, tipo trocado, só à mão, só na outra conta, dias vazios e saldo inicial. |
 | `cash.py` | Saldo dia a dia pelo que já está marcado, o primeiro dia abaixo de zero e quanto falta. |
 | `payers.py` | Qual entrada parece ser o pagamento de quem deve: nome no texto do banco e valor. |
+| `nature.py` | Para que serve um gasto (essencial, estilo de vida, estudo, doação, tarifa, a receber) e a natureza das categorias padrão. |
+| `typed.py` | O lançamento digitado que já é a linha do extrato (mesmo valor, até 3 dias; parcela pelo número) e a parcela digitada da mesma compra. |
 | `guess.py` | A categoria que um lançamento parece ter: o costume da pessoa ou uma palavra conhecida no nome de quem recebeu. |
 | `budget.py` | Orçamento e gasto (F3): `budget_for` (a exceção do mês vale no lugar do padrão), `status_of` (aviso a partir de 80%, estourado só acima de 100%) e `budget_lines` (orçado, gasto, quanto falta e % usado; estorno maior que o gasto conta como nada; gasto sem orçamento em linha à parte). |
 | `budget_groups.py` | Grupos do orçamento por % da receita (estilo AUVP): `group_report` (meta = % da receita do mês em centavos com arredondamento bancário; sem receita, só o gasto; gasto do grupo = soma do gasto das categorias; situação pela mesma regra do orçamento por categoria; soma das % e gasto fora dos grupos). Puro, só `Decimal`. |

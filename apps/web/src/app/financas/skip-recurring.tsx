@@ -6,7 +6,7 @@ import { count, pick } from "@/lib/plural";
 
 /**
  * A caixa "Deixar de fora" das importações: as linhas do extrato que parecem um lançamento
- * já criado por um recorrente ficam de fora (marcada, o padrão) ou entram mesmo assim.
+ * que já está no app (de um recorrente ou digitado) ficam de fora (marcada, o padrão) ou entram mesmo assim.
  * Só aparece quando a prévia achou alguma; desmarcada, avisa que a linha entra em dobro.
  */
 export function SkipRecurringOption({
@@ -32,12 +32,12 @@ export function SkipRecurringOption({
         />
         <span>
           Deixar de fora {count(matched, "linha que parece", "linhas que parecem")} já{" "}
-          {pick(matched, "lançada", "lançadas")} por {pick(matched, "um recorrente", "recorrentes")}
+          {pick(matched, "lançada", "lançadas")} por você ou por um recorrente
         </span>
       </label>
       {!checked && (
         <p id={noteId} className="text-muted pl-6 text-sm">
-          Importar mesmo assim: o lançamento do recorrente continua como está e{" "}
+          Importar mesmo assim: o que já estava lançado continua como está e{" "}
           {pick(matched, "a linha entra", "as linhas entram")} em dobro.
         </p>
       )}
@@ -45,7 +45,7 @@ export function SkipRecurringOption({
   );
 }
 
-/** Qual lançamento do recorrente a linha do extrato parece ser (o valor pode diferir até 10%). */
+/** Qual lançamento a linha do extrato parece ser (o valor pode diferir até 10%). */
 export function RecurringNote({
   match,
   currency,
@@ -57,7 +57,7 @@ export function RecurringNote({
 }) {
   return (
     <span className="text-muted block text-xs">
-      Parece o recorrente «{match.description}»: {formatMoney(match.amount, currency, hidden)},
+      Já está no app como «{match.description}»: {formatMoney(match.amount, currency, hidden)},
       lançado em {formatDate(match.posted_on)}
     </span>
   );

@@ -50,6 +50,8 @@ from carteira.adapters.persistence.models import (
     FinanceReimbursementRow,
     FinanceRewardRow,
     FinanceRuleRow,
+    FinanceSubcategoryRow,
+    FinanceTransactionPartRow,
     FinanceTransactionRow,
     FinanceWarrantyRow,
 )
@@ -73,6 +75,7 @@ class NewTransaction:
     category_id: uuid.UUID | None = None
     category_source: str | None = None
     note: bytes | None = None
+    subcategory_id: uuid.UUID | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -96,15 +99,14 @@ class MonthFlowSum:
     total: Decimal
 
 
-def _counts_in_totals(user_id: uuid.UUID) -> ColumnElement[bool]:
-    """Lançamento sem categoria ou de categoria que entra nos totais (não neutra)."""
+def _counts_in_totals(
+    user_id: uuid.UUID, category: ColumnElement[uuid.UUID | None]
+) -> ColumnElement[bool]:
+    """Sem categoria ou de categoria que entra nos totais (não neutra)."""
     neutral = select(FinanceCategoryRow.id).where(
         FinanceCategoryRow.user_id == user_id, FinanceCategoryRow.is_neutral
     )
-    return or_(
-        FinanceTransactionRow.category_id.is_(None),
-        FinanceTransactionRow.category_id.not_in(neutral),
-    )
+    return or_(category.is_(None), category.not_in(neutral))
 
 
 def _linked(user_id: uuid.UUID) -> Subquery:
@@ -131,6 +133,68 @@ def _own(linked: Subquery) -> ColumnElement[Decimal]:
         (row.own_share.is_not(None), func.greatest(returned, -row.amount - row.own_share)),
         else_=returned,
     )
+
+
+def _flows(user_id: uuid.UUID, start: date, end: date, *, cash: bool = False) -> Subquery:
+    """O dinheiro de cada lançamento por categoria, fora de transferência: uma linha por
+    parte (`finance_transaction_parts`) e uma com o resto, na categoria do lançamento. Se só
+    uma fração do valor é da pessoa (dividido, devolvido), cada parte encolhe na mesma
+    proporção, e o centavo do arredondamento fica no resto: a soma é sempre a do lançamento.
+
+    `cash`: vale o que o banco mexeu, não a parte da pessoa."""
+    row, part, linked = FinanceTransactionRow, FinanceTransactionPartRow, _linked(user_id)
+    base = (
+        select(
+            row.id,
+            row.account_id,
+            row.posted_on,
+            row.category_id,
+            row.subcategory_id,
+            row.is_fixed,
+            row.reconciled,
+            row.amount,
+            (row.amount if cash else _own(linked)).label("value"),
+        )
+        .outerjoin(linked, linked.c.id == row.id)
+        .where(
+            row.user_id == user_id,
+            row.transfer_id.is_(None),
+            row.posted_on >= start,
+            row.posted_on <= end,
+        )
+        .cte("base")
+    )
+    cut = (
+        select(
+            base.c.id,
+            part.category_id,
+            part.subcategory_id,
+            func.round(part.amount * base.c.value / func.abs(base.c.amount), 2).label("value"),
+        )
+        .join(base, base.c.id == part.transaction_id)
+        .where(part.user_id == user_id)
+        .cte("cut")
+    )
+    taken = select(cut.c.id, func.sum(cut.c.value).label("value")).group_by(cut.c.id).subquery()
+    same = (base.c.account_id, base.c.posted_on, base.c.is_fixed, base.c.reconciled)
+    return union_all(
+        select(
+            base.c.id,
+            *same,
+            base.c.category_id,
+            base.c.subcategory_id,
+            (base.c.amount < 0).label("outgoing"),
+            (base.c.value - func.coalesce(taken.c.value, 0)).label("value"),
+        ).outerjoin(taken, taken.c.id == base.c.id),
+        select(
+            base.c.id,
+            *same,
+            cut.c.category_id,
+            cut.c.subcategory_id,
+            (base.c.amount < 0).label("outgoing"),
+            cut.c.value,
+        ).join(base, base.c.id == cut.c.id),
+    ).subquery("flows")
 
 
 class PostedEntry(NamedTuple):
@@ -280,8 +344,13 @@ class FinanceRepository:
     ) -> None:
         """Lançamentos, regras, previsões e recorrentes de uma categoria passam para outra
         (antes de apagá-la)."""
+        for owner in (FinanceTransactionRow, FinanceTransactionPartRow):
+            self._session.execute(
+                update(owner)
+                .where(owner.user_id == user_id, owner.category_id == category_id)
+                .values(category_id=target_id, subcategory_id=None)
+            )
         for table in (
-            FinanceTransactionRow,
             FinanceRuleRow,
             FinanceForecastRow,
             FinanceRecurringRow,
@@ -298,6 +367,74 @@ class FinanceRepository:
                 FinanceCategoryRow.user_id == user_id, FinanceCategoryRow.id == category_id
             )
         )
+
+    # --- Subcategorias e partes de um lançamento -----------------------------------
+
+    def subcategories(self, user_id: uuid.UUID) -> Sequence[FinanceSubcategoryRow]:
+        row = FinanceSubcategoryRow
+        return self._session.scalars(
+            select(row).where(row.user_id == user_id).order_by(row.name, row.id)
+        ).all()
+
+    def add_subcategory(self, row: FinanceSubcategoryRow) -> None:
+        self._session.add(row)
+        self._session.flush()
+
+    def delete_subcategory(self, row: FinanceSubcategoryRow) -> None:
+        """Os lançamentos ficam só com a categoria."""
+        for owner in (FinanceTransactionRow, FinanceTransactionPartRow):
+            self._session.execute(
+                update(owner)
+                .where(owner.user_id == row.user_id, owner.subcategory_id == row.id)
+                .values(subcategory_id=None)
+            )
+        self._session.delete(row)
+        self._session.flush()
+
+    def parts(
+        self, user_id: uuid.UUID, ids: Collection[uuid.UUID] | None = None
+    ) -> dict[uuid.UUID, list[FinanceTransactionPartRow]]:
+        """As partes de cada lançamento, da maior para a menor."""
+        row = FinanceTransactionPartRow
+        query = select(row).where(row.user_id == user_id)
+        if ids is not None:
+            query = query.where(row.transaction_id.in_(list(ids)))
+        found: dict[uuid.UUID, list[FinanceTransactionPartRow]] = {}
+        for item in self._session.scalars(query.order_by(row.amount.desc(), row.id)):
+            found.setdefault(item.transaction_id, []).append(item)
+        return found
+
+    def set_parts(
+        self,
+        user_id: uuid.UUID,
+        transaction_id: uuid.UUID,
+        parts: Sequence[tuple[uuid.UUID, uuid.UUID | None, Decimal]],
+    ) -> None:
+        row = FinanceTransactionPartRow
+        self._session.execute(
+            delete(row).where(row.user_id == user_id, row.transaction_id == transaction_id)
+        )
+        for category_id, subcategory_id, amount in parts:
+            self._session.add(
+                row(
+                    user_id=user_id,
+                    transaction_id=transaction_id,
+                    category_id=category_id,
+                    subcategory_id=subcategory_id,
+                    amount=amount,
+                )
+            )
+            self._session.flush()
+
+    def category_values(
+        self, user_id: uuid.UUID, *, start: date, end: date
+    ) -> list[tuple[uuid.UUID, uuid.UUID | None, Decimal]]:
+        """(conta, categoria, valor da pessoa) de cada lançamento, já separado em partes."""
+        flow = _flows(user_id, start, end).c
+        found = self._session.execute(
+            select(flow.account_id, flow.category_id, flow.value).where(flow.value != 0)
+        ).all()
+        return [(account, category, Decimal(value)) for account, category, value in found]
 
     # --- Orçamentos (F3) ----------------------------------------------------------
 
@@ -632,6 +769,27 @@ class FinanceRepository:
         ).all()
         return [PostedEntry(r.id, r.posted_on, r.amount, r.description) for r in found]
 
+    def typed_entries(
+        self, user_id: uuid.UUID, account_id: uuid.UUID, *, start: date, end: date
+    ) -> list[PostedEntry]:
+        """Os lançamentos à mão da conta no intervalo que não vieram de um recorrente (esses
+        têm o casamento próprio, com valor até 10% diferente)."""
+        tx, mark = FinanceTransactionRow, FinanceRecurringMonthRow
+        found = self._session.execute(
+            select(tx.id, tx.posted_on, tx.amount, tx.description)
+            .where(
+                tx.user_id == user_id,
+                tx.account_id == account_id,
+                tx.posted_on >= start,
+                tx.posted_on <= end,
+                tx.origin == "manual",
+                tx.transfer_id.is_(None),
+                ~exists().where(mark.user_id == tx.user_id, mark.transaction_id == tx.id),
+            )
+            .order_by(tx.posted_on, tx.id)
+        ).all()
+        return [PostedEntry(r.id, r.posted_on, r.amount, r.description) for r in found]
+
     def statement_lines(
         self, user_id: uuid.UUID, account_id: uuid.UUID, *, start: date, end: date
     ) -> list[tuple[date, Decimal]]:
@@ -717,39 +875,18 @@ class FinanceRepository:
     ) -> list[MonthFlowSum]:
         """Somas por mês, conta, categoria e sinal dos lançamentos fora de transferência, no
         próprio banco: o resumo de 6 meses não carrega linhas (nem as colunas cifradas)."""
-        posted = FinanceTransactionRow.posted_on
-        year = func.extract("year", posted)
-        month = func.extract("month", posted)
-        outgoing = FinanceTransactionRow.amount < 0
-        linked = _linked(user_id)
-        # Em caixa vale o que o banco mexeu; nos totais, a parte da pessoa.
-        amount = FinanceTransactionRow.amount if cash else _own(linked)
+        flow = _flows(user_id, start, end, cash=cash).c
+        year = func.extract("year", flow.posted_on)
+        month = func.extract("month", flow.posted_on)
+        groups = (year, month, flow.account_id, flow.category_id, flow.outgoing)
         rows = self._session.execute(
-            select(
-                year,
-                month,
-                FinanceTransactionRow.account_id,
-                FinanceTransactionRow.category_id,
-                outgoing,
-                func.sum(amount),
-            )
-            .outerjoin(linked, linked.c.id == FinanceTransactionRow.id)
+            select(*groups, func.sum(flow.value))
             .where(
-                FinanceTransactionRow.user_id == user_id,
-                FinanceTransactionRow.transfer_id.is_(None),
                 # `cash`: tudo o que mexe no caixa, inclusive categorias fora dos totais.
-                true() if cash else _counts_in_totals(user_id),
-                amount != 0,
-                posted >= start,
-                posted <= end,
+                true() if cash else _counts_in_totals(user_id, flow.category_id),
+                flow.value != 0,
             )
-            .group_by(
-                year,
-                month,
-                FinanceTransactionRow.account_id,
-                FinanceTransactionRow.category_id,
-                outgoing,
-            )
+            .group_by(*groups)
         ).all()
         return [
             MonthFlowSum(int(y), int(m), account, category, Decimal(total))
@@ -777,32 +914,12 @@ class FinanceRepository:
     def day_flows(self, user_id: uuid.UUID, *, start: date, end: date) -> list[DayFlowSum]:
         """Somas por dia, conta, categoria e sinal fora de transferência (o calendário do
         mês), no banco, sem carregar linhas nem colunas cifradas."""
-        posted = FinanceTransactionRow.posted_on
-        outgoing = FinanceTransactionRow.amount < 0
-        linked = _linked(user_id)
+        flow = _flows(user_id, start, end).c
+        groups = (flow.posted_on, flow.account_id, flow.category_id, flow.outgoing)
         rows = self._session.execute(
-            select(
-                posted,
-                FinanceTransactionRow.account_id,
-                FinanceTransactionRow.category_id,
-                outgoing,
-                func.sum(_own(linked)),
-            )
-            .outerjoin(linked, linked.c.id == FinanceTransactionRow.id)
-            .where(
-                FinanceTransactionRow.user_id == user_id,
-                FinanceTransactionRow.transfer_id.is_(None),
-                _counts_in_totals(user_id),
-                _own(linked) != 0,
-                posted >= start,
-                posted <= end,
-            )
-            .group_by(
-                posted,
-                FinanceTransactionRow.account_id,
-                FinanceTransactionRow.category_id,
-                outgoing,
-            )
+            select(*groups, func.sum(flow.value))
+            .where(_counts_in_totals(user_id, flow.category_id), flow.value != 0)
+            .group_by(*groups)
         ).all()
         return [
             DayFlowSum(day, account, category, Decimal(total))
@@ -841,27 +958,16 @@ class FinanceRepository:
         self, user_id: uuid.UUID, *, start: date, end: date
     ) -> list[CategorizedSpending]:
         """As saídas com categoria do período (sem transferências), sem ler o que é cifrado."""
-        row = FinanceTransactionRow
-        linked = _linked(user_id)
+        flow = _flows(user_id, start, end).c
         found = self._session.execute(
             select(
-                row.id,
-                row.account_id,
-                row.category_id,
-                row.posted_on,
-                _own(linked),
-                row.reconciled,
-            )
-            .outerjoin(linked, linked.c.id == row.id)
-            .where(
-                row.user_id == user_id,
-                row.posted_on >= start,
-                row.posted_on <= end,
-                _own(linked) < 0,
-                row.amount < 0,
-                row.category_id.is_not(None),
-                row.transfer_id.is_(None),
-            )
+                flow.id,
+                flow.account_id,
+                flow.category_id,
+                flow.posted_on,
+                flow.value,
+                flow.reconciled,
+            ).where(flow.value < 0, flow.outgoing, flow.category_id.is_not(None))
         ).all()
         return [
             CategorizedSpending(key, account, category, day, amount, checked)
@@ -991,6 +1097,7 @@ class FinanceRepository:
                 "description": item.description,
                 "note": item.note,
                 "category_id": item.category_id,
+                "subcategory_id": item.subcategory_id,
                 "category_source": item.category_source,
                 "origin": item.origin,
                 "dedupe_key": item.dedupe_key,
@@ -1037,7 +1144,18 @@ class FinanceRepository:
                     FinanceTransactionRow.user_id == user_id,
                     FinanceTransactionRow.id.in_(list(ids[start : start + _BATCH])),
                 )
-                .values(category_id=category_id, category_source=source)
+                .values(
+                    category_id=category_id,
+                    category_source=source,
+                    # A subcategoria é da categoria: trocou uma, a outra sai.
+                    subcategory_id=case(
+                        (
+                            FinanceTransactionRow.category_id == category_id,
+                            FinanceTransactionRow.subcategory_id,
+                        ),
+                        else_=None,
+                    ),
+                )
                 .execution_options(synchronize_session="fetch")
             )
 
@@ -1120,19 +1238,6 @@ class FinanceRepository:
             )
         ).all()
         return [(key, on) for key, on in found]
-
-    def own_adjustments(self, user_id: uuid.UUID) -> dict[uuid.UUID, Decimal]:
-        """Por lançamento, o que somar ao valor do banco para sobrar a parte da pessoa: os
-        reembolsos ligados e a divisão."""
-        row, linked = FinanceTransactionRow, _linked(user_id)
-        found = self._session.execute(
-            select(row.id, _own(linked) - row.amount)
-            .outerjoin(linked, linked.c.id == row.id)
-            .where(
-                row.user_id == user_id, or_(linked.c.id.is_not(None), row.own_share.is_not(None))
-            )
-        ).all()
-        return {key: Decimal(delta) for key, delta in found}
 
     def shared_expenses(self, user_id: uuid.UUID) -> Sequence[FinanceTransactionRow]:
         """Os gastos divididos, do mais novo para o mais antigo."""
@@ -1304,8 +1409,10 @@ class FinanceRepository:
         self._session.execute(
             update(FinanceTransactionRow)
             .where(FinanceTransactionRow.user_id == user_id, FinanceTransactionRow.id.in_(ids))
-            .values(transfer_id=group, category_id=None, category_source=None)
+            .values(transfer_id=group, category_id=None, category_source=None, subcategory_id=None)
         )
+        for key in ids:
+            self.set_parts(user_id, key, [])
         return group
 
     def unlink_transfers(self, user_id: uuid.UUID, groups: Collection[uuid.UUID]) -> int:

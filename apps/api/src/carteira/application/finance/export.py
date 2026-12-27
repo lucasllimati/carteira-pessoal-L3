@@ -92,6 +92,7 @@ def export_finance(fin: Finance) -> dict[str, Json]:
         return {
             "accounts": [],
             "categories": [],
+            "subcategories": [],
             "transactions": [],
             "rules": [],
             "imports": [],
@@ -136,8 +137,24 @@ def export_finance(fin: Finance) -> dict[str, Json]:
             for a in list_accounts(fin)
         ],
         "categories": [
-            {"id": str(c.id), "kind": c.kind, "name": c.name, "neutral": c.is_neutral}
+            {
+                "id": str(c.id),
+                "kind": c.kind,
+                "name": c.name,
+                "neutral": c.is_neutral,
+                "nature": c.nature,
+            }
             for c in fin.repo.categories(fin.user_id)
+        ],
+        "subcategories": [
+            {
+                "id": str(s.id),
+                "category_id": str(s.category_id),
+                "name": s.name,
+                "nature": s.nature,
+                "is_fixed": s.is_fixed,
+            }
+            for s in fin.repo.subcategories(fin.user_id)
         ],
         "transactions": [
             {
@@ -156,6 +173,16 @@ def export_finance(fin: Finance) -> dict[str, Json]:
                 "tags": list(t.tags),
                 "reconciled": t.reconciled,
                 "own_share": _plain(t.own_share),
+                "subcategory_id": _plain(t.subcategory_id),
+                "is_fixed": t.is_fixed,
+                "parts": [
+                    {
+                        "category_id": str(p.category_id),
+                        "subcategory_id": _plain(p.subcategory_id),
+                        "amount": _plain(p.amount),
+                    }
+                    for p in t.parts
+                ],
             }
             for t in all_transactions(fin)
         ],
@@ -255,6 +282,7 @@ def export_finance(fin: Finance) -> dict[str, Json]:
                 "who": fin.open(RECEIVABLE_WHO, row.who),
                 "note": fin.open(RECEIVABLE_NOTE, row.note) if row.note else None,
                 "amount": _plain(row.amount),
+                "share": _plain(row.share),
                 "remind_on": _plain(row.remind_on),
                 "monthly": row.monthly,
                 "settled_on": _plain(row.settled_on),

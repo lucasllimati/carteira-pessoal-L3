@@ -133,7 +133,9 @@ EXPORT_FORMAT: Final = "carteira-export"
 # v67: + saldo conferido (`finance.balance_checks`) e meses fechados (`finance.closed_months`).
 # v68: + quando desistiu de receber (`finance.receivables[].given_up_on`) e se o aviso no celular
 # pode dizer quem deve (`phone_notice_details`).
-EXPORT_VERSION: Final = 68
+# v69: + subcategorias, para que serve cada gasto (`nature`), gasto fixo, partes de um lançamento
+# (`finance.transactions[].parts`) e a parte de cada pessoa (`finance.receivables[].share`).
+EXPORT_VERSION: Final = 69
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 

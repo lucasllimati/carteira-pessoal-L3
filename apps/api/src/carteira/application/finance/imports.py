@@ -24,7 +24,7 @@ sem duplicar.
 import hashlib
 import uuid
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
 from datetime import date, timedelta
 from decimal import Decimal
@@ -44,28 +44,40 @@ from carteira.adapters.connectors.ofx.parser import (
     OfxTransaction,
     parse_ofx,
 )
-from carteira.adapters.persistence.finance import NewTransaction
+from carteira.adapters.persistence.finance import NewTransaction, PostedEntry
 from carteira.adapters.persistence.models import FinanceAccountRow, FinanceImportRow
 from carteira.application.finance.accounts import InvalidFinanceInputError, account_mac
 from carteira.application.finance.categorize import rules, unlink_groups
 from carteira.application.finance.context import (
     DESCRIPTION,
     LAST4,
+    TITLE,
     Finance,
     FinanceConflictError,
     FinanceNotFoundError,
 )
-from carteira.application.finance.transactions import MAX_TRANSACTIONS, currencies
+from carteira.application.finance.transactions import (
+    MAX_DESCRIPTION,
+    MAX_TRANSACTIONS,
+    currencies,
+)
 from carteira.application.holdings import looks_like_account
 from carteira.application.imports import safe_file_name
 from carteira.application.limits import require_room
 from carteira.core import plural
 from carteira.domain.errors import DomainError
 from carteira.domain.finance.accounts import AccountKind
+from carteira.domain.finance.cards import MAX_INSTALLMENTS, read_installment
 from carteira.domain.finance.recurring import MATCH_DAYS, Dated, match_posted
 from carteira.domain.finance.rules import pick
 from carteira.domain.finance.text import normalize
 from carteira.domain.finance.transfers import MAX_DAYS, Movement, suggest_transfers
+from carteira.domain.finance.typed import (
+    INSTALLMENT_DAYS,
+    Entry,
+    later_installment,
+    same_purchase,
+)
 
 _MIN_DIGITS = 4
 _SAMPLE_ROWS = 5
@@ -78,7 +90,8 @@ class UnreadableStatementError(DomainError):
 
 @dataclass(frozen=True, slots=True)
 class RecurringMatch:
-    """O lançamento que um recorrente já criou e que esta linha do extrato parece ser."""
+    """O lançamento que já está no app (de um recorrente ou digitado) e que esta linha do
+    extrato parece ser."""
 
     description: str
     posted_on: date
@@ -289,6 +302,101 @@ def _recurring_matches(
     }
 
 
+def _typed(
+    fin: Finance, account: FinanceAccountRow, days: Sequence[date], back: int
+) -> tuple[list[PostedEntry], list[Entry]]:
+    """Os digitados da conta perto do arquivo, com o texto e a parcela já lidos."""
+    rows = fin.repo.typed_entries(
+        fin.user_id,
+        account.id,
+        start=min(days) - timedelta(days=back),
+        end=max(days) + timedelta(days=INSTALLMENT_DAYS),
+    )
+    return rows, [_entry(r.posted_on, r.amount, fin.open(DESCRIPTION, r.description)) for r in rows]
+
+
+def _entry(day: date, amount: Decimal, description: str) -> Entry:
+    found = read_installment(description)
+    return Entry(day, amount, (found.number, found.total) if found and found.explicit else None)
+
+
+def _line_entry(item: OfxTransaction) -> Entry:
+    """Na linha do banco, "05/10" no fim já basta: o digitado diz se é mesmo parcela."""
+    found = read_installment(item.description)
+    return Entry(item.posted, item.amount, (found.number, found.total) if found else None)
+
+
+def _typed_matches(
+    fin: Finance,
+    account: FinanceAccountRow,
+    statement: OfxStatement,
+    lines: Sequence[int],
+    claimed: set[uuid.UUID],
+) -> dict[int, RecurringMatch]:
+    """Posição da linha → o lançamento digitado que já é ela (compra ou parcela)."""
+    if not lines:
+        return {}
+    items = [statement.transactions[i] for i in lines]
+    rows, typed = _typed(fin, account, [item.posted for item in items], INSTALLMENT_DAYS)
+    free = [j for j, row in enumerate(rows) if row.id not in claimed]
+    if not free:
+        return {}
+    pairs = same_purchase([_line_entry(item) for item in items], [typed[j] for j in free])
+    return {
+        lines[line]: RecurringMatch(
+            fin.open(DESCRIPTION, rows[free[j]].description),
+            rows[free[j]].posted_on,
+            rows[free[j]].amount,
+            rows[free[j]].id,
+        )
+        for line, j in pairs.items()
+    }
+
+
+def _same_text(
+    fin: Finance,
+    account: FinanceAccountRow,
+    statement: OfxStatement,
+    found: Mapping[int, RecurringMatch],
+) -> None:
+    """A parcela digitada ganha o texto do banco (o nome da pessoa fica): sem isso, a
+    projeção contaria a compra duas vezes, uma por texto."""
+    items = statement.transactions
+    if not items or account.kind != AccountKind.CREDIT_CARD.value:
+        return
+    pairs = {line: match.transaction_id for line, match in found.items()}
+    back = MAX_INSTALLMENTS * 31 + INSTALLMENT_DAYS
+    rows, typed = _typed(fin, account, [item.posted for item in items], back)
+    free = [j for j, row in enumerate(rows) if row.id not in set(pairs.values())]
+    later = later_installment([_line_entry(item) for item in items], [typed[j] for j in free])
+    pairs |= {line: rows[free[j]].id for line, j in later.items()}
+    for line, transaction_id in pairs.items():
+        bank = read_installment(items[line].description)
+        row = fin.repo.transaction(fin.user_id, transaction_id)
+        if bank is None or row is None:
+            continue
+        mine = read_installment(fin.open(DESCRIPTION, row.description))
+        if mine is None or not mine.explicit or mine.base == bank.base:
+            continue
+        if row.title is None:
+            row.title = fin.seal(TITLE, mine.base.capitalize())
+        text = f"{bank.base[: MAX_DESCRIPTION - 20]} PARCELA {mine.number}/{mine.total}"
+        row.description = fin.seal(DESCRIPTION, text)
+
+
+def _already_there(
+    fin: Finance,
+    account: FinanceAccountRow,
+    statement: OfxStatement,
+    plan: _Plan,
+    claimed: set[uuid.UUID],
+) -> dict[int, RecurringMatch]:
+    """As linhas novas que já estão no app: de um recorrente ou digitadas."""
+    found = _recurring_matches(fin, account, statement, plan, claimed)
+    rest = [i for i, key in enumerate(plan.keys) if key not in plan.known and i not in found]
+    return found | _typed_matches(fin, account, statement, rest, claimed)
+
+
 def _file_mac(fin: Finance, statement: OfxStatement) -> str | None:
     """HMAC do número de conta que veio no arquivo, se houver um utilizável."""
     if not statement.account_number or not any(ch.isdigit() for ch in statement.account_number):
@@ -328,7 +436,7 @@ def preview(
     statement = source.statement
     plan = _plan(fin, account, statement, source.origin)
     plan.known.update(earlier or ())
-    found = _recurring_matches(fin, account, statement, plan, claimed or set())
+    found = _already_there(fin, account, statement, plan, claimed or set())
     mismatch, other = _number_owner(fin, account, statement)
     sha = hashlib.sha256(content).hexdigest()
     return ImportPreview(
@@ -402,9 +510,7 @@ def import_statement(
     plan.known.update(left_out or ())
     # Linhas que um recorrente já lançou: ficam de fora (só se a pessoa não pediu o contrário).
     found = (
-        _recurring_matches(fin, account, statement, plan, claimed or set())
-        if skip_recurring
-        else {}
+        _already_there(fin, account, statement, plan, claimed or set()) if skip_recurring else {}
     )
     new = [
         NewTransaction(
@@ -435,13 +541,14 @@ def import_statement(
             bank_balance_date=statement.balance_date,
         )
     )
+    _same_text(fin, account, statement, found)
     inserted = fin.repo.add_transactions(fin.user_id, row.id, new)
     row.rows_inserted = len(inserted)
     row.saved_number_mac = _remember_account(fin, account, statement)
     if source.mapping is not None:
         account.table_mapping = asdict(source.mapping)  # lembrar as colunas desta conta
     label = "extrato OFX" if source.origin == "ofx" else "planilha"
-    left = f", {len(found)} de fora (recorrente)" if found else ""
+    left = f", {len(found)} de fora (já lançado)" if found else ""
     added = len(inserted)
     fin.audit.record(
         fin.user_id,

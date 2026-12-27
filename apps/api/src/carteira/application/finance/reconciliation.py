@@ -435,5 +435,6 @@ def mark_own_money(fin: Finance, transaction_id: uuid.UUID) -> None:
     fin.repo.lock_user(fin.user_id)
     row = _pick(fin, transaction_id)
     category = own_money_category(fin, "in" if row.amount > 0 else "out")
+    fin.repo.set_parts(fin.user_id, row.id, [])
     fin.repo.set_category(fin.user_id, [row.id], category, "manual")
     fin.audit.record(fin.user_id, "finance.savings_left_out", "caixinha fora dos totais")

@@ -1,0 +1,284 @@
+"""Criar e editar um lançamento por inteiro: tudo ou nada, num pedido só.
+
+- **Do banco:** data, valor, conta e texto não mudam; o resto (nome, categoria, partes,
+  pessoas, ligações) sim. À mão, muda tudo.
+- **Partes:** uma compra em várias categorias. O que sobra fica na categoria do lançamento.
+- **Pessoas:** cada uma com quanto deve e quando cobrar (`receivables.split_people`).
+- **Ligações:** a lista inteira do outro lado (várias entradas para um gasto, ou uma entrada
+  para vários gastos), cada uma com quanto conta. O que saiu da lista é desfeito.
+- **Parcelado:** no cartão, entra a parcela digitada e as próximas são projetadas como as da
+  fatura. Fora do cartão, vira um recorrente com fim.
+- **Todo mês ou ano:** o lançamento já conta como o deste mês do recorrente.
+"""
+
+import uuid
+from collections.abc import Sequence
+from dataclasses import dataclass, replace
+from decimal import ROUND_DOWN, Decimal
+
+from carteira.adapters.persistence.models import FinanceRecurringMonthRow, FinanceTransactionRow
+from carteira.application.finance.accounts import InvalidFinanceInputError, category_or_raise
+from carteira.application.finance.context import (
+    Finance,
+    FinanceConflictError,
+    FinanceNotFoundError,
+)
+from carteira.application.finance.receivables import PersonShare, people_of, split_people
+from carteira.application.finance.reconciliation import link_reimbursement, unlink_reimbursement
+from carteira.application.finance.recurring import RecurringInput, create_recurring
+from carteira.application.finance.subcategories import require_in
+from carteira.application.finance.tags import set_marks
+from carteira.application.finance.transactions import (
+    TransactionInput,
+    TransactionView,
+    categorize,
+    create_transaction,
+    currencies,
+    set_title,
+    update_transaction,
+    view,
+)
+from carteira.domain.calendar import YearMonth
+from carteira.domain.finance.accounts import AccountKind
+from carteira.domain.finance.cards import MAX_INSTALLMENTS, MIN_INSTALLMENTS
+
+MAX_PARTS = 10
+MAX_LINKS = 30
+
+
+@dataclass(frozen=True, slots=True)
+class Part:
+    category_id: uuid.UUID
+    subcategory_id: uuid.UUID | None
+    amount: Decimal  # sem sinal
+
+
+@dataclass(frozen=True, slots=True)
+class LinkInput:
+    other_id: uuid.UUID
+    amount: Decimal | None  # nulo = tudo o que couber
+
+
+@dataclass(frozen=True, slots=True)
+class Details:
+    title: str | None
+    category_id: uuid.UUID | None
+    subcategory_id: uuid.UUID | None
+    is_fixed: bool | None
+    note: str | None
+    tags: Sequence[str]
+    reconciled: bool
+    parts: Sequence[Part] = ()
+    # Nulo = deixa como está.
+    people: Sequence[PersonShare] | None = None
+    links: Sequence[LinkInput] | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class Installments:
+    """O valor do lançamento é o total da compra; `number` é a parcela que cai na data dele."""
+
+    count: int
+    number: int = 1
+
+
+@dataclass(frozen=True, slots=True)
+class Every:
+    months: int
+    end: YearMonth | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class LinkView:
+    id: uuid.UUID
+    other: TransactionView
+    amount: Decimal
+
+
+@dataclass(frozen=True, slots=True)
+class EntryView:
+    transaction: TransactionView
+    links: list[LinkView]
+    people: list[PersonShare]
+
+
+def _row(fin: Finance, transaction_id: uuid.UUID) -> FinanceTransactionRow:
+    row = fin.repo.transaction(fin.user_id, transaction_id)
+    if row is None:
+        raise FinanceNotFoundError("Lançamento não encontrado.")
+    return row
+
+
+def _links_of(
+    fin: Finance, row: FinanceTransactionRow
+) -> dict[uuid.UUID, tuple[uuid.UUID, Decimal]]:
+    """O outro lado → (ligação, quanto)."""
+    return {
+        (link.income_id if row.amount < 0 else link.expense_id): (link.id, link.amount)
+        for link in fin.repo.reimbursements(fin.user_id)
+        if row.id in {link.expense_id, link.income_id}
+    }
+
+
+def entry(fin: Finance, transaction_id: uuid.UUID) -> EntryView:
+    row = _row(fin, transaction_id)
+    money, linked = currencies(fin), fin.repo.linked_amounts(fin.user_id)
+    found = _links_of(fin, row)
+    others = {o.id: o for o in fin.repo.transactions_by_ids(fin.user_id, list(found))}
+    parts = fin.repo.parts(fin.user_id, [row.id])
+    return EntryView(
+        view(fin, row, money[row.account_id], linked, parts.get(row.id, ())),
+        [
+            LinkView(link_id, view(fin, others[key], money[others[key].account_id], linked), amount)
+            for key, (link_id, amount) in found.items()
+            if key in others
+        ],
+        people_of(fin, row.id),
+    )
+
+
+def _check_parts(fin: Finance, row: FinanceTransactionRow, data: Details) -> None:
+    if not data.parts:
+        return
+    if data.category_id is None:
+        raise InvalidFinanceInputError("Escolha a categoria do que sobra da compra.")
+    if len(data.parts) > MAX_PARTS:
+        raise InvalidFinanceInputError(f"Até {MAX_PARTS} partes por lançamento.")
+    if any(p.amount <= 0 or p.amount != round(p.amount, 2) for p in data.parts):
+        raise InvalidFinanceInputError("Cada parte precisa de um valor, até 2 casas.")
+    if sum(p.amount for p in data.parts) >= abs(row.amount):
+        raise InvalidFinanceInputError("As partes precisam somar menos que o lançamento.")
+    kind = category_or_raise(fin, data.category_id).kind
+    for part in data.parts:
+        category = category_or_raise(fin, part.category_id)
+        if category.kind != kind or category.is_neutral:
+            raise InvalidFinanceInputError(
+                "As partes precisam ser do mesmo tipo da categoria do lançamento."
+            )
+        if part.subcategory_id is not None:
+            require_in(fin, part.category_id, part.subcategory_id)
+
+
+def _save_details(fin: Finance, row: FinanceTransactionRow, data: Details) -> None:
+    if row.transfer_id is not None and (data.category_id or data.parts):
+        raise FinanceConflictError("Transferência não tem categoria: desfaça-a antes.")
+    _check_parts(fin, row, data)
+    set_title(fin, row.id, data.title)
+    set_marks(fin, row.id, data.tags, reconciled=data.reconciled)
+    kept = row.category_source == "rule" and row.category_id == data.category_id
+    categorize(fin, row.id, data.category_id, note=data.note, keep_note=False, keep_rule=kept)
+    if data.subcategory_id is not None:
+        require_in(fin, row.category_id, data.subcategory_id)
+    fin.repo.update_transaction(
+        fin.user_id, row.id, {"subcategory_id": data.subcategory_id, "is_fixed": data.is_fixed}
+    )
+    fin.repo.set_parts(
+        fin.user_id, row.id, [(p.category_id, p.subcategory_id, p.amount) for p in data.parts]
+    )
+    if data.links is not None:
+        _save_links(fin, row, data.links)
+    if data.people is not None:
+        split_people(fin, row.id, data.people)
+
+
+def _save_links(fin: Finance, row: FinanceTransactionRow, wanted: Sequence[LinkInput]) -> None:
+    if len(wanted) > MAX_LINKS:
+        raise InvalidFinanceInputError(f"Até {MAX_LINKS} ligações por lançamento.")
+    if len({w.other_id for w in wanted}) != len(wanted):
+        raise InvalidFinanceInputError("O mesmo lançamento aparece duas vezes nas ligações.")
+    current = _links_of(fin, row)
+    keep = {
+        w.other_id
+        for w in wanted
+        if w.other_id in current and w.amount in {None, current[w.other_id][1]}
+    }
+    for other, (link_id, _) in current.items():
+        if other not in keep:
+            unlink_reimbursement(fin, link_id)
+    for link in wanted:
+        if link.other_id not in keep:
+            pair = (row.id, link.other_id) if row.amount < 0 else (link.other_id, row.id)
+            link_reimbursement(fin, *pair, link.amount)
+
+
+def update_entry(
+    fin: Finance, transaction_id: uuid.UUID, data: Details, base: TransactionInput | None
+) -> None:
+    """`base` só vale para o lançamento à mão."""
+    fin.repo.lock_user(fin.user_id)
+    row = _row(fin, transaction_id)
+    if base is not None:
+        # Valor novo com partes ou pessoas novas: as velhas saem antes de conferir as novas.
+        fin.repo.set_parts(fin.user_id, row.id, [])
+        if data.people is not None and base.amount != row.amount:
+            split_people(fin, row.id, ())
+        update_transaction(fin, row.id, replace(base, note=data.note, category_id=None))
+    _save_details(fin, row, data)
+
+
+def _per_installment(total: Decimal, count: int) -> tuple[Decimal, Decimal]:
+    """(a 1ª, as outras): os centavos que sobram vão na 1ª, como nos bancos."""
+    each = (total / count).quantize(Decimal("0.01"), rounding=ROUND_DOWN)
+    return total - each * (count - 1), each
+
+
+def create_entry(
+    fin: Finance, base: TransactionInput, data: Details, repeat: Installments | Every | None
+) -> uuid.UUID:
+    fin.repo.lock_user(fin.user_id)
+    account = fin.repo.account(fin.user_id, base.account_id)
+    if account is None:
+        raise FinanceNotFoundError("Conta não encontrada.")
+    description, model = base.description, base
+    if isinstance(repeat, Installments):
+        if not MIN_INSTALLMENTS <= repeat.count <= MAX_INSTALLMENTS:
+            raise InvalidFinanceInputError(f"Parcelas: de {MIN_INSTALLMENTS} a {MAX_INSTALLMENTS}.")
+        if not 1 <= repeat.number <= repeat.count:
+            raise InvalidFinanceInputError("A parcela não pode passar do total delas.")
+        first, each = _per_installment(base.amount, repeat.count)
+        if each == 0:
+            raise InvalidFinanceInputError("O valor é pequeno demais para tantas parcelas.")
+        model = replace(base, amount=each)
+        base = replace(base, amount=first if repeat.number == 1 else each)
+        if account.kind == AccountKind.CREDIT_CARD:
+            suffix = f" parcela {repeat.number}/{repeat.count}"
+            base = replace(base, description=description + suffix)
+            # O nome aparece sem o "parcela 1/10", que a tela já mostra à parte.
+            data = data if data.title else replace(data, title=description)
+    created = create_transaction(fin, replace(base, note=None, category_id=data.category_id))
+    _save_details(fin, _row(fin, created), data)
+    if isinstance(repeat, Every):
+        _repeat(fin, created, model, data, repeat)
+    elif repeat and account.kind != AccountKind.CREDIT_CARD and repeat.number < repeat.count:
+        end = YearMonth.from_date(base.posted_on).shift(repeat.count - repeat.number)
+        _repeat(fin, created, model, data, Every(1, end))
+    return created
+
+
+def _repeat(
+    fin: Finance, transaction_id: uuid.UUID, base: TransactionInput, data: Details, every: Every
+) -> None:
+    """O recorrente, com o mês do lançamento já lançado: não aparece de novo como previsto."""
+    month = YearMonth.from_date(base.posted_on)
+    made = create_recurring(
+        fin,
+        RecurringInput(
+            description=data.title or base.description,
+            account_id=base.account_id,
+            category_id=_row(fin, transaction_id).category_id,
+            amount=base.amount,
+            day=base.posted_on.day,
+            every=every.months,
+            start=month,
+            end=every.end,
+        ),
+    )
+    fin.repo.add_recurring_month(
+        FinanceRecurringMonthRow(
+            user_id=fin.user_id,
+            recurring_id=made.id,
+            month=month.first_day(),
+            status="posted",
+            transaction_id=transaction_id,
+        )
+    )
