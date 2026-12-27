@@ -131,6 +131,23 @@ def test_a_closed_month_protects_the_balance_but_not_the_labels(api: TestClient)
     assert moved.status_code == 409
     assert api.delete(f"/finance/transactions/{entry}", headers=WEB).status_code == 409
     assert check(api, account, "1.00").status_code == 409
+    card = api.post(
+        "/finance/accounts",
+        json={
+            "name": "Cartão",
+            "institution": "nubank",
+            "kind": "credit_card",
+            "opening_balance": "0.00",
+            "opening_date": "2026-03-01",
+            "closing_day": 5,
+            "due_day": 12,
+        },
+        headers=WEB,
+    )
+    assert card.status_code == 201, card.text
+    invoice = {"from_account_id": account, "amount": "9.00", "posted_on": "2026-11-15"}
+    paid = api.post(f"/finance/cards/{card.json()['id']}/payments", json=invoice, headers=WEB)
+    assert (paid.status_code, "está fechado" in paid.text) == (409, True)
     # O nome e a categoria não mexem no saldo.
     chosen = {"category_id": category(api, "Salário")}
     changed = api.patch(f"/finance/transactions/{entry}", json=chosen, headers=WEB)

@@ -29,6 +29,7 @@ from carteira.application.finance.context import (
 from carteira.application.finance.transactions import (
     MAX_TRANSACTIONS,
     TransactionView,
+    refuse_if_closed,
     suggested_pairs,
     view,
 )
@@ -198,6 +199,7 @@ def pay_invoice(
         raise FinanceConflictError("A fatura é paga por uma conta (não cartão) da mesma moeda.")
     if payer.is_archived:
         raise FinanceConflictError("A conta está arquivada: escolha outra para pagar.")
+    refuse_if_closed(fin, posted_on)
     if any(
         row.transfer_id is not None and row.amount == amount and row.origin == "manual"
         for row in fin.repo.transactions(
