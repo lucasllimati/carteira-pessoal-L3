@@ -26,9 +26,11 @@ from carteira.adapters.connectors.pluggy.client import (
 )
 from carteira.adapters.connectors.pluggy.reader import (
     BankAccount,
+    BankInvestment,
     consent_ends,
     needs_renewal,
     read_accounts,
+    read_investments,
     read_statement,
 )
 from carteira.adapters.persistence.models import FinanceBankAccessRow, FinanceBankLinkRow
@@ -494,6 +496,26 @@ def _item_accounts(session: BankSession, item_id: uuid.UUID) -> dict[uuid.UUID, 
         return {a.external_id: a for a in read_accounts(item, session.accounts(item_id))}
     except BankSourceError as error:
         return "failed" if error.problem is BankProblem.UNAVAILABLE else "renew"
+
+
+def bank_investments(fin: Finance, source: BankSource) -> list[BankInvestment]:
+    """Os investimentos das conexões já ligadas. Nada é gravado."""
+    items = {uuid.UUID(fin.open(ITEM, row.item_id)) for row in fin.repo.bank_links(fin.user_id)}
+    if not items:
+        raise FinanceConflictError("Ligue uma conta do banco antes de comparar.")
+    try:
+        session = source.open(_keys(fin))
+    except BankSourceError as error:
+        raise _said(error) from None
+    try:
+        return [i for item in sorted(items) for i in read_investments(session.investments(item))]
+    except BankSourceError as error:
+        if error.problem is BankProblem.UNAVAILABLE:
+            raise _said(error) from None
+        # As chaves abriram: é o acesso aos investimentos que a conexão não dá.
+        raise FinanceConflictError(
+            "A Pluggy não liberou os investimentos dessa conexão. Os lançamentos seguem normais."
+        ) from None
 
 
 @dataclass(frozen=True, slots=True)

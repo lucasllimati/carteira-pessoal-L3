@@ -2527,6 +2527,7 @@ export type PhoneNotices = {
   public_key: string;
   /** O aviso pode dizer quem deve e quanto, em todos os aparelhos da pessoa. */
   details: boolean;
+  dollar_below: string | null;
   devices: PhoneDevice[];
 };
 
@@ -2618,7 +2619,13 @@ export type Holding = {
   projection?: HoldingProjection | null;
   /** Valor de hoje pelo PU de resgate do Tesouro × quantidade (só com cotações ligadas). */
   treasury_quote?: TreasuryQuote | null;
+  /** Fundo no informe diário da CVM: CNPJ e quantas cotas. */
+  fund?: HoldingFund | null;
+  /** Cota publicada × cotas (só com cotações ligadas), antes do IR. */
+  fund_quote?: { value: string; quota: string; base_date: string } | null;
 };
+
+export type HoldingFund = { cnpj: string; quotas: string };
 
 export type PensionPlan = "pgbl" | "vgbl";
 export type PensionRegime = "progressive" | "regressive";
@@ -2777,6 +2784,7 @@ export type HoldingInput = {
   tax_regime?: TaxRegime | null;
   pension_plan?: PensionPlan | null;
   pension_regime?: PensionRegime | null;
+  fund?: HoldingFund | null;
   first_entry?: { entry_date: string; kind: "deposit" | "balance"; amount: string } | null;
 };
 
@@ -4839,3 +4847,94 @@ export const giveUp = (receivableId: string, given: boolean) =>
 
 export const leaveSavingsOut = (patterns: string[]) =>
   postJson<{ changed: number }>("/finance/savings", { patterns });
+
+// --- Lixeira (30 dias) ---------------------------------------------------------------
+
+export type TrashItem = {
+  id: string;
+  kind: "trade" | "income" | "holding" | "transaction";
+  /** Código do ativo, nome do investimento ou descrição do lançamento. */
+  name: string;
+  /** Compra ou venda; nos proventos, o tipo. */
+  side: string | null;
+  on_date: string | null;
+  amount: string | null;
+  currency: CurrencyCode | null;
+  /** Quantos foram apagados de uma vez. */
+  count: number;
+  deleted_at: string;
+  until: string;
+};
+export const listTrash = () => request<TrashItem[]>("/trash");
+export const restoreTrash = (itemId: string) =>
+  jsonRequest<void>(`/trash/${encodeURIComponent(itemId)}/restore`, "POST");
+export const forgetTrash = (itemId: string) =>
+  jsonRequest<void>(`/trash/${encodeURIComponent(itemId)}`, "DELETE");
+export const emptyTrash = () => jsonRequest<void>("/trash", "DELETE");
+
+// --- FGTS (fora do patrimônio) ---------------------------------------------------------
+
+export type FgtsBalance = { id: string; employer: string; on_date: string; balance: string };
+export type Fgts = { total: string; balances: FgtsBalance[] };
+export const getFgts = () => request<Fgts>("/fgts");
+export const saveFgts = (body: Omit<FgtsBalance, "id">) => jsonRequest<void>("/fgts", "PUT", body);
+export const deleteFgts = (balanceId: string) =>
+  jsonRequest<void>(`/fgts/${encodeURIComponent(balanceId)}`, "DELETE");
+
+// --- Teto por etiqueta (Finanças) --------------------------------------------------------
+
+export type TagLimit = {
+  id: string;
+  tag: string;
+  amount: string;
+  starts_on: string | null;
+  ends_on: string | null;
+  spent: string;
+  /** Negativo quando passou do teto. */
+  left: string;
+};
+export const listTagLimits = () => request<TagLimit[]>("/finance/tag-limits");
+export const saveTagLimit = (body: Pick<TagLimit, "tag" | "amount" | "starts_on" | "ends_on">) =>
+  jsonRequest<void>("/finance/tag-limits", "PUT", body);
+export const deleteTagLimit = (limitId: string) =>
+  jsonRequest<void>(`/finance/tag-limits/${encodeURIComponent(limitId)}`, "DELETE");
+
+// --- De onde resgatar primeiro (caso rf-003) -----------------------------------------------
+
+export type RedeemPart = { gross: string; iof: string; income_tax: string; net: string };
+export type RedeemCandidate = {
+  id: string;
+  name: string;
+  is_emergency_reserve: boolean;
+  maturity_date: string | null;
+  source: "treasury" | "curve" | "balance";
+  total: RedeemPart;
+  tax_pct: string;
+  next_drop: { day: string; saving: string } | null;
+  take: RedeemPart | null;
+};
+export type RedeemOrder = {
+  items: RedeemCandidate[];
+  /** Fora da fila: sem a tributação, ou tributado sem saldo informado. */
+  unknown: { id: string; name: string; reason: "tax" | "balance" }[];
+  missing: string;
+};
+export const getRedeemOrder = (quotes: boolean, amount?: string) => {
+  const query = new URLSearchParams({ quotes: String(quotes) });
+  if (amount) query.set("amount", amount);
+  return request<RedeemOrder>(`/holdings/redeem-order?${query}`);
+};
+
+// --- Investimentos do banco contra os do app (Open Finance) ----------------------------------
+
+export type BankInvestments = {
+  same: number;
+  different: { code: string; name: string; bank_quantity: string; app_quantity: string }[];
+  uncompared: { name: string; balance: string | null; currency: CurrencyCode }[];
+};
+export const compareBankInvestments = () =>
+  jsonRequest<BankInvestments>("/finance/bank/investments", "POST");
+
+/** Avisar no celular quando o dólar (PTAX) chegar a este valor ou menos; nulo desliga. */
+export const setDollarNotice = (dollar_below: string | null) =>
+  jsonRequest<void>("/phone-notices/dollar", "PUT", { dollar_below });

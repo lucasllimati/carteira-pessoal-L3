@@ -447,6 +447,8 @@ def delete_income(
     row = income_repo.get(user_id, event_id)
     if row is None:
         raise IncomeNotFoundError("Provento não encontrado.")
+    if row.origin != "auto":  # o estimado volta sozinho se a pessoa quiser buscar de novo
+        ledger_repo.keep_deleted(user_id, "income", [row])
     if row.import_id is not None:
         require_room(ledger_repo.count_exclusions(user_id), 1, MAX_IMPORT_EXCLUSIONS_PER_USER)
         income_repo.exclude(user_id, row)  # reimportar não o traz de volta

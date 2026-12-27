@@ -15,3 +15,5 @@ Só funciona com as chaves da própria pessoa ([ADR 0046](../../../../../../../d
 - **Outra moeda:** vale o valor na moeda da conta; sem ele, a linha fica de fora e é contada.
 
 A versão da rota de lançamentos é a `/v2/transactions` (a anterior sai do ar em 2026-12-31). Testes em `tests/adapters/connectors/test_pluggy.py`, com transporte simulado.
+
+`read_investments` lê `/investments` (paginado): código da bolsa ou CNPJ do fundo, quantidade e saldo. Vendido por inteiro fica de fora.

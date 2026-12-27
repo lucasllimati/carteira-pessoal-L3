@@ -14,8 +14,8 @@ export function incomeDeleteNote(event: IncomeEventItem): string {
   const effect = "O valor sai dos proventos, do rendimento e do imposto.";
   if (event.source === "import") {
     const file = event.import_file_name ?? "o arquivo";
-    return `${effect} Importar ${file} de novo, ou outro arquivo com esta linha, não traz de volta.`;
+    return `${effect} Importar ${file} de novo, ou outro arquivo com esta linha, não traz de volta; a Lixeira traz, por 30 dias.`;
   }
   if (event.source === "auto") return `${effect} A busca e a conferência não trazem de volta.`;
-  return `${effect} Não dá para desfazer.`;
+  return `${effect} Fica 30 dias na Lixeira.`;
 }

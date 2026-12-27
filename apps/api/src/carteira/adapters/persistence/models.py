@@ -3,6 +3,7 @@
 import uuid
 from datetime import date, datetime
 from decimal import Decimal
+from typing import Any
 
 from sqlalchemy import (
     BigInteger,
@@ -37,6 +38,7 @@ class _Timestamps:
 
 class UserRow(_Timestamps, Base):
     __tablename__ = "users"
+    __table_args__ = (CheckConstraint("dollar_below > 0", name="dollar_below_positive"),)
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     # E-mail normalizado (minúsculo, sem espaços); P1 para log, nunca logado.
@@ -49,6 +51,8 @@ class UserRow(_Timestamps, Base):
     is_admin: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
     # O aviso no celular pode dizer quem deve e quanto (desligado de fábrica).
     notice_details: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
+    # Avisar no celular quando o dólar chegar a este valor ou menos; nulo = não avisar.
+    dollar_below: Mapped[Decimal | None] = mapped_column(Numeric(10, 4))
 
 
 class SessionRow(_Timestamps, Base):
@@ -1956,6 +1960,14 @@ class HoldingRow(_Timestamps, Base):
             "pension_plan IS NULL OR (currency = 'BRL' AND asset_class = 'fundos')",
             name="pension_is_fund",
         ),
+        # Cota diária da CVM: o CNPJ do fundo e quantas cotas, sempre em par.
+        CheckConstraint("fund_cnpj ~ '^[0-9A-Z]{12}[0-9]{2}$'", name="fund_cnpj_valid"),
+        CheckConstraint("(fund_cnpj IS NULL) = (fund_quotas IS NULL)", name="fund_pair"),
+        CheckConstraint("fund_quotas IS NULL OR fund_quotas > 0", name="fund_quotas_positive"),
+        CheckConstraint(
+            "fund_cnpj IS NULL OR (currency = 'BRL' AND asset_class = 'fundos')",
+            name="fund_is_fund",
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
@@ -1983,6 +1995,8 @@ class HoldingRow(_Timestamps, Base):
     # PGBL ou VGBL e como o resgate é tributado (nulo = ainda não escolheu).
     pension_plan: Mapped[str | None] = mapped_column(String(8))
     pension_regime: Mapped[str | None] = mapped_column(String(16))
+    fund_cnpj: Mapped[str | None] = mapped_column(String(14))
+    fund_quotas: Mapped[Decimal | None] = mapped_column(Numeric(28, 10))
     # Classe criada pela pessoa; `asset_class` guarda a base dela.
     custom_class_id: Mapped[uuid.UUID | None] = mapped_column()
     source_ref: Mapped[str | None] = mapped_column(String(64))
@@ -2330,3 +2344,59 @@ class KeyCheckRow(_Timestamps, Base):
 
     purpose: Mapped[str] = mapped_column(String(40), primary_key=True)
     fingerprint: Mapped[str] = mapped_column(String(64))
+
+
+class DeletedItemRow(_Timestamps, Base):
+    """Lixeira: o que a pessoa apagou, por 30 dias (`created_at` = quando apagou). `rows` são
+    as linhas como estavam nas tabelas; o que lá é cifrado continua cifrado aqui."""
+
+    __tablename__ = "deleted_items"
+    __table_args__ = (
+        Index(None, "user_id", "created_at"),
+        CheckConstraint("kind IN ('trade', 'income', 'holding', 'transaction')", name="kind_valid"),
+        ForeignKeyConstraint(
+            ["user_id", "portfolio_id"], ["portfolios.user_id", "portfolios.id"], ondelete="CASCADE"
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    portfolio_id: Mapped[uuid.UUID | None] = mapped_column()  # nulo em Finanças
+    kind: Mapped[str] = mapped_column(String(12))
+    rows: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+
+
+class FinanceTagLimitRow(_Timestamps, Base):
+    """Teto de uma etiqueta (viagem, obra), com começo e fim opcionais."""
+
+    __tablename__ = "finance_tag_limits"
+    __table_args__ = (
+        UniqueConstraint("user_id", "tag"),
+        CheckConstraint("amount > 0", name="amount_positive"),
+        CheckConstraint(
+            "starts_on IS NULL OR ends_on IS NULL OR starts_on <= ends_on", name="dates_in_order"
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    tag: Mapped[str] = mapped_column(String(24))
+    amount: Mapped[Decimal] = mapped_column(Numeric(20, 2))
+    starts_on: Mapped[date | None] = mapped_column(Date)
+    ends_on: Mapped[date | None] = mapped_column(Date)
+
+
+class FgtsBalanceRow(_Timestamps, Base):
+    """Saldo do FGTS informado num dia, por empregador. Fica fora do patrimônio."""
+
+    __tablename__ = "fgts_balances"
+    __table_args__ = (
+        UniqueConstraint("user_id", "employer", "on_date"),
+        CheckConstraint("balance >= 0", name="balance_not_negative"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    employer: Mapped[str] = mapped_column(String(60))
+    on_date: Mapped[date] = mapped_column(Date)
+    balance: Mapped[Decimal] = mapped_column(Numeric(20, 2))

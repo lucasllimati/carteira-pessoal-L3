@@ -30,6 +30,7 @@ WIDTHS = (1366, 390)
 PARALLEL = 5
 APP = Path(__file__).resolve().parents[4] / "apps" / "web" / "src" / "app"
 QUERY = {"ativo": "?codigo=ITSA4"}
+MAX_CLS = 0.1  # acima disto a tela pula ao abrir (o limite "bom" do Web Vitals)
 CLS = """
 window.__cls = 0;
 new PerformanceObserver((list) => {
@@ -113,7 +114,7 @@ async def run(args: argparse.Namespace) -> int:
         rows = await asyncio.gather(*(one(r, w) for r in wanted for w in WIDTHS))
         await browser.close()
     report(args.out, rows)
-    return 0
+    return 1 if any(r["cls"] > MAX_CLS for r in rows) else 0
 
 
 def report(out: Path, rows: list[dict[str, Any]]) -> None:
@@ -126,6 +127,8 @@ def report(out: Path, rows: list[dict[str, Any]]) -> None:
         problems = [*r["axe"], *r["falhas"], *r["erros"]]
         if r["overflow"]:
             problems.append("rolagem lateral")
+        if r["cls"] > MAX_CLS:
+            problems.append("pula ao abrir")
         lines.append(
             f"| {r['tela']} | {r['largura']} | {r['segundos']} | {r['cls']} | {r['height']} "
             f"| {r['cards']} | {r['small']} | {'; '.join(problems) or 'ok'} |"

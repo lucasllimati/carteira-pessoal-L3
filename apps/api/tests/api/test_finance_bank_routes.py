@@ -56,6 +56,7 @@ class FakeBank:
         self.status = "UPDATED"
         self.balance = 1000.0
         self.consent_ends: str | None = None
+        self.invested: list[dict[str, Any]] | None = []
         self.rows: dict[str, list[dict[str, Any]]] = {
             BANK: [
                 tx(1, "2026-11-20", -999, "Antigo"),
@@ -94,6 +95,11 @@ class FakeBank:
     def transactions(self, account_id: UUID, since: date) -> list[dict[str, Any]]:
         self.asked.append((str(account_id), since))
         return real(self.rows[str(account_id)])  # type: ignore[no-any-return]
+
+    def investments(self, _: UUID) -> list[dict[str, Any]]:
+        if self.invested is None:
+            raise BankSourceError(BankProblem.KEYS)
+        return real(self.invested)  # type: ignore[no-any-return]
 
 
 @pytest.fixture
@@ -451,3 +457,61 @@ def test_the_phone_warns_before_and_after_the_consent_ends(
     assert notices(session_factory, bank) == ["Um banco parou de atualizar: renove a autorização"]
     assert ok(api.get("/finance/bank", headers=WEB))["links"][0]["status"] == "renew"
     assert bank.asked == []  # só pergunta pela autorização: nenhum lançamento foi pedido
+
+
+def buy(api: TestClient, ticker: str, quantity: str) -> None:
+    body = {
+        "trade_date": "2026-01-10",
+        "ticker": ticker,
+        "side": "buy",
+        "quantity": quantity,
+        "unit_price": "10.00",
+        "fees": "0.00",
+    }
+    ok(api.post("/trades", json=body, headers=WEB), 201)
+
+
+def test_investments_show_only_what_differs(api: TestClient, bank: FakeBank) -> None:
+    sign_up(api)
+    connect(api)
+    nothing = api.post("/finance/bank/investments", headers=WEB)
+    assert nothing.status_code == 409
+    ok(link(api, (BANK, None)), 201)
+    buy(api, "ITSA4", "100")
+    buy(api, "HGLG11", "10")
+    buy(api, "WEGE3", "5")
+    bank.invested = [
+        {"code": "ITSA4", "name": "ITAUSA PN", "quantity": 90, "balance": 900},
+        {"code": "ITSA4F", "name": "ITAUSA PN", "quantity": 10, "balance": 100},
+        {"code": "HGLG11", "name": "CSHG LOG", "quantity": 12, "balance": 1900.5},
+        {"code": "PETR4", "name": "PETROBRAS PN", "quantity": 0, "balance": 0},
+        {"code": "0001-02", "name": "CDB BANCO X", "balance": 2000, "currencyCode": "BRL"},
+        {"code": "VALE3", "quantity": 3, "balance": 9, "status": "TOTAL_WITHDRAWAL"},
+    ]
+
+    found = ok(api.post("/finance/bank/investments", headers=WEB))
+
+    assert found == {
+        "same": 1,
+        "different": [
+            {
+                "code": "HGLG11",
+                "name": "CSHG LOG",
+                "bank_quantity": "12",
+                "app_quantity": "10",
+            }
+        ],
+        "uncompared": [{"name": "CDB BANCO X", "balance": "2000.00", "currency": "BRL"}],
+    }
+
+
+def test_connection_without_investments_says_so(api: TestClient, bank: FakeBank) -> None:
+    sign_up(api)
+    connect(api)
+    ok(link(api, (BANK, None)), 201)
+    bank.invested = None
+
+    refused = api.post("/finance/bank/investments", headers=WEB)
+
+    assert refused.status_code == 409
+    assert "não liberou os investimentos" in refused.json()["detail"]

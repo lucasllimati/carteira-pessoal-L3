@@ -50,6 +50,8 @@ Escolhidas todas pelo dono em 2026-12-27. Conferidas no código uma a uma: K7 ex
 | Q3  | Reprovar tela com salto acima de 0,1                                         | `screens.py` já mede; hoje ninguém é avisado          | P    |
 | Q4  | TypeScript 7                                                                 | Conferir antes se o ESLint e o Next já aceitam        | P    |
 
+**Situação em 2026-12-27:** K1 a K12 e Q3 feitos (o Q3 no `screens.py`, que agora falha acima de 0,1). Q4 espera: o `typescript-eslint` 8.77 só aceita TypeScript abaixo da 6.1. Q1 e Q2 vão num PR próprio, só de organização. Do K12 falta testar com um banco de verdade.
+
 ## Ordem sugerida
 
 1. K1, K2 e K7: o dono está ligando os bancos agora.

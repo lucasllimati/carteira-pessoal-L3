@@ -37,3 +37,4 @@ Tela para decidir o próximo aporte. Os números vêm de `GET /portfolio`, `GET 
 - Estados de carregando, vazio e erro em cada seção; "Ocultar valores" vale para todo dinheiro.
 - Mobile-first: tudo vira coluna em 360 px, sem rolagem lateral.
 - Rodapé: informação de apoio, não é recomendação de consultor registrado na CVM.
+- No celular, a Distribuição (Risco) mostra dois gráficos e o botão para os outros.

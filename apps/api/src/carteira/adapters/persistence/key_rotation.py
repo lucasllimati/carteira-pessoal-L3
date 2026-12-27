@@ -7,18 +7,21 @@ pessoas, e só roda pelo comando do administrador, nunca por uma rota.
 
 `SEALED_COLUMNS` lista toda coluna cifrada com a chave da pessoa. Coluna cifrada nova
 precisa entrar aqui (o teste `test_every_binary_column_is_rotated` cobra): senão a troca
-deixaria o valor preso à chave de dados antiga.
+deixaria o valor preso à chave de dados antiga. A lixeira guarda linhas inteiras em JSON, com
+esses mesmos campos cifrados dentro: `trash` e `save_trash`.
 """
 
 import uuid
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
+from typing import Any
 
 from sqlalchemy import Column, Table, bindparam, func, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from carteira.adapters.persistence.models import (
+    DeletedItemRow,
     FinanceAccountRow,
     FinanceAttachmentRow,
     FinanceBankAccessRow,
@@ -144,6 +147,16 @@ class KeyRotationRepository:
             self._session.execute(
                 statement, [{"row_key": key, "sealed_value": sealed} for key, sealed in chunk]
             )
+
+    def trash(self, user_id: uuid.UUID) -> Sequence[DeletedItemRow]:
+        """A lixeira da pessoa, travada até o fim da troca."""
+        return self._session.scalars(
+            select(DeletedItemRow).where(DeletedItemRow.user_id == user_id).with_for_update()
+        ).all()
+
+    def save_trash(self, item: DeletedItemRow, rows: list[dict[str, Any]]) -> None:
+        item.rows = rows
+        self._session.flush()
 
     def other_connections(self) -> int:
         """Outras conexões abertas neste banco (a API no ar mantém algumas no pool)."""

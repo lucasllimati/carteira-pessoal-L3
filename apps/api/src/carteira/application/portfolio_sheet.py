@@ -245,6 +245,7 @@ def _apply_trades(repo: LedgerRepository, user_id: uuid.UUID, chosen: TradePlan)
     if deletes:
         remembered = sum(1 for row in deletes if row.import_id is not None)
         require_room(repo.count_exclusions(user_id), remembered, MAX_IMPORT_EXCLUSIONS_PER_USER)
+        repo.keep_deleted(user_id, "trade", deletes)
         repo.delete_trades(user_id, deletes)
     require_room(repo.count_trades(user_id), len(chosen.creates), MAX_TRADES_PER_USER)
 

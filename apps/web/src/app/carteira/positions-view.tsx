@@ -14,6 +14,7 @@ import { EmptyScreen, SignedMoney } from "@/components/finance";
 import { Modal } from "@/components/modal";
 import { PendingCostNote } from "@/components/pending-cost-note";
 import { SaleSimulator } from "@/components/sale-simulator";
+import { PhoneFold } from "@/components/phone-fold";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { RegionTargetCard } from "@/components/region-target-card";
 import { PortfolioUnavailable } from "@/components/service-status";
@@ -247,19 +248,27 @@ export function PositionsView() {
         </section>
       )}
 
-      <ClassAllocation
-        slices={data.classes}
-        hidden={hidden}
-        custom={custom}
-        currency={all ? null : currency}
-      />
-      <RegionTargetCard
-        key={activePortfolio?.id}
-        positions={data.positions}
-        holdings={data.holdings}
-        hidden={hidden}
-      />
-      <SalesSection sales={data.realized} costs={data.trading_costs} hidden={hidden} />
+      <PhoneFold title="Alocação" hint="Por classe e por região, com as metas">
+        <div className="flex flex-col gap-8 md:contents">
+          <ClassAllocation
+            slices={data.classes}
+            hidden={hidden}
+            custom={custom}
+            currency={all ? null : currency}
+          />
+          <RegionTargetCard
+            key={activePortfolio?.id}
+            positions={data.positions}
+            holdings={data.holdings}
+            hidden={hidden}
+          />
+        </div>
+      </PhoneFold>
+      {data.realized.length > 0 && (
+        <PhoneFold title="Vendas" hint="O resultado de cada venda">
+          <SalesSection sales={data.realized} costs={data.trading_costs} hidden={hidden} />
+        </PhoneFold>
+      )}
       {data.realized.some((sale) => !sale.day_trade) && <UnsoldCard hidden={hidden} />}
       <RightsSection key={activePortfolio?.id} hidden={hidden} />
       <p className="text-muted max-w-prose text-xs">

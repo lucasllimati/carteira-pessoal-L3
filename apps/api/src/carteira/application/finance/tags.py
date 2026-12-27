@@ -66,9 +66,9 @@ def tag_totals(fin: Finance, year: int) -> list[TagTotal]:
     money = currencies(fin)
     names: dict[str, str] = {}
     sums: dict[tuple[str, Currency], tuple[Decimal, Decimal, int]] = {}
-    rows = fin.repo.tagged_amounts(fin.user_id, start=date(year, 1, 1), end=date(year, 12, 31))
+    rows = fin.repo.tagged_days(fin.user_id, start=date(year, 1, 1), end=date(year, 12, 31))
     # Do mais antigo ao mais novo: a grafia mostrada é a do primeiro uso no ano.
-    for account_id, amount, tags in rows:
+    for _, account_id, amount, tags in rows:
         for tag in tags:
             key = (tag.casefold(), money[account_id])
             names.setdefault(key[0], tag)

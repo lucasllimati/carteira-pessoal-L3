@@ -21,3 +21,5 @@
 - **"Novo investimento"** abre o cadastro (`components/holding-form.tsx`): nome, classe, moeda, instituição, valor de partida opcional (aplicado ou saldo de hoje) e a marca de reserva de emergência. `/renda-fixa?novo=1` já abre o formulário (atalho do "+" no celular).
 - CDBs e Tesouro do **extrato de Movimentação da B3** entram por Importar, um investimento por produto.
 - Dados de `GET /holdings` e `GET /holdings/{id}`; depois de cada mudança, a carteira (`/portfolio`) também é recarregada para a visão geral refletir o patrimônio.
+
+- `redeem-card.tsx`: "De onde resgatar primeiro" (caso rf-003), com o valor de que a pessoa precisa; some com menos de dois investimentos. Testes em `redeem-card.test.tsx`.

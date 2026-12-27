@@ -55,6 +55,7 @@ from carteira.domain.holdings import (
 from carteira.domain.ledger import require_business_date
 from carteira.domain.money import Currency, Money
 from carteira.domain.portfolio.classes import AssetClass, require_class_for_currency
+from carteira.domain.portfolio.cnpj import clean_cnpj
 from carteira.domain.portfolio.custom_classes import CustomClass, PersonClasses
 from carteira.domain.tax.fixed_income import TaxRegime
 from carteira.domain.tax.pension import PensionPlan, PensionRegime
@@ -102,6 +103,7 @@ class HoldingDraft:
     tax_regime: TaxRegime | None = None  # para o líquido estimado (caso rf-001)
     pension_plan: PensionPlan | None = None  # PGBL ou VGBL (caso previdencia-001)
     pension_regime: PensionRegime | None = None
+    fund: tuple[str, Decimal] | None = None  # CNPJ do fundo e quantas cotas (cota da CVM)
     # Classe criada pela pessoa (ADR 0035); `asset_class` é a base dela.
     custom_class_id: uuid.UUID | None = None
     # O pedido não falou da classe criada (aba antiga): na edição, fica a que estava.
@@ -129,6 +131,7 @@ class HoldingDraft:
         require_class_for_currency(self.asset_class, self.currency)
         check_tax_regime(self.tax_regime, self.asset_class, self.currency)
         self._check_pension()
+        self._check_fund()
 
     def _check_pension(self) -> None:
         if self.pension_plan is None:
@@ -137,6 +140,18 @@ class HoldingDraft:
             return
         if self.asset_class is not AssetClass.FUNDOS or self.currency is not Currency.BRL:
             raise InvalidTransactionError("Previdência fica na classe Fundos, em reais.")
+
+    def _check_fund(self) -> None:
+        if self.fund is None:
+            return
+        cnpj, quotas = clean_cnpj(self.fund[0]), self.fund[1]
+        if cnpj is None:
+            raise InvalidTransactionError("Informe o CNPJ do fundo e quantas cotas você tem.")
+        if self.asset_class is not AssetClass.FUNDOS or self.currency is not Currency.BRL:
+            raise InvalidTransactionError("Cota da CVM só para a classe Fundos, em reais.")
+        if not quotas.is_finite() or quotas <= 0:
+            raise InvalidTransactionError("Quantidade de cotas inválida.")
+        object.__setattr__(self, "fund", (cnpj, quotas))
 
 
 TAXED_CLASSES = frozenset({AssetClass.RENDA_FIXA, AssetClass.TESOURO})
@@ -188,6 +203,7 @@ class HoldingView:
     custom_class: CustomClass | None = None
     pension_plan: PensionPlan | None = None
     pension_regime: PensionRegime | None = None
+    fund: tuple[str, Decimal] | None = None
 
     def monthly(self, until: YearMonth) -> list[MonthYield]:
         return monthly_yield([e.entry for e in self.entries], self.currency, until)
@@ -296,6 +312,11 @@ def _view(
         ),
         pension_plan=None if row.pension_plan is None else PensionPlan(row.pension_plan),
         pension_regime=None if row.pension_regime is None else PensionRegime(row.pension_regime),
+        fund=(
+            None
+            if row.fund_cnpj is None or row.fund_quotas is None
+            else (row.fund_cnpj, row.fund_quotas)
+        ),
     )
 
 
@@ -374,6 +395,7 @@ def create_holding(  # noqa: PLR0917 - repositórios + dados do cadastro
         tax_regime=None if draft.tax_regime is None else draft.tax_regime.value,
         pension_plan=None if draft.pension_plan is None else draft.pension_plan.value,
         pension_regime=None if draft.pension_regime is None else draft.pension_regime.value,
+        fund=draft.fund,
         custom_class_id=draft.custom_class_id,
     )
     if first_entry is not None:
@@ -421,20 +443,16 @@ def update_holding(  # noqa: PLR0917 - repositórios + dados do cadastro
     row.tax_regime = None if draft.tax_regime is None else draft.tax_regime.value
     row.pension_plan = None if draft.pension_plan is None else draft.pension_plan.value
     row.pension_regime = None if draft.pension_regime is None else draft.pension_regime.value
+    row.fund_cnpj, row.fund_quotas = draft.fund or (None, None)
     audit.record(user_id, "holding.updated", draft.name)
 
 
-def _remember_lines(
-    ledger_repo: LedgerRepository,
-    user_id: uuid.UUID,
-    row: HoldingRow,
-    entries: Iterable[HoldingEntryRow],
-) -> None:
-    """Lembra as linhas do extrato que saem com estes movimentos. Só o investimento criado por
+def statement_keys(row: HoldingRow, entries: Iterable[HoldingEntryRow]) -> list[str]:
+    """As chaves das linhas do extrato que estes movimentos ocupam. Só o investimento criado por
     importação as tem; o movimento digitado igual ao do arquivo ocupa a linha dele. O saldo
     é sempre digitado: o extrato não traz."""
     if row.source_ref is None:
-        return
+        return []
     currency = Currency(row.currency)
     occurrences = Occurrences()
     keys = []
@@ -444,6 +462,17 @@ def _remember_lines(
             continue
         number = occurrences.of(holding_entry_fields(row.id, entry), entry_row.dedupe_key)
         keys.append(key_for(statement_line_fields(row.source_ref, entry), number))
+    return keys
+
+
+def _remember_lines(
+    ledger_repo: LedgerRepository,
+    user_id: uuid.UUID,
+    row: HoldingRow,
+    entries: Iterable[HoldingEntryRow],
+) -> None:
+    """Lembra as linhas do extrato que saem com estes movimentos."""
+    keys = statement_keys(row, entries)
     if keys:
         require_room(
             ledger_repo.count_exclusions(user_id), len(keys), MAX_IMPORT_EXCLUSIONS_PER_USER
@@ -462,7 +491,9 @@ def delete_holding(
     ledger_repo.lock_user(user_id)
     row = _row_or_raise(repo, user_id, holding_id)
     name = row.name
-    _remember_lines(ledger_repo, user_id, row, repo.entry_rows(user_id, holding_id))
+    entries = repo.entry_rows(user_id, holding_id)
+    ledger_repo.keep_deleted(user_id, "holding", [row, *entries])
+    _remember_lines(ledger_repo, user_id, row, entries)
     repo.delete(user_id, holding_id)
     audit.record(user_id, "holding.deleted", name)
 

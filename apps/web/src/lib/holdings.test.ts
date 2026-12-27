@@ -90,12 +90,12 @@ describe("perguntas antes de excluir", () => {
     expect(entryDeleteQuestion(false)).toBe("Excluir este movimento?");
   });
 
-  it("no investimento, avisa dos saldos informados ou que não tem volta", () => {
+  it("no investimento, avisa que fica na Lixeira e como trazer o do extrato", () => {
     expect(holdingDeleteQuestion(holding({ name: "CDB X", imported: true }))).toMatch(
-      /^Excluir CDB X e todos os movimentos\? Os saldos que você informou se perdem\..*Trazer de volta/,
+      /^Excluir CDB X e todos os movimentos\? Fica 30 dias na Lixeira\..*Trazer de volta/,
     );
     expect(holdingDeleteQuestion(holding({ name: "CDB X", imported: false }))).toBe(
-      "Excluir CDB X e todos os movimentos? Isto não pode ser desfeito.",
+      "Excluir CDB X e todos os movimentos? Fica 30 dias na Lixeira.",
     );
   });
 });

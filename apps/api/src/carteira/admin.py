@@ -203,7 +203,8 @@ def cleanup(factory: sessionmaker[Session], *, audit_days: int, now: datetime | 
     return (
         f"Apagados: {gone.sessions} sessões, {gone.challenges} desafios do 2FA, "
         f"{gone.resets} links de redefinição, {gone.invites} convites, "
-        f"{gone.audit_events} eventos de auditoria antigos.\n"
+        f"{gone.audit_events} eventos de auditoria antigos, "
+        f"{gone.trash} itens vencidos da lixeira.\n"
     )
 
 

@@ -52,3 +52,7 @@ Contas, cartões, recorrentes, orçamento e previsão. [Todos os fluxos](README.
 ## Etiquetas e conferência dos lançamentos
 
 Cada lançamento aceita até 5 **etiquetas** curtas e a marca **conferido** (com o banco). A lista filtra os não conferidos e busca também por etiqueta; abaixo, a soma do ano por etiqueta, sem transferências. O app não classifica despesa dedutível: a etiqueta só junta o que a pessoa marcou. As marcas sobrevivem à edição do lançamento e saem se a importação for desfeita.
+
+**Teto por etiqueta** (Lançamentos, `/finance/tag-limits`): um valor máximo e, se quiser, começo e fim. Soma os gastos em reais com a etiqueta, e o estorno abate.
+
+**Conferir os investimentos** (Configurar → Bancos): compara as quantidades que o banco mostra pelo Open Finance com as posições do app e lista só a diferença. Nada é mudado.

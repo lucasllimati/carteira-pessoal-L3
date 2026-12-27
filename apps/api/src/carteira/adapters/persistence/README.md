@@ -21,3 +21,5 @@
 - Instantes em `TIMESTAMPTZ`; datas de negócio em `DATE`.
 - Mudou um modelo? Gere a migração com a skill `migration` e atualize o dicionário com `data-doc`.
 - Apagar o usuário apaga sessões, importações e lançamentos (`ON DELETE CASCADE`), base para o "apagar meus dados" da LGPD.
+
+`trash.py` guarda e devolve as linhas apagadas (lixeira de 30 dias): o que era cifrado continua cifrado dentro do JSON, e a troca da chave mestra passa por ali. `fgts.py` são os saldos do FGTS.

@@ -19,6 +19,7 @@ import {
   ShieldIcon,
   TargetIcon,
   TaxIcon,
+  TrashIcon,
   WalletIcon,
 } from "./icons";
 
@@ -62,6 +63,12 @@ export const GLOSSARY: NavItem = {
   label: "Glossário",
   hint: "O que cada termo quer dizer",
   Icon: GlossaryIcon,
+};
+export const TRASH: NavItem = {
+  href: "/lixeira",
+  label: "Lixeira",
+  hint: "O que você apagou nos últimos 30 dias",
+  Icon: TrashIcon,
 };
 export const MORE: NavItem = { href: "/mais", label: "Mais", Icon: MoreIcon };
 export const ACCOUNT: NavItem = {
@@ -212,6 +219,7 @@ const MENU: NavItem[] = [
   ...GROUPS.flatMap((group) => group.items),
   PORTFOLIOS,
   GLOSSARY,
+  TRASH,
   MORE,
   ACCOUNT,
 ];

@@ -43,3 +43,4 @@ Transversal: modelos em `api:adapters/persistence/models.py`, repositórios em `
 - **Fonte de arquivo nova:** pasta em `api:adapters/connectors/` (skill `new-connector`) com golden files sintéticos em `test:fixtures/`.
 - **Regra fiscal:** skill `tax-rules` → caso em `doc:fiscal/casos/` → `api:domain/tax/` → `/tax-check`.
 - **Status do roadmap:** `doc:roadmap.md`; plano ativo em `doc:plans/`.
+- **Lixeira:** `web:app/lixeira/` → `api:application/trash.py` e `adapters/persistence/trash.py`. Tabela nova que a pessoa apaga linha a linha: ver se entra em `_MODELS`.

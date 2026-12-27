@@ -40,6 +40,7 @@ TABLES = {
     "login_challenges",
     "portfolios",
     "darf_payments",
+    "deleted_items",
     "asset_goals",
     "portfolio_shares",
     "user_custom_classes",

@@ -271,6 +271,7 @@ def delete_trade(
     repo.lock_user(user_id)
     row = _row_or_raise(repo, user_id, trade_id)
     summary = f"{row.ticker} {_SIDE_LABEL[TradeSide(row.side)]} em {row.trade_date:%d/%m/%Y}"
+    repo.keep_deleted(user_id, "trade", [row])
     if row.import_id is None:
         repo.delete_trade(user_id, trade_id)
     else:

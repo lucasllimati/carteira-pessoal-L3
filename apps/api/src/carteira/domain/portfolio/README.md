@@ -60,3 +60,5 @@ Cenários gerados: compras em dias distintos, depois uma sequência de vendas pa
 - O preço médio nunca é negativo e só muda com desdobramentos/grupamentos, nunca com vendas.
 - Vender o saldo fecha a posição, e a soma do custo baixado em todas as vendas é igual ao custo comprado.
 - A ordem das compras no mesmo dia não muda a posição.
+
+`fund_quota.py`: valor do fundo pela cota publicada (cotas × cota, em centavos), antes do IR.

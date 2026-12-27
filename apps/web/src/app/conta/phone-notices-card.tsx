@@ -3,9 +3,20 @@
 import { useId, useState, useSyncExternalStore } from "react";
 
 import { LoadError } from "@/components/load-error";
-import { BTN_LINK, BTN_PRIMARY, CARD, CARD_TITLE, SUBTITLE } from "@/components/ui";
+import { PriceInput } from "@/components/number-input";
+import {
+  BTN_LINK,
+  BTN_PRIMARY,
+  BTN_SECONDARY,
+  CARD,
+  CARD_TITLE,
+  FIELD_BASE,
+  LABEL,
+  SUBTITLE,
+} from "@/components/ui";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
+import { DECIMAL_HINT, parseDecimalInput } from "@/lib/forms";
 import {
   NoticesDeniedError,
   type Support,
@@ -74,9 +85,72 @@ function Devices() {
   return <NoticesForm {...state.data} reload={reload} />;
 }
 
+/** Avisar quando o dólar (PTAX do Banco Central) chegar ao valor escolhido ou menos. */
+function DollarNotice({
+  below,
+  busy,
+  onSave,
+}: {
+  below: string | null;
+  busy: boolean;
+  onSave: (below: string | null) => Promise<void>;
+}) {
+  const [value, setValue] = useState(
+    below ? below.replace(/0+$/, "").replace(/\.$/, "").replace(".", ",") : "",
+  );
+  const [error, setError] = useState("");
+  const submit = (event: React.FormEvent) => {
+    event.preventDefault();
+    const amount = parseDecimalInput(value, 4);
+    if (amount === null || Number(amount) <= 0) {
+      setError(`Informe um valor em reais (${DECIMAL_HINT}).`);
+      return;
+    }
+    setError("");
+    void onSave(amount);
+  };
+  return (
+    <form onSubmit={submit} noValidate className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-end gap-3">
+        <label className={LABEL}>
+          Avisar quando o dólar chegar a R$ (ou menos)
+          <PriceInput
+            value={value}
+            onChange={(event) => setValue(event.target.value)}
+            placeholder="5,10"
+            aria-describedby="dolar-dica"
+            className={`${FIELD_BASE} w-32`}
+          />
+        </label>
+        <button type="submit" disabled={busy} className={BTN_SECONDARY}>
+          Salvar
+        </button>
+        {below && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void onSave(null)}
+            className={BTN_LINK}
+          >
+            Desligar
+          </button>
+        )}
+      </div>
+      <p id="dolar-dica" className="text-muted text-xs">
+        Pela última cotação do Banco Central (PTAX), uma vez por mês, nos aparelhos com avisos
+        ligados.
+      </p>
+      <p role="alert" className="text-loss text-sm empty:hidden">
+        {error}
+      </p>
+    </form>
+  );
+}
+
 export function NoticesForm({
   public_key,
   details,
+  dollar_below,
   devices,
   here,
   reload,
@@ -168,6 +242,17 @@ export function NoticesForm({
           </span>
         </span>
       </label>
+      <DollarNotice
+        key={dollar_below}
+        below={dollar_below}
+        busy={busy}
+        onSave={(below) =>
+          run(async () => {
+            await api.setDollarNotice(below);
+            return below ? "Pronto. O aviso do dólar está ligado." : "Aviso do dólar desligado.";
+          })
+        }
+      />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <button
           type="button"

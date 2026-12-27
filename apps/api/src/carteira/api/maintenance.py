@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from carteira.adapters import postgres_backup
 from carteira.adapters.persistence.db import transaction
-from carteira.api.deps import get_session_factory, local_now
+from carteira.api.deps import get_session_factory, local_now, ptax_provider
 from carteira.api.routes import finance_bank, market, phone_notices, portfolio
 from carteira.application import maintenance
 from carteira.application import phone_notices as notices
@@ -42,12 +42,14 @@ def purge_expired_auth(
             session, now or datetime.now(UTC), audit_keep=timedelta(days=audit_days)
         )
     logger.info(
-        "expired auth purged sessions=%d challenges=%d resets=%d invites=%d audit_events=%d",
+        "expired auth purged sessions=%d challenges=%d resets=%d invites=%d "
+        "audit_events=%d trash=%d",
         result.sessions,
         result.challenges,
         result.resets,
         result.invites,
         result.audit_events,
+        result.trash,
     )
     return result
 
@@ -68,6 +70,7 @@ def send_phone_notices(factory: sessionmaker[Session], settings: Settings) -> in
             quotes=portfolio.get_quote_provider(),
             funds=market.get_fund_report_provider(),
             companies=market.get_company_report_provider(),
+            dollar=ptax_provider(settings),
         ),
         settings.keys,
         now,

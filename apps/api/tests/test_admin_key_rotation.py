@@ -28,11 +28,13 @@ from carteira.adapters.persistence.models import (
     UserTotpRow,
 )
 from carteira.adapters.persistence.repositories import AuditRepository, UserRepository
+from carteira.adapters.persistence.trash import TrashRepository, load
 from carteira.admin import check_hash_key, main, rotate_keys
 from carteira.application.finance.attachments import CONTENT
 from carteira.application.finance.context import DESCRIPTION, LAST4, NOTE, PATTERN, Finance
 from carteira.application.finance.forecasts import NAME
 from carteira.application.finance.recurring import DESCRIPTION as RECURRING
+from carteira.application.finance.transactions import delete_transaction
 from carteira.application.finance.warranties import CONTENT as WARRANTY_FILE
 from carteira.application.finance.warranties import NAME as WARRANTY_NAME
 from carteira.application.key_rotation import KeyRotationError
@@ -384,3 +386,26 @@ def test_the_hash_key_must_be_the_one_that_made_the_hmacs(
     # A próxima troca, com tudo certo, continua funcionando.
     rotate_keys(session_factory, _settings(NEW, hash_key=OLD), THIRD, force=True)
     assert _plain(session_factory, ana, THIRD) == EXPECTED
+
+
+@pytest.mark.integration
+def test_rotation_reaches_what_is_in_the_trash(session_factory: sessionmaker[Session]) -> None:
+    """A lixeira guarda as linhas em JSON: sem a troca lá dentro, a tela deixaria de abrir."""
+    ana = _person(session_factory, "ana@example.com")
+    with session_factory.begin() as session:
+        row = session.scalars(
+            select(FinanceTransactionRow).where(FinanceTransactionRow.note.is_not(None))
+        ).one()
+        delete_transaction(_finance(session, ana, OLD), row.id)
+
+    result = rotate_keys(session_factory, _settings(OLD), NEW, force=True)
+
+    assert result.values == 12  # os 13 de antes, menos o comprovante (não vai para a lixeira)
+    with session_factory.begin() as session:
+        fin = _finance(session, ana, NEW)
+        [item] = TrashRepository(session).list_for(ana)
+        kept = load(item.rows[0])
+        assert isinstance(kept, FinanceTransactionRow)
+        assert kept.note is not None
+        assert fin.open(DESCRIPTION, kept.description) == "PIX Fulano 0"
+        assert fin.open(NOTE, kept.note) == "obs"

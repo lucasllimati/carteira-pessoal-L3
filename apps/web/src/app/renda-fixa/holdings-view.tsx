@@ -30,6 +30,7 @@ import { formatDate, formatMoney, formatPercent } from "@/lib/format";
 import { FgcCard } from "./fgc-card";
 import { MaturityCard } from "./maturity-card";
 import { PensionCard } from "./pension-card";
+import { RedeemCard } from "./redeem-card";
 import { BTN_ACCENT, BTN_PANEL, TILE } from "@/components/ui";
 
 const CURRENCIES: CurrencyCode[] = ["BRL", "USD"];
@@ -104,6 +105,7 @@ export function HoldingsView() {
             </div>
             <HoldingsList holdings={holdings.state.data} hidden={hidden} onOpen={setSelected} />
             <MaturityCard holdings={holdings.state.data} hidden={hidden} />
+            <RedeemCard holdings={holdings.state.data} hidden={hidden} />
             <PensionCard holdings={holdings.state.data} hidden={hidden} />
             <FgcCard holdings={holdings.state.data} hidden={hidden} />
           </>

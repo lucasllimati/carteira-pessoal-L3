@@ -5,6 +5,7 @@
   aviso de teste; `delivered` diz se o servidor de push aceitou.
 - `DELETE /phone-notices/device/{id}`: desliga; 404 se o aparelho não é desta pessoa.
 - `PUT /phone-notices/details`: deixa (ou não) o aviso dizer quem deve e quanto.
+- `PUT /phone-notices/dollar`: avisa quando o dólar chegar ao valor ou menos; nulo desliga.
 - `GET /phone-notices/latest`: os últimos avisos, para o aparelho escrever o texto.
 """
 
@@ -12,6 +13,7 @@ import hashlib
 import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime
+from decimal import Decimal
 from functools import lru_cache
 from typing import Annotated
 
@@ -111,11 +113,16 @@ class DeviceOut(BaseModel):
 class PhoneNoticesOut(BaseModel):
     public_key: str
     details: bool  # o aviso pode dizer quem deve e quanto, em todos os aparelhos
+    dollar_below: str | None  # avisar quando o dólar (PTAX) chegar a este valor ou menos
     devices: list[DeviceOut]
 
 
 class DetailsIn(BaseModel):
     details: bool
+
+
+class DollarIn(BaseModel):
+    dollar_below: Decimal | None = Field(gt=0, le=1000, decimal_places=4)
 
 
 class DeviceIn(BaseModel):
@@ -132,6 +139,13 @@ class NoticeOut(BaseModel):
     url: str
 
 
+def _dollar(db: Session, user_id: uuid.UUID) -> str | None:
+    user = UserRepository(db).get(user_id)
+    if user is None or user.dollar_below is None:
+        return None
+    return f"{user.dollar_below:.4f}"
+
+
 def _wants_details(db: Session, user_id: uuid.UUID) -> bool:
     user = UserRepository(db).get(user_id)
     return user is not None and user.notice_details
@@ -142,6 +156,7 @@ def phone_notices(user_id: CurrentUserId, db: DbSession, hash_key: HashKey) -> P
     return PhoneNoticesOut(
         public_key=web_push.public_key(hash_key),
         details=_wants_details(db, user_id),
+        dollar_below=_dollar(db, user_id),
         devices=[
             DeviceOut(
                 id=row.id,
@@ -204,6 +219,18 @@ def set_details(body: DetailsIn, user_id: CurrentUserId, db: DbSession) -> Respo
     if not body.details:
         PhoneRepository(db).forget_details(user_id)
     AuditRepository(db).record(user_id, "phone.details", "ligado" if body.details else "desligado")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.put("/dollar", status_code=status.HTTP_204_NO_CONTENT)
+def set_dollar(body: DollarIn, user_id: CurrentUserId, db: DbSession) -> Response:
+    user = UserRepository(db).get(user_id)
+    if user is None:  # pragma: no cover - a sessão é de alguém
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Conta não encontrada.")
+    user.dollar_below = body.dollar_below
+    AuditRepository(db).record(
+        user_id, "phone.dollar", "desligado" if body.dollar_below is None else "ligado"
+    )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

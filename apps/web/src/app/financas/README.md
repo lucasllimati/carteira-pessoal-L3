@@ -107,3 +107,7 @@ Por pessoa (não pela carteira de investimentos em uso). Contas e categorias sã
 | `batch-import.tsx` | Lote de extratos: prévia de todos numa chamada, resumo por arquivo (novos, repetidos, período, entradas e saídas), conta reconhecida pelo número e trocável, linhas fechadas em "Ver linhas", importar de uma vez e o que foi recusado; avisa acima de 20 arquivos ou 2 MB. Marca o que parece transferência. No padrão visual (sem borda). Uma caixa "Deixar de fora" vale para o lote todo; o resumo de cada arquivo conta as linhas que parecem recorrentes e a lista as marca. Um arquivo cujas únicas linhas novas são as deixadas de fora por recorrente não é enviado (não há o que importar). |
 | `transaction-receipts.tsx` | Comprovantes de um lançamento (PDF ou imagem, até 2 MB, cifrados na API): lista só ao abrir, baixar (sempre como arquivo), anexar e apagar (com confirmação, porque não dá para recuperar). |
 | `tag-totals.tsx` | Soma por etiqueta no ano do mês escolhido. |
+| `tag-limits.tsx` | Teto por etiqueta (viagem, obra): quanto já foi, quanto sobra ou passou, e o período. |
+| `tag-limits.test.tsx` | Testes de marcação: sobra, passou do teto, prazos e valores ocultos. |
+| `investments-check.tsx` | Em Bancos: compara as quantidades do banco com as do app e lista só o que difere. |
+| `investments-check.test.tsx` | Testes de marcação: diferenças, tudo igual e valores ocultos. |

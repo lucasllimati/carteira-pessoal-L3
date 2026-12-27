@@ -21,6 +21,7 @@ backup` faz a mesma conferência.
 import base64
 import hmac
 import uuid
+from copy import deepcopy
 from dataclasses import dataclass
 
 from carteira.adapters.persistence.key_rotation import SEALED_COLUMNS, KeyRotationRepository
@@ -107,7 +108,33 @@ def _rotate_user(
             ]
             repo.reseal(column, user_id, resealed)
             count += len(resealed)
+    count += _rotate_trash(repo, user_id, old, new)
     repo.set_data_key(user_id, wrapped)
+    return count
+
+
+def _rotate_trash(
+    repo: KeyRotationRepository, user_id: uuid.UUID, old: FieldCipher, new: FieldCipher
+) -> int:
+    """Os campos cifrados dentro das linhas da lixeira (base64 no JSON), no mesmo contexto."""
+    count = 0
+    for item in repo.trash(user_id):
+        rows = deepcopy(item.rows)
+        found = 0
+        for row in rows:
+            for column in SEALED_COLUMNS:
+                if column.table.name != row["table"] or row["values"].get(column.column) is None:
+                    continue
+                context = f"{column.name}:{user_id}"
+                value = base64.b64decode(row["values"][column.column])
+                sealed = new.encrypt_bytes(
+                    old.decrypt_bytes(value, context=context), context=context
+                )
+                row["values"][column.column] = base64.b64encode(sealed).decode()
+                found += 1
+        if found:
+            repo.save_trash(item, rows)
+            count += found
     return count
 
 

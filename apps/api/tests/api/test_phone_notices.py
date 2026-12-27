@@ -568,3 +568,40 @@ def test_it_warns_before_the_money_runs_out(
 
     assert warned(MORNING.date()) == [f"Pode faltar dinheiro na conta em {day:%d/%m}"]
     assert warned(MORNING.date() - timedelta(days=10)) == []
+
+
+class Dollar:
+    def __init__(self, *rates: tuple[date, str]) -> None:
+        self.rates = {day: Decimal(rate) for day, rate in rates}
+
+    def usd_sell(self, start: date, end: date) -> dict[date, Decimal]:
+        return {day: rate for day, rate in self.rates.items() if start <= day <= end}
+
+
+def test_dollar_notice_goes_once_a_month_when_it_reaches_the_value(
+    api: TestClient, push: FakePush, session_factory: sessionmaker[Session]
+) -> None:
+    sign_up(api)
+    turn_on(api)
+    assert (
+        api.put("/phone-notices/dollar", json={"dollar_below": "5.10"}, headers=WEB).status_code
+        == 204
+    )
+    assert api.get("/phone-notices", headers=WEB).json()["dollar_below"] == "5.1000"
+    day = MORNING.date()
+
+    def look(now: datetime, rate: str) -> None:
+        dollar = Dollar((now.date() - timedelta(days=1), rate))
+        prices = cases.Prices(FakeMarket(), Funds(), Companies(), dollar)
+        cases.run(session_factory, push, prices, KEYS, now)
+
+    look(MORNING, "5.1001")
+    assert not [t for t in titles(session_factory) if "dólar" in t]
+    look(MORNING + timedelta(days=1), "5.1000")
+    look(MORNING + timedelta(days=2), "5.0000")
+    found = [t for t in titles(session_factory) if "dólar" in t]
+    assert found == [f"O dólar chegou ao valor que você marcou ({day:%d/%m})"]
+
+    off = api.put("/phone-notices/dollar", json={"dollar_below": None}, headers=WEB)
+    assert off.status_code == 204
+    assert api.get("/phone-notices", headers=WEB).json()["dollar_below"] is None

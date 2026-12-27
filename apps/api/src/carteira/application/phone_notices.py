@@ -49,7 +49,7 @@ from carteira.application.tax import tax_report
 from carteira.core.crypto import DecryptionError, Keys
 from carteira.domain.calendar import YearMonth
 from carteira.domain.errors import DomainError
-from carteira.domain.market import Quote, QuoteProvider
+from carteira.domain.market import Quote, QuoteProvider, UsdRateProvider
 from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT, Currency
 from carteira.domain.portfolio.company_report import CompanyReportProvider, shares_in
 from carteira.domain.portfolio.fund_report import FundReportProvider
@@ -136,6 +136,22 @@ class Prices:
     quotes: QuoteProvider
     funds: FundReportProvider
     companies: CompanyReportProvider
+    dollar: UsdRateProvider | None = None  # PTAX, só para quem pediu o aviso do dólar
+
+
+def dollar_notice(limit: Decimal, rates: Mapping[date, Decimal], today: date) -> Notice | None:
+    """O último dólar publicado (PTAX de venda) chegou ao valor pedido: uma vez por mês e por
+    valor. O limite não é segredo, mas a tela bloqueada não precisa dele."""
+    if not rates:
+        return None
+    day = max(rates)
+    if rates[day] > limit:
+        return None
+    return Notice(
+        f"dollar:{limit.normalize():f}:{YearMonth.from_date(today)}",
+        f"O dólar chegou ao valor que você marcou ({day:%d/%m})",
+        "/patrimonio",
+    )
 
 
 def _due(key: str, name: str, due: date, today: date, url: str) -> Notice | None:
@@ -451,6 +467,12 @@ def _check(  # noqa: PLR0917 - os mesmos da rodada, mais a pessoa
         notices = [*due_notices(session, keys, user_id, now.date(), banks), *general]
         wanted = any(row.prices for row in PhoneRepository(session).list_for(user_id))
         items = watchlist.list_items(WatchlistRepository(session), user_id) if wanted else []
+        user = UserRepository(session).get(user_id)
+        below = None if user is None else user.dollar_below
+    if below is not None and prices.dollar is not None:
+        rates = prices.dollar.usd_sell(now.date() - _STALE_QUOTE, now.date())
+        if found := dollar_notice(below, rates, now.date()):
+            notices.append(found)
     limited = [i for i in items if i.ceiling is not None or i.max_price_to_book is not None]
     if limited:  # fora da transação: a rede não segura uma conexão do banco
         quotes = prices.quotes.get_quotes({i.ticker: i.currency for i in limited})

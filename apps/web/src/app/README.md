@@ -38,6 +38,7 @@
 | `resumo` | `/resumo` | Resumo da semana: ganho e proventos dos últimos 7 dias, o que vem nos próximos 7, oportunidades e pendências ([README](resumo/README.md)). |
 | `revisao` | `/revisao` | Revisão do trimestre: cinco passos com os números, o atalho e a marca "Conferi" ([README](revisao/README.md)). |
 | `em-dia` | `/em-dia` | "Tudo em dia?": a última leitura de cada fonte e o que resolver ([README](em-dia/README.md)). |
+| `lixeira` | `/lixeira` | O que foi apagado nos últimos 30 dias, para pôr de volta ([README](lixeira/README.md)). |
 | `relatorio-anual` | `/relatorio-anual` | Relatório anual do investidor (aba do Fechamento do mês): valor a mercado no início e no fim do ano com a ponte início + dinheiro novo + resultado (preço + vendas) = fim, o ganho do ano com os proventos, rentabilidade contra o CDI, compras e vendas, proventos por ativo e DARF do ano; imprimir ou salvar em PDF. |
 | `objetivos` | `/objetivos` | Objetivos com nome, valor e prazo ([README](objetivos/README.md)). |
 | `aluguel` | `/aluguel` | Aluguel de ações pelas notas de empréstimo ([README](aluguel/README.md)). |

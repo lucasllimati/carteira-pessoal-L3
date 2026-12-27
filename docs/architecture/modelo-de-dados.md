@@ -44,6 +44,9 @@ erDiagram
     users ||--o{ asset_goals : "define"
     users ||--o{ watchlist_items : "acompanha"
     users ||--o{ phone_devices : "recebe avisos em"
+    users ||--o{ deleted_items : "apagou"
+    users ||--o{ fgts_balances : "informa"
+    users ||--o{ finance_tag_limits : "define"
     users ||--o{ phone_notices : "foi avisada de"
     users ||--o{ tax_opening_losses : "informa"
     users ||--o{ darf_payments : "paga"
@@ -115,6 +118,7 @@ Uma conta (você ou um familiar). Todos os demais dados pertencem a um usuário.
 | password_hash | VARCHAR(255) | não | P0 | Hash Argon2id; a senha nunca é gravada |
 | data_key | BYTEA | sim | P0 | Chave de dados (DEK) da pessoa, embrulhada (AES-GCM) pela `APP_MASTER_KEY`; criada no primeiro campo cifrado (desde a 0009) |
 | notice_details | BOOLEAN | não | P3 | O aviso no celular pode dizer quem deve e quanto (desde a 0090; padrão: não) |
+| dollar_below | NUMERIC(10,4) | sim | P3 | Avisar no celular quando o dólar (PTAX de venda) chegar a este valor ou menos (desde a 0098); nulo desliga |
 | created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
 
 - **Únicos:** `uq_users__email`
@@ -465,6 +469,7 @@ Objetivo com nome e prazo (desde a 0035), em reais.
 - `holdings.treasury_bond` (VARCHAR(24), nulo, P2; tipo do título do Tesouro Direto) e `holdings.treasury_quantity` (NUMERIC(28,10), nulo, P2; > 0, em par com o título, exige `maturity_date`): título ligado para o valor pelo PU de resgate público (desde a 0040, ADR 0020).
 - `holdings.tax_regime` (VARCHAR(16), nulo, P2; `regressive`, `exempt` ou `flat`, checks `tax_regime_valid` e `tax_regime_fixed_income`: só renda fixa e Tesouro em reais): tributação para o líquido estimado da renda fixa; Tesouro só `regressive` (validado na aplicação). Desde a 0054, ADR 0027, caso rf-001.
 - `holdings.pension_plan` (VARCHAR(8), nulo, P2; `pgbl` ou `vgbl`) e `holdings.pension_regime` (VARCHAR(16), nulo, P2; `progressive` ou `regressive`; nulo = ainda não escolheu), desde a 0097: previdência privada, sempre na classe Fundos e em reais (checks `pension_plan_valid`, `pension_regime_valid`, `pension_regime_needs_plan` e `pension_is_fund`; caso previdencia-001).
+- `holdings.fund_cnpj` (VARCHAR(14), nulo, P2) e `holdings.fund_quotas` (NUMERIC(28,10), nulo, P2; > 0), em par, desde a 0098: fundo no informe diário da CVM, só na classe Fundos e em reais (checks `fund_cnpj_valid`, `fund_pair`, `fund_quotas_positive` e `fund_is_fund`).
 - `finance_transactions.tags` (VARCHAR(24)[], P2, em claro) e `finance_transactions.reconciled` (BOOLEAN, P3): etiquetas e "conferido" (desde a 0036).
 
 ## `user_asset_classes`
@@ -978,6 +983,52 @@ Avisos já mandados: não repetem, e o aparelho lê o texto daqui (desde a 0084)
 | url | VARCHAR(60) | não | P3 | Tela que o toque abre |
 | detail | BYTEA | sim | P1 | O texto com nomes e valores, cifrado; só com a opção ligada (desde a 0090) |
 | sent_at | TIMESTAMPTZ | não | P3 | Quando; apagado depois de 180 dias |
+
+## `deleted_items`
+
+Lixeira de 30 dias (`/trash`, desde a 0098).
+
+| Coluna | Tipo | Nulo | Classe | Descrição |
+| --- | --- | --- | --- | --- |
+| id | UUID | não | P3 | Chave primária |
+| user_id | UUID | não | P2 | Dono (`users`, cascade) |
+| portfolio_id | UUID | sim | P2 | Carteira do item (nulo em Finanças); apagar a carteira apaga |
+| kind | VARCHAR(12) | não | P2 | `trade`, `income`, `holding` ou `transaction` |
+| rows | JSONB | não | P1 | As linhas apagadas, como estavam; o cifrado continua cifrado (base64) |
+| created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria; `created_at` conta os 30 dias |
+
+- **Índice:** `ix_deleted_items__user_id_created_at` · **Limite:** 500 por pessoa
+- **LGPD:** exportação v76 (`trash`); a limpeza apaga depois de 30 dias e excluir a conta apaga
+
+## `fgts_balances`
+
+Saldo do FGTS informado à mão (`/fgts`, desde a 0098), fora do patrimônio líquido.
+
+| Coluna | Tipo | Nulo | Classe | Descrição |
+| --- | --- | --- | --- | --- |
+| id | UUID | não | P3 | Chave primária |
+| user_id | UUID | não | P2 | Dono (`users`, cascade) |
+| employer | VARCHAR(60) | não | P2 | Empregador |
+| on_date | DATE | não | P2 | Dia do saldo |
+| balance | NUMERIC(20,2) | não | P2 | Saldo em reais, zero ou mais |
+| created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
+
+- **Único:** pessoa, empregador e dia · **LGPD:** exportação v76; apagar a conta apaga
+
+## `finance_tag_limits`
+
+Teto por etiqueta (`/finance/tag-limits`, desde a 0098).
+
+| Coluna | Tipo | Nulo | Classe | Descrição |
+| --- | --- | --- | --- | --- |
+| id | UUID | não | P3 | Chave primária |
+| user_id | UUID | não | P2 | Dono (`users`, cascade) |
+| tag | VARCHAR(24) | não | P2 | Etiqueta |
+| amount | NUMERIC(20,2) | não | P2 | Teto em reais, maior que zero |
+| starts_on / ends_on | DATE | sim | P2 | Período; vazio = sem começo ou sem fim |
+| created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
+
+- **Único:** pessoa e etiqueta · **LGPD:** exportação v76 (`tag_limits`); apagar a conta apaga
 
 ## `watchlist_items`
 

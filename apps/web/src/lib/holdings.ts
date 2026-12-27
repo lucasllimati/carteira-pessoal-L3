@@ -80,6 +80,6 @@ export function entryDeleteQuestion(imported: boolean): string {
 export function holdingDeleteQuestion(holding: Pick<Holding, "name" | "imported">): string {
   const question = `Excluir ${holding.name} e todos os movimentos?`;
   return holding.imported
-    ? `${question} Os saldos que você informou se perdem. ${KEPT_OUT}`
-    : `${question} Isto não pode ser desfeito.`;
+    ? `${question} Fica 30 dias na Lixeira. ${KEPT_OUT}`
+    : `${question} Fica 30 dias na Lixeira.`;
 }

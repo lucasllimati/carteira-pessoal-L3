@@ -28,3 +28,4 @@ A Agenda e a Visão geral mostram o que vence, mas só para quem abre o app. Avi
 - Com `AUTH_CLEANUP_INTERVAL_MINUTES=0`, as tarefas periódicas e os avisos ficam desligados.
 - Trocar a `APP_HASH_KEY` obriga a ligar os avisos de novo.
 - No iPhone, só com o app na Tela de Início e por https.
+- **Dólar (2026-12-27):** a pessoa escolhe um valor e o app avisa, no máximo uma vez por mês, quando a PTAX de venda chega nele ou abaixo. A consulta ao Banco Central não leva dado da pessoa.

@@ -31,6 +31,7 @@ import {
 import { type CurrencyCode, formatDate, formatMoney } from "@/lib/format";
 import { todayIso } from "@/lib/forms";
 
+import { InvestmentsCheck } from "./investments-check";
 import { LinkPreview } from "./link-preview";
 import type { Run } from "./run";
 
@@ -206,6 +207,7 @@ export function Banks({
               </p>
             </section>
           )}
+          {data.links.length > 0 && <InvestmentsCheck hidden={hidden} />}
           <LinkBank
             links={data.links}
             accounts={accounts}

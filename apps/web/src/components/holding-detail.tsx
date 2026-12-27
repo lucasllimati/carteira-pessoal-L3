@@ -18,6 +18,7 @@ import { entryDeleteQuestion, holdingDeleteQuestion } from "@/lib/holdings";
 import { SignedMoney } from "./finance";
 import { HoldingGrowthChart } from "./holding-growth";
 import { ENTRY_LABEL, HoldingEntryForm, HoldingForm } from "./holding-form";
+import { FundQuote } from "./fund-quote";
 import { LoadError } from "./load-error";
 import { NetEstimateRow } from "./net-estimate";
 import { usePortfolio } from "./portfolio-provider";
@@ -201,6 +202,23 @@ function DetailView({
 
       {(holding.indexer || holding.treasury) && !holding.closed && (
         <Curve data={data} hidden={hidden} quotes={quotes} />
+      )}
+
+      {holding.fund && !holding.closed && (
+        <FundQuote
+          holding={holding}
+          hidden={hidden}
+          quotes={quotes}
+          onSave={(value, day) =>
+            remove(async () => {
+              await api.addHoldingEntry(holding.id, {
+                entry_date: day,
+                kind: "balance",
+                amount: value,
+              });
+            }, onChanged)
+          }
+        />
       )}
 
       {data.growth && (

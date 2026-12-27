@@ -41,6 +41,6 @@ describe("exclusão de provento", () => {
 
   it("o estimado é dispensado e o manual não tem volta", () => {
     expect(incomeDeleteNote(income({ source: "auto" }))).toContain("A busca e a conferência");
-    expect(incomeDeleteNote(income({ source: "manual" }))).toContain("Não dá para desfazer");
+    expect(incomeDeleteNote(income({ source: "manual" }))).toContain("30 dias na Lixeira");
   });
 });

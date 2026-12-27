@@ -62,6 +62,7 @@ import { EditEffect } from "./edit-effect";
 import { Segmented } from "@/components/segmented";
 
 type Side = "all" | "buy" | "sell";
+const FIRST = 20; // a primeira leva é curta: no celular cada linha é um cartão
 const PAGE_SIZE = 40;
 type Origin = "all" | "manual" | "import";
 
@@ -326,7 +327,7 @@ function Statement({
   const [origin, setOrigin] = useState<Origin>("all");
   const [broker, setBroker] = useState<BrokerFilter>({ kind: "all" });
   const [period, setPeriod] = useState("all");
-  const [limit, setLimit] = useState(PAGE_SIZE);
+  const [limit, setLimit] = useState(FIRST);
   const [batch, setBatch] = useState(false);
 
   if (trades.length === 0) {
@@ -586,8 +587,8 @@ function TradeRow({
           <span className="flex items-center gap-2 text-sm">
             <span className="text-muted">
               {trade.source === "import"
-                ? "Excluir? Para recuperar depois, importe o arquivo de novo e toque em Trazer de volta."
-                : "Excluir?"}
+                ? "Excluir? Fica 30 dias na Lixeira. Depois, só importando o arquivo de novo e tocando em Trazer de volta."
+                : "Excluir? Fica 30 dias na Lixeira."}
             </span>
             <button
               type="button"

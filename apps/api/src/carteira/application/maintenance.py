@@ -3,7 +3,8 @@
 Roda numa tarefa periódica da API (`carteira.api.maintenance`) e no comando
 `python -m carteira.admin cleanup`. Só apaga linhas vencidas ou usadas, de todas as pessoas:
 nenhuma delas dá acesso a nada depois do vencimento, e repetir é seguro. A auditoria
-(`audit_events`) fica `AUDIT_RETENTION_DAYS` dias (D3: 2 anos) e depois sai.
+(`audit_events`) fica `AUDIT_RETENTION_DAYS` dias (D3: 2 anos) e depois sai. A lixeira
+(`deleted_items`) guarda por 30 dias.
 """
 
 from dataclasses import dataclass
@@ -19,7 +20,9 @@ from carteira.adapters.persistence.repositories import (
     SessionRepository,
     TwoFactorRepository,
 )
+from carteira.adapters.persistence.trash import TrashRepository
 
+TRASH_KEEP = timedelta(days=30)  # o mesmo prazo de `trash.KEEP`
 # Convites usados ou vencidos ficam um mês, para o `invite-list` ainda mostrar o recente.
 INVITE_KEEP = timedelta(days=30)
 
@@ -31,6 +34,7 @@ class PurgeResult:
     resets: int
     invites: int
     audit_events: int
+    trash: int
 
 
 def purge_expired(session: Session, now: datetime, *, audit_keep: timedelta) -> PurgeResult:
@@ -48,4 +52,5 @@ def purge_expired(session: Session, now: datetime, *, audit_keep: timedelta) -> 
         resets=PasswordResetRepository(session).remove_expired(now),
         invites=InviteRepository(session).remove_old(now - INVITE_KEEP),
         audit_events=AuditRepository(session).remove_older_than(now - audit_keep),
+        trash=TrashRepository(session).remove_older_than(now - TRASH_KEEP),
     )

@@ -701,8 +701,8 @@ export function EntryForm({
               void run(async () => {
                 const sure = await confirm(
                   item.origin === "bank"
-                    ? "Ele sai do saldo da conta e dos totais. Se o banco ainda mostrar esta compra, ela volta na próxima atualização."
-                    : "Ele sai do saldo da conta e dos totais. Não dá para recuperar.",
+                    ? "Ele sai do saldo da conta e dos totais. Se o banco ainda mostrar esta compra, ela volta na próxima atualização. Fica 30 dias na Lixeira."
+                    : "Ele sai do saldo da conta e dos totais. Fica 30 dias na Lixeira, se mudar de ideia.",
                   { title: "Excluir este lançamento?", confirmLabel: "Excluir" },
                 );
                 if (!sure) return;

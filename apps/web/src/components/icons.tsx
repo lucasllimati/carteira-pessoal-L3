@@ -172,3 +172,15 @@ export const GlossaryIcon = (p: IconProps) => (
     <path d="M12 6v14M12 6C10 4.5 7 4 3 4v14c4 0 7 .5 9 2 2-1.5 5-2 9-2V4c-4 0-7 .5-9 2z" />
   </Svg>
 );
+/** Lixeira: o que foi apagado e ainda dá para pôr de volta. */
+export const TrashIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5" />
+  </Svg>
+);
+/** Seta de abrir: aponta para o lado e gira para baixo quando aberto. */
+export const ChevronRightIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="m9 6 6 6-6 6" />
+  </Svg>
+);

@@ -31,7 +31,7 @@ from sqlalchemy.dialects.postgresql import ARRAY, distinct_on, insert
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, aliased, sessionmaker
 
-from carteira.adapters.persistence.db import transaction
+from carteira.adapters.persistence.db import Base, transaction
 from carteira.adapters.persistence.models import (
     AllocationTargetRow,
     AssetClassRow,
@@ -82,6 +82,7 @@ from carteira.adapters.persistence.models import (
     UserTotpRow,
     WatchlistItemRow,
 )
+from carteira.adapters.persistence.trash import keep_deleted
 from carteira.domain.holdings import HoldingEntry, HoldingEntryKind
 from carteira.domain.income import IncomeEvent, IncomeKind
 from carteira.domain.income_auto import Announcement, RealIncome
@@ -426,6 +427,10 @@ class _PortfolioScoped:
     @property
     def portfolio_id(self) -> uuid.UUID | None:
         return self._portfolio_id
+
+    def keep_deleted(self, user_id: uuid.UUID, kind: str, rows: Sequence[Base]) -> None:
+        """Guarda na lixeira o que vai ser apagado (30 dias)."""
+        keep_deleted(self._session, user_id, self._target, kind, rows)
 
     def _owned(self, table: _ScopedTable, user_id: uuid.UUID) -> ColumnElement[bool]:
         condition = table.user_id == user_id
@@ -3291,6 +3296,7 @@ class HoldingRepository(_PortfolioScoped):
         treasury_bond: str | None = None,
         treasury_quantity: Decimal | None = None,
         tax_regime: str | None = None,
+        fund: tuple[str, Decimal] | None = None,
         pension_plan: str | None = None,
         pension_regime: str | None = None,
         custom_class_id: uuid.UUID | None = None,
@@ -3311,6 +3317,8 @@ class HoldingRepository(_PortfolioScoped):
             treasury_bond=treasury_bond,
             treasury_quantity=treasury_quantity,
             tax_regime=tax_regime,
+            fund_cnpj=None if fund is None else fund[0],
+            fund_quotas=None if fund is None else fund[1],
             pension_plan=pension_plan,
             pension_regime=pension_regime,
             custom_class_id=custom_class_id,

@@ -58,6 +58,11 @@
 | `adapters/market_data/test_yahoo_profile.py` | Busca do Yahoo simulada: setor e segmento traduzidos, `.SA` nos de reais, só o mesmo símbolo, setor desconhecido e textos hostis viram falha, cache, prazo e limite de 100. Resposta sem setor fica um dia no cache. |
 | `adapters/market_data/test_cvm_funds.py` | ZIPs sintéticos da CVM: gestora e administrador pelo código, um download por dia, ano anterior, arquivos quebrados ou grandes, nomes hostis, iniciais maiúsculas . CVM: índice mantido na falha com espera de uma hora, ZIP quebrado vira falha, prazo total, User-Agent. ETF pelo CNPJ da lista fixa. ISIN copiado por outro fundo não troca o CNPJ. |
 | `adapters/market_data/test_cvm_balances.py` | Balanços das empresas: 12 meses, minoritários, reentrega, unidade das ações, individual, código repetido e começo do ano. |
+| `adapters/market_data/test_cvm_quotas.py` | Cota diária dos fundos: última cota do mês, mês anterior, subclasses, arquivo quebrado ou grande demais. |
+| `api/test_trash_routes.py` | Lixeira: cada tipo volta como estava, o que não cabe mais fica, isolamento, 30 dias e exportação. |
+| `api/test_fgts_routes.py` | Saldos do FGTS: total pelo último de cada empregador e isolamento. |
+| `api/test_finance_tag_limits_routes.py` | Teto por etiqueta: período, estorno e isolamento. |
+| `application/test_redeem_order.py` | Caso rf-003: ordem, parte de cada um, próxima queda e o que fica de fora. |
 | `adapters/market_data/test_cvm_files.py` | Índice do dia com dois pedidos ao mesmo tempo. |
 | `adapters/market_data/test_cvm_reports.py` | Informes dos FIIs: mês e versão mais recentes, vacância por área, arquivo do ano anterior, valor inválido, sem o trimestral e sem nada. |
 | `adapters/market_data/test_massive.py` | Dia do pagamento nos EUA: um pedido só, chave só no cabeçalho, linhas duvidosas de fora, falha e cache. |

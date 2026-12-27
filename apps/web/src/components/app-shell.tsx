@@ -27,6 +27,7 @@ import {
   GROUPS,
   mobileBar,
   PORTFOLIOS,
+  TRASH,
   SPENDING_GROUPS,
   type NavItem,
 } from "./nav-items";
@@ -185,6 +186,7 @@ function Frame({ account, children }: { account: Account; children: React.ReactN
           <div className="border-line mt-6 flex flex-col gap-1 border-t pt-4 [@media(max-height:900px)]:mt-2 [@media(max-height:900px)]:gap-0 [@media(max-height:900px)]:pt-2">
             <SideLink item={PORTFOLIOS} pathname={pathname} />
             <SideLink item={GLOSSARY} pathname={pathname} />
+            <SideLink item={TRASH} pathname={pathname} />
             {account.admin && <SideLink item={ADMIN} pathname={pathname} />}
             <Link
               href={ACCOUNT.href}

@@ -16,6 +16,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from carteira.adapters import postgres_backup
+from carteira.adapters.persistence.fgts import FgtsRepository
 from carteira.adapters.persistence.finance import FinanceRepository
 from carteira.adapters.persistence.passkeys import PasskeyRepository
 from carteira.adapters.persistence.phones import PhoneRepository
@@ -49,6 +50,7 @@ from carteira.adapters.persistence.repositories import (
     WatchlistRepository,
 )
 from carteira.adapters.persistence.shares import ShareRepository
+from carteira.adapters.persistence.trash import TrashRepository
 from carteira.api.cookies import set_session_cookie
 from carteira.api.deps import (
     SESSION_COOKIE,
@@ -68,6 +70,7 @@ from carteira.api.reauth import confirm_code_if_enabled, password_check
 from carteira.application import account, passwords
 from carteira.application.finance.context import Finance
 from carteira.application.finance.export import export_finance
+from carteira.application.trash import Trash, export_trash
 from carteira.core import plural
 from carteira.core.config import Settings
 from carteira.core.crypto import DecryptionError, master_key_ready
@@ -144,6 +147,7 @@ def _account_data(user_repo: Users, session_repo: Sessions, db: DbSession) -> ac
         passkeys=PasskeyRepository(db),
         phones=PhoneRepository(db),
         reasons=PurchaseReasonRepository(db),
+        fgts=FgtsRepository(db),
         two_factor=TwoFactorRepository(db),
         portfolios=PortfolioRepository(db),
         profiles=AssetProfileRepository(db),
@@ -217,11 +221,15 @@ def export(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
     # Finanças (ADR 0014) sai decifrada para a própria pessoa; sem a chave mestra não há
     # como ter dado de Finanças (criar exige a chave), então a seção fica nula.
     key = settings.app_master_key.get_secret_value()
-    data["finance"] = None
+    data["finance"] = data["trash"] = None
     if master_key_ready(key):
         fin = Finance(FinanceRepository(db), repos.users, audit_repo, settings.keys, user_id)
         try:
             data["finance"] = export_finance(fin)
+            trash = Trash(
+                TrashRepository(db), fin, lambda portfolio: LedgerRepository(db, portfolio)
+            )
+            data["trash"] = export_trash(trash, now)
         except DecryptionError:
             # Chave mestra trocada: o resto da exportação sai; Finanças avisa o motivo.
             data["finance"] = {"error": "A chave de cifra do servidor mudou: Finanças não abre."}
