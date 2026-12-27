@@ -22,3 +22,11 @@ O gasto dividido ([ADR 0039](0039-conciliacao-das-entradas.md)) já dizia quanto
 - Migração 0088 e exportação v66. Quem deve, o motivo e o nome do lançamento são cifrados e entram na troca da chave.
 - Apagar um lançamento apaga o lembrete e a ligação dele. Desfazer a divisão tira o item da lista sem apagar o lembrete.
 - O dinheiro de um avulso que cai na conta ainda aparece em Conciliar: a pessoa responde "Já era meu".
+
+## Atualização de 2026-12-27
+
+O dono pediu mais campos e o vínculo com um lançamento (migração 0095, exportação v73):
+
+- O avulso ganhou observações, a data em que o dinheiro saiu e o prazo combinado.
+- **Ligar ao gasto de origem** transforma o avulso na parte daquela pessoa no gasto dividido (`expense_id` + `share`): não há dois jeitos de guardar a mesma dívida. O gasto da pessoa cai no mês da compra; desligar devolve. O que se repete todo mês não se liga, porque cada mês é um gasto.
+- **A entrada que pagou** pode ser escolhida pela pessoa, mesmo já com categoria: ela deixa de contar como renda e fica guardada em `income_id`. Desfazer o recebido devolve a entrada às regras.

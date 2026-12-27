@@ -3,10 +3,14 @@
 import { useId, useState } from "react";
 
 import { MoneyInput } from "@/components/number-input";
-import { BTN_PRIMARY, BTN_SECONDARY, FIELD, LABEL } from "@/components/ui";
+import { BTN_PRIMARY, BTN_SECONDARY, FIELD, LABEL, ROW_LINK } from "@/components/ui";
 import { addDays } from "@/lib/agenda";
-import type { Receivable, ReceivableInput } from "@/lib/api";
+import type { FinanceTransaction, Receivable, ReceivableInput } from "@/lib/api";
+import { entryOf } from "@/lib/entry-name";
+import { formatDate } from "@/lib/format";
 import { DECIMAL_HINT, parseDecimalInput, todayIso } from "@/lib/forms";
+
+import { EntryPicker } from "./entry-picker";
 
 /** Quem deve, quanto e quando lembrar. Num gasto dividido, o valor é o que falta dele. */
 export function ReceivableForm({
@@ -19,7 +23,8 @@ export function ReceivableForm({
   current: Receivable | null;
   fromExpense: boolean;
   busy: boolean;
-  onSave: (body: ReceivableInput) => void;
+  /** `origin`: o gasto de que veio, escolhido no cadastro. */
+  onSave: (body: ReceivableInput, origin: FinanceTransaction | null) => void;
   onCancel: () => void;
 }) {
   const key = useId();
@@ -30,23 +35,36 @@ export function ReceivableForm({
   );
   const [day, setDay] = useState(current?.remind_on ?? addDays(todayIso(), 7));
   const [monthly, setMonthly] = useState(current?.monthly ?? false);
+  const [details, setDetails] = useState(current?.details ?? "");
+  const [lentOn, setLentOn] = useState(current?.lent_on ?? "");
+  const [dueOn, setDueOn] = useState(current?.due_on ?? "");
+  const [origin, setOrigin] = useState<FinanceTransaction | null>(null);
+  const [picking, setPicking] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const typedAmount = parseDecimalInput(amount, 2);
+  const valid =
+    typedAmount !== null && !typedAmount.startsWith("-") && !/^0(\.0*)?$/.test(typedAmount);
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
     const value = fromExpense ? null : parseDecimalInput(amount, 2);
     if (!who.trim()) return setError("Diga quem te deve.");
-    if (!fromExpense && (value === null || value.startsWith("-") || /^0(\.0*)?$/.test(value)))
-      return setError(`Informe quanto falta receber (${DECIMAL_HINT}).`);
+    if (!fromExpense && !valid) return setError(`Informe quanto falta receber (${DECIMAL_HINT}).`);
     if (!day) return setError("Escolha o dia do lembrete.");
     setError(null);
-    onSave({
-      who: who.trim(),
-      note: note.trim() || null,
-      amount: value,
-      remind_on: day,
-      monthly: !fromExpense && monthly,
-    });
+    onSave(
+      {
+        who: who.trim(),
+        note: note.trim() || null,
+        amount: value,
+        remind_on: day,
+        monthly: !fromExpense && monthly,
+        details: details.trim() || null,
+        lent_on: fromExpense ? null : lentOn || null,
+        due_on: dueOn || null,
+      },
+      monthly ? null : origin,
+    );
   }
 
   return (
@@ -74,16 +92,7 @@ export function ReceivableForm({
           </label>
         )}
         <label className={LABEL}>
-          Lembrar de cobrar em
-          <input
-            type="date"
-            value={day}
-            onChange={(e) => setDay(e.target.value)}
-            className={FIELD}
-          />
-        </label>
-        <label className={LABEL}>
-          Do que é (se quiser)
+          Descrição
           <input
             value={note}
             maxLength={120}
@@ -92,7 +101,84 @@ export function ReceivableForm({
             className={FIELD}
           />
         </label>
+        {!fromExpense && origin === null && (
+          <label className={LABEL}>
+            Quando emprestou (se quiser)
+            <input
+              type="date"
+              value={lentOn}
+              onChange={(e) => setLentOn(e.target.value)}
+              className={FIELD}
+            />
+          </label>
+        )}
+        <label className={LABEL}>
+          Combinou pagar até (se quiser)
+          <input
+            type="date"
+            value={dueOn}
+            onChange={(e) => setDueOn(e.target.value)}
+            className={FIELD}
+          />
+        </label>
+        <label className={LABEL}>
+          Lembrar de cobrar em
+          <input
+            type="date"
+            value={day}
+            onChange={(e) => setDay(e.target.value)}
+            className={FIELD}
+          />
+        </label>
+        <label className={`${LABEL} sm:col-span-2`}>
+          Observações (se quiser)
+          <textarea
+            value={details}
+            maxLength={500}
+            rows={3}
+            onChange={(e) => setDetails(e.target.value)}
+            placeholder="O que combinaram, em quantas vezes, chave Pix…"
+            className={FIELD}
+          />
+        </label>
       </div>
+      {current === null && !fromExpense && !monthly && (
+        <div className="flex flex-col gap-3 text-sm">
+          {origin ? (
+            <p>
+              Veio de <strong className="font-semibold">{entryOf(origin).name}</strong>, em{" "}
+              {formatDate(origin.posted_on)}. Esta parte deixa de contar como gasto seu.{" "}
+              <button type="button" onClick={() => setOrigin(null)} className={ROW_LINK}>
+                Trocar
+              </button>
+            </p>
+          ) : picking && valid && typedAmount ? (
+            <EntryPicker
+              side="expense"
+              amount={typedAmount}
+              near={lentOn || todayIso()}
+              hidden={false}
+              busy={busy}
+              onPick={(item) => {
+                setOrigin(item);
+                setPicking(false);
+              }}
+            />
+          ) : (
+            <p>
+              <button
+                type="button"
+                disabled={!valid}
+                onClick={() => setPicking(true)}
+                className={`${ROW_LINK} -ml-3`}
+              >
+                Ligar a um lançamento
+              </button>
+              {!valid && <span className="text-muted">Informe o valor antes.</span>}
+            </p>
+          )}
+        </div>
+      )}
       {!fromExpense && (
         <label className="flex min-h-11 items-center gap-3 text-sm">
           <input

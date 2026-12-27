@@ -755,6 +755,10 @@ Dinheiro a receber de alguém e o dia de cobrar (ADR 0040, desde a 0088). Com `e
 | monthly | BOOLEAN | não | P3 | Avulso que repete: ao receber, vai para o mês seguinte |
 | settled_on | DATE | sim | P3 | Quando recebeu o avulso |
 | given_up_on | DATE | sim | P3 | Quando desistiu de receber (desde a 0090). No gasto dividido, `amount` guarda a parte que voltou a ser gasto da pessoa |
+| details | BYTEA | sim | **P1, cifrado** | Observações (desde a 0095) |
+| lent_on | DATE | sim | P3 | Avulso: quando o dinheiro saiu (desde a 0095) |
+| due_on | DATE | sim | P3 | Até quando combinaram de pagar (desde a 0095) |
+| income_id | UUID | sim | P3 | A entrada que quitou o avulso (FK composta; apagar a entrada só desfaz a ligação; desde a 0095) |
 | created_at, updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
 
 ### `finance_box_uses`

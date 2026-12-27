@@ -1323,7 +1323,8 @@ class FinanceReimbursementRow(_Timestamps, Base):
 
 
 class FinanceReceivableRow(_Timestamps, Base):
-    """Dinheiro a receber de alguém e o dia de cobrar. Com `expense_id`, o valor é o que falta
+    """Dinheiro a receber de alguém e o dia de cobrar. `income_id`: a entrada que quitou o
+    avulso. Com `expense_id`, o valor é o que falta
     do gasto dividido (derivado), ou a parte desta pessoa nele (`share`, uma linha por pessoa);
     sem ele, é o que a pessoa digitou, em reais. Quem deve e o motivo ficam cifrados."""
 
@@ -1340,10 +1341,19 @@ class FinanceReceivableRow(_Timestamps, Base):
             " AND (amount IS NULL) = (given_up_on IS NULL)))",
             name="amount_or_expense",
         ),
+        CheckConstraint(
+            "income_id IS NULL OR (settled_on IS NOT NULL AND expense_id IS NULL)",
+            name="income_of_settled",
+        ),
         ForeignKeyConstraint(
             ["user_id", "expense_id"],
             ["finance_transactions.user_id", "finance_transactions.id"],
             ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["user_id", "income_id"],
+            ["finance_transactions.user_id", "finance_transactions.id"],
+            ondelete="SET NULL (income_id)",
         ),
     )
 
@@ -1360,6 +1370,10 @@ class FinanceReceivableRow(_Timestamps, Base):
     settled_on: Mapped[date | None] = mapped_column(Date)
     # A pessoa desistiu de receber. No gasto dividido, `amount` guarda quanto voltou a ser dela.
     given_up_on: Mapped[date | None] = mapped_column(Date)
+    details: Mapped[bytes | None] = mapped_column(LargeBinary)  # observações, cifradas
+    lent_on: Mapped[date | None] = mapped_column(Date)  # quando o dinheiro saiu (avulso)
+    due_on: Mapped[date | None] = mapped_column(Date)  # até quando combinaram de pagar
+    income_id: Mapped[uuid.UUID | None] = mapped_column()
 
 
 class FinanceBoxUseRow(_Timestamps, Base):

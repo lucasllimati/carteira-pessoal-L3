@@ -1,6 +1,6 @@
 /** A receber: quando cobrar, quanto cada pessoa deve e a mensagem pronta. Só texto decimal. */
 import { addDays } from "./agenda";
-import type { Receivable } from "./api";
+import type { Receivable, ReceivableInput } from "./api";
 import { daysBetween } from "./day-count";
 import { sumMoney } from "./decimal";
 import { entryOf } from "./entry-name";
@@ -35,6 +35,26 @@ export const LATER: { label: string; from: (today: string) => string }[] = [
   { label: "Em 1 semana", from: (today) => addDays(today, 7) },
   { label: "Em 1 mês", from: nextMonth },
 ];
+
+/** O lembrete como está, pronto para gravar com uma mudança só. */
+export const inputOf = (item: Receivable, change: Partial<ReceivableInput>): ReceivableInput => ({
+  who: item.who ?? "",
+  note: item.note,
+  amount: item.expense ? null : item.amount,
+  remind_on: item.remind_on ?? "",
+  monthly: item.monthly,
+  details: item.details,
+  lent_on: item.lent_on,
+  due_on: item.due_on,
+  ...change,
+});
+
+/** "Combinou pagar até 10/01/2027", ou que o prazo passou; `null` sem prazo. */
+export function dueText(dueOn: string | null, today: string): string | null {
+  if (dueOn === null) return null;
+  const day = formatDate(dueOn);
+  return dueOn < today ? `O combinado era até ${day}` : `Combinou pagar até ${day}`;
+}
 
 /** O motivo: o que a pessoa escreveu ou o nome do gasto dividido. */
 export const reasonOf = (item: Receivable): string | null =>

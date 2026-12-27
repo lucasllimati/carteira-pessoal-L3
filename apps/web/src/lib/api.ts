@@ -4652,6 +4652,14 @@ export type Receivable = {
   given_up_on: string | null;
   /** A entrada, ainda sem resposta, que tem o nome de quem deve. */
   payment: FinanceTransaction | null;
+  /** Observações. */
+  details: string | null;
+  /** Avulso: quando o dinheiro saiu. */
+  lent_on: string | null;
+  /** Até quando combinaram de pagar. */
+  due_on: string | null;
+  /** A entrada que quitou o avulso. */
+  income: FinanceTransaction | null;
 };
 export type Receivables = {
   open: Receivable[];
@@ -4666,11 +4674,32 @@ export type ReceivableInput = {
   amount: string | null;
   remind_on: string;
   monthly: boolean;
+  details: string | null;
+  lent_on: string | null;
+  due_on: string | null;
 };
 const receivableUrl = (receivableId: string) => `/finance/receivables/${id(receivableId)}`;
 export const getReceivables = () => request<Receivables>("/finance/receivables");
-export const createReceivable = (body: ReceivableInput, expense_id: string | null) =>
-  postJson<{ id: string }>("/finance/receivables", { ...body, expense_id });
+/** `expense_id`: lembrete de um gasto já dividido. `origin_id`: avulso que veio deste gasto. */
+export const createReceivable = (
+  body: ReceivableInput,
+  expense_id: string | null,
+  origin_id: string | null = null,
+) => postJson<{ id: string }>("/finance/receivables", { ...body, expense_id, origin_id });
+/** Os lançamentos que cabem num avulso deste valor, dos mais perto do dia `near`. */
+export const getReceivableEntries = (
+  side: "expense" | "income",
+  amount: string,
+  near: string,
+  search: string,
+) =>
+  request<FinanceTransaction[]>(
+    `/finance/receivables/entries?${new URLSearchParams({ side, amount, near, search })}`,
+  );
+export const linkReceivable = (receivableId: string, expense_id: string) =>
+  jsonRequest<void>(`${receivableUrl(receivableId)}/expense`, "PUT", { expense_id });
+export const unlinkReceivable = (receivableId: string) =>
+  jsonRequest<void>(`${receivableUrl(receivableId)}/expense`, "DELETE");
 export const updateReceivable = (receivableId: string, body: ReceivableInput) =>
   jsonRequest<void>(receivableUrl(receivableId), "PUT", body);
 export const deleteReceivable = (receivableId: string) =>

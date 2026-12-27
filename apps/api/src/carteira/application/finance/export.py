@@ -11,6 +11,7 @@ from carteira.application.finance.context import Finance
 from carteira.application.finance.forecasts import list_forecasts
 from carteira.application.finance.imports import list_imports
 from carteira.application.finance.loans import loan_inputs
+from carteira.application.finance.receivables import DETAILS as RECEIVABLE_DETAILS
 from carteira.application.finance.receivables import NOTE as RECEIVABLE_NOTE
 from carteira.application.finance.receivables import WHO as RECEIVABLE_WHO
 from carteira.application.finance.recurring import list_recurring
@@ -304,6 +305,10 @@ def export_finance(fin: Finance) -> dict[str, Json]:
                 "monthly": row.monthly,
                 "settled_on": _plain(row.settled_on),
                 "given_up_on": _plain(row.given_up_on),
+                "details": fin.open(RECEIVABLE_DETAILS, row.details) if row.details else None,
+                "lent_on": _plain(row.lent_on),
+                "due_on": _plain(row.due_on),
+                "income_id": _plain(row.income_id),
             }
             for row in fin.repo.receivables(fin.user_id)
         ],
