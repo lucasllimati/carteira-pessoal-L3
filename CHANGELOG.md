@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.170.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.169.0...v1.170.0) (2026-12-27)
+
+
+### Features
+
+* **finance:** cobranças que insistem e aviso de falta de dinheiro ([0a8cee0](https://github.com/lucasllimati/carteira-pessoal-L3/commit/0a8cee01a2bf6017810bf5fb1a2d5fc8d80d58d3))
+
+
+### Bug Fixes
+
+* **security:** o texto do aviso no celular entra na troca de chave ([6af196d](https://github.com/lucasllimati/carteira-pessoal-L3/commit/6af196d66d9cb569a19f87537ecd5c3c7ca9247f))
+
 ## [1.169.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.168.0...v1.169.0) (2026-12-27)
 
 
