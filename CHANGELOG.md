@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.169.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.168.0...v1.169.0) (2026-12-27)
+
+
+### Features
+
+* **finance:** conferir o saldo com o banco e fechar o mês ([b726c1d](https://github.com/lucasllimati/carteira-pessoal-L3/commit/b726c1d2cdc6aa79ebec5ddc84546847dc0646c6))
+* **finance:** conferir o saldo com o banco e fechar o mês ([e333833](https://github.com/lucasllimati/carteira-pessoal-L3/commit/e333833db9b075b774d015e9510e102c64cccc64))
+
+
+### Bug Fixes
+
+* **finance:** pagar fatura também respeita o mês fechado ([9ebe9ed](https://github.com/lucasllimati/carteira-pessoal-L3/commit/9ebe9ed644fd98072a398d9f62fa93bfd448921f))
+* **web:** nomes das atividades de saldo e fechamento ([ca0c47b](https://github.com/lucasllimati/carteira-pessoal-L3/commit/ca0c47b25b9dd16823bc126c56836f5cb84f38a4))
+
 ## [1.168.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.167.0...v1.168.0) (2026-12-27)
 
 
