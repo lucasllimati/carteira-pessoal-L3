@@ -135,7 +135,9 @@ EXPORT_FORMAT: Final = "carteira-export"
 # pode dizer quem deve (`phone_notice_details`).
 # v69: + subcategorias, para que serve cada gasto (`nature`), gasto fixo, partes de um lançamento
 # (`finance.transactions[].parts`) e a parte de cada pessoa (`finance.receivables[].share`).
-EXPORT_VERSION: Final = 73
+# v74: + acesso com o relatório do mês (`shares[].allow_report`).
+# v75: + previdência (`holdings[].pension_plan` e `pension_regime`).
+EXPORT_VERSION: Final = 75
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
@@ -278,6 +280,7 @@ def _shares_export(shares: ShareRepository, user_id: uuid.UUID) -> dict[str, Jso
                 "viewer_email": entry.email,
                 "allow_quotes": entry.row.allow_quotes,
                 "allow_finance": entry.row.allow_finance,
+                "allow_report": entry.row.allow_report,
                 "created_at": entry.row.created_at.isoformat(),
                 "last_viewed_at": None
                 if entry.row.last_viewed_at is None
@@ -526,6 +529,8 @@ def _holdings_export(data: AccountData, user_id: uuid.UUID) -> dict[str, JsonVal
                     None if row.treasury_quantity is None else str(row.treasury_quantity)
                 ),
                 "tax_regime": row.tax_regime,
+                "pension_plan": row.pension_plan,
+                "pension_regime": row.pension_regime,
                 "custom_class_id": _optional_id(row.custom_class_id),
                 "imported": row.source_ref is not None,
                 "created_at": row.created_at.isoformat(),

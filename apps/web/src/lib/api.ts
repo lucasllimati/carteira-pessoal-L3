@@ -2611,11 +2611,61 @@ export type Holding = {
   treasury?: HoldingTreasury | null;
   /** Tributação para o líquido estimado (no Tesouro, a tabela regressiva vale sem informar). */
   tax_regime?: TaxRegime | null;
+  /** Previdência privada: o plano e como o resgate é tributado (nulo = ainda não escolheu). */
+  pension_plan?: PensionPlan | null;
+  pension_regime?: PensionRegime | null;
   /** Estimativa bruta, antes do IR (só na lista e no detalhe de /holdings). */
   projection?: HoldingProjection | null;
   /** Valor de hoje pelo PU de resgate do Tesouro × quantidade (só com cotações ligadas). */
   treasury_quote?: TreasuryQuote | null;
 };
+
+export type PensionPlan = "pgbl" | "vgbl";
+export type PensionRegime = "progressive" | "regressive";
+type LegalSource = { citation: string; url: string };
+export type PensionPlanSummary = {
+  id: string;
+  name: string;
+  plan: PensionPlan;
+  regime: PensionRegime | null;
+  current_value: string;
+  /** Soma dos aportes registrados (o saldo de partida não conta). */
+  contributed: string;
+  contributed_year: string;
+  /** Aportes por alíquota da tabela regressiva; nulo na progressiva ou depois de um resgate. */
+  brackets: { pct: string; amount: string }[] | null;
+  next_drop: { date: string; pct: string; amount: string } | null;
+};
+export type Pension = {
+  year: number;
+  /** Quanto do rendimento tributável o PGBL abate, em % ("12"). */
+  deduction_pct: string;
+  /** Último dia útil do ano. */
+  last_day: string;
+  pgbl_year: string;
+  plans: PensionPlanSummary[];
+  sources: LegalSource[];
+  disclaimer: string;
+};
+export type PensionRoom = { limit: string; contributed: string; room: string; excess: string };
+export const getPension = () => request<Pension>("/pension");
+/** Quanto do PGBL ainda abate. O rendimento vai no corpo e não é guardado. */
+export const getPensionRoom = (taxable_income: string) =>
+  postJson<PensionRoom>("/pension/deduction", { taxable_income });
+
+type ReturnWindow = { year: number; start: string; end: string };
+/** Datas do ano no imposto de renda. */
+export type YearDates = {
+  /** Até quando as fontes entregam o informe de rendimentos. */
+  statements_due: string;
+  return_year: number;
+  /** Nulo enquanto a Receita não divulga o período. */
+  window: ReturnWindow | null;
+  previous: ReturnWindow | null;
+  pension_last_day: string;
+  sources: LegalSource[];
+};
+export const getYearDates = () => request<YearDates>("/tax/year-dates");
 
 export type HoldingProjection = {
   /** Na curva, hoje. */
@@ -2725,6 +2775,8 @@ export type HoldingInput = {
   indexer?: HoldingIndexer | null;
   treasury?: HoldingTreasury | null;
   tax_regime?: TaxRegime | null;
+  pension_plan?: PensionPlan | null;
+  pension_regime?: PensionRegime | null;
   first_entry?: { entry_date: string; kind: "deposit" | "balance"; amount: string } | null;
 };
 
@@ -4189,6 +4241,7 @@ export type Given = {
   allow_quotes: boolean;
   /** Vê também os totais do mês em Finanças. */
   allow_finance: boolean;
+  allow_report: boolean;
   created_at: string;
   last_viewed_at: string | null;
 };
@@ -4200,6 +4253,8 @@ export type Received = {
   allow_quotes: boolean;
   /** O dono deixou ver os totais do mês em Finanças. */
   allow_finance: boolean;
+  /** O dono deixou ver o relatório do mês. */
+  allow_report: boolean;
   created_at: string;
 };
 export type SharedView = {
@@ -4272,6 +4327,7 @@ export const createShare = (body: {
   email: string;
   allow_quotes: boolean;
   allow_finance: boolean;
+  allow_report: boolean;
   password: string;
   code?: string;
 }) => postJson<{ id: string }>("/shares", body);
@@ -4300,6 +4356,37 @@ export type SharedFinance = {
 /** Cada pedido fica registrado na conta do dono. */
 export const getSharedFinance = (id: string, month: string) =>
   request<SharedFinance>(`/shared/${encodeURIComponent(id)}/finance?month=${month}`);
+
+// Relatório do mês para a família (ADR 0047): só somas, em reais.
+export type ReportWorth = {
+  month: string;
+  /** Bolsa pelo custo, renda fixa e outros pelo último saldo. */
+  investments: string;
+  /** Nulos sem a permissão de Finanças. */
+  accounts: string | null;
+  cards: string | null;
+  total: string;
+};
+export type FamilyReport = {
+  month: string;
+  /** Nulos no relatório da própria pessoa. */
+  portfolio_name: string | null;
+  owner_email: string | null;
+  worth: ReportWorth | null;
+  previous: ReportWorth | null;
+  /** Há algo em dólar, que ficou fora do patrimônio. */
+  has_dollars: boolean;
+  income: { currency: CurrencyCode; amount: string }[];
+  /** Média mensal de proventos em reais, hoje. */
+  monthly_income: string;
+  goals: { kind: GoalKind; target: string; target_month: string | null }[];
+  finance: SharedFinance | null;
+};
+/** `shareId` nulo = o da própria pessoa; o de outra fica registrado na conta dela. */
+export const getFamilyReport = (shareId: string | null, month: string) =>
+  request<FamilyReport>(
+    `${shareId === null ? "/family/report" : `/shared/${encodeURIComponent(shareId)}/report`}?month=${month}`,
+  );
 
 // Visão consolidada da família (ADR 0021): o que é seu somado ao que compartilharam.
 export type FamilyClass = {

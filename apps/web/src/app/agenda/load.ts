@@ -93,7 +93,7 @@ export async function loadAgenda(
   const projection = finished(bills).then(() =>
     whenFree(() => api.getForecastProjection(currentMonth())),
   );
-  const [invoices, income, forecast, holdings, lending, recurring, receivables] =
+  const [invoices, income, forecast, holdings, lending, recurring, receivables, yearDates] =
     await Promise.allSettled([
       bills,
       api.getIncome(),
@@ -102,8 +102,18 @@ export async function loadAgenda(
       api.getLending(),
       loadRecurring(ahead, accounts, addDays(todayIso(), days)),
       whenFree(api.getReceivables),
+      api.getYearDates(),
     ]);
-  const results = [invoices, income, forecast, holdings, lending, recurring, receivables];
+  const results = [
+    invoices,
+    income,
+    forecast,
+    holdings,
+    lending,
+    recurring,
+    receivables,
+    yearDates,
+  ];
   // Sem sessão ou sem servidor, a tela inteira trata (login ou aviso).
   for (const result of results) {
     if (result.status === "rejected" && result.reason instanceof api.UnauthorizedError) {
@@ -121,6 +131,7 @@ export async function loadAgenda(
     "aluguéis",
     "recorrentes",
     "dinheiro a receber",
+    "datas do imposto de renda",
   ];
   return {
     invoices: invoices.status === "fulfilled" ? invoices.value : [],
@@ -140,6 +151,7 @@ export async function loadAgenda(
             id && who && remind_on ? [{ id, who, remind_on, amount, currency }] : [],
           )
         : [],
+    yearDates: yearDates.status === "fulfilled" ? yearDates.value : null,
     failed: names.filter((_, index) => results[index].status === "rejected"),
   };
 }

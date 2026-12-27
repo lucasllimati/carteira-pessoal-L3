@@ -19,6 +19,7 @@ import {
   type TreasuryBond,
 } from "@/lib/fixed-income";
 import type { CurrencyCode } from "@/lib/format";
+import { PENSION_PLAN_LABEL, PENSION_REGIME_LABEL } from "@/lib/pension";
 import { DECIMAL_HINT, parseDecimalInput, todayIso } from "@/lib/forms";
 
 import { BrokerSelect } from "./broker-select";
@@ -42,6 +43,8 @@ type Values = {
   treasury_bond: TreasuryBond | "";
   treasury_quantity: string;
   tax_regime: TaxRegime | "";
+  pension_plan: api.PensionPlan | "";
+  pension_regime: api.PensionRegime | "";
   first_kind: "deposit" | "balance";
   first_amount: string;
   first_date: string;
@@ -77,6 +80,9 @@ function toInput(values: Values, editing: boolean): HoldingInput | string {
     brl && values.asset_class === "renda_fixa" && values.tax_regime !== ""
       ? values.tax_regime
       : null;
+  const pension = brl && values.asset_class === "fundos" && values.pension_plan !== "";
+  input.pension_plan = pension ? values.pension_plan || null : null;
+  input.pension_regime = pension ? values.pension_regime || null : null;
   if (editing || values.first_amount.trim() === "") return input;
   const amount = parseDecimalInput(values.first_amount, 2);
   if (amount === null) return `Valor inválido (${DECIMAL_HINT}).`;
@@ -118,6 +124,8 @@ export function HoldingForm({
     treasury_bond: holding?.treasury?.bond ?? "",
     treasury_quantity: holding?.treasury?.quantity.replace(".", ",") ?? "",
     tax_regime: holding?.tax_regime ?? "",
+    pension_plan: holding?.pension_plan ?? "",
+    pension_regime: holding?.pension_regime ?? "",
     first_kind: "deposit",
     first_amount: "",
     first_date: todayIso(),
@@ -349,6 +357,42 @@ export function HoldingForm({
             </button>
           )}
         </div>
+        {values.currency === "BRL" && values.asset_class === "fundos" && (
+          <fieldset className="border-line grid gap-4 rounded-xl border p-4 sm:grid-cols-2">
+            <legend className="px-1 text-sm font-medium">Previdência privada (opcional)</legend>
+            <label className={LABEL}>
+              Plano
+              <select value={values.pension_plan} onChange={set("pension_plan")} className={FIELD}>
+                <option value="">Não é previdência</option>
+                {(Object.keys(PENSION_PLAN_LABEL) as api.PensionPlan[]).map((plan) => (
+                  <option key={plan} value={plan}>
+                    {PENSION_PLAN_LABEL[plan]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className={LABEL}>
+              Imposto no resgate
+              <select
+                value={values.pension_regime}
+                onChange={set("pension_regime")}
+                disabled={values.pension_plan === ""}
+                className={FIELD}
+              >
+                <option value="">Ainda não escolhi</option>
+                {(Object.keys(PENSION_REGIME_LABEL) as api.PensionRegime[]).map((regime) => (
+                  <option key={regime} value={regime}>
+                    {PENSION_REGIME_LABEL[regime]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p className="text-muted text-xs sm:col-span-2">
+              Registre cada aporte com a data: é ela que conta para o limite do PGBL e para a
+              alíquota.
+            </p>
+          </fieldset>
+        )}
       </div>
       {!editing && (
         <fieldset className="border-line grid gap-4 rounded-xl border p-4 sm:grid-cols-2">

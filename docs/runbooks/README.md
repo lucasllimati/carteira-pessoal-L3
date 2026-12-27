@@ -8,5 +8,6 @@
 | `price-cache.md` | Aquecer o cache com `warm-prices` (só os códigos digitados) e apagar e rebuscar os fechamentos públicos de um ativo no cache global (`price_history` e `price_coverage`) quando estiverem errados. |
 | `family-invite.md` | Convidar alguém da família: gerar o convite de cadastro de uso único (7 dias), entregar por canal de confiança, listar e revogar (`invite-list`, `invite-revoke`) e a limpeza automática dos vencidos. |
 | `production.md` | Modo de produção neste computador (`pnpm start:prod`), ligar junto com o Windows e abrir para a família pelo Tailscale Funnel (grátis) ou, com domínio próprio, pelo Cloudflare Tunnel: o que conferir antes, os passos, os testes e como fechar. |
+| `phone-test.md` | Teste do app no celular em 12 passos (instalar, verificação em duas etapas, chave de acesso, ocultar valores, importar, avisos), com o resultado esperado de cada um. |
 
 Cada runbook segue o formato: quando usar, pré-requisitos, passos numerados e como verificar.

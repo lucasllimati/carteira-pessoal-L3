@@ -272,7 +272,8 @@ function AccessForm({
           >
             passport.pluggy.ai<span className="sr-only"> (abre em outra aba)</span>
           </a>
-          , crie sua conta e conecte seus bancos.
+          , crie sua conta e conecte seus bancos. Não é o dashboard.pluggy.ai, que é para empresas e
+          programadores.
         </li>
         <li>Abra “Acesso via API”, escolha as conexões e crie o acesso.</li>
         <li>Copie o Client ID e o Client Secret para cá. O segredo só aparece uma vez lá.</li>

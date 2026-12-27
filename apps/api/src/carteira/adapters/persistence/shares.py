@@ -83,6 +83,7 @@ class ShareRepository:
         *,
         allow_quotes: bool,
         allow_finance: bool,
+        allow_report: bool,
     ) -> PortfolioShareRow:
         row = PortfolioShareRow(
             user_id=user_id,
@@ -90,6 +91,7 @@ class ShareRepository:
             viewer_id=viewer_id,
             allow_quotes=allow_quotes,
             allow_finance=allow_finance,
+            allow_report=allow_report,
         )
         self._session.add(row)
         self._session.flush()

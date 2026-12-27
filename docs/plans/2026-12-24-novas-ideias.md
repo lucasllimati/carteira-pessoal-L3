@@ -34,7 +34,7 @@ Ordem sugerida para o que falta, sem depender do dono:
 | A5 | **"E se eu não tivesse vendido?"** | Para cada venda, o valor de hoje das cotas vendidas (com os proventos perdidos) contra o que foi feito com o dinheiro | P/M | Cotações históricas que já existem |
 | A6 | **Escada de vencimentos da renda fixa** | Barras por mês ou ano de quanto vence, por indexador, e o que fica parado sem destino | P | Vencimentos já cadastrados |
 | A7 | **Comparador de renda fixa líquida** | CDB × LCI/LCA × Tesouro com a mesma taxa equivalente líquida (IR regressivo e isenção), pelo prazo escolhido | P | Regra de IR da renda fixa já existe (ADR 0027) |
-| A8 | **Previdência privada (PGBL/VGBL)** | Saldo, aportes, regime (progressivo ou regressivo) e quanto do PGBL ainda cabe no limite de dedução do ano | M/G | Fonte legal com vigência para o limite e as tabelas (`tax-rules`) |
+| A8 | **Previdência privada (PGBL/VGBL)** (feito em 2026-12-27) | Saldo, aportes, regime (progressivo ou regressivo) e quanto do PGBL ainda cabe no limite de dedução do ano | M/G | Fonte legal com vigência para o limite e as tabelas (`tax-rules`) |
 | A9 | **Bola de neve dos proventos** | Quanto dos aportes do ano veio de proventos reinvestidos e quanto veio do salário, e a curva ao longo dos anos | P | Aportes e proventos já existem |
 | A10 | **Carteira de referência própria** | A pessoa define uma carteira teórica (por exemplo 40% ações, 30% FII, 30% CDI) e compara a rentabilidade dela com a real | M | Índices que já existem |
 | A11 | **Lembrete de rebalancear** | A cada N meses, ou quando um peso passa X pontos da meta, aviso na Visão geral e na Agenda | P | Metas por classe já existem |
@@ -71,9 +71,9 @@ Ordem sugerida para o que falta, sem depender do dono:
 
 | # | Ideia | O que mostra | Esf. | Depende |
 | --- | --- | --- | --- | --- |
-| D1 | **Calendário fiscal e financeiro do ano** | Prazo do IRPF, informes de rendimentos, DARF de janeiro, IPVA, IPTU e a revisão anual das premissas, na Agenda e no arquivo de calendário | P | Datas oficiais com fonte, conferidas a cada ano |
+| D1 | **Calendário fiscal e financeiro do ano** (feito em 2026-12-27) | Prazo do IRPF, informes de rendimentos, DARF de janeiro, IPVA, IPTU e a revisão anual das premissas, na Agenda e no arquivo de calendário | P | Datas oficiais com fonte, conferidas a cada ano |
 | D2 | **Lista para o IRPF** | O que já está pronto (Bens e Direitos, rendimentos, DARF) e o que falta (informes, recibos, exterior), com o pacote do contador ao final | P/M | Telas do IRPF que já existem |
-| D3 | **Relatório do mês para a família** | Uma página de leitura com patrimônio, metas, proventos e gastos do mês, para mostrar a quem só vê (ADR 0018) | M | Visão da família |
+| D3 | **Relatório do mês para a família** (feito em 2026-12-27) | Uma página de leitura com patrimônio, metas, proventos e gastos do mês, para mostrar a quem só vê (ADR 0018) | M | Visão da família |
 | D4 | **Revisão do trimestre** | Ritual guiado: rentabilidade contra os índices, metas, rebalanceamento, orçamento e o que mudar | M | Fechamento do mês |
 
 ## 3. Cuidados para todas

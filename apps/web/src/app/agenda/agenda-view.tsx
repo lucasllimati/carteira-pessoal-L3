@@ -17,6 +17,7 @@ import { reviewDue } from "@/lib/rebalance-reminder";
 
 import { CalendarFile } from "./calendar-file";
 import { loadAgenda, type AgendaData } from "./load";
+import { YearDatesCard } from "./year-dates-card";
 import { CARD } from "@/components/ui";
 
 const DAYS = 60;
@@ -27,6 +28,7 @@ const HREF = {
   maturity: "/renda-fixa",
   recurring: "/financas?aba=lancamentos",
   receivable: "/financas?aba=receber",
+  tax: "/imposto?aba=irpf",
 } as const;
 
 export function AgendaView() {
@@ -69,7 +71,8 @@ function Content({ data, reload }: { data: AgendaData; reload: () => Promise<voi
       <h1 className="sr-only">Agenda</h1>
       <p className="text-muted max-w-prose">
         O que vence e o que entra nos próximos {DAYS} dias: DARF, faturas de cartão, proventos,
-        vencimentos de investimentos e lançamentos recorrentes que ainda não foram confirmados.
+        vencimentos de investimentos, prazos do imposto de renda e lançamentos recorrentes que ainda
+        não foram confirmados.
       </p>
       {data.failed.length > 0 && (
         <p role="alert" className="bg-warn-bg text-warn-ink rounded-2xl p-4 text-sm">
@@ -161,6 +164,8 @@ function Content({ data, reload }: { data: AgendaData; reload: () => Promise<voi
         </section>
       )}
 
+      {data.yearDates && <YearDatesCard dates={data.yearDates} />}
+
       {agenda.upcoming.length > 0 && <CalendarFile items={agenda.upcoming} />}
     </div>
   );
@@ -216,11 +221,13 @@ function Items({ items, hidden }: { items: AgendaItem[]; hidden: boolean }) {
               </span>
             )}
           </Link>
-          <span className={`font-semibold tabular-nums ${isIncoming(item) ? "text-gain" : ""}`}>
-            <span className="sr-only">{isIncoming(item) ? "a receber " : "a pagar "}</span>
-            {isIncoming(item) ? "+" : "−"}
-            {formatMoney(item.amount, item.currency, hidden)}
-          </span>
+          {item.amount !== null && (
+            <span className={`font-semibold tabular-nums ${isIncoming(item) ? "text-gain" : ""}`}>
+              <span className="sr-only">{isIncoming(item) ? "a receber " : "a pagar "}</span>
+              {isIncoming(item) ? "+" : "−"}
+              {formatMoney(item.amount, item.currency, hidden)}
+            </span>
+          )}
         </li>
       ))}
     </ul>

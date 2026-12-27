@@ -546,3 +546,55 @@ describe("recorrentes na agenda", () => {
     });
   });
 });
+
+describe("datas do imposto de renda", () => {
+  const dates = {
+    statements_due: "2027-02-26",
+    return_year: 2027,
+    window: null,
+    previous: { year: 2026, start: "2026-03-23", end: "2026-05-29" },
+    pension_last_day: "2026-12-30",
+    sources: [],
+  };
+
+  it("entra sem valor e não mexe nos totais nem vira vencido", () => {
+    const { upcoming, overdue } = buildAgenda(
+      sources({ yearDates: dates, darfs: [darf("2027-01", "2027-02-26")] }),
+      "2027-02-20",
+      60,
+    );
+    expect(upcoming.map((i) => [i.kind, i.amount])).toEqual([
+      ["darf", "150.00"],
+      ["tax", null],
+    ]);
+    expect(groupAgenda(upcoming, "2027-02-20")[0].totals).toEqual([
+      { currency: "BRL", incoming: "0.00", outgoing: "150.00" },
+    ]);
+    expect(overdue).toEqual([]);
+    expect(buildAgenda(sources({ yearDates: dates }), "2027-03-01", 60).overdue).toEqual([]);
+  });
+
+  it("a declaração só entra quando a Receita divulga o período", () => {
+    const window = { year: 2027, start: "2027-03-22", end: "2027-05-31" };
+    const { upcoming } = buildAgenda(
+      sources({ yearDates: { ...dates, window } }),
+      "2027-03-20",
+      90,
+    );
+    expect(upcoming.map((i) => i.title)).toEqual([
+      "Começa a entrega do IRPF 2027",
+      "Último dia para entregar o IRPF 2027",
+    ]);
+  });
+
+  it("no arquivo de calendário, não leva valor mesmo quando a pessoa pede", () => {
+    const { upcoming } = buildAgenda(sources({ yearDates: dates }), "2027-02-20", 60);
+    const file = toIcs(upcoming, {
+      stamp: "2027-02-20T10:00:00.000Z",
+      withValues: true,
+      format: (amount) => `R$ ${amount}`,
+    }).replace(/\r\n /g, "");
+    expect(file).toContain("SUMMARY:Prazo para você receber os informes de rendimentos\r\n");
+    expect(file).not.toContain("R$");
+  });
+});

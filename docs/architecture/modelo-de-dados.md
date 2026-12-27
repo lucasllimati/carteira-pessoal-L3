@@ -438,6 +438,7 @@ Carteira compartilhada só para ver (desde a 0033).
 | viewer_id | UUID | não | P3 | Quem pode ver (FK, cascade); diferente do dono (check) |
 | allow_quotes | BOOLEAN | não | P3 | Permite consultar cotação para quem vê |
 | allow_finance | BOOLEAN | não | P3 | Permite ver os totais do mês em Finanças (ADR 0026, desde a 0049); desligado por padrão |
+| allow_report | BOOLEAN | não | P3 | Permite ver o relatório do mês: patrimônio mês a mês, proventos e metas (ADR 0047, desde a 0096); desligado por padrão |
 | last_viewed_at | TIMESTAMPTZ | sim | P2 | Última visualização |
 | created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
 
@@ -463,6 +464,7 @@ Objetivo com nome e prazo (desde a 0035), em reais.
 - `holdings.index_kind` (VARCHAR(16), nulo, P2; `prefixed`, `cdi`, `ipca` ou, desde a 0068, `selic`) e `holdings.index_rate` (NUMERIC(9,4), nulo, P2; 0 a 300, em par com o tipo): indexador para a projeção bruta na curva (desde a 0040, ADR 0020).
 - `holdings.treasury_bond` (VARCHAR(24), nulo, P2; tipo do título do Tesouro Direto) e `holdings.treasury_quantity` (NUMERIC(28,10), nulo, P2; > 0, em par com o título, exige `maturity_date`): título ligado para o valor pelo PU de resgate público (desde a 0040, ADR 0020).
 - `holdings.tax_regime` (VARCHAR(16), nulo, P2; `regressive`, `exempt` ou `flat`, checks `tax_regime_valid` e `tax_regime_fixed_income`: só renda fixa e Tesouro em reais): tributação para o líquido estimado da renda fixa; Tesouro só `regressive` (validado na aplicação). Desde a 0054, ADR 0027, caso rf-001.
+- `holdings.pension_plan` (VARCHAR(8), nulo, P2; `pgbl` ou `vgbl`) e `holdings.pension_regime` (VARCHAR(16), nulo, P2; `progressive` ou `regressive`; nulo = ainda não escolheu), desde a 0097: previdência privada, sempre na classe Fundos e em reais (checks `pension_plan_valid`, `pension_regime_valid`, `pension_regime_needs_plan` e `pension_is_fund`; caso previdencia-001).
 - `finance_transactions.tags` (VARCHAR(24)[], P2, em claro) e `finance_transactions.reconciled` (BOOLEAN, P3): etiquetas e "conferido" (desde a 0036).
 
 ## `user_asset_classes`

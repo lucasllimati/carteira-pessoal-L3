@@ -3291,6 +3291,8 @@ class HoldingRepository(_PortfolioScoped):
         treasury_bond: str | None = None,
         treasury_quantity: Decimal | None = None,
         tax_regime: str | None = None,
+        pension_plan: str | None = None,
+        pension_regime: str | None = None,
         custom_class_id: uuid.UUID | None = None,
     ) -> HoldingRow:
         row = HoldingRow(
@@ -3309,6 +3311,8 @@ class HoldingRepository(_PortfolioScoped):
             treasury_bond=treasury_bond,
             treasury_quantity=treasury_quantity,
             tax_regime=tax_regime,
+            pension_plan=pension_plan,
+            pension_regime=pension_regime,
             custom_class_id=custom_class_id,
         )
         self._session.add(row)

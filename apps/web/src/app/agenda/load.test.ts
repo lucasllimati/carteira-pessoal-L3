@@ -13,6 +13,7 @@ vi.mock("@/lib/api", async (importOriginal) => ({
   getLending: vi.fn(),
   getRecurringDue: vi.fn(),
   getReceivables: vi.fn(),
+  getYearDates: vi.fn(),
 }));
 
 const account = (id: string, currency: "BRL" | "USD") =>
@@ -49,6 +50,7 @@ describe("loadAgenda: recorrentes", () => {
     vi.mocked(api.getForecastProjection).mockResolvedValue({ occurrences: [] } as never);
     vi.mocked(api.listHoldings).mockResolvedValue([]);
     vi.mocked(api.getReceivables).mockResolvedValue({ open: [], received: [], given_up: [] });
+    vi.mocked(api.getYearDates).mockResolvedValue(null as never);
     vi.mocked(api.getLending).mockResolvedValue({ open: [] } as never);
     vi.mocked(api.getRecurringDue).mockImplementation(async (month) =>
       month === "2026-12"

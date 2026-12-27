@@ -26,7 +26,7 @@ Status: tabela regressiva, IOF e letras de crédito **confirmados em 2026-12-19*
 ## Fundos
 - Come-cotas em maio e novembro (15% longo prazo / 20% curto prazo); ajuste no resgate. Status: confirmar.
 - Fundos de ações: 15% no resgate, sem come-cotas. Status: confirmar.
-- Previdência (PGBL/VGBL): fora do escopo do motor no MVP; só registrar posição.
+- Previdência (PGBL/VGBL), desde 27/12/2026 (caso `previdencia-001`): limite de 12% do PGBL e faixas da tabela regressiva, em `domain/tax/pension.py`. Fonte: Perguntas e Respostas IRPF 2026, perguntas 187 e 335. O imposto do resgate não é calculado.
 
 ## Fontes a consultar
 - Lei 11.033/2004 (art. 1º); IN RFB 1.585/2015; regras do Tesouro Direto; normas recentes sobre fundos (Lei 14.754/2023 para fundos fechados).

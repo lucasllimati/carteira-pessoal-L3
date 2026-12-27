@@ -1,7 +1,8 @@
 """Visão da família (ADR 0018).
 
 - `GET /shares`: os acessos que a pessoa deu e os que recebeu.
-- `POST /shares` (`{portfolio_id, email, allow_quotes, allow_finance, password, code?}`): dá
+- `POST /shares` (`{portfolio_id, email, allow_quotes, allow_finance, allow_report, password,
+  code?}`): dá
   acesso de leitura a uma carteira; pede a senha (e o código, com o 2FA ligado) pelo limitador de
   reautenticação. Além dele, um limitador próprio que **não zera quando dá certo** (5
   pedidos em 15 minutos) e até 10 acessos dados por dia: a resposta "não há conta com
@@ -62,7 +63,7 @@ from carteira.api.throttle import MAX_FAILURES, LoginThrottle
 from carteira.application import imports
 from carteira.application import shares as cases
 from carteira.application.asset_groups import income_groups
-from carteira.application.finance.summary import shared_month
+from carteira.application.finance.summary import SharedMonth, shared_month
 from carteira.application.holdings import list_holdings
 from carteira.application.portfolios import PortfolioNotFoundError
 from carteira.application.position_metrics import MetricsInput
@@ -74,13 +75,13 @@ from carteira.domain.portfolio.custom_classes import PersonClasses
 from carteira.domain.sharing import MAX_FINANCE_MONTHS
 
 
-def _no_store(response: Response) -> None:
+def no_store(response: Response) -> None:
     # Dados de outra pessoa: nada fica no cache do navegador depois de o acesso sair.
     response.headers["Cache-Control"] = "no-store"
 
 
 router = APIRouter(
-    tags=["visão da família"], dependencies=[Depends(require_web_client), Depends(_no_store)]
+    tags=["visão da família"], dependencies=[Depends(require_web_client), Depends(no_store)]
 )
 Shares = Annotated[cases.Repositories, Depends(share_repositories)]
 TwoFactor = Annotated[TwoFactorRepository, Depends(two_factor)]
@@ -94,6 +95,7 @@ class ShareIn(BaseModel, extra="forbid"):
     email: str = Field(max_length=254)
     allow_quotes: bool = False
     allow_finance: bool = False
+    allow_report: bool = False
     password: str = Field(max_length=256)
     code: str | None = Field(default=None, max_length=32)
 
@@ -105,6 +107,7 @@ class GivenOut(BaseModel):
     email: str
     allow_quotes: bool
     allow_finance: bool
+    allow_report: bool
     created_at: datetime
     last_viewed_at: datetime | None
 
@@ -115,6 +118,7 @@ class ReceivedOut(BaseModel):
     owner_email: str
     allow_quotes: bool
     allow_finance: bool
+    allow_report: bool
     created_at: datetime
 
 
@@ -224,6 +228,7 @@ def _given(entry: ShareEntry) -> GivenOut:
         email=entry.email,
         allow_quotes=entry.row.allow_quotes,
         allow_finance=entry.row.allow_finance,
+        allow_report=entry.row.allow_report,
         created_at=entry.row.created_at,
         last_viewed_at=entry.row.last_viewed_at,
     )
@@ -236,6 +241,7 @@ def _received(entry: ShareEntry) -> ReceivedOut:
         owner_email=entry.email,
         allow_quotes=entry.row.allow_quotes,
         allow_finance=entry.row.allow_finance,
+        allow_report=entry.row.allow_report,
         created_at=entry.row.created_at,
     )
 
@@ -276,6 +282,7 @@ def create_share(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
         email=body.email,
         allow_quotes=body.allow_quotes,
         allow_finance=body.allow_finance,
+        allow_report=body.allow_report,
         password=body.password,
     )
     try:
@@ -405,6 +412,16 @@ class SharedFinanceOut(BaseModel):
     categories: list[SharedCategoryOut]
 
 
+def recent_month(month: str, today: date) -> YearMonth:
+    wanted = calendar_month(month)
+    current = YearMonth.from_date(today)
+    if not current.shift(1 - MAX_FINANCE_MONTHS) <= wanted <= current:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, "Só dá para ver os últimos 12 meses."
+        )
+    return wanted
+
+
 @router.get("/shared/{share_id}/finance", dependencies=[Depends(shared_slot)])
 def shared_finance(
     share_id: uuid.UUID,
@@ -414,12 +431,7 @@ def shared_finance(
     month: Annotated[str, Query(pattern=r"^\d{4}-\d{2}$")],
 ) -> SharedFinanceOut:
     """Totais do mês em Finanças do dono, com a permissão própria do acesso (ADR 0026)."""
-    wanted = calendar_month(month)
-    current = YearMonth.from_date(today)
-    if not current.shift(1 - MAX_FINANCE_MONTHS) <= wanted <= current:
-        raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT, "Só dá para ver os últimos 12 meses."
-        )
+    wanted = recent_month(month, today)
     try:
         # Primeiro registra e grava, como em `shared_view`.
         with transaction(factory) as session:
@@ -435,6 +447,10 @@ def shared_finance(
         raise _not_found(exc) from None
     except cases.TooManyViewsError as exc:
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, str(exc)) from None
+    return finance_out(result)
+
+
+def finance_out(result: SharedMonth) -> SharedFinanceOut:
     return SharedFinanceOut(
         month=str(result.month),
         balances=[

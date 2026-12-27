@@ -10,6 +10,13 @@ import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import { CARD } from "@/components/ui";
 
+/** " e os totais de Finanças", " e os totais de Finanças e o relatório do mês" ou nada. */
+const joinList = (parts: (string | false)[]) =>
+  parts
+    .filter(Boolean)
+    .map((part) => ` e ${part}`)
+    .join("");
+
 /** Dar acesso: qual carteira, para qual conta, com ou sem cotações, e a senha de novo. */
 export function ShareForm({ onShared }: { onShared: () => Promise<void> }) {
   const { portfolios } = usePortfolio();
@@ -20,11 +27,14 @@ export function ShareForm({ onShared }: { onShared: () => Promise<void> }) {
   const [email, setEmail] = useState("");
   const [quotes, setQuotes] = useState(false);
   const [finance, setFinance] = useState(false);
+  const [report, setReport] = useState(false);
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const portfolio = portfolios.find((item) => item.id === chosen) ?? portfolios[0];
+
+  const extras = joinList([finance && "os totais de Finanças", report && "o relatório do mês"]);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -34,7 +44,7 @@ export function ShareForm({ onShared }: { onShared: () => Promise<void> }) {
       return;
     }
     const sure = await confirm(
-      `${email.trim()} vai poder ver a carteira “${portfolio.name}”${finance ? " e os totais de Finanças" : ""}. Confira o e-mail: um erro de digitação dá acesso a outra pessoa.`,
+      `${email.trim()} vai poder ver a carteira “${portfolio.name}”${extras}. Confira o e-mail: um erro de digitação dá acesso a outra pessoa.`,
       { title: "O e-mail está certo?", confirmLabel: "Está certo, compartilhar" },
     );
     if (!sure) return;
@@ -46,16 +56,18 @@ export function ShareForm({ onShared }: { onShared: () => Promise<void> }) {
         email: email.trim(),
         allow_quotes: quotes,
         allow_finance: finance,
+        allow_report: report,
         password,
         code: askCode ? code.trim() : undefined,
       });
       setEmail("");
       setFinance(false);
+      setReport(false);
       setPassword("");
       setCode("");
       setMessage({
         ok: true,
-        text: `Pronto: a pessoa já pode ver “${portfolio.name}”${finance ? " e os totais de Finanças" : ""}.`,
+        text: `Pronto: a pessoa já pode ver “${portfolio.name}”${extras}.`,
       });
       await onShared();
     } catch (err) {
@@ -128,6 +140,21 @@ export function ShareForm({ onShared }: { onShared: () => Promise<void> }) {
               (de todas as suas contas e cartões, não só desta carteira: saldos e, nos últimos 12
               meses, quanto entrou e saiu por categoria. Aparecem os nomes das categorias, até os
               que você criou; os lançamentos e as descrições, não)
+            </span>
+          </span>
+        </label>
+        <label className="flex items-start gap-2.5 text-sm">
+          <input
+            type="checkbox"
+            checked={report}
+            onChange={(event) => setReport(event.target.checked)}
+            className="accent-brand mt-0.5 size-4"
+          />
+          <span>
+            Permitir que ela veja o relatório do mês{" "}
+            <span className="text-muted">
+              (o seu patrimônio no fim de cada um dos últimos 12 meses, os proventos do mês e as
+              suas metas. Contas e gastos só entram se você também permitir os totais de Finanças)
             </span>
           </span>
         </label>

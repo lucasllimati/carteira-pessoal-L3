@@ -3,7 +3,8 @@
 - O dono escolhe a carteira e a conta (pelo e-mail) que pode ver. Dar acesso pede a senha
   de novo (e o código do 2FA, se ligado, na rota).
 - Quem vê não altera nada: as rotas próprias só leem. De Finanças saem só totais do mês,
-  e só com a permissão própria do acesso (`allow_finance`, ADR 0026).
+  e só com a permissão própria do acesso (`allow_finance`, ADR 0026). O relatório do mês tem
+  a dele (`allow_report`, ADR 0047).
 - O acesso sai quando o dono tira, quando quem vê sai, ou quando a carteira ou uma das
   contas é apagada.
 - Cada abertura entra na auditoria do dono, com o e-mail abreviado; há tetos por dia
@@ -67,6 +68,7 @@ class Grant:
     allow_quotes: bool
     allow_finance: bool
     password: str
+    allow_report: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -78,6 +80,7 @@ class Access:
     portfolio_name: str
     owner_email: str
     allow_quotes: bool
+    allow_finance: bool
 
 
 def grant(repos: Repositories, user_id: uuid.UUID, wanted: Grant, now: datetime) -> uuid.UUID:
@@ -110,9 +113,11 @@ def grant(repos: Repositories, user_id: uuid.UUID, wanted: Grant, now: datetime)
         viewer.id,
         allow_quotes=wanted.allow_quotes,
         allow_finance=wanted.allow_finance,
+        allow_report=wanted.allow_report,
     )
     extras = ", com cotações" if wanted.allow_quotes else ""
     extras += ", com os totais de Finanças" if wanted.allow_finance else ""
+    extras += ", com o relatório do mês" if wanted.allow_report else ""
     repos.audit.record(
         user_id,
         GRANTED,
@@ -150,24 +155,29 @@ def open_shared(
     *,
     family_view: bool = False,
     finance: bool = False,
+    report: bool = False,
 ) -> None:
     """Confere o acesso e registra a abertura na auditoria do dono.
 
     `family_view` diz ao dono que a leitura veio da visão consolidada (ADR 0021); o teto
     por acesso soma as aberturas de todas as telas. `finance`: os totais de Finanças
-    (ADR 0026); sem a permissão do dono, o mesmo erro de acesso inexistente.
+    (ADR 0026); `report`: o relatório do mês (ADR 0047). Sem a permissão do dono, o mesmo erro
+    de acesso inexistente.
     """
-    entry = _received(repos, viewer_id, share_id, finance=finance)
+    entry = _received(repos, viewer_id, share_id, finance=finance, report=report)
     owner_id = entry.row.user_id
     viewer = mask_email(_email_of(repos.users, viewer_id))
     plain = f"{viewer} abriu a carteira “{entry.portfolio_name}”"
     # O tipo vem no começo: a auditoria corta textos longos pelo fim.
     finance_view = f"Totais de Finanças vistos por {viewer}, pela carteira “{entry.portfolio_name}”"
-    detail = finance_view if finance else plain + FAMILY_VIEW if family_view else plain
+    report_view = f"Relatório do mês visto por {viewer}, pela carteira “{entry.portfolio_name}”"
+    detail = plain + FAMILY_VIEW if family_view else plain
+    if finance or report:
+        detail = finance_view if finance else report_view
     since = now - _DAY
     this_share = sum(
         repos.audit.count_since(owner_id, VIEWED, since, detail=text)
-        for text in (plain, plain + FAMILY_VIEW, finance_view)
+        for text in (plain, plain + FAMILY_VIEW, finance_view, report_view)
     )
     if (
         this_share >= MAX_VIEWS_PER_SHARE
@@ -179,17 +189,26 @@ def open_shared(
 
 
 def check_access(
-    repos: Repositories, viewer_id: uuid.UUID, share_id: uuid.UUID, *, finance: bool = False
+    repos: Repositories,
+    viewer_id: uuid.UUID,
+    share_id: uuid.UUID,
+    *,
+    finance: bool = False,
+    report: bool = False,
 ) -> Access:
     """Reconferido na hora de ler: o acesso pode ter saído depois do registro."""
-    return _access(_received(repos, viewer_id, share_id, finance=finance))
+    return _access(_received(repos, viewer_id, share_id, finance=finance, report=report))
 
 
 def _received(
-    repos: Repositories, viewer_id: uuid.UUID, share_id: uuid.UUID, *, finance: bool
+    repos: Repositories, viewer_id: uuid.UUID, share_id: uuid.UUID, *, finance: bool, report: bool
 ) -> ShareEntry:
     entry = repos.shares.received_one(viewer_id, share_id)
-    if entry is None or (finance and not entry.row.allow_finance):
+    if (
+        entry is None
+        or (finance and not entry.row.allow_finance)
+        or (report and not entry.row.allow_report)
+    ):
         raise ShareNotFoundError("Acesso não encontrado.")
     return entry
 
@@ -201,6 +220,7 @@ def _access(entry: ShareEntry) -> Access:
         portfolio_name=entry.portfolio_name,
         owner_email=entry.email,
         allow_quotes=entry.row.allow_quotes,
+        allow_finance=entry.row.allow_finance,
     )
 
 

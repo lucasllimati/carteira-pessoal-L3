@@ -68,6 +68,7 @@ const nextConfig: NextConfig = {
         "market",
         "tax",
         "holdings",
+        "pension",
         "reserve",
         "goals",
         "objectives",

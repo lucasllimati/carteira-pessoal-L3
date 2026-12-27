@@ -5,20 +5,22 @@
  * lembrete. O arquivo só leva valores se a pessoa pedir: o calendário pode sincronizar
  * com um serviço de fora.
  */
-import type { IncomeKind } from "./api";
+import type { IncomeKind, YearDates } from "./api";
 import { TO_CHECK } from "./cost-gaps";
 import { subtractMoney, sumMoney, toCents } from "./decimal";
 import { GROSS_NOTE } from "./fixed-income";
 import type { CurrencyCode } from "./format";
 
-export type AgendaKind = "darf" | "invoice" | "income" | "maturity" | "recurring" | "receivable";
+export type AgendaKind =
+  "darf" | "invoice" | "income" | "maturity" | "recurring" | "receivable" | "tax";
 
 export type AgendaItem = {
   id: string;
   kind: AgendaKind;
   date: string;
   title: string;
-  amount: string;
+  /** Nulo: só uma data, sem dinheiro (prazos do imposto de renda). */
+  amount: string | null;
   currency: CurrencyCode;
   /** Valor estimado (anúncio da B3), a conferir. */
   estimated: boolean;
@@ -63,6 +65,7 @@ export type AgendaSources = {
     amount: string;
     currency: CurrencyCode;
   }[];
+  yearDates?: YearDates | null;
   /** `uncertain`: falta o custo de uma venda, e o valor pode mudar. */
   darfs: { month: string; due_date: string | null; darf: string; uncertain?: boolean }[];
   invoices: {
@@ -102,6 +105,7 @@ export const AGENDA_KIND_LABEL: Record<AgendaKind, string> = {
   maturity: "Vencimentos",
   recurring: "Recorrentes",
   receivable: "A receber",
+  tax: "Imposto de renda",
 };
 
 const INCOME_NAME: Record<IncomeKind, string> = {
@@ -224,6 +228,34 @@ function receivableItems(
   }));
 }
 
+/** Informes e declaração. Sem o período divulgado pela Receita, a declaração não entra. */
+function taxItems(dates: YearDates | null | undefined): AgendaItem[] {
+  if (!dates) return [];
+  const item = (id: string, date: string, title: string): AgendaItem => ({
+    id: `tax-${id}`,
+    kind: "tax",
+    date,
+    title,
+    amount: null,
+    currency: "BRL",
+    estimated: false,
+  });
+  const { window } = dates;
+  return [
+    item(
+      `statements-${dates.statements_due}`,
+      dates.statements_due,
+      "Prazo para você receber os informes de rendimentos",
+    ),
+    ...(window
+      ? [
+          item(`start-${window.year}`, window.start, `Começa a entrega do IRPF ${window.year}`),
+          item(`end-${window.year}`, window.end, `Último dia para entregar o IRPF ${window.year}`),
+        ]
+      : []),
+  ];
+}
+
 function incomeItems(sources: AgendaSources): AgendaItem[] {
   const key = (ticker: string, kind: string, date: string) => `${ticker}|${kind}|${date}`;
   const recorded = new Set(sources.events.map((e) => key(e.ticker, e.kind, e.pay_date)));
@@ -267,9 +299,10 @@ export function buildAgenda(sources: AgendaSources, today: string, days: number)
     ...lendingItems(sources.lending ?? []),
     ...recurringItems(sources.recurring ?? []),
     ...receivableItems(sources.receivables ?? [], today),
+    ...taxItems(sources.yearDates),
   ].sort((a, b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title));
   return {
-    overdue: all.filter((i) => i.kind !== "income" && i.kind !== "recurring" && i.date < today),
+    overdue: all.filter((i) => !["income", "recurring", "tax"].includes(i.kind) && i.date < today),
     upcoming: all.filter((i) => i.date >= today && i.date <= until),
   };
 }
@@ -317,10 +350,11 @@ export function groupAgenda(items: AgendaItem[], today: string): AgendaGroup[] {
       const currencies = [...new Set(own.map((i) => i.currency))].sort();
       const totals = currencies.map((currency) => {
         const mine = own.filter((i) => i.currency === currency);
+        const values = (items: AgendaItem[]) => sumMoney(items.map((i) => i.amount ?? "0.00"));
         return {
           currency,
-          incoming: sumMoney(mine.filter(isIncoming).map((i) => i.amount)),
-          outgoing: sumMoney(mine.filter((i) => !isIncoming(i)).map((i) => i.amount)),
+          incoming: values(mine.filter(isIncoming)),
+          outgoing: values(mine.filter((i) => !isIncoming(i))),
         };
       });
       return {
@@ -387,14 +421,17 @@ export function toIcs(
 ): string {
   const stamp = options.stamp.replace(/[-:]/g, "").replace(/\.\d+/, "");
   const events = items.flatMap((item) => {
-    const value = options.withValues ? `: ${options.format(item.amount, item.currency)}` : "";
+    const value =
+      options.withValues && item.amount !== null
+        ? `: ${options.format(item.amount, item.currency)}`
+        : "";
     // Provento (e recorrente que entra) só aparece no dia: não "vence" nem avisa.
     const collect = item.kind === "receivable";
     const arrives =
       collect || item.kind === "income" || (item.kind === "recurring" && isIncoming(item));
     // O calendário pode sincronizar com um serviço de fora: quem deve não vai no arquivo.
     const title = collect ? "Cobrar dinheiro a receber" : item.title;
-    const due = arrives ? "" : " vence";
+    const due = arrives || item.kind === "tax" ? "" : " vence";
     // A nota do recorrente ("ainda não lançado") envelheceria no calendário depois do lançamento.
     const note = item.kind === "recurring" ? "recorrente" : (item.note ?? "estimado");
     const estimated = item.estimated ? ` (${note})` : "";

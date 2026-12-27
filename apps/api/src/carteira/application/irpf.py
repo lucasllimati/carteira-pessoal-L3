@@ -75,6 +75,7 @@ from carteira.domain.tax.irpf import (
     same_year_description,
 )
 from carteira.domain.tax.monthly import SETTLEMENT_SPILL_DAYS, MonthTax
+from carteira.domain.tax.pension import PensionPlan
 from carteira.domain.tax.rules import SaleKind, TaxPool
 
 BRL = Currency.BRL
@@ -99,6 +100,18 @@ CLASS_REASON = (
     "Classe sem código conferido aqui: confira o código no programa. Se for ação, FII, ETF "
     "ou BDR, ajuste a classe em Posições."
 )
+# Previdência (caso previdencia-001; Perguntas e Respostas IRPF 2026, pergunta 187).
+PENSION_LINE: dict[PensionPlan, tuple[str | None, str]] = {
+    PensionPlan.PGBL: (
+        None,
+        "PGBL não vai em Bens e Direitos: os aportes do ano vão em Pagamentos Efetuados, "
+        "código 36.",
+    ),
+    PensionPlan.VGBL: (
+        "99.06",
+        "VGBL: informe a soma do que foi pago até 31/12, não o saldo com o rendimento.",
+    ),
+}
 HOLDING_REASON = "Acompanhado pelo valor: use o valor do informe de rendimentos do banco em 31/12."
 # Dúvida 11 (decisão do dono em 18/12/2026; caso irpf-007): renda fixa e Tesouro pelo valor
 # aplicado, pelo custo, sem o rendimento (Lei 9.250/1995, art. 25); resgate parcial abate o
@@ -475,13 +488,16 @@ def _holdings_of_year(views: Sequence[HoldingView], year: int) -> list[PendingAs
         entries = [e.entry for e in view.entries]
         # Só em reais: em outra moeda o custo pediria cada aporte pela PTAX (fora daqui).
         by_cost = view.asset_class in INVESTED_CLASSES and view.currency is BRL
+        pension = None if view.pension_plan is None else PENSION_LINE[view.pension_plan]
         pending.append(
             PendingAsset(
                 name=view.name,
                 asset_class=view.asset_class,
                 currency=view.currency,
-                code_hint=HOLDING_CODE_HINT.get(view.asset_class),
-                reason=_invested_reason(entries, view.currency, _year_end(year))
+                code_hint=pension[0] if pension else HOLDING_CODE_HINT.get(view.asset_class),
+                reason=pension[1]
+                if pension
+                else _invested_reason(entries, view.currency, _year_end(year))
                 if by_cost
                 else OTHER_CURRENCY_REASON
                 if view.currency is not BRL
