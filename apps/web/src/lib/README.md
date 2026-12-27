@@ -156,6 +156,8 @@
 | `csv.ts` | `csvCell`: célula de CSV segura para o Excel (fórmula neutralizada, aspas). |
 | `transaction-filters.ts` | Filtros dos lançamentos: busca sem acento, filtros guardados, somas por moeda e o CSV. |
 | `transaction-filters.test.ts` | Testes Vitest da busca, dos guardados, das somas e do CSV sem fórmula. |
+| `transaction-details.ts` | O que a linha do lançamento conta: `pathOf` (categoria › subcategoria), `isFixed`, `peopleOf` (quem deve cada gasto e quem pagou cada entrada) e `searchText`. |
+| `transaction-details.test.ts` | Caminho, fixo, quem deve e busca. |
 | `rewards.ts` | Cashback, pontos e milhas: saldo na unidade, validade em palavras e o resultado do ano. |
 | `rewards.test.ts` | Testes Vitest das unidades, da validade e do ano. |
 | `profile-csv.test.ts` | Testes Vitest da planilha: exportar, ler de volta, colunas ausentes, erros por linha, sem a coluna do código. |
@@ -359,6 +361,8 @@
 | `pending.test.ts` | Ordem dos grupos, um item por ativo e valores ocultos. |
 | `statement-reminder.ts` | Do dia 1 ao 10, o período do extrato da B3 que falta baixar. |
 | `statement-reminder.test.ts` | Período, prazo e quem não recebe. |
+| `starter.ts` | Subcategorias prontas por categoria, o que já vem marcado e a frase do resultado. |
+| `starter.test.ts` | Grupos, marcadas de início e plural. |
 | `inbox-folder.ts` | A pasta de notas e extratos lida pelo navegador (ADR 0049): escolher, liberar de novo, arquivos ainda não vistos e esquecer. Guarda a permissão no IndexedDB, por conta. |
 | `inbox-folder.test.ts` | Tipos aceitos, ordem e o que já foi visto. |
 | `error-page.ts` | `errorReference(error)`: a referência (`digest`) que o Next dá aos erros do servidor, só se for curta (até 32) e sem símbolos; é o único dado do erro que a tela de erro mostra. |

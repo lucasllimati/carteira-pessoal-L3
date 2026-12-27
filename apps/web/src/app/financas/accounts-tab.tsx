@@ -16,6 +16,7 @@ import { BTN_LINK, ROW_LINK, ROW_QUIET } from "@/components/ui";
 import { useResource } from "@/components/use-resource";
 
 import { KindChips } from "./kind-filter";
+import { StarterSection } from "./starter-section";
 import { CategoryDetails } from "./subcategory-list";
 
 export function AccountsTab({
@@ -536,12 +537,16 @@ function Categories({
           certo.
         </p>
         <p className="text-muted text-sm">
-          <strong className="text-ink">Pagou algo para outra pessoa:</strong> ponha a compra em
-          &quot;Para terceiros (a receber)&quot;. Quando a pessoa devolver, ponha o Pix na mesma
-          categoria. Exemplo: você pagou R$ 100,00 e recebeu R$ 60,00; faltam R$ 40,00, e nada disso
-          conta como gasto seu.
+          <strong className="text-ink">Pagou algo para outra pessoa:</strong> deixe a compra na
+          categoria dela, abra o gasto e use &quot;Dividir com pessoas&quot;. Só a sua parte conta,
+          e o resto vai para A receber.
         </p>
       </div>
+      <StarterSection
+        onDone={async () => {
+          await Promise.all([subcategories.reload(), onChanged()]);
+        }}
+      />
       <form
         className="flex flex-wrap items-end gap-2"
         onSubmit={(e) => {

@@ -32,6 +32,7 @@ from carteira.application.finance.context import (
     FinanceNotFoundError,
 )
 from carteira.application.finance.savings import own_money_category
+from carteira.application.finance.starter import fill_rows
 from carteira.application.finance.summary import CategoryTotal, category_totals
 from carteira.application.finance.transactions import TransactionView, currencies, view
 from carteira.application.limits import require_room
@@ -266,6 +267,7 @@ def accept_guesses(fin: Finance, items: Sequence[tuple[uuid.UUID, CategoryKind, 
                 raise FinanceNotFoundError("Categoria não encontrada.")
             target = create_category(fin, kind, name)
         fin.repo.set_category(fin.user_id, keys, target, "manual")
+    fill_rows(fin, rows.values())
     fin.audit.record(fin.user_id, "finance.guesses_accepted", f"{len(rows)} lançamentos")
 
 

@@ -31,6 +31,7 @@ import {
   totals,
   transactionsCsv,
 } from "@/lib/transaction-filters";
+import { NO_PEOPLE, peopleOf, searchText } from "@/lib/transaction-details";
 import { whenFree } from "@/lib/when-free";
 
 import { BoxUsesCard } from "./box-uses-card";
@@ -63,6 +64,11 @@ import {
 const MAX_BULK = 500;
 
 const PICK = `${FIELD_BASE} min-w-0 max-sm:flex-1 max-sm:basis-36 sm:max-w-52`;
+
+/** Só entradas mostra as categorias de receita; só saídas, as de gasto. */
+const KIND_OF: Partial<Record<string, FinanceCategory["kind"]>> = { in: "income", out: "expense" };
+
+const loadPeople = async () => peopleOf(await whenFree(api.getReceivables));
 
 /** A janela aberta: um novo, um da lista, ou a fila dos que faltam. */
 type Open =
@@ -145,6 +151,9 @@ export function TransactionsTab({
   const loadBox = useCallback(() => whenFree(() => api.getBoxUses(month)), [month]);
   // Um extra: se falhar, a lista segue sem ele.
   const box = useResource(loadBox);
+  // Extras da linha: se falharem, ela só diz menos.
+  const subs = useResource(api.listSubcategories);
+  const debts = useResource(loadPeople);
   const [open, setOpen] = useState<Open | null>(null);
   // Resolvidos na própria linha: ficam até a pessoa sair daqui, para "aplicar a parecidos".
   const [kept, setKept] = useState<ReadonlySet<string>>(NONE);
@@ -156,7 +165,14 @@ export function TransactionsTab({
   const active = accounts.filter((a) => !a.archived);
 
   const refresh = async () => {
-    await Promise.all([list.reload(), waiting.reload(), box.reload(), onChanged()]);
+    await Promise.all([
+      list.reload(),
+      waiting.reload(),
+      box.reload(),
+      subs.reload(),
+      debts.reload(),
+      onChanged(),
+    ]);
     setVersion((n) => n + 1);
   };
   const run: Run = async (action) => {
@@ -196,7 +212,11 @@ export function TransactionsTab({
     : list.state.kind === "ready"
       ? list.state.data
       : [];
-  const shown = all.filter((item) => matches(item, filters));
+  const subcategories = subs.state.kind === "ready" ? subs.state.data : [];
+  const people = debts.state.kind === "ready" ? debts.state.data : NO_PEOPLE;
+  const shown = all.filter((item) =>
+    matches(item, filters, searchText(item, subcategories, people)),
+  );
   const marked = picked ? shown.filter((item) => picked.has(item.id)) : [];
 
   // A fila anda depois de reler: o que uma regra resolveu junto não aparece de novo.
@@ -235,6 +255,8 @@ export function TransactionsTab({
       item={item}
       account={names.get(item.account_id) ?? "Conta"}
       categories={categories}
+      subcategories={subcategories}
+      people={people}
       hidden={hidden}
       hint={review ? hints.get(item.id) : null}
       fromBox={boxed.has(item.id)}
@@ -344,12 +366,12 @@ export function TransactionsTab({
       <div className="flex flex-wrap items-center gap-2">
         <input
           type="search"
-          aria-label="Buscar nome, etiqueta ou valor"
+          aria-label="Buscar nome, subcategoria, pessoa, etiqueta ou valor"
           value={filters.q}
           maxLength={60}
           onChange={(e) => setFilters({ ...chosen, q: e.target.value })}
           className={`${FIELD} sm:w-56`}
-          placeholder="Nome, etiqueta ou valor"
+          placeholder="Nome, pessoa ou valor"
         />
         {!review && (
           <select
@@ -367,7 +389,16 @@ export function TransactionsTab({
           value={filters.way ?? ""}
           onChange={(e) => {
             const way = e.target.value;
-            setFilters({ ...chosen, way: way === "in" || way === "out" ? way : undefined });
+            const kind = KIND_OF[way];
+            // A categoria do outro tipo não teria nada a mostrar.
+            const other = categories.some(
+              (c) => c.id === chosen.category && kind !== undefined && c.kind !== kind,
+            );
+            setFilters({
+              ...chosen,
+              way: way === "in" || way === "out" ? way : undefined,
+              category: other ? "" : chosen.category,
+            });
           }}
           className={PICK}
         >
@@ -400,7 +431,11 @@ export function TransactionsTab({
             >
               <option value="">Todas as categorias</option>
               <option value="none">Sem categoria</option>
-              <CategoryOptions categories={categories} />
+              <CategoryOptions
+                categories={categories}
+                kind={KIND_OF[filters.way ?? ""]}
+                keep={filters.category}
+              />
             </select>
             <label className="flex min-h-11 items-center gap-2 px-1 text-sm">
               <input

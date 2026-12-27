@@ -44,12 +44,13 @@ function plain(text: string): string {
   return text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
 }
 
-export function matches(item: FinanceTransaction, filters: Filters): boolean {
+/** `extra`: o que a linha mostra e não vem no lançamento (subcategoria, quem deve). */
+export function matches(item: FinanceTransaction, filters: Filters, extra = ""): boolean {
   if (filters.pending && item.reconciled) return false;
   if (filters.day && item.posted_on !== filters.day) return false;
   if (filters.way && filters.way !== (item.amount.startsWith("-") ? "out" : "in")) return false;
   const wanted = plain(filters.q.trim());
-  const text = plain([item.description, item.title ?? "", ...item.tags].join(" "));
+  const text = plain([item.description, item.title ?? "", ...item.tags, extra].join(" "));
   // "1.500,00" e "1500,00" acham o mesmo valor.
   const value = item.amount.replace(".", ",");
   return text.includes(wanted) || value.includes(wanted.replace(/\./g, ""));
