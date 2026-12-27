@@ -14,6 +14,7 @@ import { formatMonthLong } from "@/lib/format";
 import { whenFree } from "@/lib/when-free";
 
 import { AccountsTab } from "./accounts-tab";
+import { BalanceTab } from "./balance-tab";
 import { BudgetTab } from "./budget-tab";
 import { CardsTab } from "./cards-tab";
 import { ChargeAlerts, NO_SUGGESTIONS, YearFeesNote } from "./charge-alerts";
@@ -32,6 +33,7 @@ import { ROW_ACTION } from "@/components/ui";
 
 type Tab =
   | "summary"
+  | "balance"
   | "trends"
   | "transactions"
   | "reconcile"
@@ -49,6 +51,7 @@ type Group = "daily" | "setup";
 const TABS: Record<Group, { value: Tab; label: string }[]> = {
   daily: [
     { value: "summary", label: "Resumo" },
+    { value: "balance", label: "Saldo" },
     { value: "transactions", label: "Lançamentos" },
     { value: "reconcile", label: "Conciliar" },
     { value: "receivables", label: "A receber" },
@@ -265,6 +268,15 @@ export function FinanceView() {
             )}
             {tab === "summary" && suggested && month === currentMonth() && (
               <YearFeesNote fees={suggested.fees} hidden={hidden} />
+            )}
+            {tab === "balance" && (
+              <BalanceTab
+                key={month}
+                month={month}
+                hidden={hidden}
+                onChanged={changed}
+                onOpen={setTab}
+              />
             )}
             {tab === "loans" && <LoansTab hidden={hidden} />}
             {tab === "warranties" && <WarrantiesTab />}

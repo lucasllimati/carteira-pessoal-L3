@@ -91,6 +91,8 @@ erDiagram
     finance_transactions ||--o{ finance_reimbursements : "devolve ou é devolvido"
     finance_transactions ||--o| finance_receivables : "falta receber"
     finance_transactions ||--o{ finance_box_uses : "paga ou é pago"
+    finance_accounts ||--o{ finance_balance_checks : "é conferida"
+    users ||--o{ finance_closed_months : fecha
     invites
     key_checks
     index_rates
@@ -698,6 +700,29 @@ Uma compra paga com um resgate da caixinha (ADR 0040, desde a 0088). Não muda n
 | id / user_id | UUID | não | P3 | Identificador e dono (FK, cascade) |
 | withdrawal_id | UUID | não | P3 | O resgate (FK composta com `user_id`, cascade) |
 | expense_id | UUID | não | P3 | A compra (FK composta com `user_id`, cascade); única |
+| created_at, updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
+
+### `finance_balance_checks`
+
+O saldo que a pessoa viu no banco, para conferir com o do app (ADR 0041, desde a 0089). Um por conta e mês; se bate é derivado na leitura.
+
+| Coluna | Tipo | Nulo | Classificação | Descrição |
+| --- | --- | --- | --- | --- |
+| id / user_id | UUID | não | P3 | Identificador e dono (FK, cascade) |
+| account_id | UUID | não | P3 | A conta (FK composta com `user_id`, cascade); única com `month` |
+| month | DATE | não | P3 | Dia 1º do mês conferido (check) |
+| checked_on | DATE | não | P3 | O dia do saldo, dentro do mês (check) |
+| balance | NUMERIC(20,2) | não | P2 | Quanto o banco mostrava; pode ser negativo |
+| created_at, updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
+
+### `finance_closed_months`
+
+Mês fechado pela pessoa (ADR 0041, desde a 0089). Reabrir apaga a linha.
+
+| Coluna | Tipo | Nulo | Classificação | Descrição |
+| --- | --- | --- | --- | --- |
+| id / user_id | UUID | não | P3 | Identificador e dono (FK, cascade) |
+| month | DATE | não | P3 | Dia 1º do mês (check); único por pessoa |
 | created_at, updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
 
 ### `finance_attachments`

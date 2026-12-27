@@ -172,7 +172,7 @@ def test_payments_are_exported(api: TestClient, on_day: list[date]) -> None:
 
     body = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
 
-    assert body["version"] == 66
+    assert body["version"] == 67
     assert body["darf_payments"] == [
         {
             "month": "2026-02",

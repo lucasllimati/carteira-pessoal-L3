@@ -46,6 +46,8 @@
 | `trade-periods.test.ts` | Cortes de período, soma por ano, filtro do extrato e anos. |
 | `receivables.ts` | A receber: quando cobrar em palavras, "lembrar de novo", total por moeda e por pessoa e a mensagem pronta. |
 | `receivables.test.ts` | Dias do lembrete, mês curto, totais, mensagem e a Agenda (o arquivo não diz quem deve). |
+| `closing.ts` | Aba Saldo: situação da conferência, saldo negativo digitado, somas do mês, dia mais apertado, causas em palavras e o que falta para fechar. |
+| `closing.test.ts` | Testes de `closing.ts`. |
 | `payees.ts` | `payees`: gastos somados por loja ou pessoa, só a parte de quem usa. |
 | `payees.test.ts` | Junta o mesmo lugar e deixa fora transferência, caixinha e o que foi devolvido. |
 | `returns.test.ts` | Testes Vitest do começo do período (inclusive 29 de fevereiro), do índice em % e da grade ano × mês. |

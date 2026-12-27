@@ -12,6 +12,7 @@ Contas, cartões e gastos (plano [2026-11-23-finance-hub](../../../../../../docs
 | `reimbursements.py` | Reembolso ligado ao gasto: `reimbursed_amount` diz quanto ligar, sem passar do que sobra de cada lado. |
 | `savings.py` | Caixinhas: os textos que os bancos usam para guardar e resgatar e de que lado cada um aparece. |
 | `box_uses.py` | Que compras um resgate pagou: soma exata primeiro, depois a parecida, perto da data. |
+| `balance_check.py` | Por que o saldo não bate: repetido, tipo trocado, só à mão, só na outra conta, dias vazios e saldo inicial. |
 | `guess.py` | A categoria que um lançamento parece ter: o costume da pessoa ou uma palavra conhecida no nome de quem recebeu. |
 | `budget.py` | Orçamento e gasto (F3): `budget_for` (a exceção do mês vale no lugar do padrão), `status_of` (aviso a partir de 80%, estourado só acima de 100%) e `budget_lines` (orçado, gasto, quanto falta e % usado; estorno maior que o gasto conta como nada; gasto sem orçamento em linha à parte). |
 | `budget_groups.py` | Grupos do orçamento por % da receita (estilo AUVP): `group_report` (meta = % da receita do mês em centavos com arredondamento bancário; sem receita, só o gasto; gasto do grupo = soma do gasto das categorias; situação pela mesma regra do orçamento por categoria; soma das % e gasto fora dos grupos). Puro, só `Decimal`. |

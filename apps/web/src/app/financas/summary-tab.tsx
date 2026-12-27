@@ -36,7 +36,7 @@ import { IncompleteMonths } from "./incomplete-months";
 import { MovedMoneyCard } from "./moved-money-card";
 import { UnusualSpending } from "./unusual-spending";
 import { useWorkHours, WorkHoursOption } from "./work-hours";
-import { BTN_PRIMARY, BTN_SECONDARY, CARD } from "@/components/ui";
+import { BTN_LINK, BTN_PRIMARY, BTN_SECONDARY, CARD } from "@/components/ui";
 
 export function SummaryTab({
   month,
@@ -140,9 +140,14 @@ export function SummaryTab({
       {/* Uma conta só, sem diferença do banco: o saldo já está nos números do topo. */}
       {(active.length > 1 || active.some((a) => balanceGap(a.balance, a.bank_balance))) && (
         <section aria-labelledby="fin-accounts" className="flex flex-col gap-3">
-          <h2 id="fin-accounts" className="font-display text-lg font-semibold">
-            Contas
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="fin-accounts" className="font-display text-lg font-semibold">
+              Contas
+            </h2>
+            <button type="button" onClick={() => onOpen("balance")} className={BTN_LINK}>
+              Conferir com o banco
+            </button>
+          </div>
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {active.map((account) => {
               const gap = balanceGap(account.balance, account.bank_balance);

@@ -4334,6 +4334,61 @@ export type MovedMoney = {
 export const getMovedMoney = (month: string) =>
   request<MovedMoney>(`/finance/moved?month=${encodeURIComponent(month)}`);
 
+/** Por que o saldo do app não bate com o do banco. */
+export type BalanceCause = {
+  kind: "duplicate" | "wrong_sign" | "only_by_hand" | "other_side" | "gap" | "opening";
+  /** Sozinha, zera a diferença. */
+  explains: boolean;
+  entries: FinanceTransaction[];
+  /** Só nos dias sem lançamento. */
+  start: string | null;
+  end: string | null;
+};
+export type BalanceDay = { day: string; came_in: string; went_out: string; balance: string };
+export type AccountClosing = {
+  account_id: string;
+  name: string;
+  currency: CurrencyCode;
+  opening_balance: string;
+  opening_date: string;
+  /** Antes do primeiro dia mostrado. */
+  starting: string;
+  balance: string;
+  /** Um por dia, com ou sem movimento. */
+  days: BalanceDay[];
+  checked_on: string | null;
+  bank_balance: string | null;
+  /** App menos banco, no dia da conferência. */
+  difference: string | null;
+  /** O saldo que veio no extrato, quando ainda vale para o dia da conferência. */
+  statement_balance: string | null;
+  causes: BalanceCause[];
+};
+export type Closing = {
+  month: string;
+  /** O último dia do mês ou, no mês em curso, hoje. */
+  as_of: string;
+  over: boolean;
+  closed: boolean;
+  /** Todas as contas conferidas e batendo no último dia. */
+  ready: boolean;
+  pending: number;
+  accounts: AccountClosing[];
+  last_closed: string | null;
+};
+export const getClosing = (month: string) =>
+  request<Closing>(`/finance/closing?month=${encodeURIComponent(month)}`);
+export const checkBalance = (accountId: string, month: string, balance: string) =>
+  jsonRequest<void>(`/finance/closing/accounts/${id(accountId)}/balance`, "PUT", {
+    month,
+    balance,
+  });
+export const adjustBalance = (accountId: string, month: string) =>
+  postJson<{ id: string }>(`/finance/closing/accounts/${id(accountId)}/adjustment`, { month });
+/** `false` reabre. */
+export const closeMonth = (month: string, closed: boolean) =>
+  jsonRequest<void>(`/finance/closing/${encodeURIComponent(month)}`, closed ? "PUT" : "DELETE");
+
 export type Receivable = {
   /** `null`: gasto dividido ainda sem lembrete. */
   id: string | null;
