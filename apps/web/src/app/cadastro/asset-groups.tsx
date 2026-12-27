@@ -62,7 +62,7 @@ export function AssetGroups() {
         <h3 id={id} className="font-semibold">
           Proventos agrupados
         </h3>
-        <p className="text-muted max-w-prose text-sm">
+        <p className="text-muted text-sm">
           Direitos e recibos de subscrição (como HGLG12 e HGLG13) já contam com o ativo principal
           nos totais de proventos, com o detalhe de cada código. Agrupe aqui o que não foi
           reconhecido sozinho, ou deixe um código separado. O extrato, a posição e o imposto

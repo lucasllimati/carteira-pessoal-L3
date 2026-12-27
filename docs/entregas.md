@@ -66,6 +66,7 @@ Estrutura, qualidade, segurança de pipeline, configuração do Claude Code (ADR
 - ✅ Eventos da B3 com preço oficial e busca diária ([ADR 0048](adr/0048-precos-oficiais-dos-eventos.md)); rotina automática com Pendências, proventos e backup diários, pasta de notas e volta de empréstimo ([ADR 0049](adr/0049-rotina-automatica.md)) (2026-12-27).
 - ✅ Central da Administração: requisições, erros, fontes externas, tarefas, banco e disco ([ADR 0050](adr/0050-central-da-administracao.md)) (2026-12-27).
 - ✅ Relatórios com comparação (2026-12-27): o da família abre em frases e mostra a evolução; o Fechamento diz se o mês foi comum; a revisão do trimestre e o relatório anual comparam os proventos.
+- ✅ Telas e fluxos (2026-12-27): textos na largura toda, saldos da renda fixa preenchidos pelo app, contas fixas criadas de uma vez e Finanças em Pendências ([plano](plans/2026-12-27-telas-e-fluxos.md)).
 
 ## Primeiras prioridades, todas entregues
 

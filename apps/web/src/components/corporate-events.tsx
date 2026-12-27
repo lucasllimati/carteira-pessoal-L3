@@ -91,7 +91,7 @@ export function EventsSection({
           <h2 id="eventos-titulo" className="font-display text-xl font-semibold">
             Eventos da B3
           </h2>
-          <p className="text-muted max-w-prose text-sm">
+          <p className="text-muted text-sm">
             Desdobros, grupamentos, bonificações e subscrições mudam a quantidade; a amortização de
             um fundo baixa o custo. O extrato da B3 não traz o custo das bonificações e subscrições:
             o app sugere o oficial quando existe, e você confirma.

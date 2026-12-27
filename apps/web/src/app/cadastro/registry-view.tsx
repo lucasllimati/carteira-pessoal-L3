@@ -73,7 +73,7 @@ export function RegistryView() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="sr-only">Cadastro dos ativos</h1>
-          <p className="text-muted max-w-prose text-sm">
+          <p className="text-muted text-sm">
             Categoria, setor, segmento, gestora, administrador e região de cada ativo. É o que a
             Distribuição da carteira usa para agrupar, e vale em todas as suas carteiras. A
             categoria é sua: em &quot;Editar cadastro&quot;, escreva o nome que quiser.

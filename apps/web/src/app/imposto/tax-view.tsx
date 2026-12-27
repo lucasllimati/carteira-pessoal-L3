@@ -49,7 +49,7 @@ export function TaxView() {
     <div className="flex flex-col gap-6">
       <h1 className="sr-only">Imposto de renda</h1>
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <p className="text-muted max-w-prose text-sm">
+        <p className="text-muted text-sm">
           Calculado a partir dos seus lançamentos. O exterior tem a aba própria, e o aluguel de
           ações fica fora da conta do mês:{" "}
           <Link href="/aluguel" className="text-brand font-medium underline underline-offset-4">

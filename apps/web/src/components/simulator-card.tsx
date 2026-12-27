@@ -236,7 +236,7 @@ export function SimulatorCard({
           <summary className="text-brand focus-visible:outline-brand flex min-h-11 cursor-pointer items-center font-medium focus-visible:outline-2 sm:min-h-8">
             De onde vêm os números e o que a conta considera
           </summary>
-          <ul className="text-muted flex max-w-prose list-disc flex-col gap-1.5 pt-1 pl-5">
+          <ul className="text-muted flex list-disc flex-col gap-1.5 pt-1 pl-5">
             <li>
               Hoje você tem: o patrimônio da carteira. Ele entra como se não tivesse ganho a
               tributar.

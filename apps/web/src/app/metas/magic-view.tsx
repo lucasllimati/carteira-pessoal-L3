@@ -118,7 +118,7 @@ function Report({ report, reload }: { report: MagicReport; reload: () => Promise
   return (
     <div className="flex flex-col gap-6">
       <h1 className="sr-only">Número mágico</h1>
-      <p className="text-muted max-w-prose">
+      <p className="text-muted">
         <strong className="text-ink">Número mágico</strong> é quantas cotas você precisa ter para o
         rendimento delas comprar mais uma.
       </p>

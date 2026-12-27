@@ -461,7 +461,7 @@ export function AccountView() {
         {session.kind === "signed-in" && (
           <p className="text-muted">Conectado como {session.account.email}</p>
         )}
-        <p className="text-muted max-w-2xl text-sm">
+        <p className="text-muted text-sm">
           Seus dados ficam no servidor da sua família e não são vendidos nem compartilhados. Quem
           cuida do app guarda a chave de criptografia e, tecnicamente, consegue abrir os dados;
           outra pessoa da família só vê a sua carteira se você permitir.

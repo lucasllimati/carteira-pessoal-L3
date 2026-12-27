@@ -94,7 +94,7 @@ export function AnnualReportView() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="sr-only">Relatório anual</h1>
-          <p className="text-muted max-w-prose text-sm">
+          <p className="text-muted text-sm">
             O ano da carteira em uso numa página para guardar e comparar: a bolsa e o dinheiro do
             dia a dia, em reais.
           </p>

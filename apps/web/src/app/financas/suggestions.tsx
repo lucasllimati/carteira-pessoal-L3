@@ -8,7 +8,7 @@ import * as api from "@/lib/api";
 import { recurrenceText, suggestionName, type FinanceCategory } from "@/lib/finance";
 import { formatMoney, formatMonthLong } from "@/lib/format";
 import { count } from "@/lib/plural";
-import { recurringFromSuggestion, suggestionHint } from "@/lib/recurring";
+import { readySuggestions, recurringFromSuggestion, suggestionHint } from "@/lib/recurring";
 
 /**
  * Sugestões pelo histórico (Finanças): nada é gravado sem a pessoa aceitar. Cada linha
@@ -48,6 +48,16 @@ export function RecurringSuggestions({
           lançamento todo mês, ou adicione como previsão o que continua.
         </p>
       </div>
+      {!hidden && (
+        <AcceptAll
+          bodies={readySuggestions(
+            items,
+            new Set(accountNames.keys()),
+            new Set(expense.map((c) => c.id)),
+          )}
+          onAccepted={onAccepted}
+        />
+      )}
       <ul className="bg-surface divide-line divide-y rounded-2xl">
         {items.map((item) => {
           const account = item.account_id === null ? undefined : accountNames.get(item.account_id);
@@ -71,6 +81,54 @@ export function RecurringSuggestions({
         })}
       </ul>
     </section>
+  );
+}
+
+/** Todos os que já têm conta e categoria, de uma vez, com os nomes à vista antes do clique. */
+function AcceptAll({
+  bodies,
+  onAccepted,
+}: {
+  bodies: api.RecurringInput[];
+  onAccepted: (message: string) => Promise<void>;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (bodies.length < 2) return null;
+
+  async function acceptAll() {
+    setBusy(true);
+    setError(null);
+    let created = 0;
+    try {
+      for (const body of bodies) {
+        await api.createRecurring(body);
+        created += 1;
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Não deu certo.");
+    }
+    // O criado sai das sugestões mesmo se um falhar no meio: tentar de novo não repete.
+    if (created > 0)
+      await onAccepted(`${count(created, "recorrente criado", "recorrentes criados")}.`);
+    setBusy(false);
+  }
+
+  return (
+    <div className="bg-mist flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4 text-sm">
+      <p className="min-w-0 flex-1 basis-64">
+        <strong className="font-semibold">Prontos para criar:</strong>{" "}
+        {bodies.map((body) => body.description).join(", ")}. Dá para editar ou apagar depois.
+      </p>
+      <button type="button" disabled={busy} onClick={() => void acceptAll()} className={PRIMARY}>
+        {busy ? "Criando…" : `Criar os ${bodies.length} de uma vez`}
+      </button>
+      {error && (
+        <p role="alert" className="text-loss w-full">
+          {error}
+        </p>
+      )}
+    </div>
   );
 }
 

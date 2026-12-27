@@ -120,7 +120,7 @@ export function FundHistoryBody({ data }: { data: FundHistory }) {
             : "Valor patrimonial e preço da cota em cada mês"
         }
       />
-      <p className="text-muted max-w-prose text-xs">
+      <p className="text-muted text-xs">
         {shown === "ratio"
           ? "A linha do 1,00 é o preço igual ao patrimônio. "
           : "A linha de referência é o valor patrimonial do último informe. "}

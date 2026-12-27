@@ -184,7 +184,7 @@ export function TickerChange({
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-muted max-w-prose text-sm">{text.detail}</p>
+      <p className="text-muted text-sm">{text.detail}</p>
       {issue.other && <JoinTickers old={issue.other} next={issue.ticker} onJoined={onFixed} />}
       {trades.state.kind === "loading" && (
         <Pulse label="Carregando os lançamentos…" className="bg-mist h-40 rounded-xl" />

@@ -104,7 +104,7 @@ export function MonthCloseView() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="sr-only">Fechamento do mês</h1>
-          <p className="text-muted max-w-prose text-sm print:hidden">
+          <p className="text-muted text-sm print:hidden">
             O mês num lugar só: investimentos e proventos da carteira
             {activePortfolio ? ` "${activePortfolio.name}"` : ""} e o dinheiro do dia a dia
             (Finanças é da pessoa, igual em todas as carteiras).

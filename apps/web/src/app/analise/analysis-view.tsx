@@ -124,7 +124,7 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
         {tab === "simulador" ? (
           // Simular não depende da bolsa: parte do que já existe (renda fixa) ou do zero.
           <>
-            <p className="text-muted max-w-prose text-sm">{INTRO.simulador}</p>
+            <p className="text-muted text-sm">{INTRO.simulador}</p>
             <SimulatorCard
               startingPoint={data.summary.find((s) => s.currency === "BRL")?.net_worth ?? "0.00"}
               hidden={hidden}
@@ -177,7 +177,7 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="sr-only">Análise</h1>
-          <p className="text-muted max-w-prose text-sm">{INTRO[tab]}</p>
+          <p className="text-muted text-sm">{INTRO[tab]}</p>
         </div>
         <MoneyFilter view={view} align="end" />
         <div className="flex w-full items-center gap-2 sm:gap-3">
@@ -375,7 +375,7 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
           </p>
         ))}
 
-      <p className="text-muted max-w-prose text-xs">
+      <p className="text-muted text-xs">
         Informação de apoio para as suas decisões, a partir dos seus lançamentos e critérios (metas
         e preço teto). Não é recomendação de investimento de consultor registrado na CVM.
       </p>

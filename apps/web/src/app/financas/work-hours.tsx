@@ -56,7 +56,7 @@ export function WorkHoursOption({
           if (next !== null) onChange(next);
         }}
       >
-        <p id={`${id}-hint`} className="text-muted max-w-prose text-xs">
+        <p id={`${id}-hint`} className="text-muted text-xs">
           Mostra quanto tempo de trabalho paga cada gasto, pela sua receita média
           {` de ${formatMoney(income, "BRL", hidden)} por mês (${count(months, "mês fechado", "meses fechados")})`}
           . Trabalhar 8 horas por dia, 5 dias por semana, dá cerca de 173 horas por mês. As horas

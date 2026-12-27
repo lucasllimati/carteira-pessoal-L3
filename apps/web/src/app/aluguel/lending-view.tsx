@@ -58,7 +58,7 @@ function Lending({ hidden, offline }: { hidden: boolean; offline: boolean }) {
   return (
     <div className="flex flex-col gap-6">
       <h1 className="sr-only">Aluguel de ações</h1>
-      <p className="text-muted max-w-prose">
+      <p className="text-muted">
         O que você emprestou e quanto rendeu, pelas notas de empréstimo da corretora. As ações
         emprestadas continuam contando na carteira. O aluguel ainda não entra nos proventos nem no
         imposto de renda.

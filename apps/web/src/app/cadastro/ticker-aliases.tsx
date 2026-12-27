@@ -87,7 +87,7 @@ export function TickerAliases({ onChanged }: { onChanged: () => Promise<void> })
         <h3 id={id} className="font-semibold">
           Códigos que mudaram
         </h3>
-        <p className="text-muted max-w-prose text-sm">
+        <p className="text-muted text-sm">
           Quando o mesmo papel passa a negociar com outro código (TRPL4 virou ISAE4), junte os dois:
           o histórico do antigo vai para o novo com o mesmo custo, em todas as carteiras, e
           importações futuras com o código antigo já entram com o novo. Só para troca de 1 para 1;

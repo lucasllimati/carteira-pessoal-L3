@@ -71,7 +71,7 @@ export function ContributionCard({
         <h2 id="aporte" className="font-display text-lg font-semibold">
           Tenho um valor para aportar
         </h2>
-        <p className="text-muted max-w-prose text-sm">
+        <p className="text-muted text-sm">
           Veja o que comprar para fechar o maior número de objetivos: primeiro o que sai mais barato
           completar, depois o que couber dos próximos. Nada é gravado.
         </p>

@@ -82,7 +82,7 @@ export function CostSummary({
       </dl>
       <details className="text-sm">
         <summary className="cursor-pointer font-medium">Como é calculado</summary>
-        <p className="text-muted mt-2 max-w-prose">
+        <p className="text-muted mt-2">
           Os custos são os das negociações lançadas neste ano, com a custódia que vier na nota. A
           taxa de administração é a que você informou, sobre o valor de hoje: ela já sai do preço da
           cota, então não é um pagamento a mais. Imposto, IOF e mensalidades da corretora não

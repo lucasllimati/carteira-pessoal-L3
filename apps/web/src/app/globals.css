@@ -251,6 +251,19 @@ body {
   font-feature-settings: "tnum" 1;
 }
 
+/* O texto usa a largura do cartão, e a última linha não fica com uma palavra só. */
+@layer base {
+  p,
+  li,
+  dd,
+  figcaption,
+  h1,
+  h2,
+  h3 {
+    text-wrap: pretty;
+  }
+}
+
 /* Títulos e o número do patrimônio: a tipografia carrega a personalidade. */
 .font-display {
   font-feature-settings: "tnum" 0;

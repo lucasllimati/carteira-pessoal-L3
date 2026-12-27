@@ -52,7 +52,7 @@ export function RiskCard({
         <h2 id="risco-queda" className="font-display text-lg font-semibold">
           Quedas da bolsa
         </h2>
-        <p className="text-muted max-w-prose text-sm">
+        <p className="text-muted text-sm">
           O tamanho do susto que a sua bolsa já deu, pela rentabilidade ponderada no tempo: aportes
           e vendas não contam. Serve para saber quanto pode cair antes de você se assustar.
         </p>

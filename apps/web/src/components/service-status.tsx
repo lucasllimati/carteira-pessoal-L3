@@ -93,7 +93,7 @@ export function PortfolioUnavailable() {
       <h1 className="font-display text-2xl font-semibold sm:text-3xl">
         Não foi possível carregar sua carteira agora
       </h1>
-      <p className="text-muted mx-auto mt-3 max-w-prose">
+      <p className="text-muted mx-auto mt-3">
         O servidor não respondeu. Seus lançamentos continuam salvos e aparecem assim que ele voltar.
       </p>
       <RetryButton className="mt-6" />

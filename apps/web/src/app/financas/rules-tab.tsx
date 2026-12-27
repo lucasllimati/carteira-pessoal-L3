@@ -60,7 +60,7 @@ export function RulesTab({
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="text-muted max-w-prose text-sm">
+      <div className="text-muted text-sm">
         <p>
           Uma regra põe na categoria todo lançamento cuja descrição contém o texto. Quando duas
           casam, vale a mais específica: a de uma conta antes da que vale para todas, o texto mais

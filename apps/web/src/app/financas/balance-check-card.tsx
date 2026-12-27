@@ -155,7 +155,7 @@ export function BalanceCheckCard({
           <Causes account={account} hidden={hidden} busy={busy} run={run} onOpen={onOpen} />
           {!closed && (
             <div className="border-line flex flex-col gap-3 border-t pt-4 text-sm">
-              <p className="text-muted max-w-prose">
+              <p className="text-muted">
                 Não achou? O ajuste cria um lançamento de {money(size)} que acerta o saldo e não
                 conta como renda nem gasto. Ele fica na lista e pode ser excluído.
               </p>

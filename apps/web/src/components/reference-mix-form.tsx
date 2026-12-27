@@ -42,7 +42,7 @@ export function ReferenceMixForm({
           if (next) save(next);
         }}
       >
-        <p className="text-muted max-w-prose">
+        <p className="text-muted">
           Dê um peso a cada índice, somando 100%. Os pesos valem no começo do período e não são
           rebalanceados. Fundos imobiliários ainda não têm índice aqui.
         </p>

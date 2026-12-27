@@ -69,7 +69,7 @@ export function NextDaysCard({ hidden }: { hidden: boolean }) {
             <li key={item.id} className="flex items-baseline justify-between gap-3 py-3">
               <span className="min-w-0">
                 <span className="text-muted tabular-nums">{day(item.date)}</span>{" "}
-                <span className="font-medium">{item.title}</span>
+                <span className="inline-block font-medium">{item.title}</span>
                 {item.overdue && (
                   <span className="bg-warn-bg text-warn-ink ml-2 rounded-full px-2 py-0.5 text-xs font-semibold">
                     vencido

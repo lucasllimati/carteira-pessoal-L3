@@ -55,7 +55,7 @@ export function RegionTargetCard({
         <h2 id="regiao-titulo" className="font-display text-lg font-semibold">
           Brasil e exterior
         </h2>
-        <p className="text-muted max-w-prose text-sm">
+        <p className="text-muted text-sm">
           Exterior é a região do cadastro de cada ativo: o que está em dólar (convertido pela PTAX
           mais recente) e os BDRs, mesmo comprados em reais. Para um ETF da B3 que investe lá fora,
           escolha a região no{" "}

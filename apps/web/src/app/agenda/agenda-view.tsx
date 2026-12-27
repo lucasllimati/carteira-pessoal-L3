@@ -69,7 +69,7 @@ function Content({ data, reload }: { data: AgendaData; reload: () => Promise<voi
   return (
     <div className="flex flex-col gap-5">
       <h1 className="sr-only">Agenda</h1>
-      <p className="text-muted max-w-prose">
+      <p className="text-muted">
         O que vence e o que entra nos próximos {DAYS} dias: DARF, faturas de cartão, proventos,
         vencimentos de investimentos, prazos do imposto de renda e lançamentos recorrentes que ainda
         não foram confirmados.

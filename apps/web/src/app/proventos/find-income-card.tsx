@@ -51,7 +51,7 @@ export function FindIncome({
       <summary className="font-display cursor-pointer text-lg font-semibold">
         De qual ativo é este dinheiro?
       </summary>
-      <p className="text-muted mt-3 mb-4 max-w-prose text-sm">
+      <p className="text-muted mt-3 mb-4 text-sm">
         Para o depósito com uma descrição que não diz o ativo. Acontece com ação alugada: quem a
         pegou emprestada recebe o provento e repassa a você, já sem o imposto, como reembolso.
       </p>

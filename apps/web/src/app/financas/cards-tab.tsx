@@ -48,7 +48,7 @@ export function CardsTab({
       <div className="flex flex-col gap-4">
         <section className={`${CARD} items-start`}>
           <h2 className="font-display text-lg font-semibold">Nenhum cartão ainda</h2>
-          <p className="text-muted max-w-prose text-sm">
+          <p className="text-muted text-sm">
             Cadastre o cartão em Contas, com os dias de fechamento e vencimento. Depois importe a
             fatura (o arquivo OFX ou CSV que o banco oferece) ou lance as compras à mão.
           </p>

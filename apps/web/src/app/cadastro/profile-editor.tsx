@@ -298,7 +298,7 @@ export function ProfileEditor({
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-muted max-w-prose text-sm">
+      <p className="text-muted text-sm">
         &quot;Preencher automaticamente&quot; completa só o que está vazio: FIIs, Fiagros, ETFs e
         cripto por uma lista do próprio app, gestora e administrador dos fundos pelos dados abertos
         da CVM (nada sai daqui), e o setor das ações, BDRs, stocks e REITs pela B3 e pelo Yahoo (só

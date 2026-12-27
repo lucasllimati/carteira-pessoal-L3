@@ -49,7 +49,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
     <ConfirmContext.Provider value={value}>
       {children}
       <Modal open={pending !== null} onClose={() => finish(false)} title={pending?.title ?? ""}>
-        <p className="max-w-prose text-sm">{pending?.question}</p>
+        <p className="text-sm">{pending?.question}</p>
         <div className="flex flex-wrap justify-end gap-3">
           <button type="button" onClick={() => finish(false)} className={BTN_SECONDARY}>
             Cancelar

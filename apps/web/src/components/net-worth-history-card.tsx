@@ -60,7 +60,7 @@ export function NetWorthHistoryCard({
         <h2 id="patrimonio-mensal" className="font-display text-lg font-semibold">
           Patrimônio mês a mês, pelo custo
         </h2>
-        <p className="text-muted max-w-prose text-sm">
+        <p className="text-muted text-sm">
           Tudo o que você tem em reais, menos as dívidas de cartão, no fim de cada mês. A bolsa
           entra pelo que você pagou, e o exterior fica de fora.
         </p>

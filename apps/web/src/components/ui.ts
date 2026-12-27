@@ -19,7 +19,7 @@ export const CARD_TITLE = "font-display text-lg font-semibold";
 /** Título de seção fora de cartão. */
 export const SECTION_TITLE = "font-display text-xl font-semibold";
 /** Subtítulo/explicação curta logo abaixo do título. */
-export const SUBTITLE = "text-muted max-w-prose text-sm";
+export const SUBTITLE = "text-muted text-sm";
 
 /** Número principal do cartão (um por cartão). */
 export const KPI_1 = "font-display text-3xl font-semibold tabular-nums";

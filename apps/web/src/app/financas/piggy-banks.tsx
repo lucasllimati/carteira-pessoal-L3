@@ -104,7 +104,7 @@ export function PiggyBanks({
       </ul>
       <details className="text-muted text-sm">
         <summary className="cursor-pointer font-medium">Como é calculado</summary>
-        <p className="mt-2 max-w-prose">
+        <p className="mt-2">
           O que falta guardar, dividido pelos meses até o gasto, contando este. Entram os gastos
           previstos que não são de todo mês. Quando o gasto acontece, o cofrinho da próxima vez
           começa do zero. O app não move dinheiro: só anota o que você diz que guardou.

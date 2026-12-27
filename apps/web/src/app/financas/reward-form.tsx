@@ -156,7 +156,7 @@ export function RewardForm({
         <summary className="cursor-pointer text-sm font-medium">
           O cartão paga a anuidade? (opcional)
         </summary>
-        <p className="text-muted mt-2 max-w-prose text-sm">
+        <p className="text-muted mt-2 text-sm">
           Some o que você ganhou no ano, em reais: cashback que caiu e o que deixou de pagar usando
           pontos ou milhas.
         </p>

@@ -52,3 +52,4 @@ Ficam como registro do porquê; não precisa ler para trabalhar.
 | `2026-12-23-faixa-de-preco.md` | Faixa de preço na tela Oportunidades: média, mínima e máxima dos últimos 30, 60, 90 e 120 dias ao lado do PM e do teto; regras da janela e limites. | Implementado neste PR |
 | `2026-12-26-financas-num-lugar-so.md` | Reforma de Finanças em seis etapas: saldo e fechamento, cobranças, tela completa de lançamento, lista única, regras que aprendem e gráficos. |
 | `2026-12-27-automatizar-o-fluxo.md` | O que mais dá para automatizar no fluxo do dono (L1 a L6): backup, proventos, pendências num lugar só, lembrete e pasta de arquivos. | Implementado |
+| `2026-12-27-telas-e-fluxos.md` | Revisão das telas (quebras de linha, colunas vazias), automações M1 a M4 e ideias N1 a N6. | M1 a M4 implementadas; N1 a N6 esperam a escolha do dono |

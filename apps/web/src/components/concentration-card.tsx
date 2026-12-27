@@ -72,7 +72,7 @@ export function ConcentrationCard({
         <h2 id="concentracao-titulo" className="font-display text-lg font-semibold">
           Concentração
         </h2>
-        <p className="text-muted max-w-prose text-sm">
+        <p className="text-muted text-sm">
           Escolha quanto aceita em um só ativo e em uma só classe. Os dois pesos são sobre a que o
           filtro de moeda mostra: bolsa, renda fixa e fundos, sem a reserva de emergência. Os
           limites ficam guardados na sua conta e o plano de aporte avisa quando uma classe passaria

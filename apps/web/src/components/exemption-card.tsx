@@ -26,7 +26,7 @@ export function ExemptionNote({ gauge, hidden }: { gauge: Thermometer; hidden: b
       aria-labelledby="isencao-mes"
       className="bg-surface flex flex-wrap items-center justify-between gap-3 rounded-2xl p-5 text-sm"
     >
-      <div className="flex max-w-prose flex-col gap-1">
+      <div className="flex flex-col gap-1">
         <h2 id="isencao-mes" className="font-semibold">
           Vendas de ações neste mês
         </h2>

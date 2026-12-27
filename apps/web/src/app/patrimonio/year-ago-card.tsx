@@ -64,7 +64,7 @@ export function YearAgo({
           caminho também conta.
         </p>
       </div>
-      <dl className="grid gap-3 sm:grid-cols-3">
+      <dl className="grid gap-3 sm:grid-cols-[repeat(auto-fit,minmax(14rem,1fr))]">
         {rows.map((row) => (
           <div key={row.key} className="bg-mist flex flex-col gap-1 rounded-xl p-4">
             <dt className="text-sm font-medium">{LABELS[row.key].name}</dt>

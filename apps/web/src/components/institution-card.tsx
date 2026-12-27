@@ -25,7 +25,7 @@ export function InstitutionCard({ holdings, hidden }: { holdings: Holding[]; hid
         <h2 id="instituicoes-titulo" className="font-display text-lg font-semibold">
           Onde está o dinheiro
         </h2>
-        <p className="text-muted max-w-prose text-sm">
+        <p className="text-muted text-sm">
           Contas e investimentos em reais somados por instituição (cartões, dívidas e o que está em
           dólar ficam de fora). Para a garantia do FGC, veja a tela de renda fixa.
         </p>

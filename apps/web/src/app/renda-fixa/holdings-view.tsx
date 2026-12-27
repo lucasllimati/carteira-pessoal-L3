@@ -10,6 +10,7 @@ import { HoldingForm } from "@/components/holding-form";
 import { LoadError } from "@/components/load-error";
 import { Modal } from "@/components/modal";
 import { usePortfolio } from "@/components/portfolio-provider";
+import { BalanceUpdateForm } from "@/components/balance-update-form";
 import { StaleBalances } from "@/components/stale-balances";
 import { Story } from "@/components/story";
 import { PRIMARY } from "@/components/trade-form";
@@ -36,9 +37,10 @@ import { BTN_ACCENT, BTN_PANEL, TILE } from "@/components/ui";
 const CURRENCIES: CurrencyCode[] = ["BRL", "USD"];
 
 export function HoldingsView() {
-  const { hidden, refresh } = usePortfolio();
+  const { hidden, quotes, refresh } = usePortfolio();
   const holdings = useResource(api.listHoldings);
   const [creating, setCreating] = useState(false);
+  const [filling, setFilling] = useState(false);
   const [selected, setSelected] = useState<Holding | null>(null);
 
   // Atalho do "+" do celular (?novo=1).
@@ -48,6 +50,11 @@ export function HoldingsView() {
     if (params.get("novo") === "1") {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- reage à URL
       setCreating(true);
+      router.replace("/renda-fixa", { scroll: false });
+    }
+    // Vindo de Pendências: abre direto a conferência dos saldos parados.
+    if (params.get("saldos") === "1") {
+      setFilling(true);
       router.replace("/renda-fixa", { scroll: false });
     }
   }, [params, router]);
@@ -60,7 +67,7 @@ export function HoldingsView() {
     <div className="flex flex-col gap-6">
       <h1 className="sr-only">Renda fixa e outros</h1>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-muted max-w-prose">
+        <p className="text-muted">
           CDB, Tesouro, fundos, previdência, cripto e saldo em conta, acompanhados pelo valor.
           Atualize o saldo de vez em quando: a diferença é o rendimento. Os da{" "}
           <Link
@@ -93,7 +100,11 @@ export function HoldingsView() {
         ) : (
           <>
             <Story text={fixedIncomeStory(holdings.state.data, todayIso(), hidden)} />
-            <StaleBalances holdings={holdings.state.data} onOpen={setSelected} />
+            <StaleBalances
+              holdings={holdings.state.data}
+              onOpen={setSelected}
+              onFill={hidden ? undefined : () => setFilling(true)}
+            />
             <div className="flex justify-end">
               <TableDownload
                 hidden={hidden}
@@ -111,6 +122,21 @@ export function HoldingsView() {
           </>
         ))}
 
+      <Modal
+        open={filling && !hidden}
+        onClose={() => setFilling(false)}
+        title="Atualizar os saldos"
+      >
+        {filling && !hidden && (
+          <BalanceUpdateForm
+            quotes={quotes}
+            onSaved={async () => {
+              await changed();
+              setFilling(false);
+            }}
+          />
+        )}
+      </Modal>
       <Modal open={creating} onClose={() => setCreating(false)} title="Novo investimento">
         <HoldingForm
           onSaved={async () => {
@@ -143,10 +169,10 @@ export function HoldingsView() {
 function EmptyHoldings({ onCreate }: { onCreate: () => void }) {
   return (
     <section className="bg-panel text-on-panel rounded-[28px] px-6 py-10 sm:px-10">
-      <h2 className="font-display max-w-xl text-3xl font-semibold text-balance">
+      <h2 className="font-display text-3xl font-semibold text-pretty">
         Tudo o que não tem código na bolsa, num lugar só
       </h2>
-      <ul className="text-on-panel-muted mt-4 flex max-w-prose list-disc flex-col gap-1.5 pl-5">
+      <ul className="text-on-panel-muted mt-4 flex list-disc flex-col gap-1.5 pl-5">
         <li>
           CDB, LCI, LCA, Tesouro Direto, fundos, previdência, cripto e o saldo parado no banco.
         </li>

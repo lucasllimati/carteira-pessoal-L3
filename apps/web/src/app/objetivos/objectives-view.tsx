@@ -36,7 +36,7 @@ export function ObjectivesView() {
     <div className="flex flex-col gap-5">
       <h1 className="sr-only">Objetivos</h1>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-muted max-w-prose">
+        <p className="text-muted">
           Viagem, carro, entrada do imóvel: quanto quer, até quando e quanto guardar por mês. Valem
           para você, em todas as carteiras.
         </p>

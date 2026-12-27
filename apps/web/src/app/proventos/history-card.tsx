@@ -479,7 +479,10 @@ function Grid({
             {table.rows.length > 1 && line(table.footer, true)}
             {table.monthAverages && table.rows.length > 1 && (
               <tr>
-                <th scope="row" className={`${STICKY} text-muted text-xs font-medium`}>
+                <th
+                  scope="row"
+                  className={`${STICKY} text-muted text-xs font-medium whitespace-nowrap`}
+                >
                   Média do mês
                 </th>
                 {table.monthAverages.map((amount, i) => (

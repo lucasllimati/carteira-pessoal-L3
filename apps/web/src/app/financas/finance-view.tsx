@@ -191,7 +191,7 @@ export function FinanceView() {
       <h1 className="sr-only">Finanças</h1>
       <div className="flex flex-col gap-4">
         {accounts.state.kind === "ready" && accounts.state.data.length === 0 && (
-          <p className="text-muted max-w-prose text-sm">
+          <p className="text-muted text-sm">
             Importe o extrato do banco ou lance à mão as contas, os gastos e as receitas do dia a
             dia. As categorias aprendem com as suas correções, e as descrições ficam cifradas.
           </p>

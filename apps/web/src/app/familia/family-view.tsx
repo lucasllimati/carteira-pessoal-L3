@@ -51,7 +51,7 @@ export function FamilyView() {
   return (
     <div className="flex max-w-3xl flex-col gap-5">
       <h1 className="sr-only">Família</h1>
-      <p className="text-muted max-w-prose">
+      <p className="text-muted">
         Mostre uma carteira a alguém da família, <strong className="text-ink">só para ver</strong>:
         posições, investimentos e proventos. Finanças e o relatório do mês só entram se você
         permitir. Você tira o acesso quando quiser, e cada vez que a pessoa abre fica registrado na

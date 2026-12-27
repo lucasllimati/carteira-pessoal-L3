@@ -90,13 +90,13 @@ export function ImportView() {
       <div className="flex flex-col gap-5">
         <div>
           <h1 className="sr-only">Importar lançamentos</h1>
-          <p className="text-muted max-w-prose">
+          <p className="text-muted">
             Os lançamentos ficam salvos na sua conta. Enviar o mesmo arquivo de novo não duplica
             nada, e um período sobreposto só acrescenta o que é novo.
           </p>
           {activePortfolio && portfolios.length > 1 && (
             <p
-              className={`mt-3 max-w-prose rounded-xl p-3 text-sm ${
+              className={`mt-3 rounded-xl p-3 text-sm ${
                 activePortfolio.is_main ? "bg-mist" : "bg-warn-bg text-warn-ink"
               }`}
             >
@@ -141,7 +141,7 @@ export function ImportView() {
               Importar tudo
             </button>
           )}
-          <p id="ajuda-data" className="text-muted w-full max-w-prose">
+          <p id="ajuda-data" className="text-muted w-full">
             {since
               ? `O que o arquivo tem de antes de ${formatDate(since)} fica de fora, e o que já está salvo dessa época não muda. Escolha a data antes do arquivo.`
               : "Em branco, entra o arquivo inteiro. Escolha a data antes do arquivo."}{" "}
@@ -468,7 +468,7 @@ function OlderLines({
   repeated: boolean;
 }) {
   return (
-    <p className="bg-surface max-w-prose rounded-xl p-4 text-sm">
+    <p className="bg-surface rounded-xl p-4 text-sm">
       {repeated ? (
         <>
           O arquivo tem {count(amount, "linha", "linhas")} de antes de {formatDate(since)}, que não{" "}

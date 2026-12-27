@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import type { Holding } from "@/lib/api";
 import { todayIso } from "@/lib/forms";
+import { BTN_PRIMARY } from "./ui";
 import { STALE_AFTER_DAYS, staleHoldings } from "@/lib/holdings";
 
 /**
@@ -11,9 +12,12 @@ import { STALE_AFTER_DAYS, staleHoldings } from "@/lib/holdings";
 export function StaleBalances({
   holdings,
   onOpen,
+  onFill,
 }: {
   holdings: Holding[];
   onOpen?: (holding: Holding) => void;
+  /** Abre a conferência dos saldos que o app já sabe calcular. */
+  onFill?: () => void;
 }) {
   const stale = staleHoldings(holdings, todayIso());
   if (stale.length === 0) return null;
@@ -54,6 +58,11 @@ export function StaleBalances({
           <li className="self-center">e mais {stale.length - shown.length}</li>
         )}
       </ul>
+      {onFill && (
+        <button type="button" onClick={onFill} className={`${BTN_PRIMARY} self-start`}>
+          Preencher com o que o app sabe
+        </button>
+      )}
       {!onOpen && (
         <Link href="/renda-fixa" className="self-start font-semibold underline underline-offset-4">
           Atualizar em Renda fixa e outros

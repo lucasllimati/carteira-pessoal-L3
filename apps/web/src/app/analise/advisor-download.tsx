@@ -43,7 +43,9 @@ export function AdvisorDownload({
         onClick={() => setOpen(true)}
         className={`${BTN_SECONDARY} shrink-0 max-sm:px-4`}
       >
-        Resumo<span className="max-sm:sr-only"> para o assessor</span>
+        <span>
+          Resumo<span className="max-sm:sr-only"> para o assessor</span>
+        </span>
       </button>
       <Modal open={open} onClose={() => setOpen(false)} title="Resumo para o assessor">
         <div className="flex flex-col gap-4 text-sm">

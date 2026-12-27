@@ -40,7 +40,7 @@ export function CalendarFile({ items }: { items: AgendaItem[] }) {
         <h2 id="agenda-arquivo" className="font-display text-lg font-semibold">
           Levar para o calendário
         </h2>
-        <p className="text-muted max-w-prose text-sm">
+        <p className="text-muted text-sm">
           Baixe um arquivo e abra no calendário do celular ou do computador: DARF, fatura,
           vencimento e recorrente que sai avisam na véspera. O app não envia nada; se o seu
           calendário sincroniza com a nuvem, o conteúdo do arquivo vai junto.

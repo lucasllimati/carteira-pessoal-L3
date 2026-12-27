@@ -106,7 +106,7 @@ export function WeekView() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="sr-only">Resumo da semana</h1>
-          <p className="text-muted max-w-prose text-sm">
+          <p className="text-muted text-sm">
             O que aconteceu de {formatDate(weekStart(todayIso()))} até hoje, o que vem por aí e o
             que pede a sua atenção.
           </p>

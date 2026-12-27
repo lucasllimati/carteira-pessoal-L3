@@ -106,7 +106,7 @@ export function PersonalInflationCard({
           )}
           <details className="text-muted text-sm">
             <summary className="cursor-pointer font-medium">Como é calculado</summary>
-            <p className="mt-2 max-w-prose">
+            <p className="mt-2">
               É a mudança do seu gasto, não só dos preços: comprar mais também aumenta. O IPCA aqui
               compara a média dos preços nos mesmos dois períodos; por isso difere do &ldquo;IPCA de
               12 meses&rdquo; das notícias.
