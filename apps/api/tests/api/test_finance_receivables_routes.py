@@ -202,6 +202,18 @@ def test_a_part_of_a_loan_lowers_what_is_missing(api: TestClient) -> None:
     assert api.put(path, json={"income_id": part}, headers=WEB).status_code == 409  # já usada
 
 
+def test_a_loan_written_down_at_night_is_not_from_tomorrow(api: TestClient, engine: Engine) -> None:
+    account = sign_up(api)
+    create(api, remind_on="2026-12-30")
+    with engine.begin() as connection:  # 22h em Brasília já é o dia seguinte em UTC
+        connection.execute(
+            text("UPDATE finance_receivables SET created_at = '2026-12-27 01:00:00+00'")
+        )
+    pix = spend(api, account, "50.00", "Pix BIA", day="2026-12-26")
+    [item] = listed(api)["open"]
+    assert (item["since"], item["payment"]["id"]) == ("2026-12-26", pix)
+
+
 def test_another_person_cannot_give_up_or_lend_an_entry(api: TestClient) -> None:
     account = sign_up(api)
     loan = create(api)

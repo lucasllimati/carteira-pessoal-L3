@@ -21,7 +21,7 @@ O app não cobra ninguém: só lembra a pessoa.
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
-from datetime import UTC, date, timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 
 from carteira.adapters.persistence.models import FinanceReceivableRow
@@ -39,6 +39,7 @@ from carteira.application.finance.reconciliation import (
 )
 from carteira.application.finance.transactions import TransactionView, currencies, view
 from carteira.application.limits import require_room
+from carteira.core.backup import LOCAL_ZONE
 from carteira.domain.calendar import YearMonth
 from carteira.domain.finance.payers import Credit, Owed, payments
 from carteira.domain.money import Currency
@@ -107,7 +108,10 @@ def _view(
         monthly=row.monthly,
         settled_on=row.settled_on,
         expense=expense,
-        since=expense.posted_on if expense else row.created_at.astimezone(UTC).date(),
+        # Avulso: quando foi cadastrado, ou o dia de cobrar, se já tinha passado.
+        since=expense.posted_on
+        if expense
+        else min(row.created_at.astimezone(LOCAL_ZONE).date(), row.remind_on),
         given_up_on=row.given_up_on,
     )
 
