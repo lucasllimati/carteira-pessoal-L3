@@ -65,3 +65,8 @@ export function problemText(status: BankLink["status"]): string | null {
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export const isCode = (text: string) => UUID.test(text.trim());
+
+/** O formato do código, para reconhecer na Pluggy. Inventado. */
+export const CODE_EXAMPLE = "3f2b8c1e-7a4d-4e9b-9c55-1d2e3f4a5b6c";
+export const NOT_A_CODE =
+  "Isso não parece um Item ID. Ele é comprido, com letras e números separados por traços, e fica embaixo do nome do banco na Pluggy.";

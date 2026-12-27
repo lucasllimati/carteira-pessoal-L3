@@ -12,7 +12,7 @@ O detalhe de cada item está nas tabelas mais abaixo.
 
 **Para continuar o desenvolvimento, nesta ordem (nada depende de você):**
 
-1. As prioridades P1 e P2 do [roadmap](../roadmap.md); as ideias estão em [2026-12-26](2026-12-26-novas-ideias.md).
+1. As melhorias da [revisão de 2026-12-27](2026-12-27-revisao-geral.md), depois que você escolher.
 
 **Só você pode fazer:**
 

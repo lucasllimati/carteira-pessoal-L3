@@ -138,7 +138,10 @@ export function EntriesView() {
       <IssuesCard key={revision} onFixed={reread} />
 
       {history.state.kind === "loading" && (
-        <Pulse label="Carregando o histórico…" className="bg-surface h-72 rounded-2xl" />
+        <Pulse
+          label="Carregando o histórico…"
+          className="bg-surface h-[46rem] rounded-2xl sm:h-[38rem]"
+        />
       )}
       {history.state.kind === "error" && (
         <LoadError message={history.state.message} onRetry={history.reload} />

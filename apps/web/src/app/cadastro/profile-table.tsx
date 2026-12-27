@@ -293,7 +293,7 @@ export function ProfileTable({
                         type="button"
                         onClick={() => onFix(row.ticker)}
                         aria-label={`${row.missing.length > 0 ? "Corrigir" : "Editar"} o cadastro de ${row.ticker}`}
-                        className="text-brand focus-visible:outline-brand rounded-sm font-semibold whitespace-nowrap hover:underline focus-visible:outline-2"
+                        className="text-brand focus-visible:outline-brand min-h-6 rounded-sm font-semibold whitespace-nowrap hover:underline focus-visible:outline-2"
                       >
                         {row.missing.length > 0 ? "Corrigir" : "Editar"}
                       </button>

@@ -163,7 +163,9 @@ function AssetPage({ code }: { code: string }) {
             </Link>
           )}
         </nav>
-        <div className="flex flex-wrap items-end gap-x-3 gap-y-1">
+        <div
+          className={`flex flex-wrap items-end gap-x-3 gap-y-1 ${data ? "" : "min-h-24 content-start sm:min-h-11 sm:content-end"}`}
+        >
           <h1 className="font-display text-3xl font-semibold">{code}</h1>
           {position && <AssetName ticker={code} name={position.name} />}
           {position && (
@@ -413,7 +415,7 @@ function PositionCard({ position, hidden }: { position: Position; hidden: boolea
 function SoldCard({ sales, hidden }: { sales: Sale[] | null; hidden: boolean }) {
   if (sales === null) {
     return (
-      <section key="carregando" className={`${CARD} min-h-[21rem] min-w-0 sm:min-h-52`}>
+      <section key="carregando" className={`${CARD} min-h-[21rem] min-w-0 sm:min-h-60`}>
         <p className={SUBTITLE}>Carregando a posição…</p>
       </section>
     );

@@ -1,6 +1,6 @@
 # Roadmap
 
-A lista única do que falta, na ordem de execução. Conferida em 2026-12-26. O que já saiu está em [entregas.md](entregas.md) e no `CHANGELOG.md`; o que depende do dono, nas [pendências](plans/2026-12-07-pendencias.md).
+A lista única do que falta, na ordem de execução. Conferida em 2026-12-27. O que já saiu está em [entregas.md](entregas.md) e no `CHANGELOG.md`; o que depende do dono, nas [pendências](plans/2026-12-07-pendencias.md).
 
 Os códigos D, T, R e O são da [revisão de 2026-12-23](plans/2026-12-23-revisao-geral.md); A, B, C e D, das [ideias de 2026-12-24](plans/2026-12-24-novas-ideias.md); F, G e T3 a T5 daqui, das [de 2026-12-26](plans/2026-12-26-novas-ideias.md). Ao entregar um item, tire a linha daqui no mesmo PR.
 
@@ -11,7 +11,7 @@ Os códigos D, T, R e O são da [revisão de 2026-12-23](plans/2026-12-23-revisa
 
 ## P2: melhorias seguintes, na ordem sugerida
 
-Nada aberto: a próxima revisão das telas traz os próximos.
+As melhorias K1 a K12 e Q1 a Q4 da [revisão de 2026-12-27](plans/2026-12-27-revisao-geral.md), na ordem sugerida lá. Esperam o dono escolher.
 
 ## P3: endereço público
 

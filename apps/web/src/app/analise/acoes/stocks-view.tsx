@@ -9,7 +9,7 @@ import { usePortfolio } from "@/components/portfolio-provider";
 import { QuotesInvite } from "@/components/quotes-invite";
 import { ReturnsCard } from "@/components/returns-card";
 import { PortfolioUnavailable } from "@/components/service-status";
-import { SideBySide } from "@/components/side-by-side";
+import { SideBySide, SideBySidePulse } from "@/components/side-by-side";
 import { TableDownload } from "@/components/table-download";
 import { CARD, CARD_TITLE, SUBTITLE } from "@/components/ui";
 import { useResource } from "@/components/use-resource";
@@ -98,7 +98,11 @@ function StocksCard({ stocks, hidden }: { stocks: Position[]; hidden: boolean })
         />
       </div>
       {state.kind === "loading" ? (
-        <Pulse label="Lendo os balanços da CVM…" className="bg-mist h-48 rounded-xl" />
+        <SideBySidePulse
+          label="Lendo os balanços da CVM…"
+          rows={stocks.length}
+          columns={STOCK_COLUMNS.length}
+        />
       ) : state.kind === "error" ? (
         <LoadError message={state.message} onRetry={reload} />
       ) : (

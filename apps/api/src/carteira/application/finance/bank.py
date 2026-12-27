@@ -63,7 +63,9 @@ _MONTH_DAYS = 30
 
 _MESSAGES = {
     BankProblem.KEYS: "A Pluggy recusou as chaves. Confira ou gere outras e ligue de novo.",
-    BankProblem.NOT_FOUND: "A Pluggy não achou essa conexão com as suas chaves. Confira o código.",
+    BankProblem.NOT_FOUND: (
+        "A Pluggy não achou essa conexão. Confira se copiou o Item ID do banco, e não o Client ID."
+    ),
     BankProblem.UNAVAILABLE: "A Pluggy não respondeu. Tente de novo em alguns minutos.",
 }
 

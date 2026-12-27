@@ -105,7 +105,7 @@ export function TwoFactorCard({
         {state.kind === "loading" && (
           <Pulse
             label="Carregando a verificação em duas etapas…"
-            className="bg-mist h-16 rounded-xl"
+            className="bg-mist h-60 rounded-xl sm:h-48"
           />
         )}
         {state.kind === "error" && <LoadError message={state.message} onRetry={reload} />}
