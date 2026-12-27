@@ -29,4 +29,4 @@ Implementações das portas de mercado de `domain/market.py` (`QuoteProvider`, `
 - **Cache:** em memória por (tipo, nome, moeda), com ticker da carteira e símbolo de mercado separados: 60 s para sucesso e 60 s para falha, 5 minutos nos indicadores do mercado (não repete chamadas que falharam); prazo total estourado não conta como falha, no máximo 2048 entradas (LRU).
 - **Atenção:** endpoint não oficial; pode mudar ou limitar acesso. Alternativa prevista: brapi (exige `BRAPI_TOKEN`).
 
-`cvm_quotas.py` lê a cota diária dos fundos no informe da CVM (`inf_diario_fi_AAAAMM.zip`, dados abertos): baixa o arquivo do mês, com teto de tamanho, e guarda em memória só os CNPJs pedidos. O CNPJ não vai na consulta: o arquivo tem todos os fundos. Fundo com várias subclasses fica sem valor.
+`cvm_quotas.py` lê a cota diária dos fundos no informe da CVM (`inf_diario_fi_AAAAMM.zip`, dados abertos): baixa o arquivo do mês, com teto de tamanho, e guarda em memória, por um dia, a última cota de cada CNPJ. O CNPJ da pessoa não vai na consulta: o arquivo tem todos os fundos. Fundo com várias subclasses fica sem valor.
