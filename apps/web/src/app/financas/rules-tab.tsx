@@ -131,16 +131,18 @@ export function RulesTab({
           <h2 id="regras-lista" className="font-display text-lg font-semibold">
             Suas regras
           </h2>
-          <label className={`${LABEL} w-full sm:w-64`}>
-            Filtrar
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Texto ou categoria"
-              className={FIELD}
-            />
-          </label>
+          {rules.state.kind === "ready" && rules.state.data.length > 0 && (
+            <label className={`${LABEL} w-full sm:w-64`}>
+              Filtrar
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Texto ou categoria"
+                className={FIELD}
+              />
+            </label>
+          )}
         </div>
         {rules.state.kind === "loading" && (
           <div role="status" className="bg-surface h-24 animate-pulse rounded-2xl">
