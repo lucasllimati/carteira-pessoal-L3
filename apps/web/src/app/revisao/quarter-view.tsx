@@ -45,7 +45,7 @@ export function QuarterView() {
     <div className="flex flex-col gap-6">
       <h1 className="sr-only">Revisão do trimestre</h1>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-muted max-w-prose text-sm">
+        <p className="text-muted text-sm">
           Seis passos para olhar o trimestre com calma e decidir o que mudar. Leva uns minutos.
         </p>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">

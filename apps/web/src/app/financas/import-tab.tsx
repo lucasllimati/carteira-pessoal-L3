@@ -139,7 +139,7 @@ export function ImportTab({
           <h2 id="fin-import" className="font-display text-lg font-semibold">
             Importar extrato ou fatura
           </h2>
-          <p className="text-muted max-w-prose text-sm">
+          <p className="text-muted text-sm">
             No app ou site do banco, exporte o extrato da conta ou a fatura do cartão em OFX
             (Money/Quicken), CSV ou Excel. Na primeira planilha de uma conta você escolhe as colunas
             (o Nubank já é reconhecido); elas ficam lembradas. Importar o mesmo período de novo não

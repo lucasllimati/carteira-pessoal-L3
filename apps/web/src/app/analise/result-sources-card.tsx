@@ -69,7 +69,7 @@ export function ResultSourcesCard({
           <h2 id="contribuicao" className="font-display text-lg font-semibold">
             De onde veio o resultado
           </h2>
-          <p className="text-muted max-w-prose text-sm">
+          <p className="text-muted text-sm">
             Ganho de cada ativo no período: valorização, resultado das vendas e proventos. Só o que
             está na bolsa, pelos fechamentos de cada data.
           </p>
@@ -166,7 +166,7 @@ export function ResultBreakdown({
               </div>
             )}
           </dl>
-          <p className="text-muted mt-1 max-w-prose text-xs">
+          <p className="text-muted mt-1 text-xs">
             O ganho menos o que o mesmo dinheiro, nos mesmos dias, renderia no CDI ou no IPCA
             {above.partial && ". Só os ativos em reais com a comparação"}.
           </p>

@@ -16,7 +16,7 @@ import { goalStepText, isReached, levelMeaning } from "@/lib/magic";
 import { ShowMore } from "@/components/show-more";
 import { ROW_ACTION } from "@/components/ui";
 
-const TH = "px-3 py-3 font-medium";
+const TH = "px-3 py-3 font-medium whitespace-nowrap";
 const TD = "px-3 py-3.5 align-top tabular-nums";
 
 /** Cartões à vista no celular antes do "Mostrar mais". */
@@ -154,7 +154,7 @@ function Name({ asset, selected, onToggle }: Cell) {
         className="accent-brand mt-0.5 size-4"
       />
       <span className="flex flex-col">
-        <span className="font-semibold">{asset.ticker}</span>
+        <span className="font-semibold whitespace-nowrap">{asset.ticker}</span>
         <span className="text-muted text-xs">{classNameOf(asset)}</span>
       </span>
     </label>
@@ -163,7 +163,7 @@ function Name({ asset, selected, onToggle }: Cell) {
 
 function Actions({ asset, onGoal, onDetail, row = false }: Cell & { row?: boolean }) {
   return (
-    <div className={row ? "flex flex-wrap gap-2" : "flex flex-col items-end gap-1.5"}>
+    <div className={row ? "flex flex-wrap gap-2" : "flex flex-wrap justify-end gap-1.5"}>
       <button
         type="button"
         onClick={() => onGoal(asset.ticker)}
@@ -197,11 +197,11 @@ function Holding({ asset, hidden }: Cell) {
   return (
     <div className="flex flex-col">
       <span className="font-medium">{formatQuantity(asset.quantity, hidden)}</span>
-      <span className="text-muted text-xs">
+      <span className="text-muted text-xs whitespace-nowrap">
         {asset.price === null
           ? "sem preço"
           : `${formatMoney(asset.price, asset.currency, hidden)} ${
-              asset.price_source === "quote" ? "hoje" : "(seu médio)"
+              asset.price_source === "quote" ? "hoje" : "em média"
             }`}
       </span>
     </div>
@@ -240,8 +240,8 @@ function Magic({ asset, basis, hidden }: Cell) {
       {view.level !== null && !hidden && (
         <span className="text-muted text-xs">
           {view.level === 0
-            ? "você está no nível 0: o rendimento ainda não compra 1 cota"
-            : `você está no nível ${view.level}: ${levelMeaning(view.level, basis)}`}
+            ? "nível 0: ainda não compra 1 cota"
+            : `nível ${view.level}: ${levelMeaning(view.level, basis)}`}
         </span>
       )}
     </div>
@@ -277,10 +277,10 @@ function Step({
   const name = hidden ? "Próximo nível" : `Nível ${step.level}`;
   return (
     <div className="flex flex-col">
-      <span className={secondary ? "text-sm" : "font-medium"}>
+      <span className={`whitespace-nowrap ${secondary ? "text-sm" : "font-medium"}`}>
         {secondary && <span className="text-muted font-normal">Marco redondo: </span>}
         {name}
-        {step.level === 1 && !hidden && " (número mágico)"} ={" "}
+        {" = "}
         {formatQuantity(step.quantity, hidden)} cotas
       </span>
       <span className="text-muted text-xs">

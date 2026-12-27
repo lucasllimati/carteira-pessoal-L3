@@ -62,7 +62,7 @@ export function LendingUpload({
         <h2 id={`${id}-title`} className="font-display text-lg font-semibold">
           Enviar notas de empréstimo (PDF)
         </h2>
-        <p className="text-muted mt-1 max-w-prose text-sm">
+        <p className="text-muted mt-1 text-sm">
           Baixe no site da corretora. Pode escolher vários arquivos; a mesma nota não entra duas
           vezes e os PDFs não são guardados.
         </p>

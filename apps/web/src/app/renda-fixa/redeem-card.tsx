@@ -20,9 +20,9 @@ import { formatDate, formatMoney, formatPercent } from "@/lib/format";
 import { DECIMAL_HINT, parseDecimalInput } from "@/lib/forms";
 
 const SOURCE: Record<api.RedeemCandidate["source"], string> = {
-  treasury: "preço do Tesouro",
-  curve: "taxa combinada",
-  balance: "último saldo informado",
+  treasury: "pelo preço do Tesouro",
+  curve: "pela taxa combinada",
+  balance: "pelo último saldo informado",
 };
 
 /** De onde resgatar primeiro: da menor para a maior mordida de IR e IOF. */
@@ -144,7 +144,7 @@ export function RedeemList({
                 </p>
               )}
               <p className="text-muted tabular-nums">
-                Tudo: {money(item.total.gross)} (pelo {SOURCE[item.source]}), líquido{" "}
+                Tudo: {money(item.total.gross)} ({SOURCE[item.source]}), líquido{" "}
                 {money(item.total.net)}
                 {item.maturity_date && ` · vence em ${formatDate(item.maturity_date)}`}
               </p>

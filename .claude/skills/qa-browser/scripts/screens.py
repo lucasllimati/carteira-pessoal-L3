@@ -6,7 +6,8 @@
 Entra com a pessoa de demonstração (`scripts/demo_portfolio.py`) no ambiente de QA e abre
 cada rota em 1366 e 390 px. Por tela, grava `<rota>-<largura>.png` e uma linha em
 `resumo.md` (e `resumo.json`): tempo até parar de carregar, saltos de layout (CLS), altura,
-cartões, erros do navegador, chamadas que falharam, violações do axe e rolagem lateral.
+cartões, textos quebrados à toa, erros do navegador, chamadas que falharam, violações do axe
+e rolagem lateral.
 Só dados sintéticos, só no próprio computador.
 """
 
@@ -23,6 +24,7 @@ from typing import Any
 from urllib.parse import urlparse
 
 from playwright.async_api import Browser, StorageState, async_playwright
+from playwright.async_api import Error as PlaywrightError
 
 AXE = "https://cdnjs.cloudflare.com/ajax/libs/axe-core/4.10.2/axe.min.js"
 PASSWORD = "senha de demonstracao longa"  # noqa: S105 - pessoa sintética do QA local
@@ -42,6 +44,31 @@ MEASURE = """() => ({
   height: document.documentElement.scrollHeight,
   overflow: document.documentElement.scrollWidth > window.innerWidth,
   cards: document.querySelectorAll("main section, main article").length,
+  // Texto cortado em linhas por um limite de largura com espaço livre ao lado.
+  broken: [...document.querySelectorAll("main p, main h1, main h2, main h3, main li, main dd")]
+    .filter((el) => { const c = getComputedStyle(el); const box = el.getBoundingClientRect();
+      const up = el.parentElement; const upStyle = getComputedStyle(up);
+      if (box.height < parseFloat(c.lineHeight) * 1.6 || c.maxWidth === "none") return false;
+      const room = up.clientWidth - parseFloat(upStyle.paddingLeft)
+        - parseFloat(upStyle.paddingRight);
+      return upStyle.display !== "grid" && room - box.width > 60; })
+    .map((el) => el.textContent.trim().slice(0, 50)),
+  // Grade de uma linha só com coluna vazia à direita.
+  empty: [...document.querySelectorAll("main dl, main ul, main div")]
+    .filter((el) => { const c = getComputedStyle(el); if (c.display !== "grid") return false;
+      const kids = [...el.children].map((k) => k.getBoundingClientRect())
+        .filter((r) => r.width > 0);
+      if (kids.length < 2 || new Set(kids.map((r) => Math.round(r.top))).size > 1) return false;
+      return el.getBoundingClientRect().right - Math.max(...kids.map((r) => r.right)) > 120; })
+    .map((el) => el.textContent.trim().slice(0, 40)),
+  // Botão, aba, valor ou título de coluna em duas linhas.
+  wrapped: [...document.querySelectorAll(
+    "main button, main [role=tab], main th, main dt, main .tabular-nums")]
+    .filter((el) => { const c = getComputedStyle(el); const range = document.createRange();
+      if (el.children.length > 0 || !el.textContent.trim()) return false;
+      range.selectNodeContents(el);
+      return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size > 1; })
+    .map((el) => el.textContent.trim().slice(0, 40)),
   small: [...document.querySelectorAll("main button, main a, main input, main select")]
     .filter((el) => { const r = el.getBoundingClientRect();
       return r.width > 0 && getComputedStyle(el).display !== "inline" && r.height < 24; }).length,
@@ -79,7 +106,14 @@ async def visit(
     await page.goto(f"{args.base}/{route}{QUERY.get(route, '')}", wait_until="networkidle")
     seconds = round(time.perf_counter() - started - 0.5, 2)  # networkidle espera 0,5 s parado
     row: dict[str, Any] = await page.evaluate(MEASURE)
-    await page.add_script_tag(url=AXE)
+    for attempt in range(3):
+        try:
+            await page.add_script_tag(url=AXE)
+            break
+        except PlaywrightError:  # a rede falhou: não perde a volta inteira por um download
+            if attempt == 2:  # noqa: PLR2004 - a terceira e última tentativa
+                raise
+            await asyncio.sleep(2)
     row["axe"] = await page.evaluate(
         "async () => (await axe.run()).violations.map(v => v.id + ':' + v.nodes.length)"
     )
@@ -127,6 +161,9 @@ def report(out: Path, rows: list[dict[str, Any]]) -> None:
         problems = [*r["axe"], *r["falhas"], *r["erros"]]
         if r["overflow"]:
             problems.append("rolagem lateral")
+        problems += [f"quebra com espaço: {text}" for text in r["broken"][:5]]
+        problems += [f"coluna vazia: {text}" for text in r["empty"][:5]]
+        problems += [f"duas linhas: {text}" for text in r["wrapped"][:5]]
         if r["cls"] > MAX_CLS:
             problems.append("pula ao abrir")
         lines.append(

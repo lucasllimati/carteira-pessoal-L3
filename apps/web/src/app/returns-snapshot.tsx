@@ -97,7 +97,7 @@ export function WhyItDiffers() {
       <summary className="text-brand cursor-pointer font-medium">
         Por que difere do resultado lá em cima
       </summary>
-      <ul className="text-muted mt-2 flex max-w-prose list-disc flex-col gap-1 pl-5">
+      <ul className="text-muted mt-2 flex list-disc flex-col gap-1 pl-5">
         <li>
           O resultado do topo olha só o que você ainda tem, contra o que pagou. Aqui entram também o
           lucro ou o prejuízo do que você já vendeu e os proventos desses ativos.

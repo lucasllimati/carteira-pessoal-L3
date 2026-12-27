@@ -143,7 +143,7 @@ export function ReturnsCard({
           <h2 id="rentabilidade" className="font-display text-lg font-semibold">
             Rentabilidade
           </h2>
-          <p className="text-muted max-w-prose text-sm">
+          <p className="text-muted text-sm">
             {ticker
               ? `Só ${ticker}, desde a primeira compra dentro do período.`
               : only
@@ -248,7 +248,7 @@ function ReturnsBody({
   if (data.fx_missing) {
     return (
       <div role="status" className="flex flex-col items-start gap-3 text-sm">
-        <p className="text-muted max-w-prose">
+        <p className="text-muted">
           Faltou a cotação do dólar (PTAX do Banco Central) em algum dia, e a soma de reais + dólar
           não sai sem ela. Tente de novo em instantes ou veja só a parte em reais.
         </p>
@@ -500,7 +500,7 @@ export function YearTable({
   return (
     <div className="flex flex-col gap-2">
       <h3 className="font-semibold">Ano a ano contra os índices</h3>
-      <p className="text-muted max-w-prose text-sm">
+      <p className="text-muted text-sm">
         Embaixo de cada índice, quantos pontos percentuais a carteira ficou acima (+) ou abaixo (−)
         dele. O primeiro ano conta da primeira compra, e o atual vai até hoje
         {indexes.some((s) => s.key === "ipca") && "; o IPCA, até o último mês publicado"}.

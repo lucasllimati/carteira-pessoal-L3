@@ -35,7 +35,7 @@ export function QuotesInviteView({
 }) {
   return (
     <div className={`flex flex-wrap items-center justify-between gap-3 text-sm ${TONE[tone]}`}>
-      <p className="max-w-prose">
+      <p className="min-w-0 flex-1 basis-64">
         {reason} {QUOTES_PRIVACY}
       </p>
       <button type="button" onClick={onEnable} disabled={loading} className={BTN_PRIMARY}>

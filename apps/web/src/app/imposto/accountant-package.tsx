@@ -46,7 +46,7 @@ export function AccountantPackage({ irpf, hidden }: { irpf: Irpf; hidden: boolea
       <h2 id="contador" className="font-display text-lg font-semibold">
         Pacote para o contador
       </h2>
-      <p className="text-muted max-w-prose text-sm">
+      <p className="text-muted text-sm">
         Um arquivo com Bens e Direitos, rendimentos, DARFs, prejuízo a compensar, aluguel de ações e
         exterior de {irpf.year}. Abre no navegador e pode ser salvo em PDF. Ele leva seus valores:
         envie só para quem deve ver.

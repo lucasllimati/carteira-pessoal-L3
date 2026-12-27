@@ -168,7 +168,7 @@ export function NoteImport({ incoming = null }: { incoming?: File | null }) {
         <h2 id={`${id}-title`} className="font-display text-lg font-semibold">
           Notas de corretagem (PDF)
         </h2>
-        <p className="text-muted mt-1 max-w-prose text-sm">
+        <p className="text-muted mt-1 text-sm">
           Coloca as taxas das notas nas compras e vendas que já estão na carteira, o que acerta o
           preço médio. Pode escolher vários arquivos de uma vez. O ideal é importar antes o Excel da
           B3 do mesmo período; o que não estiver na carteira dá para lançar pela própria nota. Os

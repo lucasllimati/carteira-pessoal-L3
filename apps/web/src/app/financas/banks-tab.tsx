@@ -261,7 +261,7 @@ function AccessForm({
           CPF). O app só lê contas e cartões: não movimenta dinheiro.
         </p>
       </div>
-      <ol className="flex max-w-prose list-decimal flex-col gap-2 pl-5 text-sm">
+      <ol className="flex list-decimal flex-col gap-2 pl-5 text-sm">
         <li>
           Em <PassportLink />, crie sua conta e conecte seus bancos. Não é o dashboard.pluggy.ai,
           que é para empresas e programadores.
@@ -397,7 +397,7 @@ function LinkBank({
           de onde ler.
         </p>
       </div>
-      <ol className="flex max-w-prose list-decimal flex-col gap-2 pl-5 text-sm">
+      <ol className="flex list-decimal flex-col gap-2 pl-5 text-sm">
         <li>
           Em <PassportLink />, abra “Acesso via API” e espere o banco ficar “Disponível na API”.
         </li>
@@ -495,7 +495,7 @@ function LinkBank({
               className={FIELD}
             />
           </label>
-          <p className={`${NOTICE} max-w-prose`}>
+          <p className={`${NOTICE}`}>
             Nada antes desse dia é buscado, nem agora nem nas próximas atualizações. Na conta nova,
             o saldo inicial é calculado para fechar com o saldo do banco.
           </p>

@@ -119,7 +119,7 @@ export function EntriesView() {
     <div className="flex flex-col gap-6">
       <h1 className="sr-only">Compras e vendas</h1>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-muted max-w-prose">
+        <p className="text-muted">
           Todas as compras e vendas, de arquivos e lançadas à mão. Use para registrar o que não vem
           da B3, como a Nomad, e para corrigir algo.
         </p>
@@ -336,7 +336,7 @@ function Statement({
     return (
       <section className="bg-surface rounded-2xl px-6 py-10 text-center">
         <h2 className="font-display text-xl font-semibold">Nenhum lançamento ainda</h2>
-        <p className="text-muted mx-auto mt-2 max-w-prose">
+        <p className="text-muted mx-auto mt-2">
           Importe o Excel de Negociação da B3 ou lance a primeira compra à mão.
         </p>
         <div className="mt-5 flex flex-wrap justify-center gap-3">
@@ -370,7 +370,7 @@ function Statement({
     <section aria-labelledby="extrato" className="flex flex-col gap-4">
       <details className="bg-surface rounded-2xl p-4 text-sm">
         <summary className="cursor-pointer font-semibold">Exportar ou editar na planilha</summary>
-        <p className="text-muted mt-2 mb-3 max-w-prose">
+        <p className="text-muted mt-2 mb-3">
           Baixa todas as compras e vendas desta carteira; o Excel leva também os proventos, na
           segunda aba. Depois de editar, envie o arquivo em{" "}
           <Link href="/importar" className="text-ink font-medium underline underline-offset-4">

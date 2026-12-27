@@ -98,7 +98,7 @@ export function LeftoverSteps({
       </ol>
       <details className="text-sm">
         <summary className="cursor-pointer font-medium">Como é calculado</summary>
-        <p className="text-muted mt-2 max-w-prose">
+        <p className="text-muted mt-2">
           Primeiro a reserva, até a sua meta (sem meta, {RESERVE_MONTHS} meses de gastos). Depois as
           dívidas com juros a partir de {EXPENSIVE_PCT}% ao ano, da mais cara para a mais barata, e
           os objetivos com prazo. O resto fica para investir. Se você já deu destino a esse

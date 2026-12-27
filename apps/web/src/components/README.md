@@ -83,7 +83,9 @@
 | `holding-growth.test.tsx` | Ordem dos pontos, frase a mais, a menos e igual, sem saldo, depois do vencimento, valores ocultos, preços do Tesouro e avisos por título. |
 | `net-estimate.tsx` | `NetEstimateRow`: líquido estimado de um resgate total com o IR e, se houver, o IOF retidos (caso rf-001); respeita ocultar valores. |
 | `net-estimate.test.tsx` | Testes Vitest do `NetEstimateRow`: valores, IOF só quando há, valores ocultos. |
-| `stale-balances.tsx` | `StaleBalances`: aviso de investimentos sem saldo atualizado (mais de 35 dias ou nunca), com o nome de cada um (abre o detalhe quando há `onOpen`, senão leva a Renda fixa e outros). Usado em Renda fixa e outros, Reserva e Visão geral. |
+| `balance-update-form.tsx` | `BalanceUpdateForm`: confere e grava de uma vez os saldos parados que o app sabe calcular. O preço publicado vem marcado; a estimativa pela taxa, não. O que já foi gravado sai da lista se outro falhar |
+| `balance-update-form.test.tsx` | O que vem marcado, quem fica sem valor e o botão que some |
+| `stale-balances.tsx` | `StaleBalances`: aviso de investimentos sem saldo atualizado (mais de 35 dias ou nunca), com o nome de cada um (abre o detalhe quando há `onOpen`, senão leva a Renda fixa e outros). Com `onFill`, o botão que abre a conferência dos saldos. Usado em Renda fixa e outros, Reserva e Visão geral. |
 | `story.tsx` | `Story`: a frase-resumo no topo da tela (Proventos, Finanças, Patrimônio, Renda fixa e Imposto). Os textos vêm de `lib/income-story.ts` e `lib/screen-stories.ts`. |
 | `plan-tickers.test.tsx` | Testes de marcação do 2º nível do plano de aporte: quem ficou de fora pelo limite por ativo, sem ninguém acima do limite, todos acima (o valor fica para a classe) e metas em 0%. |
 | `not-advice.tsx` | `NotAdvice`: aviso curto das listas de "o que comprar" (Visão geral e Análise): elas só repetem as suas metas, o seu preço teto e os seus limites, quem decide é você. |

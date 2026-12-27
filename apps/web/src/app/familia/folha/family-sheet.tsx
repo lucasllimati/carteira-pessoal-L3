@@ -56,7 +56,7 @@ export function FamilySheet() {
           <Link href="/familia" className={`${BTN_LINK} self-start`}>
             Voltar para Família
           </Link>
-          <p className="text-muted max-w-prose text-sm">
+          <p className="text-muted text-sm">
             Imprima e guarde num lugar seguro, para alguém de confiança achar tudo se você não puder
             ajudar. A folha não tem senhas: não escreva nenhuma nela.
           </p>

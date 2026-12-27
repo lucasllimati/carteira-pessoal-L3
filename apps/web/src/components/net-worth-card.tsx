@@ -139,7 +139,7 @@ export function NetWorthCard({
               </h2>
               <TermHint term="Patrimônio líquido" className="text-muted" />
             </div>
-            <p className="text-muted max-w-prose text-sm">
+            <p className="text-muted text-sm">
               Investimentos da carteira principal + reserva + contas − faturas de cartão, em reais.
             </p>
           </div>
@@ -179,7 +179,7 @@ export function NetWorthCard({
           </div>
         )}
 
-        <ul className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-4">
+        <ul className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))]">
           {result.parts.map((part) => {
             const share = percentOf(part.amount, assets);
             return (

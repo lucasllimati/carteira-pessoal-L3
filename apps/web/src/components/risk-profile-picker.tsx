@@ -21,7 +21,7 @@ export function RiskProfilePicker({
         <h3 id="perfil-titulo" className="text-sm font-semibold">
           Comece por um perfil
         </h3>
-        <p className="text-muted max-w-prose text-sm">
+        <p className="text-muted text-sm">
           Escolher um perfil troca os dois limites abaixo, e você pode ajustar depois. É um ponto de
           partida, não uma recomendação de investimento.
         </p>

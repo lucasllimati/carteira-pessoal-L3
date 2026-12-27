@@ -48,7 +48,7 @@ export function LastPaymentsPanel({
           <h3 id="ultimos-proventos" className="font-semibold">
             Últimos {count(all.count, "pagamento")}
           </h3>
-          <p className="text-muted max-w-prose text-sm">
+          <p className="text-muted text-sm">
             Valor total que caiu, e não por cota: comprar mais também aumenta. O que o mesmo ativo
             pagou no mesmo dia conta como um pagamento.
           </p>

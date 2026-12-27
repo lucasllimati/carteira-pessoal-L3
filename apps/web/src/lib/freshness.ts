@@ -149,7 +149,7 @@ export function holdingsCheck(holdings: Holding[], now: Date): Freshness {
     ...base,
     ok: false,
     detail: `${count(old.length, "investimento")} sem saldo novo há mais de 45 dias.`,
-    action: { label: "Atualizar os saldos", href: "/renda-fixa" },
+    action: { label: "Atualizar os saldos", href: "/renda-fixa?saldos=1" },
   };
 }
 

@@ -16,6 +16,9 @@ export type PendingItem = {
 };
 export type PendingGroup = { id: string; title: string; items: PendingItem[] };
 
+/** O que o dia a dia espera: lançamentos a resolver, contas do mês e contas fixas achadas. */
+export type FinancePending = { toResolve: number; due: number; found: number };
+
 export type PendingSources = {
   issues: readonly PortfolioIssue[];
   events: EventSearch | null;
@@ -23,6 +26,7 @@ export type PendingSources = {
   sources: readonly Freshness[];
   reminders: readonly Reminder[];
   newFiles: number;
+  finance: FinancePending;
 };
 
 function overdueItem(item: AgendaItem, hidden: boolean): PendingItem {
@@ -30,6 +34,14 @@ function overdueItem(item: AgendaItem, hidden: boolean): PendingItem {
     item.amount === null
       ? ""
       : ` · ${formatMoney(item.amount, item.currency as CurrencyCode, hidden)}`;
+  if (item.kind === "maturity")
+    return {
+      id: item.id,
+      text: `${item.title} já venceu`,
+      detail: `Vencimento em ${formatDate(item.date)}${amount}. Se o dinheiro caiu na conta, registre o resgate.`,
+      href: "/renda-fixa",
+      action: "Registrar",
+    };
   return {
     id: item.id,
     text: item.title,
@@ -37,6 +49,37 @@ function overdueItem(item: AgendaItem, hidden: boolean): PendingItem {
     href: item.kind === "darf" ? "/imposto" : "/agenda",
     action: "Resolver",
   };
+}
+
+function financeItems({ toResolve, due, found }: FinancePending): PendingItem[] {
+  return [
+    {
+      id: "resolver",
+      n: toResolve,
+      text: `${count(toResolve, "lançamento")} do mês para resolver`,
+      detail: "Sem isso, devolução e caixinha podem contar como renda ou gasto.",
+      href: "/financas?aba=conciliar",
+      action: "Resolver",
+    },
+    {
+      id: "contas-do-mes",
+      n: due,
+      text: `${count(due, "conta")} do mês para confirmar`,
+      detail: "O dia já chegou e o lançamento ainda não foi feito.",
+      href: "/financas?aba=lancamentos",
+      action: "Confirmar",
+    },
+    {
+      id: "contas-fixas",
+      n: found,
+      text: `${count(found, "gasto")} que se repete${found === 1 ? "" : "m"} e ainda não ${found === 1 ? "é conta fixa" : "são contas fixas"}`,
+      detail: "Cadastrados, entram na previsão e no quanto dá para gastar por dia.",
+      href: "/financas?aba=previsao#gastos-que-voltam",
+      action: "Cadastrar",
+    },
+  ]
+    .filter((item) => item.n > 0)
+    .map(({ id, text, detail, href, action }) => ({ id, text, detail, href, action }));
 }
 
 /** Os grupos com algo a fazer, na ordem do que mais pesa. Vazio = nada pendente. */
@@ -75,6 +118,7 @@ export function pendingGroups(found: PendingSources, hidden: boolean): PendingGr
         ...assets,
       ],
     },
+    { id: "financas", title: "Finanças", items: financeItems(found.finance) },
     {
       id: "fontes",
       title: "Atualizar",

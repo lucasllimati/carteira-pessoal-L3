@@ -40,7 +40,7 @@ export function ContributionPlanCard({
         <h2 id="aporte-planejado" className="font-display text-lg font-semibold">
           Aporte do mês: planejado e feito
         </h2>
-        <p className="text-muted max-w-prose text-sm">
+        <p className="text-muted text-sm">
           O feito é o dinheiro novo: compras e aplicações menos vendas e resgates. Trocar um
           investimento por outro se anula. A reserva de emergência fica fora.
         </p>

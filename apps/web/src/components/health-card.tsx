@@ -94,7 +94,7 @@ export function HealthCard({ input, hidden }: { input: HealthInput; hidden: bool
           )}
           <details className="text-sm">
             <summary className="cursor-pointer font-medium">Como é calculado</summary>
-            <p className="text-muted mt-2 max-w-prose">
+            <p className="text-muted mt-2">
               Cada critério ganha pontos conforme chega perto do alvo, e a nota é a parte dos pontos
               possíveis que você tem. Renda e gastos são a média dos meses fechados de Finanças; as
               dívidas são as cadastradas em Finanças, e parcelas a partir de 30% da renda não dão

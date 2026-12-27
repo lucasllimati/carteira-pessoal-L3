@@ -49,7 +49,7 @@ export function DollarExposureCard({
         <h2 id="dolar-titulo" className="font-display text-lg font-semibold">
           Exposição ao dólar
         </h2>
-        <p className="text-muted max-w-prose text-sm">
+        <p className="text-muted text-sm">
           Quanto dos seus investimentos está em dólar, pela cotação PTAX de venda mais recente. É
           uma simulação para você pensar no risco, não uma previsão. Contas em dólar não entram.
         </p>

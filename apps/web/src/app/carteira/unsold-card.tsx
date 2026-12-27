@@ -90,7 +90,7 @@ export function UnsoldResult({ report, hidden }: { report: api.UnsoldReport; hid
       )}
       <details className="text-sm">
         <summary className="cursor-pointer font-medium">Como é calculado</summary>
-        <p className="text-muted mt-2 max-w-prose">
+        <p className="text-muted mt-2">
           As ações vendidas, já com desdobramentos e bonificações, pela cotação de agora, mais os
           proventos com data depois da venda, menos o que você recebeu ao vender. Não desconta
           imposto e não sabe o que você fez com o dinheiro: se ele rendeu em outro lugar, a

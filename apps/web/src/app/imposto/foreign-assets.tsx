@@ -30,7 +30,7 @@ export function ForeignAssetsCard({
       <h2 id="exterior-bens" className={CARD_TITLE}>
         Bens e Direitos do exterior
       </h2>
-      <p className="text-muted max-w-prose text-sm">
+      <p className="text-muted text-sm">
         O que lançar para cada ativo em dólar. O valor em reais é o custo de cada compra pela PTAX
         de venda do dia dela; não muda com o dólar de hoje.
       </p>

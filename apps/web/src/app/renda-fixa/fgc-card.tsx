@@ -31,7 +31,7 @@ export function FgcCard({ holdings, hidden }: { holdings: Holding[]; hidden: boo
         <h2 id="fgc" className="font-display text-lg font-semibold">
           Cobertura do FGC
         </h2>
-        <p className="text-muted max-w-prose text-sm">
+        <p className="text-muted text-sm">
           O Fundo Garantidor de Créditos cobre até {formatMoney(FGC_LIMIT, "BRL")} por pessoa em
           cada banco ou conglomerado, com teto de R$ 1 milhão a cada 4 anos.{" "}
           <a href={FGC_SOURCE} target="_blank" rel="noreferrer" className="text-brand underline">

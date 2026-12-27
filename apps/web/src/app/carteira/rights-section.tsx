@@ -51,7 +51,7 @@ export function RightsSection({
           {open.length === 1 ? "1 em aberto" : `${open.length} em aberto`}
         </span>
       </h2>
-      <p className="text-muted max-w-prose text-sm">
+      <p className="text-muted text-sm">
         Vêm do extrato de Movimentação da B3 e ficam à parte: não entram no preço médio nem na
         alocação. A venda de direitos entra no imposto do mês (15%, operações comuns, sem a isenção
         das ações); a de recibos ainda não. Quando o recibo vira cota ou ação, a subscrição aparece

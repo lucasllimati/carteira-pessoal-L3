@@ -5,7 +5,7 @@ export function HowItWorks({ children }: { children: ReactNode }) {
   return (
     <details className="text-sm">
       <summary className="cursor-pointer font-medium">Como é calculado</summary>
-      <div className="text-muted mt-2 max-w-prose">{children}</div>
+      <div className="text-muted mt-2">{children}</div>
     </details>
   );
 }

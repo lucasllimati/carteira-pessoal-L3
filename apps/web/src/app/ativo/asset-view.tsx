@@ -331,7 +331,7 @@ function UnknownAsset({
     <div className="flex min-w-0 flex-col gap-6">
       <section className={`${CARD} min-w-0 items-start`}>
         <h1 className="font-display text-3xl font-semibold">{code}</h1>
-        <p className="text-muted max-w-prose text-sm">
+        <p className="text-muted text-sm">
           Este ativo não está nesta carteira: não há compra, venda nem provento com esse código.
         </p>
         <div className="flex flex-wrap gap-3">

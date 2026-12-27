@@ -49,7 +49,11 @@ export function MonthNumbers({
         return (
           <dl
             key={position.currency}
-            className={compact ? "divide-line flex flex-col divide-y" : "grid gap-3 sm:grid-cols-3"}
+            className={
+              compact
+                ? "divide-line flex flex-col divide-y"
+                : "grid gap-3 sm:grid-cols-[repeat(auto-fit,minmax(14rem,1fr))]"
+            }
           >
             <Tile
               compact={compact}

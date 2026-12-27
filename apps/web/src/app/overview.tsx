@@ -211,9 +211,7 @@ export function Overview() {
           </Slot>
           <Slot className="order-1 xl:order-none">
             <div className="flex flex-col items-start gap-1">
-              {story && (
-                <p className="font-display max-w-4xl text-lg leading-snug text-balance">{story}</p>
-              )}
+              {story && <p className="font-display text-lg leading-snug text-pretty">{story}</p>}
               <Link href="/resumo" className={BTN_LINK}>
                 Ver o resumo da semana
               </Link>
@@ -371,7 +369,7 @@ function Hero({
         <PendingCostNote positions={positions} currency={currency} />
       </p>
       <dl
-        className={`border-panel-line mt-8 grid grid-cols-2 gap-6 border-t pt-5 ${hasHoldings ? "sm:max-w-3xl sm:grid-cols-4" : "sm:max-w-lg"}`}
+        className={`border-panel-line mt-8 grid grid-cols-2 gap-6 border-t pt-5 ${hasHoldings ? "sm:grid-cols-4" : "sm:max-w-lg"}`}
       >
         {hasHoldings && (
           <>
@@ -392,7 +390,7 @@ function Hero({
         )}
         <div className="flex flex-col gap-1">
           <dt className="text-on-panel-muted text-sm">
-            {hasHoldings ? "Valor aplicado na bolsa (custo)" : "Valor aplicado (custo)"}
+            {hasHoldings ? "Custo da bolsa" : "Valor aplicado (custo)"}
           </dt>
           <dd className="text-lg font-semibold tabular-nums">
             {formatMoney(summary.total_cost, currency, hidden)}

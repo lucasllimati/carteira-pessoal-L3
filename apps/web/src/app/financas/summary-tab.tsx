@@ -77,7 +77,7 @@ export function SummaryTab({
     return (
       <section className={`${CARD} items-start`}>
         <h2 className="font-display text-lg font-semibold">Comece por uma conta</h2>
-        <p className="text-muted max-w-prose text-sm">
+        <p className="text-muted text-sm">
           Cadastre a conta do banco (ou o dinheiro na carteira) com o saldo de um dia. Depois
           importe o extrato OFX ou lance os gastos à mão.
         </p>

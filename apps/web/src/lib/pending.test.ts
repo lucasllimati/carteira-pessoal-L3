@@ -10,9 +10,44 @@ const nothing: PendingSources = {
   sources: [],
   reminders: [],
   newFiles: 0,
+  finance: { toResolve: 0, due: 0, found: 0 },
 };
 
 describe("pendências num lugar só", () => {
+  it("investimento vencido e ainda aberto pede o resgate", () => {
+    const [group] = pendingGroups(
+      {
+        ...nothing,
+        overdue: [
+          {
+            id: "h",
+            kind: "maturity",
+            date: "2026-12-10",
+            title: "LCI",
+            amount: null,
+            currency: "BRL",
+            estimated: true,
+          },
+        ],
+      },
+      false,
+    );
+    expect(group.id).toBe("vencido");
+    expect(group.items[0]).toMatchObject({ text: "LCI já venceu", action: "Registrar" });
+  });
+
+  it("Finanças mostra só o que tem algo a fazer", () => {
+    const groups = pendingGroups(
+      { ...nothing, finance: { toResolve: 4, due: 0, found: 1 } },
+      false,
+    );
+    expect(groups.map((g) => g.id)).toEqual(["financas"]);
+    expect(groups[0].items.map((i) => i.text)).toEqual([
+      "4 lançamentos do mês para resolver",
+      "1 gasto que se repete e ainda não é conta fixa",
+    ]);
+  });
+
   it("sem nada, nenhum grupo", () => {
     expect(pendingGroups(nothing, false)).toEqual([]);
   });
@@ -21,6 +56,7 @@ describe("pendências num lugar só", () => {
     const issue = { kind: "loan_return", ticker: "PETR4", trade_id: "t" } as PortfolioIssue;
     const groups = pendingGroups(
       {
+        ...nothing,
         issues: [issue, { ...issue, kind: "cost_pending" }],
         events: {
           items: [],

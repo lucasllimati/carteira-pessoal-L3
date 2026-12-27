@@ -80,7 +80,7 @@ export function FundAlertList({ alerts }: { alerts: FundAlert[] }) {
           ))}
         </ul>
       )}
-      <p className="text-muted max-w-prose text-xs">
+      <p className="text-muted text-xs">
         Avisamos com rendimento mais de 10% abaixo do de costume, {VACANCY_POINTS} pontos a mais de
         vacância num trimestre, patrimônio {BOOK_DROP_PCT}% menor em 12 meses ou informe atrasado.
         Não é recomendação de compra ou venda.

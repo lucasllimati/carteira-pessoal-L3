@@ -205,7 +205,9 @@ export type HoldingInput = {
 
 export type HoldingEntryInput = { entry_date: string; kind: HoldingEntryKind; amount: string };
 
-export const listHoldings = () => request<Holding[]>("/holdings");
+/** Com `quotes`, traz também o preço do Tesouro e a cota dos fundos ligados. */
+export const listHoldings = (quotes = false) =>
+  request<Holding[]>(`/holdings${quotes ? "?quotes=true" : ""}`);
 /** Com `quotes`, o valor do título do Tesouro ligado (o arquivo público inteiro é baixado). */
 export const getHolding = (id: string, quotes = false) =>
   request<HoldingDetail>(`/holdings/${encodeURIComponent(id)}${quotes ? "?quotes=true" : ""}`);

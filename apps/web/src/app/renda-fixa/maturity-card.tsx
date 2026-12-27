@@ -33,7 +33,7 @@ export function MaturityCard({ holdings, hidden }: { holdings: Holding[]; hidden
         <h2 id="vencimentos-titulo" className="font-display text-lg font-semibold">
           Quando o dinheiro volta
         </h2>
-        <p className="text-muted max-w-prose text-sm">
+        <p className="text-muted text-sm">
           Pelo vencimento que você informou e pelo último saldo, com reserva incluída. O app não
           projeta o rendimento até a data.
         </p>

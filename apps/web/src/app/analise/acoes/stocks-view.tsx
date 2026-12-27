@@ -51,7 +51,7 @@ export function StocksView() {
   return (
     <div className="flex flex-col gap-6">
       <h1 className="sr-only">Ações</h1>
-      <p className="text-muted max-w-prose text-sm">
+      <p className="text-muted text-sm">
         As suas ações lado a lado, com o lucro e o patrimônio do balanço que cada empresa entregou à
         CVM.
       </p>
@@ -152,7 +152,7 @@ export function StocksTable({ rows, hidden }: { rows: StockRow[]; hidden: boolea
           sortRows(all, key === "ticker" ? null : (row) => stockNumber(row, key), descending)
         }
       />
-      <div className="text-muted flex max-w-prose flex-col gap-1 text-xs">
+      <div className="text-muted flex flex-col gap-1 text-xs">
         {newest && (
           <p>
             Lucro dos últimos 12 meses e patrimônio pelo {balanceDay(newest)}, o mais novo da lista.

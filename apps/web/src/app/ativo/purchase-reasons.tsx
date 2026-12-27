@@ -100,7 +100,7 @@ export function ReasonList({
             return (
               <li key={item.id} className="flex flex-col gap-2 py-3 text-sm first:pt-0 last:pb-0">
                 <p className="text-muted">Compra de {formatDate(item.bought_on)}</p>
-                <p className="max-w-prose break-words whitespace-pre-line">{item.reason}</p>
+                <p className="break-words whitespace-pre-line">{item.reason}</p>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                   <span className={due ? "text-warn-ink font-medium" : "text-muted"}>
                     {due ? "Hora de reler: ainda vale?" : `Reler em ${formatDate(item.reread_on)}`}

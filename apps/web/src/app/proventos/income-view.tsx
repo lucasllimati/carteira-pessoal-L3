@@ -104,7 +104,7 @@ export function IncomeView() {
       <h1 className="sr-only">Proventos</h1>
       <DailyIncome onChanged={recalculated} />
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-muted max-w-prose">
+        <p className="text-muted">
           Dividendos, JCP (juros sobre capital próprio, um tipo de dividendo que já chega com o
           imposto descontado) e rendimentos de FIIs que caíram na conta. Importe o Excel de
           Movimentação da B3 em{" "}
@@ -189,7 +189,7 @@ export function IncomeView() {
           <summary className="font-display cursor-pointer text-lg font-semibold">
             Editar proventos na planilha
           </summary>
-          <p className="text-muted mt-3 mb-4 max-w-prose text-sm">
+          <p className="text-muted mt-3 mb-4 text-sm">
             Baixa a carteira em Excel, com os proventos na segunda aba. Depois de editar, envie o
             arquivo em{" "}
             <Link href="/importar" className="text-ink font-medium underline underline-offset-4">
@@ -246,10 +246,10 @@ function IncomeTools({
 function EmptyIncome({ onCreate }: { onCreate: () => void }) {
   return (
     <section className="bg-panel text-on-panel rounded-[28px] px-6 py-10 sm:px-10">
-      <h2 className="font-display max-w-xl text-3xl font-semibold text-balance">
+      <h2 className="font-display text-3xl font-semibold text-pretty">
         Acompanhe a renda que a carteira paga
       </h2>
-      <ol className="text-on-panel-muted mt-4 flex max-w-prose list-decimal flex-col gap-1.5 pl-5">
+      <ol className="text-on-panel-muted mt-4 flex list-decimal flex-col gap-1.5 pl-5">
         <li>Na Área do Investidor da B3, abra Extratos e depois Movimentação.</li>
         <li>Baixe em Excel e envie em Importar: dividendos, JCP e rendimentos entram sozinhos.</li>
         <li>Para os ativos em dólar, use Buscar proventos, logo abaixo, ou registre à mão.</li>
@@ -282,7 +282,7 @@ export function NoIncomeYet({
       <h2 id="sem-proventos" className="font-display text-lg font-semibold">
         Nenhum provento em {money} ainda
       </h2>
-      <p className="text-muted max-w-prose text-sm">
+      <p className="text-muted text-sm">
         Você tem {count(tickers.length, "ativo")} em {money}
         {tickers.length > 0 &&
           ` (${tickers.slice(0, 6).join(", ")}${tickers.length > 6 ? "…" : ""})`}

@@ -183,7 +183,7 @@ export function DailyAllowanceView({
             {money(free.startsWith("-") ? free.slice(1) : free)}
           </Row>
         </dl>
-        <p className="text-muted mt-3 max-w-prose text-xs">
+        <p className="text-muted mt-3 text-xs">
           A compra no cartão conta no dia da compra, então pagar a fatura não entra de novo. Só
           entram as contas em reais.
         </p>

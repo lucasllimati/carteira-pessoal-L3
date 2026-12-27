@@ -72,7 +72,7 @@ export function EmptyScreen({ title, children }: { title: string; children: Reac
       <h2 id="tela-vazia" className="font-display text-xl font-semibold">
         {title}
       </h2>
-      <p className="text-muted max-w-prose">{children}</p>
+      <p className="text-muted">{children}</p>
       <div className="flex flex-wrap gap-3">
         <Link href="/importar" className={`${BTN_ACCENT} focus-visible:outline-brand!`}>
           <ImportIcon className="size-4" />
@@ -89,10 +89,10 @@ export function EmptyScreen({ title, children }: { title: string; children: Reac
 export function EmptyPortfolio() {
   return (
     <section className="bg-panel text-on-panel rounded-[28px] px-6 py-12 sm:px-12 sm:py-16">
-      <h1 className="font-display max-w-xl text-3xl font-semibold sm:text-4xl">
+      <h1 className="font-display text-3xl font-semibold sm:text-4xl">
         Por onde você quer começar?
       </h1>
-      <p className="text-on-panel-muted mt-4 max-w-prose">
+      <p className="text-on-panel-muted mt-4">
         Para investimentos, importe o extrato de Movimentação da B3 (compras, vendas, eventos,
         proventos e renda fixa) ou o modelo CSV; renda fixa, saldo em conta e cripto você cadastra à
         mão. Para o dinheiro do dia a dia, use Finanças.
@@ -129,7 +129,7 @@ export function InvestInvite() {
       <h2 id="invest-invite" className="font-display text-lg font-semibold">
         Quer acompanhar seus investimentos também?
       </h2>
-      <p className="text-muted max-w-prose text-sm">
+      <p className="text-muted text-sm">
         Importe o extrato de Movimentação da B3 ou cadastre renda fixa à mão. Eles entram no seu
         patrimônio aqui na Visão geral.
       </p>

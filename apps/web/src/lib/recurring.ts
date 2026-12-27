@@ -122,6 +122,20 @@ export function recurringFromSuggestion(
   };
 }
 
+/** As sugestões prontas para virar recorrente sem escolher nada: com conta e categoria de gasto. */
+export function readySuggestions(
+  items: readonly RecurringSuggestion[],
+  accountIds: ReadonlySet<string>,
+  categoryIds: ReadonlySet<string>,
+): RecurringInput[] {
+  return items.flatMap((item) => {
+    if (item.category_id === null || !categoryIds.has(item.category_id)) return [];
+    if (item.account_id === null || !accountIds.has(item.account_id)) return [];
+    const body = recurringFromSuggestion(item, item.category_id);
+    return body ? [body] : [];
+  });
+}
+
 function everyText(months: number): string {
   return months === 1
     ? "todo mês"

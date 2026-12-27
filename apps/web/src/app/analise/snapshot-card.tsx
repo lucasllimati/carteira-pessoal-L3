@@ -245,7 +245,7 @@ export function SnapshotComparison({
           empty="Nenhum ativo com menos quantidade."
         />
       </div>
-      <p className="text-muted max-w-prose text-xs">
+      <p className="text-muted text-xs">
         A quantidade muda com compras e vendas, e também com desdobramento, grupamento e
         bonificação.
         {summary.atCost > 0 &&

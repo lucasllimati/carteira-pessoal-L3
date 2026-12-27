@@ -131,10 +131,10 @@ function MainReserveView() {
 function EmptyReserve({ onAdd }: { onAdd: () => void }) {
   return (
     <section className="bg-panel text-on-panel rounded-[28px] px-6 py-10 sm:px-10">
-      <h2 className="font-display max-w-xl text-3xl font-semibold text-balance">
+      <h2 className="font-display text-3xl font-semibold text-pretty">
         Separe a reserva de emergência do patrimônio
       </h2>
-      <p className="text-on-panel-muted mt-4 max-w-prose">
+      <p className="text-on-panel-muted mt-4">
         A reserva é o dinheiro para imprevistos, com liquidez diária (conta remunerada, CDB de
         liquidez, Tesouro Selic). Aqui ela fica fora do patrimônio e das metas, e você acompanha
         quanto rende e quantos meses de custo de vida ela cobre.

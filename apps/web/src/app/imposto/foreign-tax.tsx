@@ -51,7 +51,7 @@ export function ForeignTaxPanel({ hidden }: { hidden: boolean }) {
         </p>
       )}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-muted max-w-prose text-sm">
+        <p className="text-muted text-sm">
           Ações, ETFs e REITs negociados em dólar, no ano-calendário {data.year}. O imposto do
           exterior é anual: vai na declaração entregue em {data.year + 1}, sem DARF mensal.
         </p>

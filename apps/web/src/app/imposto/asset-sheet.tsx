@@ -39,7 +39,7 @@ export function AssetsCard({ data, hidden }: { data: Irpf; hidden: boolean }) {
         <h2 id="bens" className="font-display text-lg font-semibold">
           Bens e Direitos <TermHint term="Bens e Direitos" />
         </h2>
-        <p className="text-muted max-w-prose text-sm">
+        <p className="text-muted text-sm">
           Uma ficha por ativo, com os campos que o programa pede. A tabela mostra a posição dos dois
           anos lado a lado; clique no ativo para ir à ficha dele.
         </p>

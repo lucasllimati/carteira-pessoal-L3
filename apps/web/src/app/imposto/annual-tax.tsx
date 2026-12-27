@@ -62,7 +62,7 @@ export function AnnualTaxPanel({
         </p>
       )}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-muted max-w-prose text-sm">
+        <p className="text-muted text-sm">
           Ano-calendário {data.year} <TermHint term="Ano-calendário" />: declaração entregue em{" "}
           {data.year + 1}. Bens de bolsa vão pelo custo de aquisição, nunca pelo valor de mercado.
         </p>

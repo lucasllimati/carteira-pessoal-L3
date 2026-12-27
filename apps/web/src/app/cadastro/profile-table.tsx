@@ -204,7 +204,7 @@ export function ProfileTable({
                       Ativo
                     </label>
                   </th>
-                  <th scope="col" className="py-2 pr-3 text-right font-medium">
+                  <th scope="col" className="py-2 pr-3 text-right font-medium whitespace-nowrap">
                     Valor aplicado (custo)
                   </th>
                   <th scope="col" className="py-2 pr-3 text-right font-medium">

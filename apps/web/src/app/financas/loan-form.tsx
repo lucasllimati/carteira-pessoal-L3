@@ -163,7 +163,7 @@ export function LoanForm({
         <summary className="cursor-pointer text-sm font-medium">
           O banco mostra outro saldo? (opcional)
         </summary>
-        <p className="text-muted mt-2 max-w-prose text-sm">
+        <p className="text-muted mt-2 text-sm">
           Seguro, TR e amortizações já feitas mudam o saldo. Informe o do banco, e o app refaz a
           conta a partir dele.
         </p>

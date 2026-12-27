@@ -46,7 +46,7 @@ export function FundsView() {
   return (
     <div className="flex flex-col gap-6">
       <h1 className="sr-only">FIIs</h1>
-      <p className="text-muted max-w-prose text-sm">
+      <p className="text-muted text-sm">
         Os seus fundos imobiliários lado a lado, com o que cada um declarou à CVM, e só eles contra
         o IFIX.
       </p>
@@ -183,7 +183,7 @@ export function FundsTable({ rows, hidden }: { rows: FundRow[]; hidden: boolean 
         cell={(row, key) => cell(row, key, hidden)}
         order={sortFunds}
       />
-      <div className="text-muted flex max-w-prose flex-col gap-1 text-xs">
+      <div className="text-muted flex flex-col gap-1 text-xs">
         {latest && <p>Informe mais recente: {reportMonth(latest)}.</p>}
         <p>
           O rendimento usa o que cada cota pagou de recorrente em 12 meses, pelos seus proventos. Um

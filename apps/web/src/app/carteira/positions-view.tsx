@@ -271,7 +271,7 @@ export function PositionsView() {
       )}
       {data.realized.some((sale) => !sale.day_trade) && <UnsoldCard hidden={hidden} />}
       <RightsSection key={activePortfolio?.id} hidden={hidden} />
-      <p className="text-muted max-w-prose text-xs">
+      <p className="text-muted text-xs">
         Preço médio inclui os custos informados. Variação considera só a cotação; Rentabilidade soma
         os proventos recebidos do ativo em todo o histórico. Preço teto e peso-alvo são seus
         critérios: o plano de aporte usa os dois. A classe de cada ativo é sugerida pelo código;
@@ -449,7 +449,7 @@ function Totals({
   const totals = positionTotals(rows);
   return (
     <div className="flex flex-col gap-2">
-      <dl className="bg-surface grid grid-cols-2 gap-4 rounded-2xl p-4 sm:grid-cols-4">
+      <dl className="bg-surface grid grid-cols-2 gap-4 rounded-2xl p-4 sm:grid-cols-[repeat(auto-fit,minmax(10rem,1fr))]">
         <div>
           <dt className="text-muted text-sm">Valor atual</dt>
           <dd className="text-lg font-semibold tabular-nums">
