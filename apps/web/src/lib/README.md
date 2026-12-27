@@ -310,6 +310,8 @@
 | `shared-file.test.ts` | Roda o `sw.js`: entrega uma vez só, recusa o que não serve e não toca em outros pedidos. |
 | `family-sheet.ts` | "Folha para a família": contas, ativos, renda fixa e dívidas por lugar. |
 | `family-sheet.test.ts` | Ativo em duas corretoras, sem lugar informado, encerrados e valores ocultos. |
+| `family-report.ts` | Relatório do mês: mudança do patrimônio e o número que mede cada meta. |
+| `family-report.test.ts` | Mês sem anterior, meta sem as contas e com dólar de fora. |
 | `income-origin.ts` | Rendimento normal e de subscrição na análise (ADR 0029): `originSummary` (o período em normal e subscrição, com a participação e os códigos de subscrição que pagaram; `null` sem subscrição), `codeChoices` (os códigos para filtrar: a família do ativo escolhido, o principal primeiro, só onde o grupo tem mais de um) e `hasSubscriptionCodes`. As contas vêm da API. |
 | `income-origin.test.ts` | Testes Vitest: a família de códigos, sem opção onde há um código só, o resumo sem subscrição e só com recibo. |
 | `income-filters.test.ts` | Testes Vitest dos períodos prontos, da consulta e do `toggle`. |

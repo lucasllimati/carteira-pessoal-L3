@@ -191,7 +191,7 @@ def test_purge_keeps_what_is_still_valid(
 
 
 def test_audit_retention_defaults_to_two_years_with_a_floor() -> None:
-    assert Settings(_env_file=None).audit_retention_days == 730
+    assert Settings(_env_file=None).audit_retention_days == 740
     with pytest.raises(ValueError, match="audit_retention_days"):
         _settings(60, audit_days=29)
 

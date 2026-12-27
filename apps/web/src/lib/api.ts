@@ -4189,6 +4189,7 @@ export type Given = {
   allow_quotes: boolean;
   /** Vê também os totais do mês em Finanças. */
   allow_finance: boolean;
+  allow_report: boolean;
   created_at: string;
   last_viewed_at: string | null;
 };
@@ -4200,6 +4201,8 @@ export type Received = {
   allow_quotes: boolean;
   /** O dono deixou ver os totais do mês em Finanças. */
   allow_finance: boolean;
+  /** O dono deixou ver o relatório do mês. */
+  allow_report: boolean;
   created_at: string;
 };
 export type SharedView = {
@@ -4272,6 +4275,7 @@ export const createShare = (body: {
   email: string;
   allow_quotes: boolean;
   allow_finance: boolean;
+  allow_report: boolean;
   password: string;
   code?: string;
 }) => postJson<{ id: string }>("/shares", body);
@@ -4300,6 +4304,37 @@ export type SharedFinance = {
 /** Cada pedido fica registrado na conta do dono. */
 export const getSharedFinance = (id: string, month: string) =>
   request<SharedFinance>(`/shared/${encodeURIComponent(id)}/finance?month=${month}`);
+
+// Relatório do mês para a família (ADR 0047): só somas, em reais.
+export type ReportWorth = {
+  month: string;
+  /** Bolsa pelo custo, renda fixa e outros pelo último saldo. */
+  investments: string;
+  /** Nulos sem a permissão de Finanças. */
+  accounts: string | null;
+  cards: string | null;
+  total: string;
+};
+export type FamilyReport = {
+  month: string;
+  /** Nulos no relatório da própria pessoa. */
+  portfolio_name: string | null;
+  owner_email: string | null;
+  worth: ReportWorth | null;
+  previous: ReportWorth | null;
+  /** Há algo em dólar, que ficou fora do patrimônio. */
+  has_dollars: boolean;
+  income: { currency: CurrencyCode; amount: string }[];
+  /** Média mensal de proventos em reais, hoje. */
+  monthly_income: string;
+  goals: { kind: GoalKind; target: string; target_month: string | null }[];
+  finance: SharedFinance | null;
+};
+/** `shareId` nulo = o da própria pessoa; o de outra fica registrado na conta dela. */
+export const getFamilyReport = (shareId: string | null, month: string) =>
+  request<FamilyReport>(
+    `${shareId === null ? "/family/report" : `/shared/${encodeURIComponent(shareId)}/report`}?month=${month}`,
+  );
 
 // Visão consolidada da família (ADR 0021): o que é seu somado ao que compartilharam.
 export type FamilyClass = {

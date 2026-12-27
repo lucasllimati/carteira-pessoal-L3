@@ -73,7 +73,7 @@ Ordem sugerida para o que falta, sem depender do dono:
 | --- | --- | --- | --- | --- |
 | D1 | **Calendário fiscal e financeiro do ano** | Prazo do IRPF, informes de rendimentos, DARF de janeiro, IPVA, IPTU e a revisão anual das premissas, na Agenda e no arquivo de calendário | P | Datas oficiais com fonte, conferidas a cada ano |
 | D2 | **Lista para o IRPF** | O que já está pronto (Bens e Direitos, rendimentos, DARF) e o que falta (informes, recibos, exterior), com o pacote do contador ao final | P/M | Telas do IRPF que já existem |
-| D3 | **Relatório do mês para a família** | Uma página de leitura com patrimônio, metas, proventos e gastos do mês, para mostrar a quem só vê (ADR 0018) | M | Visão da família |
+| D3 | **Relatório do mês para a família** (feito em 2026-12-27) | Uma página de leitura com patrimônio, metas, proventos e gastos do mês, para mostrar a quem só vê (ADR 0018) | M | Visão da família |
 | D4 | **Revisão do trimestre** | Ritual guiado: rentabilidade contra os índices, metas, rebalanceamento, orçamento e o que mudar | M | Fechamento do mês |
 
 ## 3. Cuidados para todas

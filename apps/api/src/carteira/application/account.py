@@ -135,7 +135,7 @@ EXPORT_FORMAT: Final = "carteira-export"
 # pode dizer quem deve (`phone_notice_details`).
 # v69: + subcategorias, para que serve cada gasto (`nature`), gasto fixo, partes de um lançamento
 # (`finance.transactions[].parts`) e a parte de cada pessoa (`finance.receivables[].share`).
-EXPORT_VERSION: Final = 73
+EXPORT_VERSION: Final = 74
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
@@ -278,6 +278,7 @@ def _shares_export(shares: ShareRepository, user_id: uuid.UUID) -> dict[str, Jso
                 "viewer_email": entry.email,
                 "allow_quotes": entry.row.allow_quotes,
                 "allow_finance": entry.row.allow_finance,
+                "allow_report": entry.row.allow_report,
                 "created_at": entry.row.created_at.isoformat(),
                 "last_viewed_at": None
                 if entry.row.last_viewed_at is None

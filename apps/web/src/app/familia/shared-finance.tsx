@@ -99,7 +99,7 @@ function Totals({ data: raw }: { data: api.SharedFinance }) {
   );
 }
 
-function Categories({
+export function Categories({
   title,
   kind,
   data,

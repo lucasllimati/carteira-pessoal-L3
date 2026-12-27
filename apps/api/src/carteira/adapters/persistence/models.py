@@ -648,6 +648,8 @@ class PortfolioShareRow(_Timestamps, Base):
     allow_quotes: Mapped[bool] = mapped_column(Boolean, server_default="false")
     # Totais do mês em Finanças (ADR 0026): são da pessoa, não da carteira; só se ela deixar.
     allow_finance: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    # Relatório do mês (ADR 0047): patrimônio mês a mês e metas; só se ela deixar.
+    allow_report: Mapped[bool] = mapped_column(Boolean, server_default="false")
     last_viewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 

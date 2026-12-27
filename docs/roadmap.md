@@ -8,7 +8,6 @@ Os códigos D, T, R e O são da [revisão de 2026-12-23](plans/2026-12-23-revisa
 
 1. **Finanças num lugar só:** reforma aprovada pelo dono em 2026-12-26, em seis etapas ([plano](plans/2026-12-26-financas-num-lugar-so.md)). Saíram as seis: saldo e fechamento, cobranças e falta de dinheiro, tela completa de lançamento, lista única, regras que aprendem e gráficos. Falta o dono testar com os dados dele.
 2. **Open Finance:** pronto em 2026-12-27 ([ADR 0046](adr/0046-open-finance-pela-pluggy.md)). Falta o dono criar a conta grátis na Pluggy e ligar os bancos em Finanças → Bancos.
-3. **Relatório mensal para a família** (pedido em 2026-12-27).
 
 ## P2: melhorias seguintes, na ordem sugerida
 

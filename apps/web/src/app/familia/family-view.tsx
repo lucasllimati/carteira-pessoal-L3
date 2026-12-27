@@ -9,6 +9,7 @@ import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import { formatDate } from "@/lib/format";
 
+import { MonthReport } from "./month-report";
 import { FamilyOverviewCard } from "./family-overview";
 import { ShareForm } from "./share-form";
 import { SharedPortfolio } from "./shared-portfolio";
@@ -21,6 +22,7 @@ const when = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "
 export function FamilyView() {
   const { state, reload } = useResource(api.getShares);
   const [open, setOpen] = useState<string | null>(null);
+  const [report, setReport] = useState<string | null>(null);
 
   if (state.kind === "loading") {
     return (
@@ -41,14 +43,37 @@ export function FamilyView() {
     return <SharedPortfolio key={viewing.id} share={viewing} onBack={() => setOpen(null)} />;
   }
 
+  const reading = state.data.received.find((item) => item.id === report);
+  if (reading) {
+    return <MonthReport key={reading.id} shareId={reading.id} onBack={() => setReport(null)} />;
+  }
+
   return (
     <div className="flex max-w-3xl flex-col gap-5">
       <h1 className="sr-only">Família</h1>
       <p className="text-muted max-w-prose">
         Mostre uma carteira a alguém da família, <strong className="text-ink">só para ver</strong>:
-        posições, investimentos e proventos. Os totais de Finanças só entram se você permitir. Você
-        tira o acesso quando quiser, e cada vez que a pessoa abre fica registrado na sua conta.
+        posições, investimentos e proventos. Finanças e o relatório do mês só entram se você
+        permitir. Você tira o acesso quando quiser, e cada vez que a pessoa abre fica registrado na
+        sua conta.
       </p>
+
+      <section aria-labelledby="relatorio-familia" className={CARD}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0 flex-1 basis-64">
+            <h2 id="relatorio-familia" className="font-display text-lg font-semibold">
+              Relatório do mês
+            </h2>
+            <p className="text-muted text-sm">
+              Patrimônio, proventos, metas e gastos do mês numa página, para ler junto, imprimir ou
+              guardar em PDF.
+            </p>
+          </div>
+          <Link href="/familia/relatorio" className={BTN_SECONDARY}>
+            Abrir o relatório
+          </Link>
+        </div>
+      </section>
 
       <section aria-labelledby="folha-familia" className={CARD}>
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -82,10 +107,19 @@ export function FamilyView() {
                   <p className="font-semibold break-words">{item.portfolio_name}</p>
                   <p className="text-muted text-sm break-all">de {item.owner_email}</p>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <button type="button" onClick={() => setOpen(item.id)} className={PRIMARY}>
                     Ver carteira
                   </button>
+                  {item.allow_report && (
+                    <button
+                      type="button"
+                      onClick={() => setReport(item.id)}
+                      className={BTN_SECONDARY}
+                    >
+                      Relatório do mês
+                    </button>
+                  )}
                   <RemoveButton
                     label="Deixar de ver"
                     question="Deixar de ver?"
@@ -111,7 +145,8 @@ export function FamilyView() {
                   <p className="text-muted text-sm">
                     vê “{item.portfolio_name}” desde {formatDate(item.created_at.slice(0, 10))}
                     {item.allow_quotes ? ", com cotações" : ""}
-                    {item.allow_finance ? ", com os totais de Finanças" : ""} ·{" "}
+                    {item.allow_finance ? ", com os totais de Finanças" : ""}
+                    {item.allow_report ? ", com o relatório do mês" : ""} ·{" "}
                     {item.last_viewed_at
                       ? `abriu em ${when.format(new Date(item.last_viewed_at))}`
                       : "ainda não abriu"}

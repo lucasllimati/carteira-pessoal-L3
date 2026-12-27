@@ -50,3 +50,4 @@ Use a skill `adr` para criar novos registros.
 | [0044](0044-regras-que-aprendem.md) | Regras que aprendem: categoria de sempre aplicada sozinha, regra com nome e etiquetas, tabela colada, planilha própria e soma de devoluções (migração 0092) | Aceito |
 | [0045](0045-orcamento-que-passa-a-sobra.md) | Orçamento que passa a sobra para o mês seguinte, remanejar entre categorias no mês e o gasto normal (migração 0093) | Aceito |
 | [0046](0046-open-finance-pela-pluggy.md) | Open Finance pela Pluggy: chaves de cada pessoa cifradas, começo na data escolhida e a mesma importação do arquivo (migração 0094) | Aceito |
+| [0047](0047-relatorio-do-mes-para-a-familia.md) | Relatório do mês para a família: página com patrimônio, proventos, metas e gastos, com permissão própria (migração 0096) | Aceito |
