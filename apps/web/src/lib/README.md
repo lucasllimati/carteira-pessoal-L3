@@ -165,7 +165,7 @@
 | `entry-editor.test.ts` | Testes de `entry-editor.ts`. |
 | `entry-name.ts` | Nome curto de um texto de extrato (`entryName`): quem é e como foi pago, sem CPF, banco e conta. |
 | `entry-name.test.ts` | Testes de `entry-name.ts`. |
-| `reconcile.ts` | Conciliar: renda por origem, o que sobra de um lançamento, a conta de uma ligação e a fila do que falta. |
+| `reconcile.ts` | "Para resolver": renda por origem, o que sobra de um lançamento, a pergunta de cada um (`hintsOf`) e a fila do que falta. |
 | `reconcile.test.ts` | Testes de `reconcile.ts`. |
 | `tabs.ts` | `moveTab`: teclado das abas (setas em ciclo, Home e End), usado nas abas de Finanças e de Imposto. |
 | `tabs.test.ts` | Testes Vitest de `moveTab`: setas em ciclo, pontas, tecla sem efeito. |

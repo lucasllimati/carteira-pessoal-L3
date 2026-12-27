@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useConfirm } from "@/components/confirm-dialog";
 import { LoadError } from "@/components/load-error";
 import { Modal } from "@/components/modal";
+import { RevealGate } from "@/components/reveal-gate";
 import {
   BTN_PRIMARY,
   BTN_SECONDARY,
@@ -24,10 +25,10 @@ import { todayIso } from "@/lib/forms";
 import { count } from "@/lib/plural";
 import { chargeMessage, LATER, reasonOf, remindText } from "@/lib/receivables";
 
-import { MatchPicker } from "./match-picker";
+import { EntryEditor } from "./entry-editor";
 import { PayingCard } from "./paying-card";
 import { ReceivableForm } from "./receivable-form";
-import type { Run } from "./resolve-panel";
+import type { Run } from "./run";
 
 /** Quem está devendo, quanto e quando cobrar. O app só lembra: não fala com ninguém. */
 export function ReceivablesTab({
@@ -94,7 +95,7 @@ export function ReceivableList({
   accounts: api.FinanceAccount[];
   categories: FinanceCategory[];
   hidden: boolean;
-  onChanged: () => Promise<unknown>;
+  onChanged: () => Promise<void>;
 }) {
   const ask = useConfirm();
   const [editing, setEditing] = useState<string | null>(null);
@@ -194,7 +195,7 @@ export function ReceivableList({
         {data.open.length === 0 && editing !== "new" && (
           <p className="text-muted text-sm">
             Ninguém te deve nada por aqui. Emprestou dinheiro? Adicione. Pagou uma conta dividida?
-            Em Conciliar, abra o gasto e escolha “Paguei por outra pessoa”.
+            Em Lançamentos, abra o gasto e use “Dividir com pessoas”.
           </p>
         )}
         {data.open.length > 0 && (
@@ -357,8 +358,8 @@ export function ReceivableList({
               Já recebidos
             </h2>
             <p className={SUBTITLE}>
-              Se o dinheiro caiu na conta, em Conciliar responda “Já era meu”: assim ele não conta
-              como renda.
+              Se o dinheiro caiu na conta, em Lançamentos escolha a categoria “Caixinha ou outra
+              conta minha”: assim ele não conta como renda.
             </p>
           </div>
           <ul className="divide-line divide-y text-sm">
@@ -432,23 +433,16 @@ export function ReceivableList({
         title="Qual entrada devolveu este gasto?"
       >
         {returning && (
-          <>
-            <MatchPicker
-              item={returning}
+          <RevealGate hidden={hidden}>
+            <EntryEditor
+              id={returning.id}
+              showLinks
               accounts={accounts}
               categories={categories}
-              hidden={hidden}
-              busy={busy}
-              onAnswer={async (action) => {
-                const ok = await run(action);
-                if (ok) setReturning(null);
-                return ok;
-              }}
+              onChanged={onChanged}
+              onClose={() => setReturning(null)}
             />
-            <p role="alert" className="text-loss text-sm empty:hidden">
-              {error ?? ""}
-            </p>
-          </>
+          </RevealGate>
         )}
       </Modal>
     </div>

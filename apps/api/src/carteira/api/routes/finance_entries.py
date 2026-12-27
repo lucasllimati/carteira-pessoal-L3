@@ -3,6 +3,7 @@
 - `GET /finance/entries/{id}`: o lançamento, as ligações e quem deve uma parte.
 - `POST /finance/entries`: novo, com parcelas ou repetição.
 - `PUT /finance/entries/{id}`: tudo de uma vez; do banco, data, valor, conta e texto não mudam.
+- `PUT /finance/entries/several`: a mesma mudança em vários, todos ou nenhum.
 - `GET`/`POST /finance/subcategories`, `PUT`/`DELETE /finance/subcategories/{id}`.
 - `PUT /finance/categories/{id}/nature`: para que serve a categoria.
 
@@ -173,6 +174,32 @@ def create_entry(body: NewEntryIn, fin: Fin) -> CreatedOut:
         repeat = editor.Every(body.repeat.months, end)
     with finance_errors():
         return CreatedOut(id=editor.create_entry(fin, body.base.to_input(), body.details(), repeat))
+
+
+class SeveralIn(BaseModel):
+    """Nulo = fica como está."""
+
+    ids: list[uuid.UUID] = Field(min_length=1, max_length=500)
+    category_id: uuid.UUID | None = None
+    subcategory_id: uuid.UUID | None = None
+    is_fixed: bool | None = None
+    reconciled: bool | None = None
+    add_tags: list[Annotated[str, Field(max_length=60)]] = Field(default=[], max_length=5)
+
+
+# Antes de `/entries/{transaction_id}`, que tomaria "several" por um id.
+@router.put("/entries/several", status_code=_NO_CONTENT)
+def update_several(body: SeveralIn, fin: Fin) -> Response:
+    changes = editor.Changes(
+        category_id=body.category_id,
+        subcategory_id=body.subcategory_id,
+        is_fixed=body.is_fixed,
+        reconciled=body.reconciled,
+        add_tags=tuple(body.add_tags),
+    )
+    with finance_errors():
+        editor.update_several(fin, body.ids, changes)
+    return Response(status_code=_NO_CONTENT)
 
 
 @router.put("/entries/{transaction_id}", status_code=_NO_CONTENT)

@@ -17,7 +17,7 @@ import { formatMoney } from "@/lib/format";
 import { count } from "@/lib/plural";
 import { whenFree } from "@/lib/when-free";
 
-import type { Run } from "./resolve-panel";
+import type { Run } from "./run";
 
 /** Caixinha, cofrinho, porquinho: guardar e tirar não é gasto nem renda. */
 export function SavingsCard({

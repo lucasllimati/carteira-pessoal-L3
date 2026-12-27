@@ -18,6 +18,8 @@ export type Filters = {
   pending: boolean;
   /** O ano inteiro do mês escolhido. */
   year: boolean;
+  /** Só o que entrou ou só o que saiu; sem isto, os dois. */
+  way?: "in" | "out";
 };
 export type SavedFilter = { name: string; filters: Filters };
 
@@ -32,7 +34,8 @@ export const FILTERS_KEY = "carteira:finance-filters";
 export const MAX_SAVED = 12;
 export const MAX_NAME = 40;
 
-export const hasFilter = (f: Filters) => Boolean(f.account || f.category || f.q || f.pending);
+export const hasFilter = (f: Filters) =>
+  Boolean(f.account || f.category || f.q || f.pending || f.way);
 
 /** Sem acento e sem maiúscula: "saude" acha "Saúde". */
 function plain(text: string): string {
@@ -41,8 +44,12 @@ function plain(text: string): string {
 
 export function matches(item: FinanceTransaction, filters: Filters): boolean {
   if (filters.pending && item.reconciled) return false;
+  if (filters.way && filters.way !== (item.amount.startsWith("-") ? "out" : "in")) return false;
+  const wanted = plain(filters.q.trim());
   const text = plain([item.description, item.title ?? "", ...item.tags].join(" "));
-  return filters.q === "" || text.includes(plain(filters.q));
+  // "1.500,00" e "1500,00" acham o mesmo valor.
+  const value = item.amount.replace(".", ",");
+  return text.includes(wanted) || value.includes(wanted.replace(/\./g, ""));
 }
 
 /** O que está guardado, só com o formato certo (o texto pode ter sido mexido). */
@@ -55,7 +62,8 @@ export function readSaved(text: string | null): SavedFilter[] {
         (item): item is SavedFilter =>
           typeof item?.name === "string" &&
           ["account", "category", "q"].every((key) => typeof item.filters?.[key] === "string") &&
-          ["pending", "year"].every((key) => typeof item.filters?.[key] === "boolean"),
+          ["pending", "year"].every((key) => typeof item.filters?.[key] === "boolean") &&
+          [undefined, "in", "out"].includes(item.filters.way),
       )
       .slice(0, MAX_SAVED);
   } catch {

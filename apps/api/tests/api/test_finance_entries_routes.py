@@ -362,6 +362,41 @@ def test_the_export_has_the_parts_and_the_subcategories(api: TestClient) -> None
     assert (out["subcategories"][0]["name"], out["receivables"][0]["share"]) == ("Cinema", "20.00")
 
 
+def test_several_entries_change_at_once_or_not_at_all(api: TestClient) -> None:
+    account = sign_up(api)
+    one = spend(api, account, "-10.00", "Pão", "Mercado")
+    two = spend(api, account, "-20.00", "Suco")
+    api.put(f"/finance/transactions/{one}/marks", json={"tags": ["casa"]}, headers=WEB)
+    sub = subcategory(api, "Lazer", "Cinema")
+    fun = category(api, "Lazer")
+
+    def change(ids: list[str], **body: object) -> int:
+        url = f"{URL}/several"
+        return api.put(url, json={"ids": ids, **body}, headers=WEB).status_code
+
+    assert change([one, two], category_id=fun, subcategory_id=sub, add_tags=["Viagem"]) == 204
+    first, second = (read(api, e)["transaction"] for e in (one, two))
+    assert (first["category_id"], first["subcategory_id"]) == (fun, sub)
+    assert (first["tags"], second["tags"]) == (["casa", "Viagem"], ["Viagem"])
+    # O que não foi pedido fica como estava.
+    assert (first["reconciled"], first["is_fixed"]) == (False, None)
+    assert change([one, two], reconciled=True, is_fixed=True) == 204
+    assert read(api, two)["transaction"]["category_id"] == fun
+
+    # Uma recusa desfaz todas: 5 etiquetas é o teto, e a subcategoria precisa da categoria dela.
+    assert change([two, one], add_tags=["a", "b", "c", "d"]) == 422
+    assert read(api, two)["transaction"]["tags"] == ["Viagem"]
+    assert change([one], category_id=category(api, "Mercado"), subcategory_id=sub) == 409
+    assert change([one], subcategory_id=sub) == 422
+    income = spend(api, account, "5.00", "Pix")
+    assert change([one, income], category_id=fun) == 409
+    assert change([one]) == 422
+    assert change([]) == 422
+
+    sign_up(api, "bia@example.com")
+    assert change([one], reconciled=False) == 404
+
+
 def test_another_person_sees_and_changes_nothing(api: TestClient) -> None:
     account = sign_up(api)
     entry = spend(api, account, "-100.00", "Mercado", "Mercado")

@@ -25,7 +25,7 @@ import { BalanceChart } from "./balance-chart";
 import { BalanceCheckCard } from "./balance-check-card";
 import { CashAheadCard } from "./cash-ahead-card";
 import type { TabName } from "./finance-view";
-import type { Run } from "./resolve-panel";
+import type { Run } from "./run";
 
 /** Saldo: a conta dia a dia, a conferência com o banco e o fechamento do mês. */
 export function BalanceTab(props: Props) {

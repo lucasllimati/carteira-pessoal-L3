@@ -1,4 +1,4 @@
-"""Conciliar, sempre da pessoa da sessão.
+"""O que falta resolver em Lançamentos, sempre da pessoa da sessão.
 
 - `GET /finance/reconciliation`: a renda por origem, todas as transações do mês (de qualquer
   conta ou cartão), as que faltam resolver (também nos outros meses), as sugestões de reembolso e

@@ -1,8 +1,8 @@
 /**
- * Conciliar: de onde veio a renda do mês e qual gasto cada reembolso devolve. Só contas de
+ * O que falta resolver em Lançamentos: de onde veio a renda do mês e qual gasto cada reembolso devolve. Só contas de
  * texto decimal; o que decide os totais é a API.
  */
-import type { FinanceTransaction, Reconciliation } from "./api";
+import type { CategoryGuess, FinanceTransaction, Reconciliation } from "./api";
 import { subtractMoney, sumMoney, toCents } from "./decimal";
 import { barsTotal, categoryBars, type CategoryBar, type FinanceCategory } from "./finance";
 import type { CurrencyCode } from "./format";
@@ -82,12 +82,6 @@ export function monthMoney(
   });
 }
 
-const plain = (text: string) =>
-  text
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase();
-
 const day = (iso: string) => Date.parse(`${iso}T00:00:00Z`);
 
 const TRANSFER_DAYS = 3;
@@ -124,58 +118,28 @@ export function nextPending(
   return order.find((item) => pending.has(item.id) && !skipped.has(item.id)) ?? null;
 }
 
-/** Ligando os dois, quanto é reembolso, quanto sobra da entrada e quanto fica com a pessoa. */
-export function linkMath(income: FinanceTransaction, expense: FinanceTransaction, part?: string) {
-  const [has, owes] = [leftOf(income), leftOf(expense)];
-  const most = toCents(has) < toCents(owes) ? has : owes;
-  const linked = part ?? most;
-  return {
-    linked,
-    tooMuch: toCents(linked) > toCents(most) || toCents(linked) <= BigInt(0),
-    incomeLeft: subtractMoney(has, linked),
-    expenseLeft: subtractMoney(owes, linked),
-  };
-}
+/** O que o app acha que um lançamento por resolver é: uma pergunta, um "sim". */
+export type Hint =
+  | { kind: "transfer"; other: FinanceTransaction }
+  | { kind: "refund"; expense: FinanceTransaction }
+  | { kind: "category"; guess: CategoryGuess };
 
-/** O que a transação é, numa palavra; `null` quando ainda falta dizer. */
-export function whatIs(
-  item: FinanceTransaction,
-  pending: ReadonlySet<string>,
-  categories: ReadonlyMap<string, FinanceCategory>,
-): string | null {
-  if (item.transfer_id) return "Transferência entre contas";
-  if (pending.has(item.id)) return null;
-  if (!item.amount.startsWith("-") && leftOf(item) === "0.00") return "Devolução de um gasto";
-  const category = item.category_id ? categories.get(item.category_id) : undefined;
-  if (!category) return item.own_share === "0.00" ? "De outra pessoa" : "Devolvido por inteiro";
-  if (category.neutral) return `${category.name} (fora dos totais)`;
-  return category.name;
-}
-
-export type ReconcileFilter = {
-  show: "pending" | "in" | "out" | "all";
-  account: string;
-  search: string;
-};
-
-/** As transações da lista, das mais novas para as mais antigas (a ordem da API). */
-export function filterTransactions(
-  items: FinanceTransaction[],
-  pending: ReadonlySet<string>,
-  { show, account, search }: ReconcileFilter,
-): FinanceTransaction[] {
-  const wanted = plain(search.trim());
-  return items.filter((item) => {
-    const out = item.amount.startsWith("-");
-    if (show === "pending" && !pending.has(item.id)) return false;
-    if ((show === "in" && out) || (show === "out" && !out)) return false;
-    if (account !== "" && item.account_id !== account) return false;
-    return (
-      wanted === "" ||
-      plain(`${item.description} ${item.title ?? ""}`).includes(wanted) ||
-      item.amount.replace(".", ",").includes(wanted.replace(/\./g, ""))
-    );
-  });
+/** Uma dúvida por lançamento: transferência antes de devolução, e as duas antes da categoria. */
+export function hintsOf(data: Reconciliation): Map<string, Hint> {
+  const refunds = new Map(data.suggestions.map((s) => [s.income_id, s.expense]));
+  const guesses = new Map(data.guesses.map((g) => [g.transaction_id, g]));
+  const pending = new Set(data.pending);
+  const found = new Map<string, Hint>();
+  for (const item of data.transactions) {
+    if (!pending.has(item.id)) continue;
+    const other = transferPair(item, data.transactions);
+    const expense = refunds.get(item.id);
+    const guess = guesses.get(item.id);
+    if (other) found.set(item.id, { kind: "transfer", other });
+    else if (expense) found.set(item.id, { kind: "refund", expense });
+    else if (guess) found.set(item.id, { kind: "category", guess });
+  }
+  return found;
 }
 
 export type CategoryGroup = {

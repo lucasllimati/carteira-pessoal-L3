@@ -8,11 +8,13 @@
   para vários gastos), cada uma com quanto conta. O que saiu da lista é desfeito.
 - **Parcelado:** no cartão, entra a parcela digitada e as próximas são projetadas como as da
   fatura. Fora do cartão, vira um recorrente com fim.
+- **Vários de uma vez:** categoria, subcategoria, gasto fixo, etiquetas e conferido, todos ou
+  nenhum (`update_several`).
 - **Todo mês ou ano:** o lançamento já conta como o deste mês do recorrente.
 """
 
 import uuid
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, replace
 from decimal import ROUND_DOWN, Decimal
 
@@ -27,7 +29,7 @@ from carteira.application.finance.receivables import PersonShare, people_of, spl
 from carteira.application.finance.reconciliation import link_reimbursement, unlink_reimbursement
 from carteira.application.finance.recurring import RecurringInput, create_recurring
 from carteira.application.finance.subcategories import require_in
-from carteira.application.finance.tags import set_marks
+from carteira.application.finance.tags import clean_tags, set_marks
 from carteira.application.finance.transactions import (
     TransactionInput,
     TransactionView,
@@ -41,6 +43,7 @@ from carteira.application.finance.transactions import (
 from carteira.domain.calendar import YearMonth
 from carteira.domain.finance.accounts import AccountKind
 from carteira.domain.finance.cards import MAX_INSTALLMENTS, MIN_INSTALLMENTS
+from carteira.domain.finance.categories import CategoryKind
 
 MAX_PARTS = 10
 MAX_LINKS = 30
@@ -214,6 +217,62 @@ def update_entry(
             split_people(fin, row.id, ())
         update_transaction(fin, row.id, replace(base, note=data.note, category_id=None))
     _save_details(fin, row, data)
+
+
+@dataclass(frozen=True, slots=True)
+class Changes:
+    """O que muda em vários de uma vez; nulo = fica como está."""
+
+    category_id: uuid.UUID | None = None
+    subcategory_id: uuid.UUID | None = None
+    is_fixed: bool | None = None
+    reconciled: bool | None = None
+    add_tags: Sequence[str] = ()
+
+
+def update_several(fin: Finance, ids: Collection[uuid.UUID], changes: Changes) -> None:
+    """Todos ou nenhum. As etiquetas somam-se às de cada um."""
+    if changes == Changes():
+        raise InvalidFinanceInputError("Escolha o que mudar.")
+    if changes.subcategory_id is not None and changes.category_id is None:
+        raise InvalidFinanceInputError("Escolha a categoria da subcategoria.")
+    fin.repo.lock_user(fin.user_id)
+    rows = list(fin.repo.transactions_by_ids(fin.user_id, set(ids)))
+    if len(rows) != len(set(ids)):
+        raise FinanceNotFoundError("Lançamento não encontrado.")
+    if changes.category_id is not None:
+        _check_category(fin, rows, changes.category_id)
+        if changes.subcategory_id is not None:
+            require_in(fin, changes.category_id, changes.subcategory_id)
+        fin.repo.set_category(fin.user_id, [row.id for row in rows], changes.category_id, "manual")
+    for row in rows:
+        row.tags = clean_tags([*row.tags, *changes.add_tags])
+        if changes.subcategory_id is not None:
+            row.subcategory_id = changes.subcategory_id
+        if changes.is_fixed is not None:
+            row.is_fixed = changes.is_fixed
+        if changes.reconciled is not None:
+            row.reconciled = changes.reconciled
+    fin.audit.record(fin.user_id, "finance.entries_changed", f"{len(rows)} lançamentos")
+
+
+def _check_category(
+    fin: Finance, rows: Sequence[FinanceTransactionRow], category_id: uuid.UUID
+) -> None:
+    """Gasto em categoria de gasto e entrada em categoria de receita. No cartão, a entrada é
+    estorno e também fica em categoria de gasto."""
+    kind = category_or_raise(fin, category_id).kind
+    cards = {
+        a.id for a in fin.repo.accounts(fin.user_id) if a.kind == AccountKind.CREDIT_CARD.value
+    }
+    if any(row.transfer_id is not None for row in rows):
+        raise FinanceConflictError("Transferência não tem categoria: tire-a da seleção.")
+    for row in rows:
+        spent = row.amount < 0 or row.account_id in cards
+        if kind != (CategoryKind.EXPENSE if spent else CategoryKind.INCOME):
+            raise FinanceConflictError(
+                "A categoria não serve para todos: escolha só saídas ou só entradas."
+            )
 
 
 def _per_installment(total: Decimal, count: int) -> tuple[Decimal, Decimal]:

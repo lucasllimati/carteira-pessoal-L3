@@ -23,7 +23,6 @@ import { ForecastTab } from "./forecast-tab";
 import { ImportTab } from "./import-tab";
 import { LoansTab } from "./loans-tab";
 import { ReceivablesTab } from "./receivables-tab";
-import { ReconcileTab } from "./reconcile-tab";
 import { RulesTab } from "./rules-tab";
 import { SummaryTab } from "./summary-tab";
 import { TransactionsTab } from "./transactions-tab";
@@ -36,7 +35,7 @@ type Tab =
   | "balance"
   | "trends"
   | "transactions"
-  | "reconcile"
+  | "reconcile" // Lançamentos, já em "Para resolver"
   | "receivables"
   | "budget"
   | "forecast"
@@ -53,7 +52,6 @@ const TABS: Record<Group, { value: Tab; label: string }[]> = {
     { value: "summary", label: "Resumo" },
     { value: "balance", label: "Saldo" },
     { value: "transactions", label: "Lançamentos" },
-    { value: "reconcile", label: "Conciliar" },
     { value: "receivables", label: "A receber" },
     { value: "budget", label: "Orçamento" },
     { value: "cards", label: "Cartões" },
@@ -103,6 +101,8 @@ export function FinanceView() {
     },
     [router],
   );
+  /** A aba acesa: "Para resolver" fica dentro de Lançamentos. */
+  const strip: Tab = tab === "reconcile" ? "transactions" : tab;
   const group: Group = TABS.setup.some((t) => t.value === tab) ? "setup" : "daily";
   const tabs = TABS[group];
   const [month, setMonth] = useState(() => currentMonth());
@@ -192,13 +192,13 @@ export function FinanceView() {
               role="tab"
               id={tabId(option.value)}
               aria-controls={PANEL_ID}
-              aria-selected={tab === option.value}
-              tabIndex={tab === option.value ? 0 : -1}
+              aria-selected={strip === option.value}
+              tabIndex={strip === option.value ? 0 : -1}
               data-tab={option.value}
               onKeyDown={(event) => {
                 const next = moveTab(
                   tabs.map((t) => t.value),
-                  tab,
+                  strip,
                   event.key,
                 );
                 if (next === null) return;
@@ -208,10 +208,10 @@ export function FinanceView() {
                   ?.querySelector<HTMLButtonElement>(`[data-tab="${next}"]`)
                   ?.focus();
               }}
-              ref={tab === option.value ? showInStrip : undefined}
+              ref={strip === option.value ? showInStrip : undefined}
               onClick={() => setTab(option.value)}
               className={`focus-visible:outline-brand min-h-11 shrink-0 rounded-full px-4 py-1.5 focus-visible:outline-2 focus-visible:-outline-offset-2 sm:min-h-0 ${
-                tab === option.value ? "bg-accent text-on-accent" : "text-muted hover:text-ink"
+                strip === option.value ? "bg-accent text-on-accent" : "text-muted hover:text-ink"
               }`}
             >
               {option.label}
@@ -224,7 +224,7 @@ export function FinanceView() {
       <div
         role="tabpanel"
         id={PANEL_ID}
-        aria-labelledby={tabId(tab)}
+        aria-labelledby={tabId(strip)}
         className="flex flex-col gap-6"
       >
         {group === "daily" && !NO_MONTH.includes(tab) && (
@@ -289,28 +289,18 @@ export function FinanceView() {
                 onOpen={setTab}
               />
             )}
-            {tab === "transactions" && (
+            {strip === "transactions" && (
               // Sem a versão na chave: salvar não fecha a janela nem os filtros.
               <TransactionsTab
                 key={month}
+                review={tab === "reconcile"}
+                onReview={(review) => setTab(review ? "reconcile" : "transactions")}
                 month={month}
                 accounts={accounts.state.data}
                 categories={categories.state.data}
                 hidden={hidden}
                 onChanged={changed}
                 onRecurringChanged={staleSuggestions}
-                onOpen={setTab}
-              />
-            )}
-            {tab === "reconcile" && (
-              // Sem a versão na chave: resolver uma transação não fecha os filtros da lista.
-              <ReconcileTab
-                key={month}
-                month={month}
-                accounts={accounts.state.data}
-                categories={categories.state.data}
-                hidden={hidden}
-                onChanged={changed}
                 onMonth={setMonth}
                 onOpen={setTab}
               />

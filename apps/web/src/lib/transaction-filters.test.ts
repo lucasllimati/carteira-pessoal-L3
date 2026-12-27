@@ -45,6 +45,14 @@ describe("filtros dos lançamentos", () => {
     expect(matches(item({ reconciled: true }), { ...NO_FILTERS, pending: true })).toBe(false);
   });
 
+  it("acha pelo valor e separa entradas de saídas", () => {
+    const big = item({ amount: "-1500.00" });
+    expect(matches(big, { ...NO_FILTERS, q: "1.500,00" })).toBe(true);
+    expect(matches(big, { ...NO_FILTERS, q: "1501" })).toBe(false);
+    expect(matches(big, { ...NO_FILTERS, way: "out" })).toBe(true);
+    expect(matches(big, { ...NO_FILTERS, way: "in" })).toBe(false);
+  });
+
   it("guarda pelo nome, e o mesmo nome troca", () => {
     const list = withSaved(withSaved([saved("Saúde")], saved("Casa")), saved("Saúde", "x"));
 

@@ -13,7 +13,7 @@ import { formatDate, formatMoney } from "@/lib/format";
 import { pick } from "@/lib/plural";
 import { whenFree } from "@/lib/when-free";
 
-import type { Run } from "./resolve-panel";
+import type { Run } from "./run";
 
 const positive = (value: string) => value.replace("-", "");
 const paid = (items: api.FinanceTransaction[]) => sumMoney(items.map((e) => positive(e.amount)));

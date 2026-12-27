@@ -314,7 +314,8 @@ function Bars({
       )}
       {uncategorized !== null && (
         <p className="text-sm">
-          {uncategorized}% dos gastos estão sem categoria. Em Conciliar, diga para onde foi cada um.
+          {uncategorized}% dos gastos estão sem categoria. Em Lançamentos, veja “Para resolver” e
+          diga para onde foi cada um.
         </p>
       )}
       {owed && (
@@ -420,17 +421,17 @@ export function ToReconcileNote({
   if (waiting === 0) return null;
   return (
     <section
-      aria-label="Falta conciliar"
+      aria-label="Falta resolver"
       className="border-line bg-mist flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4 text-sm"
     >
       <p className="min-w-0 flex-1 basis-64">
         <strong className="font-semibold">
-          {waiting === 1 ? "Falta 1 transação" : `Faltam ${waiting} transações`} para conciliar.
+          {waiting === 1 ? "Falta 1 lançamento" : `Faltam ${waiting} lançamentos`} para resolver.
         </strong>{" "}
         Até lá, os números abaixo podem contar devolução ou caixinha como renda e gasto.
       </p>
       <button type="button" onClick={onReconcile} className={BTN_PRIMARY}>
-        Conciliar
+        Resolver
       </button>
     </section>
   );
