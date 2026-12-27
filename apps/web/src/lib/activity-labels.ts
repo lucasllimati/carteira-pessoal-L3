@@ -99,6 +99,7 @@ export const ACTION_LABEL: Record<string, string> = {
   "finance.transaction_deleted": "Transação excluída",
   "finance.transaction_categorized": "Transação categorizada",
   "finance.transaction_marked": "Etiquetas ou conferência",
+  "finance.entries_changed": "Vários lançamentos mudados",
   "finance.transfer_linked": "Transferência ligada",
   "finance.transfer_unlinked": "Transferência desligada",
   "finance.reimbursement_linked": "Reembolso ligado ao gasto",
