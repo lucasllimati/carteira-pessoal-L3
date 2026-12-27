@@ -30,6 +30,7 @@ from carteira.adapters.persistence.models import (
     FinanceTransactionRow,
     FinanceWarrantyRow,
     KeyCheckRow,
+    PhoneNoticeRow,
     UserRow,
     UserTotpRow,
 )
@@ -51,7 +52,11 @@ class SealedColumn:
 
     @property
     def key(self) -> Column[object]:
-        (primary,) = self.table.primary_key.columns
+        """A chave da linha dentro da pessoa: a primária, sem o `user_id` se ela for composta."""
+        columns = list(self.table.primary_key.columns)
+        if len(columns) > 1:
+            columns = [column for column in columns if column.name != "user_id"]
+        (primary,) = columns
         return primary
 
 
@@ -76,6 +81,7 @@ SEALED_COLUMNS: tuple[SealedColumn, ...] = (
     _sealed(FinanceWarrantyRow, "content"),
     _sealed(FinanceReceivableRow, "who"),
     _sealed(FinanceReceivableRow, "note"),
+    _sealed(PhoneNoticeRow, "detail"),
 )
 
 
