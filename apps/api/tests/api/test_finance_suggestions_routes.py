@@ -379,4 +379,11 @@ def test_charges_to_check_come_with_the_suggestions_and_stay_private(api: TestCl
     account(api)
     other = suggestions(api)
     assert (other["price_rises"], other["repeated"]) == ([], [])
-    assert other["fees"] == {"year": 2026, "fees": "0.00", "iof": "0.00", "count": 0}
+    assert other["fees"] == {
+        "year": 2026,
+        "fees": "0.00",
+        "iof": "0.00",
+        "interest": "0.00",
+        "count": 0,
+        "top": [],
+    }
