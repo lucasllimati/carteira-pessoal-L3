@@ -10,9 +10,9 @@ e máxima por janela (`domain/portfolio/price_range`). Nada da pessoa é gravado
   da pessoa (na mesma moeda). Ativo vendido não entra: não é oportunidade.
 - Um ativo sem nenhum fechamento (código novo, provedor sem resposta) fica de fora; a janela
   recusada por histórico curto ou possível desdobramento sai com o motivo.
-- Só vale o que o cache cobre até os últimos `SETTLE_DAYS` depois da busca (a regra de
-  `close_on`): se o provedor falhou, não se mostra o que outra pessoa da instalação deixou no
-  cache, nem uma média de cache parado há semanas.
+- Só vale o que o cache cobre até os últimos `FRESH_DAYS` depois da busca, folga para feriado
+  emendado (no Natal de 2026, a B3 parou de 24 a 27/12): se o provedor falhou, não se mostra o
+  que outra pessoa da instalação deixou no cache, nem uma média de cache parado há semanas.
 - Até `MAX_RANGE_TICKERS` ativos por pedido.
 """
 
@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Protocol
 
-from carteira.application.price_history import SETTLE_DAYS, PriceStore, closes_for
+from carteira.application.price_history import PriceStore, closes_for
 from carteira.domain.errors import DomainError
 from carteira.domain.ledger import LedgerEntry
 from carteira.domain.market import PriceHistoryProvider
@@ -34,6 +34,9 @@ from carteira.domain.portfolio.price_trend import PriceTrend, price_trend
 # O provedor atende até 100 códigos por chamada (`MAX_QUOTED_TICKERS`): acima disso, os últimos
 # em ordem alfabética ficariam sem fechamento em silêncio, então o pedido é recusado.
 MAX_RANGE_TICKERS = 100
+# Carnaval, Semana Santa e fim de ano deixam a bolsa até 5 dias parada, e o provedor publica com
+# atraso. É o mesmo prazo do aviso de cotação parada nas telas.
+FRESH_DAYS = 7
 
 
 class TooManyRangeAssetsError(DomainError):
@@ -104,8 +107,8 @@ def load_price_ranges(
 def fresh_tickers(
     prices: PriceStore, tickers: list[str], currency: Currency, today: date
 ) -> set[str]:
-    """Ativos cujo cache chega até `SETTLE_DAYS` antes de hoje (o provedor atrasa a publicação)."""
-    limit = today - timedelta(days=SETTLE_DAYS)
+    """Ativos cujo cache chega até `FRESH_DAYS` antes de hoje."""
+    limit = today - timedelta(days=FRESH_DAYS)
     covered = prices.coverages([(ticker, currency) for ticker in tickers])
     return {ticker for (ticker, _), (_, end) in covered.items() if end >= limit}
 

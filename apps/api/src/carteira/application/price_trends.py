@@ -2,7 +2,7 @@
 
 As regras de acesso são as da faixa de preço (`application/price_ranges`): só com o opt-in de
 cotações (a rota decide), só os códigos vão ao provedor, só vale o cache que chega até
-`SETTLE_DAYS` antes de hoje e até `MAX_RANGE_TICKERS` ativos por pedido. Nada é gravado sobre
+`FRESH_DAYS` antes de hoje e até `MAX_RANGE_TICKERS` ativos por pedido. Nada é gravado sobre
 a pessoa. A lista de acompanhamento não entra: a tela é a de Posições.
 """
 
