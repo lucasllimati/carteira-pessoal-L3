@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.175.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.174.0...v1.175.0) (2026-12-27)
+
+
+### Features
+
+* **financas:** extrato do banco pelo Open Finance (Pluggy) ([c2e6db9](https://github.com/lucasllimati/carteira-pessoal-L3/commit/c2e6db9213cb62da64cc270831022630cc02cb27))
+* **financas:** extrato do banco pelo Open Finance (Pluggy) ([6bbee34](https://github.com/lucasllimati/carteira-pessoal-L3/commit/6bbee34e7ca3aefc32afd27163da04479ee5592b))
+
 ## [1.174.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.173.0...v1.174.0) (2026-12-27)
 
 
