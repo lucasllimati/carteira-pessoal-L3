@@ -7,6 +7,8 @@ Com vários processos (workers), cada um roda a sua: o DELETE é idempotente.
 
 Os avisos no celular (ADR 0038) andam junto: a cada 15 minutos vê quem ainda não foi
 conferido no dia, das 9h em diante. Sem aparelho ligado, é uma consulta só.
+
+O backup do dia (`application/daily_backup.py`) só roda com a pasta e a chave configuradas.
 """
 
 import asyncio
@@ -19,6 +21,7 @@ from pathlib import Path
 from fastapi import FastAPI
 from sqlalchemy.orm import Session, sessionmaker
 
+from carteira import admin as server
 from carteira.adapters import postgres_backup
 from carteira.adapters.persistence.db import transaction
 from carteira.api.deps import get_session_factory, local_now, ptax_provider
@@ -30,7 +33,7 @@ from carteira.api.routes import (
     phone_notices,
     portfolio,
 )
-from carteira.application import maintenance
+from carteira.application import daily_backup, maintenance
 from carteira.application import phone_notices as notices
 from carteira.application.event_search import Feeds
 from carteira.application.maintenance import PurgeResult
@@ -39,6 +42,7 @@ from carteira.core.crypto import master_key_ready
 
 logger = logging.getLogger(__name__)
 _NOTICES_SECONDS = 15 * 60
+_BACKUP_SECONDS = 30 * 60
 
 
 def purge_expired_auth(
@@ -92,6 +96,21 @@ def send_phone_notices(factory: sessionmaker[Session], settings: Settings) -> in
     )
 
 
+def back_up_today(factory: sessionmaker[Session], settings: Settings) -> bool:
+    """O backup do dia, se configurado e ainda não feito. Sem a chave, nada é gravado."""
+    if not settings.backup_dir or not settings.backup_age_recipient:
+        return False
+    now = datetime.now(UTC)
+
+    def backup() -> None:
+        server.check_hash_key(factory, settings)
+        written, _ = server.run_backup(settings, container=None, now=now)
+        server.run_copy(settings, written, now=now)
+
+    last = postgres_backup.latest(Path(settings.backup_dir), now=now)
+    return daily_backup.run_if_due(last, now, backup)
+
+
 async def run_every(
     job: Callable[[], object], *, interval_seconds: float, stop: asyncio.Event
 ) -> None:
@@ -131,6 +150,7 @@ def lifespan_for(
                     interval_minutes * 60,
                 ),
                 (lambda: send_phone_notices(provider(), settings), _NOTICES_SECONDS),
+                (lambda: back_up_today(provider(), settings), _BACKUP_SECONDS),
             )
         ]
         try:

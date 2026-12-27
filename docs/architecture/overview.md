@@ -20,7 +20,7 @@ flowchart TB
 
 - A web fala só com `/api/*`, que o Next repassa para a API (`next.config.ts`); o cookie de sessão é do mesmo site e HttpOnly.
 - Provedores de mercado só com opt-in e só com os códigos dos ativos (ADR 0003, 0011 e 0012). Previstos e ainda não implementados: brapi e Tesouro Transparente. A Pluggy (Open Finance, ADR 0046) lê contas e cartões com as chaves de cada pessoa, que liga em Finanças → Bancos.
-- A única tarefa agendada dentro da API é a limpeza de sessões, desafios, links e convites vencidos e da auditoria fora da retenção (`api/maintenance.py`, `AUTH_CLEANUP_INTERVAL_MINUTES`). O backup diário é agendado fora, no Windows (runbook `backup-restore.md`).
+- Dentro da API rodam sozinhos os avisos no celular, o backup do dia (se configurado) e a limpeza de sessões, desafios, links e convites vencidos e da auditoria fora da retenção (`api/maintenance.py`, `AUTH_CLEANUP_INTERVAL_MINUTES`). O backup também pode ser agendado fora, no Windows (runbook `backup-restore.md`).
 
 ## Fluxo de importação
 

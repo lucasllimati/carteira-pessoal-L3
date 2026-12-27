@@ -67,6 +67,7 @@ _BEFORE, _AFTER = 3, 5  # dias antes e depois do vencimento
 _KEEP = timedelta(days=180)
 _MONTH_DAYS = 5
 _BACKUP_DAYS = 7
+_STATEMENT_DAYS = 10  # o extrato do mês fechado; o mesmo prazo do lembrete no site
 _WARRANTY_DAYS = 30
 _CASH_DAYS = 7  # quanto antes avisar que vai faltar dinheiro
 DETAIL = "phone_notices.detail"
@@ -325,6 +326,23 @@ def _reasons(session: Session, user_id: uuid.UUID, today: date) -> list[Notice]:
     ]
 
 
+def _statement(session: Session, user_id: uuid.UUID, today: date) -> list[Notice]:
+    """No começo do mês, o extrato da B3 do mês que fechou, só para quem já importou um."""
+    if today.day > _STATEMENT_DAYS:
+        return []
+    last = LedgerRepository(session, None).last_b3_import(user_id)
+    if last is None or last.date() >= today.replace(day=1):
+        return []
+    past = YearMonth.from_date(today).shift(-1)
+    return [
+        Notice(
+            f"statement:{past}",
+            f"Baixe o extrato da B3 desde {last:%d/%m} e importe na Carteira",
+            "/importar",
+        )
+    ]
+
+
 def _invoices(session: Session, keys: Keys, user_id: uuid.UUID, today: date) -> list[Notice]:
     fin = _finance(session, keys, user_id)
     months = sorted(
@@ -357,6 +375,7 @@ def due_notices(
         lambda: _receivables(session, keys, user_id, today),
         lambda: _cash(session, keys, user_id, today),
         lambda: _reasons(session, user_id, today),
+        lambda: _statement(session, user_id, today),
         lambda: _banks(session, keys, user_id, today, banks),
     )
     found: list[Notice] = []

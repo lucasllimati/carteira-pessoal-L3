@@ -13,6 +13,8 @@ O extrato traz tudo que entrou e saiu da custódia. Cada linha vai para o seu de
   - Débito **sem** preço = ações saindo para empréstimo (aluguel): continuam suas.
   - O crédito com preço que devolve esse empréstimo (mesmo ativo e quantidade, com
     linha "Empréstimo" da mesma quantidade até 3 dias antes) também não é compra.
+  - A saída sem volta neste arquivo vai em `loans`: a central pergunta se a compra igual
+    que vier depois, neste ou em outro arquivo, é a volta.
 - **Eventos:** Desdobro (ações recebidas), Grupamento (nova quantidade; linhas do
   mesmo dia somadas), Bonificação em Ativos e Atualização (subscrição convertida),
   essas duas com custo pendente: o extrato não informa o custo.
@@ -70,6 +72,7 @@ from carteira.domain.income import IncomeEvent, IncomeKind
 from carteira.domain.ledger import CorporateEvent, CorporateEventKind, Trade, TradeSide
 from carteira.domain.money import Currency, Money
 from carteira.domain.portfolio.classes import AssetClass
+from carteira.domain.portfolio.issues import LoanExit
 from carteira.domain.portfolio.rights import RightsMove, RightsMoveKind
 
 COLUMNS = {
@@ -134,6 +137,7 @@ _EMPTY = {"", "-"}
 _CENT = Decimal("0.01")
 _QUANTITY_PLACES = Decimal("1e-10")
 _PRICE_PLACES = Decimal("1e-8")
+_MAX_QUANTITY = Decimal(10) ** 12
 RIGHTS_LABEL = "Direitos e recibos de subscrição"
 LENDING_LABEL = "Ações emprestadas (saída e volta)"
 
@@ -243,7 +247,8 @@ def _is_rights(ticker: str | None) -> bool:
 
 
 def _interpret(rows: list[_Row], result: ParseResult) -> None:
-    lending_returns = _lending_returns(rows)
+    lending_returns, open_exits = _lending_returns(rows)
+    result.loans.extend(open_exits)
     reverse_splits: dict[tuple[date, str], int] = {}
     broken_groups: set[tuple[date, str]] = set()
     for row in rows:
@@ -338,8 +343,8 @@ def _skip(result: ParseResult, label: str) -> None:
 type _LoanKey = tuple[str | None, Decimal | None]
 
 
-def _lending_returns(rows: list[_Row]) -> set[int]:
-    """Linhas de crédito com preço que só devolvem ações emprestadas.
+def _lending_returns(rows: list[_Row]) -> tuple[set[int], list[LoanExit]]:
+    """Linhas de crédito com preço que só devolvem ações emprestadas, e as saídas sem volta.
 
     Para cada saída sem preço (em ordem de data), o retorno é o primeiro crédito com
     preço do mesmo ativo e quantidade, na data da saída ou depois, que tenha uma linha
@@ -369,6 +374,7 @@ def _lending_returns(rows: list[_Row]) -> set[int]:
         key=lambda r: (r.day, r.line),
     )
     returns: set[int] = set()
+    still_out: list[_Row] = []
     cursor: dict[_LoanKey, int] = {}
     for out in lent:
         key = (out.ticker, out.quantity)
@@ -380,8 +386,41 @@ def _lending_returns(rows: list[_Row]) -> set[int]:
         if position < len(queue):
             returns.add(queue[position].line)
             position += 1
+        else:
+            still_out.append(out)
         cursor[key] = position
-    return returns
+    return returns, _open_exits(rows, still_out)
+
+
+def _open_exits(rows: list[_Row], still_out: list[_Row]) -> list[LoanExit]:
+    """As saídas que nem um crédito sem preço devolveu. Só ações e cotas com quantidade."""
+    back: defaultdict[_LoanKey, list[date]] = defaultdict(list)
+    for row in rows:
+        if row.movement == _SETTLEMENT and row.credit and not row.price:
+            back[row.ticker, row.quantity].append(row.day)
+    for days in back.values():
+        days.sort(reverse=True)  # a mais antiga sai do fim
+    exits: list[LoanExit] = []
+    for out in still_out:
+        if out.ticker is None or _is_rights(out.ticker) or not _storable(out.quantity):
+            continue
+        days = back[out.ticker, out.quantity]
+        while days and days[-1] < out.day:
+            days.pop()
+        if days:
+            days.pop()
+            continue
+        assert out.quantity is not None  # noqa: S101 - conferido em `_storable`
+        exits.append(LoanExit(out.day, out.ticker, out.quantity))
+    return exits
+
+
+def _storable(quantity: Decimal | None) -> bool:
+    return (
+        quantity is not None
+        and 0 < quantity < _MAX_QUANTITY
+        and (quantity == quantity.quantize(_QUANTITY_PLACES))
+    )
 
 
 def _loan_before(days: list[date], day: date) -> bool:

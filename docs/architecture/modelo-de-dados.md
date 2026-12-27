@@ -67,6 +67,8 @@ erDiagram
     imports |o--o{ holding_entries : "originou"
     portfolios ||--o{ subscription_rights : "guarda"
     imports ||--o{ subscription_rights : "originou"
+    portfolios ||--o{ loan_exits : "guarda"
+    imports ||--o{ loan_exits : "originou"
     users ||--o{ reserve_goals : "define"
     portfolios ||--o{ import_exclusions : "lembra"
     users ||--o{ ticker_aliases : "troca"
@@ -185,7 +187,7 @@ Carteiras de uma pessoa (desde a 0010, ADR 0009). Os dados de investimento são 
 - **Importação da mesma carteira (desde a 0012):** `trades`, `income_events`, `corporate_events` e `holding_entries` apontam para a importação por `(portfolio_id, import_id) → imports (portfolio_id, id)` (`uq_imports__portfolio_id_id`); desfazer uma importação nunca apaga linha de outra carteira. Em `trades` é `ON DELETE SET NULL (import_id)`: só a importação é anulada, a carteira fica.
 - **Tetos:** os limites de itens (50 mil lançamentos, 50 mil proventos, 10 mil eventos, 500 investimentos, 50 mil movimentos) valem para a pessoa, somando as carteiras.
 - **Reserva:** só investimentos da principal podem ser da reserva de emergência (a API recusa noutra carteira).
-- **Por carteira:** `imports`, `trades`, `income_events`, `income_auto_dismissals`, `issue_confirmations`, `income_announcements`, `corporate_events`, `holdings`, `holding_entries`, `subscription_rights`, `allocation_targets`, `custom_class_targets`, `user_asset_settings`, `asset_goals`, `contribution_plans`, `brokerage_notes`, `brokerage_note_fees`, `lending_settlements`, `import_exclusions` e `portfolio_shares` têm `portfolio_id` com FK composta `(user_id, portfolio_id) → portfolios(user_id, id)` em cascata: apagar a carteira apaga tudo dela, e uma linha nunca aponta para a carteira de outra pessoa.
+- **Por carteira:** `imports`, `trades`, `income_events`, `income_auto_dismissals`, `issue_confirmations`, `income_announcements`, `corporate_events`, `holdings`, `holding_entries`, `subscription_rights`, `loan_exits`, `allocation_targets`, `custom_class_targets`, `user_asset_settings`, `asset_goals`, `contribution_plans`, `brokerage_notes`, `brokerage_note_fees`, `lending_settlements`, `import_exclusions` e `portfolio_shares` têm `portfolio_id` com FK composta `(user_id, portfolio_id) → portfolios(user_id, id)` em cascata: apagar a carteira apaga tudo dela, e uma linha nunca aponta para a carteira de outra pessoa.
 - **Por pessoa:** `note_titles`, `jcp_approvals`, `concentration_limits`, `rebalance_reminders`, `simulator_scenarios`, `user_asset_classes`, `user_custom_classes`, `user_asset_profiles`, `ticker_aliases`, `asset_groups`, `watchlist_items`, `phone_devices`, `phone_notices`, `reserve_goals`, `tax_opening_losses`, `darf_payments`, `financial_goals`, `objectives`, as tabelas de Finanças, `audit_events`, sessões e 2FA.
 - **LGPD:** exportação v8 lista as carteiras e marca cada linha com `portfolio_id`; apagar a conta apaga as carteiras (cascade).
 
@@ -286,7 +288,7 @@ Aviso da central que a pessoa conferiu e confirmou ("está certo") (desde a 0060
 | id | UUID | não | P3 | Identificador |
 | user_id | UUID | não | P3 | Dono (FK, cascade; índice) |
 | portfolio_id | UUID | não | P3 | Carteira (FK composta com `user_id`, cascade) |
-| kind | VARCHAR(32) | não | P3 | `price_outlier`, `value_outlier`, `income_without_position` ou `income_quantity_mismatch` ou `round_trip` (desde a 0099) (check) |
+| kind | VARCHAR(32) | não | P3 | `price_outlier`, `value_outlier`, `income_without_position` ou `income_quantity_mismatch`, `round_trip` (desde a 0099) ou `loan_return` (desde a 0100) (check) |
 | ref_id | UUID | não | P3 | A negociação ou o provento do aviso (sem FK: lançamento apagado só deixa a linha sem efeito) |
 | fingerprint | VARCHAR(200) | não | P2 | Impressão do aviso: tipo, ativo, datas, valor e quantidades; editar o lançamento muda e o aviso volta |
 | created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
@@ -860,6 +862,25 @@ Movimentos de direitos e recibos de subscrição lidos do extrato de Movimentaç
 
 - **Índices:** (`user_id`, `portfolio_id`, `move_date`) e `import_id`.
 - **LGPD:** exportação v41 (`subscription_rights`); apagar a conta, a carteira ou a importação apaga (cascade).
+
+## `loan_exits`
+
+Ações que saíram sem preço no extrato da B3 (empréstimo) e não voltaram no mesmo arquivo (desde a 0100, ADR 0049). Ficam **fora do ledger**: só servem para perguntar se uma compra igual depois é a volta.
+
+| Coluna | Tipo | Nulo | PII | Descrição |
+| --- | --- | --- | --- | --- |
+| id | UUID | não | P3 | Identificador |
+| user_id | UUID | não | P3 | Dono (FK, cascade) |
+| portfolio_id | UUID | não | P3 | Carteira (FK composta com `user_id`, cascade) |
+| import_id | UUID | não | P3 | Importação de origem (FK composta com a carteira, cascade: desfazer apaga) |
+| exit_date | DATE | não | P3 | Dia da saída no extrato |
+| ticker | VARCHAR(12) | não | P3 | Código no arquivo |
+| quantity | NUMERIC(28,10) | não | P3 | Quantidade (> 0) |
+| dedupe_key | VARCHAR(64) | não | P3 | Chave de deduplicação, única por carteira |
+| created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
+
+- **Índices:** (`user_id`, `portfolio_id`) e `import_id`.
+- **LGPD:** exportação v77 (`loan_exits`); apagar a conta, a carteira ou a importação apaga (cascade).
 
 ## `ticker_aliases`
 

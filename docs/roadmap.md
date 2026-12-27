@@ -21,4 +21,3 @@ Da [revisão de 2026-12-27](plans/2026-12-27-revisao-geral.md), o dono escolheu 
 
 1. **Período do IRPF 2027:** acrescentar em `domain/tax/year_calendar.py` quando a Receita divulgar (em geral, em março).
 2. As ideias novas de [2026-12-26](plans/2026-12-26-novas-ideias.md), no fim da página: o dono pediu todas, e todas foram feitas.
-3. **Automatizar mais o fluxo:** ideias L1 a L6 de [2026-12-27](plans/2026-12-27-automatizar-o-fluxo.md), esperando o dono escolher.

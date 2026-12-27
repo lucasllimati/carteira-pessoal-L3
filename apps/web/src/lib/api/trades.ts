@@ -56,6 +56,7 @@ export type PortfolioIssueKind =
   | "price_outlier"
   | "value_outlier"
   | "round_trip"
+  | "loan_return"
   | "income_without_position"
   | "income_quantity_mismatch";
 export type PortfolioIssue = {
@@ -81,6 +82,8 @@ export type PortfolioIssue = {
   /** Saiu e voltou (`round_trip`): a compra que devolve a venda (`trade_id`) e o dia dela. */
   other_id?: string | null;
   back_on?: string | null;
+  /** Volta de empréstimo (`loan_return`): quando as ações saíram sem preço no extrato. */
+  out_on?: string | null;
   /** Aviso que se pode confirmar ("está certo"): vai de volta em `confirmIssue`. */
   fingerprint?: string | null;
 };
@@ -294,8 +297,8 @@ export const searchCorporateEvents = () => request<EventSearch>("/corporate-even
 export const deleteCorporateEvent = (id: string) =>
   request<void>(`/corporate-events/${encodeURIComponent(id)}`, { method: "DELETE" });
 
-/** "É empréstimo": tira juntas a venda e a compra que eram a ação saindo e voltando. */
-export const dropLoan = (saleId: string, purchaseId: string) =>
+/** "É empréstimo": tira juntas a venda e a compra; sem venda, só a compra que era a volta. */
+export const dropLoan = (saleId: string | null, purchaseId: string) =>
   postJson<void>("/trades/loan", { sale_id: saleId, purchase_id: purchaseId });
 
 // Por que comprei (H10): o motivo de cada compra e o dia de reler.

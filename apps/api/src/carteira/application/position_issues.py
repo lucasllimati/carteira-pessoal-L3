@@ -37,6 +37,7 @@ from carteira.domain.portfolio.issues import (
     RightsBook,
     fingerprint,
     income_issues,
+    loan_returns,
     position_issues,
     price_outliers,
     round_trips,
@@ -192,7 +193,14 @@ def _collect(
     ]
     # Só linhas de arquivo: o que a pessoa digitou ela sabe o que é.
     from_file = [view for view in in_order if view.import_id is not None]
-    items += [IssueView(issue, out, back) for out, back, issue in round_trips(_pairs(from_file))]
+    trips = round_trips(_pairs(from_file))
+    items += [IssueView(issue, out, back) for out, back, issue in trips]
+    paired = {back for _, back, _ in trips}
+    alone = _pairs(view for view in from_file if view.id not in paired)
+    items += [
+        IssueView(issue, trade_id)
+        for trade_id, issue in loan_returns(ledger.list_loan_exits(user_id), alone)
+    ]
     sizes = [IssueView(issue, row_id) for row_id, issue in value_outliers(_pairs(every))]
     if history is None:
         return IssuesReport(items + sizes, prices_checked=False)

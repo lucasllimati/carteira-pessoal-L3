@@ -12,7 +12,6 @@ import logging
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
-from threading import Lock
 from typing import Annotated
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response, status
@@ -36,6 +35,7 @@ from carteira.api.deps import (
 )
 from carteira.api.reauth import confirm_code_if_enabled, password_check
 from carteira.application import account, administration, invites
+from carteira.application.daily_backup import RUNNING
 from carteira.application.key_rotation import KeyRotationError
 from carteira.core.backup import BackupError
 from carteira.core.config import Settings
@@ -57,7 +57,6 @@ router = APIRouter(
 )
 _NOT_FOUND = "Não encontrado."
 _NEEDS_TWO_FACTOR = "Ligue a verificação em duas etapas em Conta para abrir a Administração."
-_backup_running = Lock()
 
 AppSettings = Annotated[Settings, Depends(app_settings)]
 SessionToken = Annotated[str, Cookie(alias=SESSION_COOKIE)]
@@ -308,7 +307,7 @@ def backup(
     settings: AppSettings,
 ) -> BackupOut:
     """Um backup cifrado agora, igual ao do comando `backup`. Um de cada vez."""
-    if not _backup_running.acquire(blocking=False):
+    if not RUNNING.acquire(blocking=False):
         raise HTTPException(status.HTTP_409_CONFLICT, "Já há um backup em andamento.")
     try:
         server.check_hash_key(factory, settings)
@@ -324,7 +323,7 @@ def backup(
             "Não deu para gravar o backup. Confira a pasta e o espaço em disco.",
         ) from None
     finally:
-        _backup_running.release()
+        RUNNING.release()
     with transaction(factory) as db:
         AuditRepository(db).record(admin_id, "admin.backup", "Backup feito pela Administração")
     return BackupOut(

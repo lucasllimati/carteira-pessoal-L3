@@ -20,6 +20,7 @@ import { SheetDownload } from "@/components/sheet-download";
 import { PhoneFold } from "@/components/phone-fold";
 import { ShowMore } from "@/components/show-more";
 import { PRIMARY, toField } from "@/components/trade-form";
+import { DailyIncome } from "@/components/daily-income";
 import { useResource } from "@/components/use-resource";
 import { IncomeSearchPanel } from "./income-search";
 import { IncomeAnalysisCard } from "./income-analysis";
@@ -101,6 +102,7 @@ export function IncomeView() {
   return (
     <div className="flex flex-col gap-6">
       <h1 className="sr-only">Proventos</h1>
+      <DailyIncome onChanged={recalculated} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-muted max-w-prose">
           Dividendos, JCP (juros sobre capital próprio, um tipo de dividendo que já chega com o

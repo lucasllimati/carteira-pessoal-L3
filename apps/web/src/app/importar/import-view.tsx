@@ -15,6 +15,7 @@ import { dropHeldFile, heldFile, prepareSharing } from "@/lib/shared-file";
 
 import { SheetDownload } from "@/components/sheet-download";
 
+import { FolderCard } from "./folder-card";
 import { NoteImport } from "./note-import";
 import { SheetReview } from "./sheet-review";
 import {
@@ -66,6 +67,7 @@ export function ImportView() {
   // carteira compara de novo, com a nova.
   const [sheet, setSheet] = useState<File | null>(null);
   // Veio do "Compartilhar" do celular: espera aqui, para dar tempo de escolher a data.
+  const [note, setNote] = useState<File | null>(null);
   const [received, setReceived] = useState(() => heldFile("investimentos"));
   useEffect(() => {
     dropHeldFile();
@@ -168,6 +170,8 @@ export function ImportView() {
           </div>
         )}
 
+        <FolderCard onImport={handle} onNote={setNote} />
+
         <label
           aria-disabled={offline}
           onDragOver={(event) => {
@@ -260,7 +264,10 @@ export function ImportView() {
         <ImportHistory imports={imports} onUndo={(id) => void undoImport(id)} />
 
         {/* A chave recomeça a seção ao trocar de carteira: prévia e notas são de uma só. */}
-        <NoteImport key={activePortfolio?.id ?? "principal"} />
+        <NoteImport
+          key={`${activePortfolio?.id ?? "principal"}-${note?.name ?? ""}-${note?.lastModified ?? ""}`}
+          incoming={note}
+        />
       </div>
 
       <aside aria-label="Como obter os arquivos" className="flex flex-col gap-4 text-sm">

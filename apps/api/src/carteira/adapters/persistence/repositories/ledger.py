@@ -32,6 +32,7 @@ from carteira.adapters.persistence.models import (
     ImportRow,
     IncomeEventRow,
     IssueConfirmationRow,
+    LoanExitRow,
     SubscriptionRightRow,
     TradeRow,
 )
@@ -55,7 +56,9 @@ from carteira.domain.ledger import (
     Trade,
 )
 from carteira.domain.money import Currency
+from carteira.domain.portfolio.issues import LoanExit
 from carteira.domain.portfolio.rights import RightsMove
+from carteira.domain.ticker_alias import resolve
 
 
 @dataclass(frozen=True, slots=True)
@@ -435,6 +438,66 @@ class LedgerRepository(_PortfolioScoped):
             delete(IssueConfirmationRow).where(self._owned(IssueConfirmationRow, user_id))
         )
         return result.rowcount or 0  # type: ignore[attr-defined]
+
+    def last_b3_import(self, user_id: uuid.UUID) -> datetime | None:
+        """Quando entrou o último arquivo da B3, em qualquer carteira da pessoa."""
+        return self._session.scalar(
+            select(func.max(ImportRow.created_at)).where(
+                ImportRow.user_id == user_id, ImportRow.source.startswith("b3_")
+            )
+        )
+
+    def loan_exit_rows(self, user_id: uuid.UUID) -> Sequence[LoanExitRow]:
+        return self._session.scalars(
+            select(LoanExitRow)
+            .where(self._owned(LoanExitRow, user_id))
+            .order_by(LoanExitRow.exit_date, LoanExitRow.id)
+        ).all()
+
+    def list_loan_exits(self, user_id: uuid.UUID) -> list[LoanExit]:
+        """Saídas de empréstimo sem volta conhecida, pelo código de hoje (ADR 0013)."""
+        rows = self.loan_exit_rows(user_id)
+        if not rows:
+            return []
+        mapping = TickerAliasRepository(self._session).mapping(user_id)
+        return [LoanExit(row.exit_date, resolve(mapping, row.ticker), row.quantity) for row in rows]
+
+    def count_loan_exits(self, user_id: uuid.UUID) -> int:
+        """Para o teto: conta a pessoa inteira, todas as carteiras."""
+        return (
+            self._session.scalar(
+                select(func.count()).select_from(LoanExitRow).where(LoanExitRow.user_id == user_id)
+            )
+            or 0
+        )
+
+    def add_loan_exits(
+        self, user_id: uuid.UUID, import_id: uuid.UUID, exits: Sequence[tuple[LoanExit, str]]
+    ) -> int:
+        """(saída, chave); ignora as que já existem nesta carteira. Devolve as novas."""
+        rows = [
+            {
+                "id": uuid.uuid4(),
+                "user_id": user_id,
+                "portfolio_id": self._target,
+                "import_id": import_id,
+                "exit_date": out.day,
+                "ticker": out.ticker,
+                "quantity": out.quantity,
+                "dedupe_key": key,
+            }
+            for out, key in exits
+        ]
+        inserted = 0
+        for start in range(0, len(rows), INSERT_BATCH_SIZE):
+            statement = (
+                insert(LoanExitRow)
+                .values(rows[start : start + INSERT_BATCH_SIZE])
+                .on_conflict_do_nothing(index_elements=["portfolio_id", "dedupe_key"])
+                .returning(LoanExitRow.id)
+            )
+            inserted += len(self._session.scalars(statement).all())
+        return inserted
 
     def list_rights_for_tax(self, user_id: uuid.UUID) -> list[RightsMove]:
         """Movimentos de direitos e recibos desta carteira, para a venda de direitos no IR

@@ -83,6 +83,11 @@ export const CalendarIcon = (p: IconProps) => (
     <path d="M3 10h18M8 3v4M16 3v4M8 14h3" />
   </Svg>
 );
+export const PendingIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M10 6h11M10 12h11M10 18h11M3 6l1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18h3" />
+  </Svg>
+);
 export const BudgetIcon = (p: IconProps) => (
   <Svg {...p}>
     <rect x="3" y="6" width="18" height="13" rx="2" />

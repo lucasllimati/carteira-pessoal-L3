@@ -388,9 +388,10 @@ def test_lending_pairing_stays_fast_on_a_hostile_statement() -> None:
             )
         )
 
-    returns = parser._lending_returns(rows)
+    returns, still_out = parser._lending_returns(rows)
 
     assert len(returns) == 3000
+    assert still_out == []
 
 
 def test_fixed_income_direction_comes_from_entrada_saida() -> None:
@@ -488,3 +489,21 @@ def test_the_misspelled_exercise_of_the_real_statement_counts() -> None:
 
     assert [(m.ticker, m.kind) for m in result.rights] == [("XPML12", RightsMoveKind.EXERCISED)]
     assert result.skipped == {}
+
+
+def exits(*rows: list[object]) -> list[tuple[date, str, Decimal]]:
+    return [(o.day, o.ticker, o.quantity) for o in parse_b3_movimentacao(xlsx(*rows)).loans]
+
+
+def test_a_loan_that_did_not_come_back_in_the_file_is_kept_apart() -> None:
+    out = ["Debito", "10/02/2026", LIQ, "ITSA4 - ITAUSA", BROKER, 100, "-", "-"]
+    lent = [(date(2026, 2, 10), "ITSA4", Decimal(100))]
+    priced = ["Credito", "20/03/2026", LIQ, "ITSA4 - ITAUSA", BROKER, 100, 11, 1100]
+    loan = ["Credito", "19/03/2026", "Empréstimo", "ITSA4 - ITAUSA", BROKER, 100, "-", "-"]
+    free = ["Credito", "20/03/2026", LIQ, "ITSA4 - ITAUSA", BROKER, 100, "-", "-"]
+
+    assert exits(out) == lent
+    assert exits(out, priced) == lent  # sem a linha "Empréstimo", só a pessoa sabe
+    assert exits(out, loan, priced) == []
+    assert exits(out, free) == []
+    assert exits(["Debito", "10/02/2026", LIQ, "HGLG12 - CSHG", BROKER, 5, "-", "-"]) == []

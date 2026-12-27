@@ -27,6 +27,8 @@ MAX_HOLDINGS_PER_USER = 500
 MAX_HOLDING_ENTRIES_PER_USER = 50_000
 # Movimentos de direitos e recibos de subscrição (ADR 0030).
 MAX_RIGHTS_MOVES_PER_USER = 10_000
+# Saídas de empréstimo sem volta no mesmo arquivo (`loan_exits`).
+MAX_LOAN_EXITS_PER_USER = 10_000
 
 # Parte inteira de cada coluna.
 _MAX_QUANTITY = Decimal(10) ** 18

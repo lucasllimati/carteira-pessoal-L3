@@ -20,6 +20,7 @@ from carteira.domain.errors import DomainError
 from carteira.domain.holdings import HoldingEntry
 from carteira.domain.income import IncomeEvent
 from carteira.domain.ledger import CorporateEvent, Trade
+from carteira.domain.portfolio.issues import LoanExit
 from carteira.domain.portfolio.rights import RightsMove
 
 MAX_OCCURRENCES = 1000
@@ -82,6 +83,10 @@ def rights_fields(move: RightsMove) -> tuple[str, ...]:
         normalized(move.quantity),
         "" if move.unit_price is None else normalized(move.unit_price.amount),
     )
+
+
+def loan_fields(out: LoanExit) -> tuple[str, ...]:
+    return ("loan", out.day.isoformat(), out.ticker, normalized(out.quantity))
 
 
 def holding_entry_fields(holding_id: uuid.UUID, entry: HoldingEntry) -> tuple[str, ...]:

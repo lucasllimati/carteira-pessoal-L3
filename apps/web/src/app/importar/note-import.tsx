@@ -1,7 +1,7 @@
 "use client";
 
 import { useConfirm } from "@/components/confirm-dialog";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { LoadError } from "@/components/load-error";
 import { PasswordInput } from "@/components/password-input";
@@ -80,10 +80,11 @@ function undoneMessage(done: api.NoteUndone): string {
   return `Nota desfeita: ${quantity(done.restored, "lançamento voltou ao que era", "lançamentos voltaram ao que eram")}.${removed}${kept}`;
 }
 
-export function NoteImport() {
+/** `incoming`: a nota que veio da pasta escolhida, já no lugar do arquivo. */
+export function NoteImport({ incoming = null }: { incoming?: File | null }) {
   const ask = useConfirm();
   const { offline, hidden, refresh } = usePortfolio();
-  const [files, setFiles] = useState<File[]>([]);
+  const [files, setFiles] = useState<File[]>(incoming ? [incoming] : []);
   const [formVersion, setFormVersion] = useState(0);
   const [password, setPassword] = useState("");
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -92,7 +93,12 @@ export function NoteImport() {
   const [message, setMessage] = useState<string | null>(null);
   const saved = useResource(api.listNotes);
   const id = useId();
+  const section = useRef<HTMLElement>(null);
   const limit = batchLimit(files);
+
+  useEffect(() => {
+    if (incoming) section.current?.scrollIntoView({ block: "start" });
+  }, [incoming]);
 
   async function run(label: string, task: () => Promise<void>) {
     setBusy(label);
@@ -157,7 +163,7 @@ export function NoteImport() {
   }
 
   return (
-    <section aria-labelledby={`${id}-title`} className={CARD}>
+    <section ref={section} aria-labelledby={`${id}-title`} className={`${CARD} scroll-mt-20`}>
       <div>
         <h2 id={`${id}-title`} className="font-display text-lg font-semibold">
           Notas de corretagem (PDF)
@@ -186,6 +192,11 @@ export function NoteImport() {
             }}
             className={FIELD}
           />
+          {incoming && files[0] === incoming && (
+            <span className="text-muted text-xs font-normal break-words">
+              Da pasta: {incoming.name}
+            </span>
+          )}
         </label>
         <div className={LABEL}>
           <label htmlFor={`${id}-password`}>Senha do PDF (se pedir)</label>
