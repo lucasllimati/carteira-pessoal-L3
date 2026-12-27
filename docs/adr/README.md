@@ -53,3 +53,4 @@ Use a skill `adr` para criar novos registros.
 | [0047](0047-relatorio-do-mes-para-a-familia.md) | Relatório do mês para a família: página com patrimônio, proventos, metas e gastos, com permissão própria (migração 0096) | Aceito |
 | [0048](0048-precos-oficiais-dos-eventos.md) | Eventos da B3 com preço oficial (subscrição pela B3, bonificação ou comunicado pela CVM), subscrições abertas e busca diária; a pessoa confirma ou edita antes de gravar | Aceito |
 | [0049](0049-rotina-automatica.md) | Rotina automática: proventos e backup diários, tela de Pendências, lembrete do extrato, pasta lida pelo navegador e saídas de empréstimo guardadas para perguntar da volta | Aceito |
+| [0050](0050-central-da-administracao.md) | Central da Administração: requisições, erros, fontes, tarefas e banco, contados em memória e sem dado de ninguém | Aceito |

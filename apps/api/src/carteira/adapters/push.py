@@ -10,6 +10,7 @@ from enum import StrEnum
 
 import httpx
 
+from carteira.adapters.watched_http import WatchedTransport
 from carteira.core.web_push import authorization, valid_endpoint
 
 logger = logging.getLogger(__name__)
@@ -32,7 +33,9 @@ class WebPushSender:
         self._key = hash_key
         self._clock = clock
         # Sem redirecionamento: ele levaria o pedido para fora da lista de servidores.
-        self._client = client or httpx.Client(timeout=5.0, follow_redirects=False)
+        self._client = client or httpx.Client(
+            timeout=5.0, follow_redirects=False, transport=WatchedTransport(trust_env=True)
+        )
 
     def send(self, endpoint: str) -> Delivery:
         if not valid_endpoint(endpoint):

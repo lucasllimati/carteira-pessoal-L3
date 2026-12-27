@@ -1,8 +1,11 @@
 """Middlewares ASGI da API."""
 
 from collections.abc import Callable, Mapping
+from time import monotonic
 
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
+
+from carteira.core.telemetry import TELEMETRY, UNKNOWN_ROUTE, Telemetry, elapsed_ms
 
 HOST_PREFIX = b"__Host-"
 
@@ -127,3 +130,39 @@ async def _reject(send: Send) -> None:
         }
     )
     await send({"type": "http.response.body", "body": body})
+
+
+class TelemetryMiddleware:
+    """Conta os pedidos por rota, situação e tempo para a Administração (ADR 0050).
+
+    Lê a rota que o FastAPI escolheu, já com os nomes no lugar dos valores. O que nenhuma
+    rota atendeu entra num balde só: o endereço digitado pode trazer qualquer coisa.
+    """
+
+    def __init__(self, app: ASGIApp, telemetry: Telemetry = TELEMETRY) -> None:
+        self.app = app
+        self.telemetry = telemetry
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or scope["path"] == "/health":
+            await self.app(scope, receive, send)
+            return
+        since = monotonic()
+        status = 500
+
+        async def watched_send(message: Message) -> None:
+            nonlocal status
+            if message["type"] == "http.response.start":
+                status = message["status"]
+            await send(message)
+
+        kind: str | None = None
+        try:
+            await self.app(scope, receive, watched_send)
+        except Exception as exc:
+            status, kind = 500, type(exc).__name__
+            raise
+        finally:
+            route = getattr(scope.get("route"), "path", None) or UNKNOWN_ROUTE
+            kind = kind or scope.get("state", {}).get("failure")
+            self.telemetry.request(scope["method"], route, status, elapsed_ms(since), kind)

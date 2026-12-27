@@ -52,6 +52,7 @@ from carteira.adapters.market_data.yahoo_history import (
     parse_dividends,
     parse_splits,
 )
+from carteira.adapters.watched_http import WatchedTransport
 from carteira.domain.asset_name import display_name
 from carteira.domain.market import Quote
 from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT, Currency, Money
@@ -231,6 +232,7 @@ class YahooQuoteProvider:
             headers={"User-Agent": _USER_AGENT},
             follow_redirects=False,
             trust_env=False,
+            transport=WatchedTransport(),
         )
         self._client.cookies = _no_cookies()  # o jar direto, para manter a política
         self._executor = ThreadPoolExecutor(max_workers=MAX_PARALLEL_REQUESTS)

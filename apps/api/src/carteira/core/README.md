@@ -12,6 +12,7 @@
 | `plural.py` | `pick(n, singular, plural)` e `count(n, singular, plural=None)`: o plural em português dos textos que a pessoa lê (auditoria, notas da importação). 1 fica no singular; zero e o resto no plural; nunca "lançamento(s)". Mesma regra de `apps/web/src/lib/plural.ts`. |
 | `totp.py` | TOTP (RFC 6238) pelo `cryptography`: `new_secret` (160 bits em base32), `provisioning_uri` (`otpauth://`, emissor Carteira, rótulo sem o e-mail inteiro) e `verify_code(segredo, código, agora, last_step=...)`: 6 dígitos, passo de 30 s, aceita o vizinho de cada lado e nunca um passo igual ou anterior ao último usado (sem reuso). Devolve o passo aceito. |
 | `logging.py` | Logging com **redação de PII**: `redact()` troca CPF, CNPJ e números de 12 a 19 dígitos (conta/cartão) por marcadores; `RedactingFormatter` aplica a redação ao registro **já formatado** (mensagem, argumentos, traceback e stack); `configure_logging()` instala o handler na raiz e nos loggers do uvicorn; `DropQueryFilter` tira a consulta (`?...`) das URLs do log de acesso, e o `httpx` só escreve de `WARNING` para cima (em `INFO` ele põe no log o endereço de cada consulta, com os ativos). Com `APP_LOG_FILE`, grava também num arquivo com rotação (5 MB, 5 cópias), com a mesma redação. |
+| `telemetry.py` | `Telemetry`: pedidos por rota, erros, fontes externas e tarefas automáticas na memória do processo, sem endereço completo nem pessoa (ADR 0050). |
 
 ## config.py em detalhe
 

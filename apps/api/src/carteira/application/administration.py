@@ -50,6 +50,7 @@ ACCESS_ACTIONS = frozenset(
         "admin.granted",
         "admin.invite_created",
         "admin.invite_revoked",
+        "admin.job_run",
         "admin.reset_link",
         "admin.revoked",
         "admin.sessions_ended",

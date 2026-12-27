@@ -27,6 +27,7 @@ from threading import Lock
 
 import httpx
 
+from carteira.adapters.watched_http import WatchedTransport
 from carteira.domain.calendar import YearMonth
 
 logger = logging.getLogger(__name__)
@@ -77,6 +78,7 @@ class _SgsProvider:
             headers={"User-Agent": _USER_AGENT, "Accept": "application/json"},
             follow_redirects=False,
             trust_env=False,
+            transport=WatchedTransport(),
         )
         self._memo: OrderedDict[tuple[date, date], tuple[float, dict[date, Decimal]]] = (
             OrderedDict()
