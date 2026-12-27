@@ -59,6 +59,7 @@
 | `adapters/market_data/test_yahoo_profile.py` | Busca do Yahoo simulada: setor e segmento traduzidos, `.SA` nos de reais, só o mesmo símbolo, setor desconhecido e textos hostis viram falha, cache, prazo e limite de 100. Resposta sem setor fica um dia no cache. |
 | `adapters/market_data/test_cvm_funds.py` | ZIPs sintéticos da CVM: gestora e administrador pelo código, um download por dia, ano anterior, arquivos quebrados ou grandes, nomes hostis, iniciais maiúsculas . CVM: índice mantido na falha com espera de uma hora, ZIP quebrado vira falha, prazo total, User-Agent. ETF pelo CNPJ da lista fixa. ISIN copiado por outro fundo não troca o CNPJ. |
 | `adapters/market_data/test_cvm_balances.py` | Balanços das empresas: 12 meses, minoritários, reentrega, unidade das ações, individual, código repetido e começo do ano. |
+| `adapters/market_data/test_cvm_bonuses.py` | Bonificações da CVM: preço e comunicado pelo código, última versão, link de outro site e leilão de frações descartados, falha não deixa resposta pela metade. |
 | `adapters/market_data/test_cvm_quotas.py` | Cota diária dos fundos: última cota do mês, mês anterior, subclasses, arquivo quebrado ou grande demais. |
 | `api/test_trash_routes.py` | Lixeira: cada tipo volta como estava, o que não cabe mais fica, isolamento, 30 dias e exportação. |
 | `api/test_fgts_routes.py` | Saldos do FGTS: total pelo último de cada empregador e isolamento. |
@@ -174,6 +175,8 @@
 | `domain/test_calendar.py` | `YearMonth`: navegação entre anos, último dia, validação. |
 | `domain/test_classes.py` | Sugestão de classe por ticker e moeda, classes por moeda, inclusive as sem código na bolsa; cripto conhecida vira Cripto nas duas moedas e códigos parecidos (HASH11, COIN, BTC-EUR) não. |
 | `domain/test_corporate_events.py` | Desdobro, grupamento, bonificação e subscrição com e sem custo, custo pendente que segue as vendas, ordem na mesma data e `apply_candidates`: recusa com motivo, day trade aceito (e a sobra sem posição recusada), candidato que quebraria um salvo. |
+| `domain/test_event_prices.py` | Preços oficiais (ADR 0048): oferta única, duas ofertas não sugerem nada, proporção diferente, só o comunicado, direitos inteiros e prazo. |
+| `domain/test_round_trips.py` | Saiu e voltou: mesma quantidade e preço em até um ano, cada compra devolve uma venda só, o que não é par. |
 | `domain/test_fund_amortization.py` | Amortização de fundo (caso fii-003): baixa o custo, mantém cotas e corretoras, vale o fim da data com, para no custo, entra como dinheiro que voltou na rentabilidade e nos aportes |
 | `domain/test_missing_events.py` | Eventos que faltam (ADR 0031): ações inteiras em reais e fração em dólar, o evento seguinte conta com o anterior, o que já está lançado (janela, sentido, um para um), sem posição ou futuro de fora, vários no mesmo dia na ordem do motor, os que se anulam, tipo pelo fator e a junção B3 + Yahoo. |
 | `domain/test_history.py` | Aportes, vendas pelo líquido, valor aplicado, meses vazios, moedas separadas, `replay` igual ao `build_portfolio`. |

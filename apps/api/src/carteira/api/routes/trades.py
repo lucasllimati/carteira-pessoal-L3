@@ -161,6 +161,25 @@ def set_broker(
     return BrokerOut(updated=changed)
 
 
+class LoanIn(BaseModel):
+    sale_id: uuid.UUID
+    purchase_id: uuid.UUID
+
+
+@router.post(
+    "/loan",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(require_web_client)],
+)
+def drop_loan(body: LoanIn, user_id: CurrentUserId, repo: Ledger, audit_repo: Audit) -> Response:
+    """ "É empréstimo": tira a venda e a compra que eram a mesma ação saindo e voltando."""
+    try:
+        trades.drop_loan(repo, audit_repo, user_id, body.sale_id, body.purchase_id)
+    except DomainError as exc:
+        raise _domain_error(exc) from None
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
 @router.put("/{trade_id}", dependencies=[Depends(require_web_client)])
 def update_trade(
     trade_id: str, body: TradeIn, user_id: CurrentUserId, repo: Ledger, audit_repo: Audit

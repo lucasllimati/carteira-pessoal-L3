@@ -12,6 +12,8 @@ const item: MissingEvent = {
   held: "73",
   quantity: "3",
   exact: "3.65",
+  unit_cost: null,
+  notice_url: null,
 };
 
 describe("busca de eventos", () => {
@@ -54,10 +56,17 @@ describe("busca de eventos", () => {
   });
 
   it("diz o que não deu para conferir", () => {
-    const result = { items: [], failed: [], skipped: [], official: true };
+    const result = { items: [], failed: [], skipped: [], official: true, costs: [], offers: [] };
     expect(searchGaps(result)).toEqual([]);
     expect(
-      searchGaps({ items: [], failed: ["ITSA4", "KLBN4"], skipped: ["XPTO3"], official: false }),
+      searchGaps({
+        items: [],
+        failed: ["ITSA4", "KLBN4"],
+        skipped: ["XPTO3"],
+        official: false,
+        costs: [],
+        offers: [],
+      }),
     ).toEqual([
       "A B3 não respondeu tudo agora. Tente de novo em alguns minutos.",
       "Sem o histórico de ITSA4, KLBN4 agora: podem faltar eventos deles.",

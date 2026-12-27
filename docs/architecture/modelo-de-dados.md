@@ -286,7 +286,7 @@ Aviso da central que a pessoa conferiu e confirmou ("está certo") (desde a 0060
 | id | UUID | não | P3 | Identificador |
 | user_id | UUID | não | P3 | Dono (FK, cascade; índice) |
 | portfolio_id | UUID | não | P3 | Carteira (FK composta com `user_id`, cascade) |
-| kind | VARCHAR(32) | não | P3 | `price_outlier`, `value_outlier`, `income_without_position` ou `income_quantity_mismatch` (check) |
+| kind | VARCHAR(32) | não | P3 | `price_outlier`, `value_outlier`, `income_without_position` ou `income_quantity_mismatch` ou `round_trip` (desde a 0099) (check) |
 | ref_id | UUID | não | P3 | A negociação ou o provento do aviso (sem FK: lançamento apagado só deixa a linha sem efeito) |
 | fingerprint | VARCHAR(200) | não | P2 | Impressão do aviso: tipo, ativo, datas, valor e quantidades; editar o lançamento muda e o aviso volta |
 | created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |

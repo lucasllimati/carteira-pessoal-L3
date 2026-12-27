@@ -20,6 +20,7 @@ export const ACTION_LABEL: Record<string, string> = {
   "trade.created": "Lançamento adicionado",
   "trade.updated": "Lançamento editado",
   "trade.broker_set": "Corretora definida em lançamentos",
+  "trade.loan_dropped": "Empréstimo de ações: venda e compra retiradas",
   "trade.deleted": "Lançamento excluído",
   "event.created": "Evento lançado",
   "event.updated": "Evento editado",

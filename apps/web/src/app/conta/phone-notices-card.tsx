@@ -210,10 +210,11 @@ export function NoticesForm({
           className="accent-brand mt-0.5 size-4 shrink-0"
         />
         <span>
-          <span className="block font-medium">Avisar também sobre preços</span>
+          <span className="block font-medium">Avisar também sobre preços e eventos da B3</span>
           <span id={`${id}-prices`} className="text-muted block text-xs">
             Quando um ativo da lista Acompanhar chegar ao preço teto ou ao P/VP que você definiu,
-            uma vez por mês cada. Uma vez por dia, só os códigos desses ativos vão ao Yahoo.
+            uma vez por mês cada. E quando houver evento da B3 para confirmar ou subscrição aberta.
+            Uma vez por dia, só os códigos dos seus ativos e dos acompanhados vão à B3 e ao Yahoo.
           </span>
         </span>
       </label>

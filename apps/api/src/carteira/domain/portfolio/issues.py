@@ -24,6 +24,9 @@
   vira aviso: o próprio pagamento mostra que a pessoa o tinha, e ele fica fora do ledger.
 - **Venda maior que a posição:** a que a pessoa aceitou lançar para corrigir depois
   (`Trade.accepts_shortfall`) e ainda não fecha. As outras o ledger recusa ao gravar.
+- **Saiu e voltou:** venda seguida, em até um ano, de compra do mesmo ativo com a mesma
+  quantidade e o mesmo preço, as duas do arquivo. Costuma ser empréstimo de ações que o
+  extrato mostra como "Transferência - Liquidação". Só a pessoa sabe: nada muda sem ela.
 """
 
 import uuid
@@ -41,6 +44,7 @@ from carteira.domain.ledger import (
     LedgerEntry,
     Split,
     Trade,
+    TradeSide,
 )
 from carteira.domain.money import Currency, Money
 from carteira.domain.portfolio.position import build_portfolio, quantities_at, replay
@@ -55,6 +59,7 @@ OLD_TOLERANCE = Decimal("0.60")
 VALUE_TIMES = 50
 MIN_TRADES_TO_COMPARE = 5
 MAX_VALUE_OUTLIERS = 20
+ROUND_TRIP_WINDOW = timedelta(days=365)
 _CENT = Decimal("0.01")
 
 
@@ -65,6 +70,7 @@ class IssueKind(StrEnum):
     SALE_SHORTFALL = "sale_shortfall"
     PRICE_OUTLIER = "price_outlier"
     VALUE_OUTLIER = "value_outlier"
+    ROUND_TRIP = "round_trip"
     INCOME_WITHOUT_POSITION = "income_without_position"
     INCOME_QUANTITY_MISMATCH = "income_quantity_mismatch"
 
@@ -76,6 +82,7 @@ CONFIRMABLE = frozenset(
     {
         IssueKind.PRICE_OUTLIER,
         IssueKind.VALUE_OUTLIER,
+        IssueKind.ROUND_TRIP,
         IssueKind.INCOME_WITHOUT_POSITION,
         IssueKind.INCOME_QUANTITY_MISMATCH,
     }
@@ -99,6 +106,7 @@ class Issue:
     quantity: Decimal | None = None
     # Provento: a posição do ledger na data comparada; venda maior: o que havia para vender.
     held: Decimal | None = None
+    back_on: date | None = None  # saiu e voltou: o dia da compra
 
 
 def position_issues(entries: Iterable[LedgerEntry]) -> list[Issue]:
@@ -228,6 +236,50 @@ def value_outliers[K](trades: Sequence[tuple[K, Trade]]) -> list[tuple[K, Issue]
         ]
     found.sort(key=lambda pair: pair[1].price.amount if pair[1].price else _CENT, reverse=True)
     return found[:MAX_VALUE_OUTLIERS]
+
+
+def is_round_trip(sale: Trade, purchase: Trade) -> bool:
+    """A compra devolve a venda: mesmo ativo, quantidade e preço, no mesmo dia ou em até um
+    ano depois."""
+    return (
+        sale.side is TradeSide.SELL
+        and purchase.side is TradeSide.BUY
+        and sale.ticker == purchase.ticker
+        and sale.quantity == purchase.quantity
+        and sale.unit_price == purchase.unit_price
+        and timedelta(0) <= purchase.trade_date - sale.trade_date <= ROUND_TRIP_WINDOW
+    )
+
+
+def round_trips[K](trades: Sequence[tuple[K, Trade]]) -> list[tuple[K, K, Issue]]:
+    """(venda, compra, aviso) de cada saída com a primeira volta livre depois dela."""
+    purchases: dict[tuple[str, Decimal, Money], list[tuple[K, Trade]]] = {}
+    ordered = sorted(trades, key=lambda pair: pair[1].trade_date)
+    for key, trade in ordered:
+        if trade.side is TradeSide.BUY:
+            same = (trade.ticker, trade.quantity, trade.unit_price)
+            purchases.setdefault(same, []).append((key, trade))
+    found: list[tuple[K, K, Issue]] = []
+    for key, sale in ordered:
+        queue = purchases.get((sale.ticker, sale.quantity, sale.unit_price), [])
+        if sale.side is not TradeSide.SELL:
+            continue
+        # Vendas em ordem de data: a compra anterior a esta não serve a nenhuma seguinte.
+        while queue and queue[0][1].trade_date < sale.trade_date:
+            queue.pop(0)
+        if not queue or not is_round_trip(sale, queue[0][1]):
+            continue
+        back, purchase = queue.pop(0)
+        issue = Issue(
+            IssueKind.ROUND_TRIP,
+            sale.ticker,
+            trade_date=sale.trade_date,
+            price=sale.unit_price,
+            quantity=sale.quantity,
+            back_on=purchase.trade_date,
+        )
+        found.append((key, back, issue))
+    return found
 
 
 def _share_kind(ticker: str) -> str:
@@ -390,15 +442,17 @@ def fingerprint(issue: Issue) -> str:
     """A impressão do aviso confirmado: tipo, ativo, datas, valor e quantidades. Editar o
     lançamento (ou a carteira mudar na data comparada) muda a impressão e o aviso volta.
     O fechamento e o desvio ficam de fora: dependem do cache de cotações, não do lançamento."""
-    return "|".join(
-        [
-            issue.kind.value,
-            issue.ticker,
-            "" if issue.trade_date is None else issue.trade_date.isoformat(),
-            "" if issue.price is None else _plain(issue.price.amount),
-            "" if issue.pay_date is None else issue.pay_date.isoformat(),
-            "" if issue.ex_date is None else issue.ex_date.isoformat(),
-            _plain(issue.quantity),
-            _plain(issue.held),
-        ]
-    )
+    parts = [
+        issue.kind.value,
+        issue.ticker,
+        "" if issue.trade_date is None else issue.trade_date.isoformat(),
+        "" if issue.price is None else _plain(issue.price.amount),
+        "" if issue.pay_date is None else issue.pay_date.isoformat(),
+        "" if issue.ex_date is None else issue.ex_date.isoformat(),
+        _plain(issue.quantity),
+        _plain(issue.held),
+    ]
+    # Só neste tipo: um campo a mais nos outros faria voltar o que a pessoa já confirmou.
+    if issue.back_on is not None:
+        parts.append(issue.back_on.isoformat())
+    return "|".join(parts)

@@ -3,6 +3,7 @@
 import uuid
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from datetime import date
+from decimal import Decimal
 from fractions import Fraction
 
 import pytest
@@ -15,11 +16,17 @@ from carteira.api.report_gate import (
     get_income_check_gate,
     get_income_sync_gate,
 )
-from carteira.api.routes.corporate_events import get_split_provider
+from carteira.api.routes.corporate_events import get_bonus_provider, get_split_provider
 from carteira.api.routes.income import get_income_provider
 from carteira.domain.income_auto import AnnouncementFetch
 from carteira.domain.ledger import CorporateEventKind
 from carteira.domain.money import Currency
+from carteira.domain.portfolio.event_prices import (
+    BonusPrice,
+    CompanyBonuses,
+    Filing,
+    SubscriptionOffer,
+)
 from carteira.domain.portfolio.event_search import PublicEvent
 
 pytestmark = pytest.mark.integration
@@ -32,12 +39,21 @@ TRADES = b"data;ticker;operacao;quantidade;preco;custos\n05/01/2024;ITSA4;compra
 class FakeSources:
     def __init__(self) -> None:
         self.asked: list[str] = []
+        self.offers: list[SubscriptionOffer] = []
+        self.cvm = 0
+
+    def bonuses(self) -> dict[str, CompanyBonuses]:
+        self.cvm += 1
+        price = BonusPrice(date(2025, 12, 15), Decimal(2), Decimal("9.50"))
+        filing = Filing(date(2024, 11, 20), "Bonificação", "https://www.rad.cvm.gov.br/x")
+        return {"ITSA": CompanyBonuses((price,), (filing,))}
 
     def announcements(self, *, companies: Iterable[str], funds: Iterable[str]) -> AnnouncementFetch:
         self.asked += [*companies, *funds]
         bonus = CorporateEventKind.BONUS
         return AnnouncementFetch(
-            events=[PublicEvent("ITSA4", date(2025, 12, 19), Fraction("1.02"), bonus, sure=True)]
+            events=[PublicEvent("ITSA4", date(2025, 12, 19), Fraction("1.02"), bonus, sure=True)],
+            offers=self.offers,
         )
 
     def splits(
@@ -54,8 +70,9 @@ def sources(api: TestClient) -> Iterator[FakeSources]:
     overrides[today] = lambda: date(2026, 11, 20)
     overrides[get_income_provider] = lambda: fake
     overrides[get_split_provider] = lambda: fake
+    overrides[get_bonus_provider] = lambda: fake
     yield fake
-    for dependency in (today, get_income_provider, get_split_provider):
+    for dependency in (today, get_income_provider, get_split_provider, get_bonus_provider):
         overrides.pop(dependency, None)
 
 
@@ -142,3 +159,35 @@ def test_one_search_at_a_time_in_each_source(
 
     assert refused.status_code == 429
     assert sources.asked == []
+
+
+def test_official_prices_come_ready_and_nothing_is_saved(
+    api: TestClient, sources: FakeSources
+) -> None:
+    login(api, "ana@example.com")
+    api.post("/imports", files={"file": ("l.csv", TRADES, "text/csv")}, headers=WEB)
+    day = date(2025, 4, 11)
+    sources.offers = [
+        SubscriptionOffer("ITSA4", date(2025, 2, 17), Decimal("6.70"), Decimal("1.4"), day),
+        SubscriptionOffer(
+            "ITSA4", date(2026, 11, 10), Decimal("8.00"), Decimal(10), date(2026, 12, 1)
+        ),
+    ]
+    entry = {"event_date": "2025-05-02", "ticker": "ITSA4", "kind": "subscription", "quantity": "1"}
+    event_id = api.post("/corporate-events", json=entry, headers=WEB).json()["id"]
+
+    found = api.get("/corporate-events/search", headers=WEB).json()
+
+    assert [(i["unit_cost"], i["notice_url"]) for i in found["items"]] == [
+        (None, "https://www.rad.cvm.gov.br/x"),
+        ("9.5", None),
+    ]
+    assert [(c["event_id"], c["unit_cost"]) for c in found["costs"]] == [(event_id, "6.7")]
+    [offer] = found["offers"]
+    assert (offer["last_day"], offer["price"]) == ("2026-12-01", "8")
+    assert (offer["held"], offer["rights"], offer["total"]) == ("74", "7", "56")
+    [saved] = api.get("/corporate-events").json()
+    assert saved["cost_pending"] is True
+
+    api.put(f"/corporate-events/{event_id}/cost", json={"unit_cost": "6.7"}, headers=WEB)
+    assert api.get("/corporate-events/search", headers=WEB).json()["costs"] == []

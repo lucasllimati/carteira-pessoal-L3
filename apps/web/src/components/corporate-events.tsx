@@ -7,6 +7,7 @@ import { useState } from "react";
 import * as api from "@/lib/api";
 import type { CorporateEventItem, CorporateEventKind } from "@/lib/api";
 import type { CurrencyCode } from "@/lib/format";
+import { forgetDailyEvents } from "@/lib/daily-events";
 import { eventDeleteNote, eventDeleteQuestion } from "@/lib/event-delete";
 import { formatDate, formatMoney, formatQuantity } from "@/lib/format";
 import { DECIMAL_HINT, parseDecimalInput, todayIso } from "@/lib/forms";
@@ -47,9 +48,14 @@ const AMORTIZATION_HELP =
 /** Eventos da B3 em Lançamentos: lista, custo pendente, busca do que falta, cadastro manual e edição. */
 export function EventsSection({
   hidden,
+  auto = false,
+  email = "",
   onChanged,
 }: {
   hidden: boolean;
+  /** Com as cotações ligadas, a busca do que falta roda ao abrir. */
+  auto?: boolean;
+  email?: string;
   onChanged: () => Promise<void>;
 }) {
   const events = useResource(api.listCorporateEvents);
@@ -58,6 +64,14 @@ export function EventsSection({
   const [editing, setEditing] = useState<CorporateEventItem | null>(null);
   const [limit, setLimit] = useState(10);
   const [error, setError] = useState<string | null>(null);
+  const [revision, setRevision] = useState(0);
+
+  /** Mexeu num evento fora da busca: ela confere de novo, para não oferecer o que já entrou. */
+  async function edited() {
+    await changed();
+    forgetDailyEvents();
+    setRevision((n) => n + 1);
+  }
 
   async function changed() {
     setCreating(false);
@@ -80,7 +94,7 @@ export function EventsSection({
           <p className="text-muted max-w-prose text-sm">
             Desdobros, grupamentos, bonificações e subscrições mudam a quantidade; a amortização de
             um fundo baixa o custo. O extrato da B3 não traz o custo das bonificações e subscrições:
-            informe aqui para o preço médio ficar certo.
+            o app sugere o oficial quando existe, e você confirma.
           </p>
         </div>
         <button type="button" onClick={() => setCreating(true)} className={BTN_SECONDARY}>
@@ -88,7 +102,13 @@ export function EventsSection({
         </button>
       </div>
 
-      <EventSearch hidden={hidden} onSaved={changed} />
+      <EventSearch
+        hidden={hidden}
+        auto={auto}
+        email={email}
+        revision={revision}
+        onSaved={changed}
+      />
 
       {events.state.kind === "loading" && (
         <Pulse label="Carregando os eventos…" className="bg-surface h-24 rounded-2xl" />
@@ -113,7 +133,7 @@ export function EventsSection({
               setError(null);
               const outcome = await deleteAndRefresh(
                 () => api.deleteCorporateEvent(event.id),
-                changed,
+                edited,
               );
               if (!outcome.ok) setError(outcome.message);
             }}
@@ -124,7 +144,7 @@ export function EventsSection({
       </p>
 
       <Modal open={creating} onClose={() => setCreating(false)} title="Novo evento">
-        <EventForm onSaved={changed} />
+        <EventForm onSaved={edited} />
       </Modal>
       <Modal
         open={costing !== null}
@@ -135,7 +155,7 @@ export function EventsSection({
             : "Custo"
         }
       >
-        {costing && <CostForm event={costing} hidden={hidden} onSaved={changed} />}
+        {costing && <CostForm event={costing} hidden={hidden} onSaved={edited} />}
       </Modal>
       <Modal
         open={editing !== null}
@@ -146,7 +166,7 @@ export function EventsSection({
             : "Editar evento"
         }
       >
-        {editing && <EventForm key={editing.id} event={editing} onSaved={changed} />}
+        {editing && <EventForm key={editing.id} event={editing} onSaved={edited} />}
       </Modal>
     </section>
   );

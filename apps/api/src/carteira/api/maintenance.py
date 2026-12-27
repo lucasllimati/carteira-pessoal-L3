@@ -22,9 +22,17 @@ from sqlalchemy.orm import Session, sessionmaker
 from carteira.adapters import postgres_backup
 from carteira.adapters.persistence.db import transaction
 from carteira.api.deps import get_session_factory, local_now, ptax_provider
-from carteira.api.routes import finance_bank, market, phone_notices, portfolio
+from carteira.api.routes import (
+    corporate_events,
+    finance_bank,
+    income,
+    market,
+    phone_notices,
+    portfolio,
+)
 from carteira.application import maintenance
 from carteira.application import phone_notices as notices
+from carteira.application.event_search import Feeds
 from carteira.application.maintenance import PurgeResult
 from carteira.core.config import Settings
 from carteira.core.crypto import master_key_ready
@@ -71,6 +79,11 @@ def send_phone_notices(factory: sessionmaker[Session], settings: Settings) -> in
             funds=market.get_fund_report_provider(),
             companies=market.get_company_report_provider(),
             dollar=ptax_provider(settings),
+            events=Feeds(
+                income.get_income_provider(),
+                corporate_events.get_split_provider(),
+                corporate_events.get_bonus_provider(),
+            ),
         ),
         settings.keys,
         now,

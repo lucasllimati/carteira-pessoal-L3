@@ -467,3 +467,54 @@ def test_too_many_events_of_one_code_are_refused() -> None:
 def test_an_old_event_of_the_asset_is_ignored() -> None:
     fetched = events_of(stock("BRABCDACNPR1", "BONIFICACAO", "20,0", "17/06/1996"))
     assert (fetched.events, fetched.events_failed) == ([], [])
+
+
+def offer(**changes: str) -> dict[str, str]:
+    return {
+        "assetIssued": "BRABCDACNPR1",
+        "isinCode": "BRABCDACNPR1",
+        "label": "SUBSCRICAO",
+        "percentage": "5,72196793400",
+        "priceUnit": "17,64000000000",
+        "tradingPeriod": "31/12/9999 a 01/09/2026",
+        "subscriptionDate": "04/09/2026",
+        "lastDatePrior": "04/08/2026",
+        "approvedOn": "29/07/2026",
+        "remarks": "",
+        **changes,
+    }
+
+
+def offers_of(*items: object) -> AnnouncementFetch:
+    company = [{**COMPANY[0], "subscriptions": list(items)}]
+    b3, _ = provider(lambda request: httpx.Response(200, json=company))
+    return b3.announcements(companies=["ABCD"], funds=[])
+
+
+def test_subscription_offers_come_with_price_share_and_deadline() -> None:
+    fetched = offers_of(offer())
+    [found] = fetched.offers
+    assert (found.ticker, found.com_date, found.last_day) == (
+        "ABCD4",
+        date(2026, 8, 4),
+        date(2026, 9, 4),
+    )
+    assert (found.price, found.percentage) == (Decimal("17.64"), Decimal("5.721967934"))
+    assert fetched.events_failed == []
+
+
+def test_offers_of_another_paper_or_without_a_deadline_are_left_out() -> None:
+    fetched = offers_of(
+        offer(assetIssued="BRABCDN05OR2"), offer(subscriptionDate="31/12/9999"), offer(label="X")
+    )
+    assert (fetched.offers, fetched.events_failed) == ([], [])
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [{"priceUnit": "abc"}, {"percentage": "0"}, {"subscriptionDate": "01/08/2026"}],
+)
+def test_a_strange_offer_is_told_without_losing_the_income(changes: dict[str, str]) -> None:
+    fetched = offers_of(offer(**changes))
+    assert (fetched.offers, fetched.events_failed) == ([], ["ABCD"])
+    assert len(fetched.announcements) == 2

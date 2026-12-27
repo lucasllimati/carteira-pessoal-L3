@@ -564,6 +564,7 @@ class IssueOut(BaseModel):
         "sale_shortfall",
         "price_outlier",
         "value_outlier",
+        "round_trip",
         "income_without_position",
         "income_quantity_mismatch",
     ]
@@ -582,6 +583,9 @@ class IssueOut(BaseModel):
     ex_date: date | None = None
     quantity: str | None = None
     held: str | None = None
+    # Saiu e voltou: a compra que devolve a venda (`trade_id`) e o dia dela.
+    other_id: uuid.UUID | None = None
+    back_on: date | None = None
     # Aviso que se pode confirmar ("está certo assim"): devolver em POST /portfolio/issues/confirm.
     fingerprint: str | None = None
 
@@ -594,7 +598,11 @@ class IssuesOut(BaseModel):
 
 class ConfirmIssueIn(BaseModel):
     kind: Literal[
-        "price_outlier", "value_outlier", "income_without_position", "income_quantity_mismatch"
+        "price_outlier",
+        "value_outlier",
+        "round_trip",
+        "income_without_position",
+        "income_quantity_mismatch",
     ]
     ref_id: uuid.UUID
     fingerprint: str = Field(min_length=1, max_length=issues_cases.MAX_FINGERPRINT)
@@ -673,6 +681,8 @@ def portfolio_issues(
                 ex_date=view.issue.ex_date,
                 quantity=None if view.issue.quantity is None else plain(view.issue.quantity),
                 held=None if view.issue.held is None else plain(view.issue.held),
+                other_id=view.other_id,
+                back_on=view.issue.back_on,
                 fingerprint=fingerprint(view.issue)
                 if view.issue.kind in CONFIRMABLE and issues_cases.ref_of(view) is not None
                 else None,

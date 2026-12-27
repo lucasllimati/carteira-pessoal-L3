@@ -354,3 +354,86 @@ def test_the_export_carries_the_confirmations(api: TestClient) -> None:
     assert [(c["kind"], c["ref_id"]) for c in exported["issue_confirmations"]] == [
         ("value_outlier", item["trade_id"])
     ]
+
+
+LOAN = "\n".join(
+    [
+        "data;ticker;operacao;quantidade;preco;custos;moeda",
+        "12/01/2026;PETR4;compra;50;30,00;0;BRL",
+        "10/02/2026;PETR4;venda;50;35,00;0;BRL",
+        "20/03/2026;PETR4;compra;50;35,00;0;BRL",
+    ]
+).encode()
+
+
+def round_trip(api: TestClient) -> dict[str, str]:
+    body = issues(api)
+    [found] = [i for i in body["items"] if i["kind"] == "round_trip"]  # type: ignore[attr-defined]
+    return found  # type: ignore[no-any-return]
+
+
+def with_loan(api: TestClient) -> dict[str, str]:
+    login(api)
+    sent = api.post("/imports", files={"file": ("e.csv", LOAN, "text/csv")}, headers=WEB)
+    assert sent.status_code == 201, sent.text
+    return round_trip(api)
+
+
+def petr(api: TestClient) -> list[tuple[str, str]]:
+    return sorted(
+        (t["trade_date"], t["side"])
+        for t in api.get("/trades", headers=WEB).json()
+        if t["ticker"] == "PETR4"
+    )
+
+
+def test_a_loan_leaves_with_both_trades_and_does_not_come_back(
+    api: TestClient, history: FakeHistory
+) -> None:
+    found = with_loan(api)
+    assert (found["trade_date"], found["back_on"], found["quantity"], found["price"]) == (
+        "2026-02-10",
+        "2026-03-20",
+        "50",
+        "35",
+    )
+    assert len(petr(api)) == 3  # nada muda sem a pessoa
+
+    body = {"sale_id": found["trade_id"], "purchase_id": found["other_id"]}
+    assert api.post("/trades/loan", json=body).status_code == 403
+    assert api.post("/trades/loan", json=body, headers=WEB).status_code == 204
+    assert petr(api) == [("2026-01-12", "buy")]
+
+    api.post("/imports", files={"file": ("e2.csv", LOAN + b"\n", "text/csv")}, headers=WEB)
+    assert petr(api) == [("2026-01-12", "buy")]
+
+
+def test_a_real_sale_and_purchase_is_confirmed_once(api: TestClient, history: FakeHistory) -> None:
+    found = with_loan(api)
+    body = {
+        "kind": "round_trip",
+        "ref_id": found["trade_id"],
+        "fingerprint": found["fingerprint"],
+    }
+    assert api.post("/portfolio/issues/confirm", json=body, headers=WEB).status_code == 204
+    after = issues(api)
+    assert all(i["kind"] != "round_trip" for i in after["items"])  # type: ignore[attr-defined]
+    assert after["confirmed"] == 1
+    assert len(petr(api)) == 3
+
+
+def test_only_the_owner_drops_a_loan_and_only_a_matching_pair(
+    api: TestClient, history: FakeHistory
+) -> None:
+    found = with_loan(api)
+    first = next(
+        t["id"]
+        for t in api.get("/trades", headers=WEB).json()
+        if t["trade_date"] == "2026-01-12" and t["ticker"] == "PETR4"
+    )
+    wrong = {"sale_id": found["trade_id"], "purchase_id": first}
+    assert api.post("/trades/loan", json=wrong, headers=WEB).status_code == 422
+    assert len(petr(api)) == 3
+    login(api, "bia@example.com")
+    body = {"sale_id": found["trade_id"], "purchase_id": found["other_id"]}
+    assert api.post("/trades/loan", json=body, headers=WEB).status_code == 404

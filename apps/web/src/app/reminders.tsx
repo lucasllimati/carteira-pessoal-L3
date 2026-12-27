@@ -1,20 +1,44 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useState } from "react";
 
+import { usePortfolio } from "@/components/portfolio-provider";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
+import { dailyEvents, eventReminders } from "@/lib/daily-events";
 import { todayIso } from "@/lib/forms";
 import { type Reminder, reminders } from "@/lib/reminders";
 
 const load = () => Promise.all([api.listPurchaseReasons(), api.listWarranties()]);
 
+/** Os da B3 chegam depois, sem segurar o resto; só com as cotações ligadas (ADR 0048). */
+function useEventReminders(): Reminder[] {
+  const { quotes, session, activePortfolioId } = usePortfolio();
+  const email = session.kind === "signed-in" ? session.account.email : null;
+  const [found, setFound] = useState<{ key: string; items: Reminder[] } | null>(null);
+  const key = `${email}|${activePortfolioId ?? ""}`;
+  useEffect(() => {
+    if (!quotes || email === null) return;
+    let current = true;
+    dailyEvents(email).then(
+      (result) => current && setFound({ key, items: eventReminders(result) }),
+      () => undefined, // Lançamentos mostra o que não respondeu
+    );
+    return () => {
+      current = false;
+    };
+  }, [quotes, email, key]);
+  return quotes && found?.key === key ? found.items : [];
+}
+
 /** Garantia perto de acabar e motivo de compra para reler, em "Próximos 7 dias". Sem nada, some. */
 export function Reminders() {
   const { state } = useResource(load);
+  const events = useEventReminders();
   // Um lembrete que não carregou não vale um erro na Visão geral: a tela dele mostra.
-  if (state.kind !== "ready") return null;
-  return <ReminderList items={reminders(...state.data, todayIso())} />;
+  const others = state.kind === "ready" ? reminders(...state.data, todayIso()) : [];
+  return <ReminderList items={[...events, ...others]} />;
 }
 
 export function ReminderList({ items }: { items: Reminder[] }) {

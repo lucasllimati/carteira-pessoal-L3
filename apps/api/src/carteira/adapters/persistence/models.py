@@ -754,7 +754,7 @@ class IssueConfirmationRow(_Timestamps, Base):
         ),
         CheckConstraint(
             "kind IN ('price_outlier', 'value_outlier', 'income_without_position', "
-            "'income_quantity_mismatch')",
+            "'income_quantity_mismatch', 'round_trip')",
             name="kind_valid",
         ),
     )

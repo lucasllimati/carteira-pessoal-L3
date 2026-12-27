@@ -54,6 +54,11 @@ export function describeIssue(issue: PortfolioIssue, hidden = false): IssueText 
         detail: `Em ${formatDate(issue.trade_date ?? "")}, ${formatQuantity(issue.quantity ?? "0", hidden)} unidades no total de ${money(issue.price)}. Os seus lançamentos costumam ficar perto de ${money(issue.close)}. Confira se não sobrou zero na quantidade ou no preço.`,
       };
     }
+    case "round_trip":
+      return {
+        title: "Saiu e voltou: foi empréstimo?",
+        detail: `O arquivo traz uma venda em ${formatDate(issue.trade_date ?? "")} e uma compra em ${formatDate(issue.back_on ?? "")}, as duas de ${formatQuantity(issue.quantity ?? "0", hidden)} a ${hidden ? "••••" : formatPrice(issue.price ?? "0", issue.currency ?? "BRL")}. Com a mesma quantidade e o mesmo preço, costuma ser ação emprestada, que continua sua. Se for, tiramos as duas, e o preço médio e o imposto deixam de contar essa venda.`,
+      };
     case "income_without_position":
       return {
         title: "Provento sem cotas na data com",
@@ -70,17 +75,18 @@ export function describeIssue(issue: PortfolioIssue, hidden = false): IssueText 
 const RANK: Record<PortfolioIssue["kind"], number> = {
   ticker_change: 0,
   sale_shortfall: 1,
-  cost_pending: 2,
-  zero_cost: 3,
-  value_outlier: 4,
-  price_outlier: 5,
-  income_without_position: 6,
-  income_quantity_mismatch: 7,
+  round_trip: 2,
+  cost_pending: 3,
+  zero_cost: 4,
+  value_outlier: 5,
+  price_outlier: 6,
+  income_without_position: 7,
+  income_quantity_mismatch: 8,
 };
 
 /** Avisos que fazem o patrimônio ou o resultado parecer errado: os únicos na Visão geral. */
 export function changesTotals(issue: PortfolioIssue): boolean {
-  return ["sale_shortfall", "value_outlier", "price_outlier"].includes(issue.kind);
+  return ["sale_shortfall", "round_trip", "value_outlier", "price_outlier"].includes(issue.kind);
 }
 
 /** Os que mudam o preço médio primeiro, depois os de valor e de preço; dentro de cada, pelo código. */
@@ -105,6 +111,8 @@ export function kindSummary(kind: PortfolioIssue["kind"], count: number): string
       return one ? "custo a informar" : `${count} custos a informar`;
     case "zero_cost":
       return "custo zero";
+    case "round_trip":
+      return one ? "possível empréstimo" : `${count} possíveis empréstimos`;
     case "value_outlier":
       return one ? "valor fora do padrão" : `${count} valores fora do padrão`;
     case "price_outlier":
@@ -257,6 +265,8 @@ export function rowComment(issue: PortfolioIssue, hidden = false): string {
     case "price_outlier":
     case "value_outlier":
       return describeIssue(issue, hidden).title + ": confira quantidade e preço.";
+    case "round_trip":
+      return describeIssue(issue, hidden).title;
     default:
       return describeIssue(issue, hidden).title + ".";
   }
@@ -268,6 +278,7 @@ export function flaggedRows(items: readonly PortfolioIssue[], hidden = false): M
   for (const issue of items) {
     const id = issue.trade_id ?? issue.income_id;
     if (id) rows.set(id, rowComment(issue, hidden));
+    if (issue.other_id) rows.set(issue.other_id, rowComment(issue, hidden));
   }
   return rows;
 }
