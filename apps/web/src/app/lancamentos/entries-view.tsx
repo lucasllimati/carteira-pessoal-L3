@@ -72,7 +72,7 @@ const SELECT =
 const loadHistory = () => api.getHistory();
 
 export function EntriesView() {
-  const { hidden, refresh } = usePortfolio();
+  const { hidden, quotes, refresh, session } = usePortfolio();
   const trades = useResource(api.listTrades);
   const history = useResource(loadHistory);
   const [editing, setEditing] = useState<TradeItem | null>(null);
@@ -169,6 +169,8 @@ export function EntriesView() {
       )}
 
       <EventsSection
+        auto={quotes}
+        email={session.kind === "signed-in" ? session.account.email : ""}
         hidden={hidden}
         onChanged={async () => {
           await Promise.all([reread(), refresh()]);

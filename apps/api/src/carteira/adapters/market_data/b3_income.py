@@ -14,6 +14,8 @@
   só o mais recente de cada tipo. `factor` é a porcentagem recebida (100 = dobra) e, no
   grupamento, o multiplicador (0,1 = dez viram uma). Entram os de 2000 em diante que
   entregam o próprio papel; um campo estranho neles põe o código só em `events_failed`.
+- E as ofertas de subscrição (`subscriptions`, ADR 0048): preço, proporção e prazo. Só as que
+  entregam o próprio papel; um campo estranho também põe o código em `events_failed`.
 - Sai só o código de 4 caracteres (`PETR`, `B3SA`) de cada empresa ou fundo, no máximo
   `MAX_CODES` por busca, com prazo total (e cada chamada limitada ao que resta dele).
   Sem cookies (política que recusa todos), sem proxy do ambiente, sem redirecionamento,
@@ -44,6 +46,7 @@ from carteira.adapters.market_data.b3_http import (
 from carteira.domain.income import IncomeKind
 from carteira.domain.income_auto import Announcement, AnnouncementFetch, ticker_from_isin
 from carteira.domain.ledger import CorporateEventKind
+from carteira.domain.portfolio.event_prices import SubscriptionOffer
 from carteira.domain.portfolio.event_search import PublicEvent, ex_after
 
 _COMPANY_PATH = "/listedCompaniesProxy/CompanyCall/GetListedSupplementCompany/"
@@ -63,6 +66,7 @@ _THOUSANDS = re.compile(r"\d{1,3}(\.\d{3})+(,\d{1,12})?")  # "4.900,00000000000"
 _DATE = re.compile(r"\d{2}/\d{2}/\d{4}")
 _EARLIEST = date(2000, 1, 1)
 _LATEST = date(2100, 1, 1)
+_NO_DAY = ("", None, "31/12/9999")  # prazo ainda não marcado
 _KINDS = {
     "DIVIDENDO": IncomeKind.DIVIDEND,
     "JRS CAP PROPRIO": IncomeKind.JCP,
@@ -117,6 +121,7 @@ class _Found:
     announcements: list[Announcement]
     ignored: int
     events: list[PublicEvent] | None  # None: eventos fora do formato
+    offers: list[SubscriptionOffer] | None
 
 
 class B3IncomeProvider:
@@ -147,6 +152,7 @@ class B3IncomeProvider:
         failed: list[str] = list(over)
         ignored = 0
         events: list[PublicEvent] = []
+        offers: list[SubscriptionOffer] = []
         events_failed: list[str] = []
         for (code, _), result in zip(wanted[:MAX_CODES], results, strict=True):
             if result is None:
@@ -154,12 +160,17 @@ class B3IncomeProvider:
                 continue
             announcements.extend(result.announcements)
             ignored += result.ignored
-            if result.events is None:
+            if result.events is None or result.offers is None:
                 events_failed.append(code)
-            else:
-                events.extend(result.events)
+            events.extend(result.events or [])
+            offers.extend(result.offers or [])
         return AnnouncementFetch(
-            announcements, sorted(failed), ignored, events, sorted(events_failed)
+            announcements,
+            sorted(failed),
+            ignored,
+            events=events,
+            offers=offers,
+            events_failed=sorted(events_failed),
         )
 
     def _one(self, code: str, *, fund: bool, deadline: float) -> _Found | None:
@@ -218,7 +229,12 @@ def _parse(body: bytes, code: str) -> _Found:
         normalized = format(rate.normalize(), "f")
         ref = f"{isin}|{com.isoformat()}|{pay.isoformat()}|{kind.value}|{normalized}"
         found[ref] = Announcement(ticker, kind, rate, com, pay, approved, ref)
-    return _Found(list(found.values()), ignored, _events(data.get("stockDividends"), code))
+    return _Found(
+        list(found.values()),
+        ignored,
+        _events(data.get("stockDividends"), code),
+        _offers(data.get("subscriptions"), code),
+    )
 
 
 def _before_2000(raw: object) -> bool:
@@ -251,6 +267,36 @@ def _events(raw_items: object, code: str) -> list[PublicEvent] | None:
             if com is None or (kind is CorporateEventKind.REVERSE_SPLIT and ratio >= 1):
                 return None
             found[(ticker, com, kind)] = PublicEvent(ticker, ex_after(com), ratio, kind, sure=True)
+    except _InvalidAnswerError:
+        return None
+    return list(found.values()) if len(found) <= MAX_EVENTS else None
+
+
+def _offers(raw_items: object, code: str) -> list[SubscriptionOffer] | None:
+    """As ofertas do papel; `None` se alguma do escopo vier fora do formato."""
+    items = raw_items or []
+    if not isinstance(items, list) or len(items) > MAX_ITEMS:
+        return None
+    found: dict[tuple[str, date, date], SubscriptionOffer] = {}
+    try:
+        for raw in items:
+            if not isinstance(raw, dict):
+                return None
+            isin = raw.get("isinCode")
+            ticker = ticker_from_isin(isin) if isinstance(isin, str) else None
+            label = str(raw.get("label", "")).strip().upper()
+            # Oferta de outro papel (ON com direito a bônus ou debênture) não vira esta posição.
+            own = raw.get("assetIssued") == isin
+            if ticker is None or not ticker.startswith(code) or label != "SUBSCRICAO" or not own:
+                continue
+            if _before_2000(raw.get("lastDatePrior")) or raw.get("subscriptionDate") in _NO_DAY:
+                continue
+            com = _day(raw.get("lastDatePrior"), required=True)
+            last = _day(raw.get("subscriptionDate"), required=True)
+            if com is None or last is None or last < com:
+                return None
+            price, percentage = _rate(raw.get("priceUnit")), _rate(raw.get("percentage"))
+            found[(ticker, com, last)] = SubscriptionOffer(ticker, com, price, percentage, last)
     except _InvalidAnswerError:
         return None
     return list(found.values()) if len(found) <= MAX_EVENTS else None

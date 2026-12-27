@@ -1,10 +1,10 @@
 """Central de inconsistências da carteira em uso (`domain/portfolio/issues.py`).
 
-Custo a informar, custo zero, troca de código e venda maior que a posição (lançada assim
-mesmo, para corrigir depois) saem só do ledger. Os avisos de provento
-(por cota sem cotas na data com, extrato que não bate; ADR 0023) cruzam o ledger com os
-proventos da mesma carteira; o rendimento dos recibos de subscrição (HGLG13), com os
-recibos que a pessoa tinha (ADR 0030), não com o ledger. O preço fora da curva
+Custo a informar, custo zero, troca de código, venda maior que a posição (lançada assim
+mesmo, para corrigir depois) e ação que saiu e voltou (empréstimo?) saem só do ledger.
+Os avisos de provento (por cota sem cotas na data com, extrato que não bate; ADR 0023)
+cruzam o ledger com os proventos da mesma carteira; o rendimento dos recibos de subscrição
+(HGLG13), com os recibos que a pessoa tinha (ADR 0030), não com o ledger. O preço fora da curva
 precisa dos fechamentos públicos: só com o opt-in de cotações (`history` não nulo),
 pelo mesmo cache da série de valor (ADR 0006: vai só o código do ativo, a série inteira).
 Nos últimos 5 anos a comparação é com o fechamento do próprio dia; antes disso, com o último
@@ -39,6 +39,7 @@ from carteira.domain.portfolio.issues import (
     income_issues,
     position_issues,
     price_outliers,
+    round_trips,
     sale_shortfalls,
     value_outliers,
 )
@@ -76,6 +77,7 @@ class IssueView:
     issue: Issue
     # Preço ou valor fora da curva e venda maior que a posição: a negociação a corrigir.
     trade_id: uuid.UUID | None = None
+    other_id: uuid.UUID | None = None  # saiu e voltou: a compra que devolve a venda
     income_id: uuid.UUID | None = None  # aviso de provento: o provento a conferir
 
 
@@ -188,6 +190,9 @@ def _collect(
     items += [
         IssueView(issue, row_id) for row_id, issue in sale_shortfalls(_pairs(in_order), events)
     ]
+    # Só linhas de arquivo: o que a pessoa digitou ela sabe o que é.
+    from_file = [view for view in in_order if view.import_id is not None]
+    items += [IssueView(issue, out, back) for out, back, issue in round_trips(_pairs(from_file))]
     sizes = [IssueView(issue, row_id) for row_id, issue in value_outliers(_pairs(every))]
     if history is None:
         return IssuesReport(items + sizes, prices_checked=False)

@@ -27,6 +27,7 @@ from typing import Protocol
 
 from carteira.domain.income import IncomeEvent, IncomeKind
 from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT, Currency, Money
+from carteira.domain.portfolio.event_prices import SubscriptionOffer
 from carteira.domain.portfolio.event_search import PublicEvent
 from carteira.domain.tax.rules import JCP_WITHHOLDING, in_force
 
@@ -60,6 +61,8 @@ class AnnouncementFetch:
     ignored: int = 0
     # Desdobros, grupamentos e bonificações da mesma resposta (ADR 0031).
     events: list[PublicEvent] = field(default_factory=list)
+    # Ofertas de subscrição da mesma resposta (ADR 0048).
+    offers: list[SubscriptionOffer] = field(default_factory=list)
     # Códigos cujos eventos vieram estranhos: os proventos deles continuam valendo.
     events_failed: list[str] = field(default_factory=list)
 

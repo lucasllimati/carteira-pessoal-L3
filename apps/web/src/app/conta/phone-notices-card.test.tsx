@@ -28,7 +28,7 @@ describe("NoticesForm", () => {
   it("desligado, oferece ligar e diz o que sai do computador", () => {
     const text = html([], null);
     expect(text).toContain("Ligar os avisos");
-    expect(text).toContain("só os códigos desses ativos vão ao Yahoo");
+    expect(text).toContain("só os códigos dos seus ativos e dos acompanhados vão à B3 e ao Yahoo");
     expect(text).not.toContain("Desligar");
   });
 

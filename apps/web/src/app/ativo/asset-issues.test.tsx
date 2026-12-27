@@ -125,3 +125,32 @@ describe("AssetIssues: venda maior que a posição", () => {
     expect(render([oversold], true, "QQQQ")).not.toMatch(/7,5|5,25/);
   });
 });
+
+describe("AssetIssues: saiu e voltou", () => {
+  const loan = {
+    kind: "round_trip",
+    ticker: "PETR4",
+    trade_id: "t1",
+    other_id: "t2",
+    trade_date: "2026-02-10",
+    back_on: "2026-03-20",
+    price: "35",
+    currency: "BRL",
+    quantity: "50",
+    fingerprint: "round_trip|PETR4",
+  } as PortfolioIssue;
+
+  it("mostra as duas datas e deixa a pessoa dizer o que foi", () => {
+    const html = render([loan], false, "PETR4");
+    expect(html).toContain("foi empréstimo?");
+    expect(html).toContain("10/02/2026");
+    expect(html).toContain("20/03/2026");
+    expect(html).toContain("É empréstimo: tirar os dois");
+    expect(html).toContain("Foi venda e compra mesmo");
+  });
+
+  it("com os valores ocultos, não mostra quantidade nem preço", () => {
+    const html = render([loan], true, "PETR4");
+    expect(html).not.toMatch(/35,00|de 50 /);
+  });
+});

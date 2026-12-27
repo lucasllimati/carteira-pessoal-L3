@@ -6,7 +6,13 @@ import { useEffect, useState } from "react";
 import { Modal } from "@/components/modal";
 import { RevealGate } from "@/components/reveal-gate";
 import { TradeForm } from "@/components/trade-form";
-import { confirmIssue, setIncomeExDate, type PortfolioIssue, type TradeSide } from "@/lib/api";
+import {
+  confirmIssue,
+  dropLoan,
+  setIncomeExDate,
+  type PortfolioIssue,
+  type TradeSide,
+} from "@/lib/api";
 import type { BuyPrefill } from "@/lib/buy-link";
 import { formatDate, formatMonth, formatQuantity } from "@/lib/format";
 import {
@@ -76,6 +82,20 @@ export function AssetIssues({
       setConfirming(false);
     }
   };
+  // "É empréstimo": a venda e a compra saem juntas (dá para trazer de volta pela Lixeira).
+  const loan = async (issue: PortfolioIssue) => {
+    if (!issue.trade_id || !issue.other_id) return;
+    setConfirming(true);
+    setError(null);
+    try {
+      await dropLoan(issue.trade_id, issue.other_id);
+      await onFixed();
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Não foi possível tirar os dois.");
+    } finally {
+      setConfirming(false);
+    }
+  };
   const any = items.length > 0;
   // Vindo da central (`#conferir`), rola até aqui quando os avisos chegam.
   useEffect(() => {
@@ -132,6 +152,16 @@ export function AssetIssues({
               <p className="font-semibold">{text.title}</p>
               <p className="text-muted text-sm">{text.detail}</p>
               <div className="flex flex-wrap gap-x-4">
+                {issue.kind === "round_trip" && (
+                  <button
+                    type="button"
+                    disabled={confirming}
+                    onClick={() => void loan(issue)}
+                    className={LINK}
+                  >
+                    É empréstimo: tirar os dois
+                  </button>
+                )}
                 {issue.kind === "cost_pending" && (
                   <Link href="/lancamentos#eventos" className={LINK}>
                     Informar custo
@@ -163,10 +193,14 @@ export function AssetIssues({
                     type="button"
                     disabled={confirming}
                     onClick={() => confirm([issue])}
-                    aria-label={`Está certo: ${text.title}`}
+                    aria-label={
+                      issue.kind === "round_trip"
+                        ? `Foi venda e compra mesmo: ${formatDate(issue.trade_date ?? "")}`
+                        : `Está certo: ${text.title}`
+                    }
                     className={LINK}
                   >
-                    Está certo
+                    {issue.kind === "round_trip" ? "Foi venda e compra mesmo" : "Está certo"}
                   </button>
                 )}
               </div>

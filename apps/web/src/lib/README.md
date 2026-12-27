@@ -340,6 +340,8 @@
 | `income-delete.test.ts` | Testes de `income-delete.ts`: pergunta, arquivo com e sem nome, estimado e manual. |
 | `event-delete.test.ts` | Testes de `event-delete.ts`: artigo por tipo, nome do arquivo ou "o arquivo" quando falta, manual e importado, como trazer de volta, custo informado que se perde (sem o valor). |
 | `event-search.ts` | Busca de eventos que faltam (ADR 0031): `newDraft` (a linha já escolhida, com a quantidade calculada), `eventReason` (quanto tinha e o que acontece com a fração), `draftInput` (o pedido de uma linha ou o que corrigir) e `searchGaps` (o que a busca não conferiu). Testes em `event-search.test.ts`. |
+| `daily-events.ts` | A busca de eventos que roda sozinha (ADR 0048), na memória da aba: `searchEvents` (duas telas dividem a mesma), `dailyEvents` (a de hoje), `forgetDailyEvents` e `eventReminders` (textos da Visão geral). |
+| `daily-events.test.ts` | Uma busca por dia e pessoa, falha não guardada e o que conta como lembrete. |
 | `trade-repeat.ts` | Lançar mais rápido: `repeatValues` (o lançamento repetido com o mesmo ativo, operação, quantidade, custos e moeda, data de hoje e preço vazio para a sugestão do fechamento) e `lastBuy` (a compra mais recente). A corretora também vem copiada. |
 | `trade-repeat.test.ts` | Testes de `trade-repeat.ts`: campos copiados, custos zerados e fração com vírgula, a última compra pela data e pela criação, e sem compra; bordas (dólar com 10 casas, empate fica com o primeiro, criação fracionária). |
 | `backup.ts` | `backupWarning`: texto do aviso quando o último backup passou de 7 dias ou não existe. |

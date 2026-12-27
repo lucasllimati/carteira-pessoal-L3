@@ -55,6 +55,7 @@ export type PortfolioIssueKind =
   | "sale_shortfall"
   | "price_outlier"
   | "value_outlier"
+  | "round_trip"
   | "income_without_position"
   | "income_quantity_mismatch";
 export type PortfolioIssue = {
@@ -77,6 +78,9 @@ export type PortfolioIssue = {
   ex_date: string | null;
   quantity: string | null;
   held: string | null;
+  /** Saiu e voltou (`round_trip`): a compra que devolve a venda (`trade_id`) e o dia dela. */
+  other_id?: string | null;
+  back_on?: string | null;
   /** Aviso que se pode confirmar ("está certo"): vai de volta em `confirmIssue`. */
   fingerprint?: string | null;
 };
@@ -247,6 +251,33 @@ export type MissingEvent = {
   quantity: string;
   /** A conta com a fração. */
   exact: string;
+  /** Valor por ação da bonificação, quando a CVM o publica. */
+  unit_cost: string | null;
+  /** Comunicado da empresa na CVM. */
+  notice_url: string | null;
+};
+
+/** Evento já lançado sem custo, com o preço oficial ou o comunicado (ADR 0048). */
+export type PendingCost = {
+  event_id: string;
+  event_date: string;
+  ticker: string;
+  kind: "bonus" | "subscription";
+  quantity: string;
+  unit_cost: string | null;
+  notice_url: string | null;
+};
+
+/** Subscrição com prazo aberto de um ativo da carteira. */
+export type OpenOffer = {
+  ticker: string;
+  com_date: string;
+  last_day: string;
+  price: string;
+  percentage: string;
+  held: string;
+  rights: string;
+  total: string;
 };
 
 export type EventSearch = {
@@ -254,12 +285,18 @@ export type EventSearch = {
   failed: string[];
   skipped: string[];
   official: boolean;
+  costs: PendingCost[];
+  offers: OpenOffer[];
 };
 
 export const searchCorporateEvents = () => request<EventSearch>("/corporate-events/search");
 
 export const deleteCorporateEvent = (id: string) =>
   request<void>(`/corporate-events/${encodeURIComponent(id)}`, { method: "DELETE" });
+
+/** "É empréstimo": tira juntas a venda e a compra que eram a ação saindo e voltando. */
+export const dropLoan = (saleId: string, purchaseId: string) =>
+  postJson<void>("/trades/loan", { sale_id: saleId, purchase_id: purchaseId });
 
 // Por que comprei (H10): o motivo de cada compra e o dia de reler.
 export type PurchaseReason = {

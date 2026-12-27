@@ -1,18 +1,23 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { PriceInput, QuantityInput } from "@/components/number-input";
 import * as api from "@/lib/api";
+import { forgetDailyEvents, searchEvents } from "@/lib/daily-events";
 import {
+  type CostDraft,
+  costInput,
+  costSource,
   draftInput,
   type EventDraft,
   eventKey,
   eventReason,
+  newCostDraft,
   newDraft,
   searchGaps,
 } from "@/lib/event-search";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatMoney, formatQuantity } from "@/lib/format";
 import { count, pick } from "@/lib/plural";
 
 import { FIELD, LABEL, PRIMARY } from "./trade-form";
@@ -21,29 +26,60 @@ import { BTN_SECONDARY } from "./ui";
 type State =
   { kind: "idle" } | { kind: "busy"; saving: boolean } | { kind: "ready"; result: api.EventSearch };
 
-const KIND = { bonus: "Bonificação", split: "Desdobro", reverse_split: "Grupamento" } as const;
+const KIND = {
+  bonus: "Bonificação",
+  split: "Desdobro",
+  reverse_split: "Grupamento",
+  subscription: "Subscrição",
+} as const;
 
 /**
- * "Buscar eventos que faltam" (ADR 0031): só pelo clique, na B3 e no histórico do Yahoo. A
- * lista vem com a quantidade calculada; nada entra antes de a pessoa conferir e lançar.
+ * "Eventos para confirmar" (ADR 0031 e 0048): o que falta, o custo que falta e as subscrições
+ * abertas, da B3, da CVM e do histórico do Yahoo. Com as cotações ligadas (`auto`) busca ao abrir;
+ * sem elas, só pelo clique. Nada entra antes de a pessoa conferir e confirmar.
  */
 export function EventSearch({
   hidden,
+  auto = false,
+  email = "",
+  revision = 0,
   onSaved,
 }: {
   hidden: boolean;
+  auto?: boolean;
+  email?: string;
+  /** Muda quando um evento é mexido fora daqui: a lista confere de novo. */
+  revision?: number;
   onSaved: () => Promise<void>;
 }) {
-  const [state, setState] = useState<State>({ kind: "idle" });
+  const [state, setState] = useState<State>(
+    auto ? { kind: "busy", saving: false } : { kind: "idle" },
+  );
   const [drafts, setDrafts] = useState<Record<string, EventDraft>>({});
+  const [costs, setCosts] = useState<Record<string, CostDraft>>({});
   const [message, setMessage] = useState<{ text: string; bad: boolean } | null>(null);
   const busy = state.kind === "busy";
 
-  const load = async () => {
-    const result = await api.searchCorporateEvents();
+  const show = useCallback((result: api.EventSearch) => {
     setDrafts(Object.fromEntries(result.items.map((item) => [eventKey(item), newDraft(item)])));
+    setCosts(Object.fromEntries(result.costs.map((c) => [c.event_id, newCostDraft(c)])));
     setState({ kind: "ready", result });
-  };
+  }, []);
+
+  const load = async () => show(await searchEvents(email));
+
+  useEffect(() => {
+    if (!auto) return;
+    let current = true;
+    searchEvents(email).then(
+      (result) => current && show(result),
+      // Ninguém pediu esta busca: sem resposta, o botão continua ali.
+      () => current && setState({ kind: "idle" }),
+    );
+    return () => {
+      current = false;
+    };
+  }, [auto, email, revision, show]);
 
   const fail = (error: unknown, prefix = "") => {
     const text = error instanceof Error ? error.message : "Não foi possível agora.";
@@ -73,6 +109,17 @@ export function EventSearch({
       }
       inputs.push(built.input);
     }
+    const prices: { id: string; cost: string }[] = [];
+    for (const item of result.costs) {
+      const draft = costs[item.event_id];
+      if (!draft?.chosen) continue;
+      const built = costInput(item, draft);
+      if ("error" in built) {
+        setMessage({ text: built.error, bad: true });
+        return;
+      }
+      prices.push({ id: item.event_id, cost: built.cost });
+    }
     setMessage(null);
     setState({ kind: "busy", saving: true });
     let saved = 0;
@@ -83,12 +130,19 @@ export function EventSearch({
         await api.createCorporateEvent(input);
         saved += 1;
       }
+      for (const price of prices) {
+        await api.setEventCost(price.id, price.cost);
+        saved += 1;
+      }
     } catch (error) {
       failure = error;
     }
-    const done = `${count(saved, "evento")} ${pick(saved, "lançado", "lançados")}.`;
+    const done = `${count(saved, "evento")} ${pick(saved, "confirmado", "confirmados")}.`;
     try {
-      if (saved > 0) await onSaved();
+      if (saved > 0) {
+        forgetDailyEvents();
+        await onSaved();
+      }
       await load();
       if (failure === null) setMessage({ text: done, bad: false });
       else fail(failure, saved > 0 ? `${done} O seguinte não entrou: ` : "");
@@ -104,21 +158,30 @@ export function EventSearch({
       return draft ? { ...now, [key]: { ...draft, ...part } } : now;
     });
 
-  const chosen = Object.values(drafts).filter((draft) => draft.chosen).length;
+  const changeCost = (id: string, part: Partial<CostDraft>) =>
+    setCosts((now) => (now[id] ? { ...now, [id]: { ...now[id], ...part } } : now));
+
+  const chosen = [...Object.values(drafts), ...Object.values(costs)].filter(
+    (draft) => draft.chosen,
+  ).length;
 
   return (
     <div className="bg-surface flex flex-col gap-3 rounded-2xl p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="max-w-prose">
-          <h3 className="font-semibold">Eventos que faltam</h3>
+          <h3 className="font-semibold">Eventos para confirmar</h3>
           <p className="text-muted text-sm">
-            O extrato às vezes não traz a bonificação ou o desdobro, por exemplo com ações alugadas.
-            A busca procura na B3 e no histórico do Yahoo Finance e mostra o que falta lançar. Envia
-            só os códigos dos ativos.
+            O que a B3, a CVM e o Yahoo Finance publicaram e ainda falta na sua carteira, já com a
+            quantidade e o preço quando existe fonte oficial. Envia só os códigos dos ativos.
+            {!auto && " Com as cotações ligadas, a busca roda sozinha."}
           </p>
         </div>
         <button type="button" disabled={busy} onClick={() => void run()} className={BTN_SECONDARY}>
-          {state.kind === "busy" && !state.saving ? "Buscando…" : "Buscar eventos"}
+          {state.kind === "busy" && !state.saving
+            ? "Buscando…"
+            : auto
+              ? "Buscar de novo"
+              : "Buscar eventos"}
         </button>
       </div>
       {state.kind === "ready" && (
@@ -126,8 +189,10 @@ export function EventSearch({
           result={state.result}
           drafts={drafts}
           hidden={hidden}
+          costs={costs}
           chosen={chosen}
           onChange={change}
+          onCost={changeCost}
           onSave={() => void save(state.result)}
         />
       )}
@@ -135,7 +200,7 @@ export function EventSearch({
         role="status"
         className={`text-sm empty:hidden ${message?.bad ? "text-loss" : "text-gain"}`}
       >
-        {state.kind === "busy" && state.saving ? "Lançando…" : message?.text}
+        {state.kind === "busy" && state.saving ? "Gravando…" : message?.text}
       </p>
     </div>
   );
@@ -145,16 +210,20 @@ export function EventSearch({
 export function EventResults({
   result,
   drafts,
+  costs,
   hidden,
   chosen,
   onChange,
+  onCost,
   onSave,
 }: {
   result: api.EventSearch;
   drafts: Record<string, EventDraft>;
+  costs: Record<string, CostDraft>;
   hidden: boolean;
   chosen: number;
   onChange: (key: string, part: Partial<EventDraft>) => void;
+  onCost: (id: string, part: Partial<CostDraft>) => void;
   onSave: () => void;
 }) {
   const gaps = searchGaps(result);
@@ -165,8 +234,9 @@ export function EventResults({
           {gap}
         </p>
       ))}
-      {result.items.length === 0 ? (
-        <p className="text-sm">Nenhum evento faltando no que deu para conferir.</p>
+      <OpenOffers offers={result.offers} hidden={hidden} />
+      {result.items.length + result.costs.length === 0 ? (
+        <p className="text-sm">Nada para confirmar no que deu para conferir.</p>
       ) : (
         <form
           noValidate
@@ -176,7 +246,7 @@ export function EventResults({
             onSave();
           }}
         >
-          <ul className="divide-line divide-y" aria-label="Eventos que faltam">
+          <ul className="divide-line divide-y" aria-label="Eventos para confirmar">
             {result.items.map((item) => (
               <EventRow
                 key={eventKey(item)}
@@ -186,14 +256,22 @@ export function EventResults({
                 onChange={(part) => onChange(eventKey(item), part)}
               />
             ))}
+            {result.costs.map((item) => (
+              <CostRow
+                key={item.event_id}
+                item={item}
+                draft={costs[item.event_id] ?? newCostDraft(item)}
+                hidden={hidden}
+                onChange={(part) => onCost(item.event_id, part)}
+              />
+            ))}
           </ul>
           <p className="text-muted text-xs">
-            Confira antes de lançar: a quantidade usa a posição que está na carteira. O valor por
-            ação da bonificação está no aviso aos acionistas da empresa e entra no preço médio; em
-            branco, fica pendente.
+            Confira antes de confirmar: a quantidade usa a posição que está na carteira, e o valor
+            por ação entra no preço médio. Em branco, o valor da bonificação fica pendente.
           </p>
           <button type="submit" disabled={chosen === 0} className={`${PRIMARY} self-start`}>
-            {chosen === 0 ? "Escolha um evento" : `Lançar ${count(chosen, "evento")}`}
+            {chosen === 0 ? "Escolha um evento" : `Confirmar ${count(chosen, "evento")}`}
           </button>
         </form>
       )}
@@ -265,19 +343,126 @@ function EventRow({
             />
           </label>
           {draft.kind === "bonus" && (
-            <label className={LABEL}>
-              Valor por ação (opcional)
-              <PriceInput
-                aria-label={`Valor por ação de ${name}`}
-                placeholder="Ex.: 13,56"
-                value={draft.cost}
-                onChange={(event) => onChange({ cost: event.target.value })}
-                className={FIELD}
-              />
-            </label>
+            <div className="flex flex-col gap-1">
+              <label className={LABEL}>
+                Valor por ação (opcional)
+                <PriceInput
+                  aria-label={`Valor por ação de ${name}`}
+                  placeholder="Ex.: 13,56"
+                  value={draft.cost}
+                  onChange={(event) => onChange({ cost: event.target.value })}
+                  className={FIELD}
+                />
+              </label>
+              {item.kind === "bonus" && item.currency === "BRL" && (
+                <Source item={{ ...item, kind: "bonus" }} />
+              )}
+            </div>
           )}
         </div>
       )}
     </li>
+  );
+}
+
+/** De onde veio o preço e o comunicado oficial. */
+function Source({ item }: { item: Pick<api.PendingCost, "kind" | "unit_cost" | "notice_url"> }) {
+  return (
+    <p className="text-muted text-xs">
+      {costSource(item)}
+      {item.notice_url && (
+        <>
+          {" "}
+          <a
+            href={item.notice_url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-ink font-semibold underline underline-offset-2"
+          >
+            Abrir o comunicado na CVM
+          </a>
+        </>
+      )}
+    </p>
+  );
+}
+
+/** Evento que já está na carteira sem o custo por ação. */
+function CostRow({
+  item,
+  draft,
+  hidden,
+  onChange,
+}: {
+  item: api.PendingCost;
+  draft: CostDraft;
+  hidden: boolean;
+  onChange: (part: Partial<CostDraft>) => void;
+}) {
+  const name = `${KIND[item.kind].toLowerCase()} de ${item.ticker} em ${formatDate(item.event_date)}`;
+  return (
+    <li className="flex flex-col gap-3 py-3">
+      <label className="flex items-start gap-2 text-sm">
+        <input
+          type="checkbox"
+          checked={draft.chosen}
+          onChange={(event) => onChange({ chosen: event.target.checked })}
+          className="accent-brand mt-1"
+        />
+        <span>
+          <span className="font-semibold">
+            {item.ticker} {KIND[item.kind]}
+          </span>{" "}
+          em {formatDate(item.event_date)}: falta o custo
+          <span className="text-muted block text-xs">
+            Já está na carteira, com {formatQuantity(item.quantity, hidden)} recebidas.
+          </span>
+        </span>
+      </label>
+      <div className="grid gap-1 sm:max-w-sm">
+        <label className={LABEL}>
+          Custo por ação ou cota
+          <PriceInput
+            aria-label={`Custo por ação da ${name}`}
+            placeholder="Ex.: 13,56"
+            value={draft.cost}
+            onChange={(event) =>
+              onChange({ cost: event.target.value, chosen: event.target.value.trim() !== "" })
+            }
+            className={FIELD}
+          />
+        </label>
+        <Source item={item} />
+      </div>
+    </li>
+  );
+}
+
+/** Subscrições com prazo aberto: só informação, quem exerce é a pessoa, na corretora. */
+function OpenOffers({ offers, hidden }: { offers: api.OpenOffer[]; hidden: boolean }) {
+  if (offers.length === 0) return null;
+  return (
+    <section aria-label="Subscrições abertas" className="bg-mist rounded-xl p-3 text-sm">
+      <h4 className="font-semibold">Subscrições abertas</h4>
+      <ul className="mt-1 flex flex-col gap-2">
+        {offers.map((offer) => (
+          <li key={`${offer.ticker}|${offer.last_day}`}>
+            <span className="font-medium">
+              {offer.ticker} a {formatMoney(offer.price, "BRL", false)}, até{" "}
+              {formatDate(offer.last_day)}
+            </span>
+            <span className="text-muted block text-xs">
+              Pela sua posição, até {formatQuantity(offer.rights, hidden)}, que somam{" "}
+              {formatMoney(offer.total, "BRL", hidden)}. Vale para quem tinha o ativo em{" "}
+              {formatDate(offer.com_date)}.
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="text-muted mt-2 text-xs">
+        A corretora costuma fechar antes do prazo da B3, e pode haver taxa. O app só avisa: não é
+        recomendação.
+      </p>
+    </section>
   );
 }

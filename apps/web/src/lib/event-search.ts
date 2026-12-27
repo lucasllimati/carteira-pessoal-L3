@@ -1,5 +1,5 @@
 /** Textos e contas da busca de eventos que faltam (ADR 0031). */
-import type { CorporateEventInput, EventSearch, MissingEvent } from "./api";
+import type { CorporateEventInput, EventSearch, MissingEvent, PendingCost } from "./api";
 import { formatQuantity } from "./format";
 import { parseDecimalInput } from "./forms";
 import { count, pick } from "./plural";
@@ -18,8 +18,34 @@ export const newDraft = (item: MissingEvent): EventDraft => ({
   chosen: true,
   kind: item.kind,
   quantity: item.quantity.replace(".", ","),
-  cost: "",
+  cost: item.unit_cost?.replace(".", ",") ?? "",
 });
+
+/** O custo de um evento já lançado: vem marcado só quando há preço oficial. */
+export type CostDraft = { chosen: boolean; cost: string };
+
+export const newCostDraft = (item: PendingCost): CostDraft => ({
+  chosen: item.unit_cost !== null,
+  cost: item.unit_cost?.replace(".", ",") ?? "",
+});
+
+export function costInput(
+  item: PendingCost,
+  draft: CostDraft,
+): { cost: string } | { error: string } {
+  const cost = parseDecimalInput(draft.cost, 8);
+  return cost === null ? { error: `${item.ticker}: valor por ação inválido.` } : { cost };
+}
+
+/** De onde veio o preço sugerido, para a pessoa saber o que conferir. */
+export function costSource(item: Pick<PendingCost, "kind" | "unit_cost" | "notice_url">): string {
+  if (item.kind === "subscription") {
+    return "Preço da oferta publicado pela B3. Se você pagou taxa à parte, some ao valor.";
+  }
+  return item.unit_cost !== null
+    ? "Valor do formulário da empresa na CVM. Confira antes de confirmar."
+    : "A B3 não publica este valor: ele está no comunicado da empresa.";
+}
 
 /** A conta em uma frase: quanto tinha e o que acontece com a fração. */
 export function eventReason(item: MissingEvent, hidden: boolean): string {

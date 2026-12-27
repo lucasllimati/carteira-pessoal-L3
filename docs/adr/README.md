@@ -51,3 +51,4 @@ Use a skill `adr` para criar novos registros.
 | [0045](0045-orcamento-que-passa-a-sobra.md) | Orçamento que passa a sobra para o mês seguinte, remanejar entre categorias no mês e o gasto normal (migração 0093) | Aceito |
 | [0046](0046-open-finance-pela-pluggy.md) | Open Finance pela Pluggy: chaves de cada pessoa cifradas, começo na data escolhida e a mesma importação do arquivo (migração 0094) | Aceito |
 | [0047](0047-relatorio-do-mes-para-a-familia.md) | Relatório do mês para a família: página com patrimônio, proventos, metas e gastos, com permissão própria (migração 0096) | Aceito |
+| [0048](0048-precos-oficiais-dos-eventos.md) | Eventos da B3 com preço oficial (subscrição pela B3, bonificação ou comunicado pela CVM), subscrições abertas e busca diária; a pessoa confirma ou edita antes de gravar | Aceito |

@@ -2,7 +2,8 @@
 que chegaram ao preço teto ou ao P/VP que a pessoa definiu. Mais a garantia perto de acabar, o
 dia de cobrar quem deve, o motivo de compra para reler, o fechamento do mês, o backup atrasado,
 o banco que precisa renovar a autorização (Open Finance: só pergunta, não traz lançamentos)
-e, na hora, cada entrada na conta.
+o evento da B3 que espera confirmação e a subscrição aberta (ADR 0048), e, na hora, cada entrada
+na conta.
 
 Uma conferência por dia. Cada aviso tem uma chave e sai uma vez só: três dias antes, no dia e
 logo depois de vencer; o preço, uma vez por mês; a cobrança, toda semana até receber, adiar ou
@@ -39,6 +40,7 @@ from carteira.adapters.persistence.repositories import (
 from carteira.adapters.push import Delivery
 from carteira.application import watchlist
 from carteira.application.darf_payments import DarfStatus, darf_status, payments_by_month
+from carteira.application.event_search import Feeds, waiting
 from carteira.application.finance.bank import check_consents
 from carteira.application.finance.cards import invoice
 from carteira.application.finance.cash import cash
@@ -52,6 +54,7 @@ from carteira.domain.errors import DomainError
 from carteira.domain.market import Quote, QuoteProvider, UsdRateProvider
 from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT, Currency
 from carteira.domain.portfolio.company_report import CompanyReportProvider, shares_in
+from carteira.domain.portfolio.event_prices import OpenOffer
 from carteira.domain.portfolio.fund_report import FundReportProvider
 
 logger = logging.getLogger(__name__)
@@ -137,6 +140,7 @@ class Prices:
     funds: FundReportProvider
     companies: CompanyReportProvider
     dollar: UsdRateProvider | None = None  # PTAX, só para quem pediu o aviso do dólar
+    events: Feeds | None = None  # eventos da B3: manda os códigos, como os avisos de preço
 
 
 def dollar_notice(limit: Decimal, rates: Mapping[date, Decimal], today: date) -> Notice | None:
@@ -152,6 +156,30 @@ def dollar_notice(limit: Decimal, rates: Mapping[date, Decimal], today: date) ->
         f"O dólar chegou ao valor que você marcou ({day:%d/%m})",
         "/patrimonio",
     )
+
+
+def event_notices(pending: int, offers: Sequence[OpenOffer], today: date) -> list[Notice]:
+    """Os eventos a confirmar, uma vez por semana, e cada subscrição aberta, uma vez."""
+    found = []
+    if pending:
+        year, week, _ = today.isocalendar()
+        found.append(
+            Notice(
+                f"events:{year}-{week:02d}",
+                "Há evento da B3 para você confirmar na carteira",
+                "/lancamentos#eventos",
+            )
+        )
+    seen = {(item.offer.ticker, item.offer.last_day) for item in offers}
+    found += [
+        Notice(
+            f"offer:{ticker}:{last}",
+            f"Subscrição de {ticker} aberta até {last:%d/%m} na B3",
+            "/lancamentos#eventos",
+        )
+        for ticker, last in sorted(seen)
+    ]
+    return found
 
 
 def _due(key: str, name: str, due: date, today: date, url: str) -> Notice | None:
@@ -469,6 +497,7 @@ def _check(  # noqa: PLR0917 - os mesmos da rodada, mais a pessoa
         items = watchlist.list_items(WatchlistRepository(session), user_id) if wanted else []
         user = UserRepository(session).get(user_id)
         below = None if user is None else user.dollar_below
+        portfolios = [row.id for row in PortfolioRepository(session).list_rows(user_id)]
     if below is not None and prices.dollar is not None:
         rates = prices.dollar.usd_sell(now.date() - _STALE_QUOTE, now.date())
         if found := dollar_notice(below, rates, now.date()):
@@ -477,6 +506,12 @@ def _check(  # noqa: PLR0917 - os mesmos da rodada, mais a pessoa
     if limited:  # fora da transação: a rede não segura uma conexão do banco
         quotes = prices.quotes.get_quotes({i.ticker: i.currency for i in limited})
         notices += price_notices(limited, quotes, prices, now)
+    if wanted and prices.events is not None:
+        try:
+            pending, offers = waiting(factory, user_id, portfolios, prices.events, today=now.date())
+            notices += event_notices(pending, offers, now.date())
+        except Exception as exc:  # fonte pública fora do ar não cala os outros avisos
+            logger.warning("event notices failed error=%s", type(exc).__name__)
     return deliver(factory, sender, user_id, notices, now.astimezone(UTC))
 
 

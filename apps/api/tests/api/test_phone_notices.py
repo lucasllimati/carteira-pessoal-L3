@@ -3,6 +3,7 @@
 from collections.abc import Iterator, Mapping
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+from fractions import Fraction
 from uuid import UUID
 
 import pytest
@@ -17,10 +18,13 @@ from carteira.adapters.persistence.repositories import UserRepository
 from carteira.adapters.push import Delivery
 from carteira.api.routes.phone_notices import get_push_sender
 from carteira.application import phone_notices as cases
+from carteira.application.event_search import Feeds
 from carteira.core.crypto import Keys
+from carteira.domain.income_auto import AnnouncementFetch
 from carteira.domain.market import Quote
 from carteira.domain.money import Currency, Money
 from carteira.domain.portfolio.company_report import CompanyReport
+from carteira.domain.portfolio.event_prices import SubscriptionOffer
 from carteira.domain.portfolio.fund_report import FundReport
 
 WEB = {"x-carteira-client": "web"}
@@ -605,3 +609,73 @@ def test_dollar_notice_goes_once_a_month_when_it_reaches_the_value(
     off = api.put("/phone-notices/dollar", json={"dollar_below": None}, headers=WEB)
     assert off.status_code == 204
     assert api.get("/phone-notices", headers=WEB).json()["dollar_below"] is None
+
+
+class EventSources:
+    def __init__(self, *, down: bool = False) -> None:
+        self.down = down
+        self.asked = 0
+
+    def announcements(self, *, companies: object, funds: object) -> AnnouncementFetch:
+        self.asked += 1
+        if self.down:
+            raise RuntimeError
+        return AnnouncementFetch(
+            offers=[
+                SubscriptionOffer(
+                    "PETR4", date(2026, 12, 1), Decimal(30), Decimal(10), date(2027, 1, 8)
+                )
+            ]
+        )
+
+    def splits(
+        self, assets: Mapping[str, Currency]
+    ) -> dict[str, list[tuple[date, Fraction]] | None]:
+        return {ticker: [(date(2026, 6, 1), Fraction(2))] for ticker in assets}
+
+
+@pytest.mark.parametrize(("prices", "asked"), [(True, 1), (False, 0)])
+def test_events_to_confirm_are_told_only_to_who_let_the_codes_out(
+    api: TestClient,
+    push: FakePush,
+    session_factory: sessionmaker[Session],
+    prices: bool,
+    asked: int,
+) -> None:
+    sign_up(api)
+    trades = b"data;ticker;operacao;quantidade;preco;custos\n05/01/2026;PETR4;compra;50;30,00;0\n"
+    api.post("/imports", files={"file": ("l.csv", trades, "text/csv")}, headers=WEB)
+    turn_on(api, prices=prices)
+    found = EventSources()
+    feeds = Feeds(found, found)
+    sources = cases.Prices(FakeMarket(), Funds(), Companies(), events=feeds)
+
+    cases.run(session_factory, push, sources, KEYS, MORNING)
+
+    assert found.asked == asked
+    told = [t for t in titles(session_factory) if "evento" in t or "Subscrição" in t]
+    assert sorted(told) == (
+        [
+            "Há evento da B3 para você confirmar na carteira",
+            "Subscrição de PETR4 aberta até 08/01 na B3",
+        ]
+        if prices
+        else []
+    )
+
+
+def test_a_source_that_breaks_does_not_silence_the_rest(
+    api: TestClient, push: FakePush, session_factory: sessionmaker[Session]
+) -> None:
+    sign_up(api)
+    card_with_bill(api, due_day=MORNING.day)
+    trades = b"data;ticker;operacao;quantidade;preco;custos\n05/01/2026;PETR4;compra;50;30,00;0\n"
+    api.post("/imports", files={"file": ("l.csv", trades, "text/csv")}, headers=WEB)
+    turn_on(api, prices=True)
+    down = EventSources(down=True)
+    sources = cases.Prices(FakeMarket(), Funds(), Companies(), events=Feeds(down, down))
+
+    cases.run(session_factory, push, sources, KEYS, MORNING)
+
+    assert down.asked == 1
+    assert any("Nubank" in title for title in titles(session_factory))

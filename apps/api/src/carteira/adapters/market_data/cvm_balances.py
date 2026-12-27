@@ -123,7 +123,7 @@ class CvmBalanceProvider:
 
     def _build_history(self) -> dict[str, tuple[CompanyYear, ...]]:
         today = self._today()
-        codes = _codes(CvmFiles(self._client, self._clock), today.year) or _codes(
+        codes = company_codes(CvmFiles(self._client, self._clock), today.year) or company_codes(
             CvmFiles(self._client, self._clock), today.year - 1
         )
         if not codes:
@@ -146,7 +146,7 @@ class CvmBalanceProvider:
     def _build(self) -> dict[str, CompanyReport]:
         files = CvmFiles(self._client, self._clock)
         today = self._today()
-        codes = _codes(files, today.year) or _codes(files, today.year - 1)
+        codes = company_codes(files, today.year) or company_codes(files, today.year - 1)
         if not codes:
             raise CvmError("formulário cadastral")
         wanted = set(codes.values())
@@ -170,7 +170,7 @@ class CvmBalanceProvider:
         return found
 
 
-def _codes(files: CvmFiles, year: int) -> dict[str, str]:
+def company_codes(files: CvmFiles, year: int) -> dict[str, str]:
     """Código de 4 letras → CNPJ; o que aparece em duas empresas fica de fora."""
     owners: dict[str, set[str]] = {code: {cnpj} for code, cnpj in _MISSING_CODES.items()}
     member = f"fca_cia_aberta_valor_mobiliario_{year}.csv"
