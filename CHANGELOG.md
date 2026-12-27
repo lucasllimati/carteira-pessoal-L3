@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.172.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.171.0...v1.172.0) (2026-12-27)
+
+
+### Features
+
+* **finance:** uma lista só de lançamentos, com "Para resolver" ([cd9acfe](https://github.com/lucasllimati/carteira-pessoal-L3/commit/cd9acfe87dfed5029f24e397dc01ba6273020b2f))
+
+
+### Bug Fixes
+
+* **finance:** dar nome em português à mudança de vários lançamentos ([e3a17e5](https://github.com/lucasllimati/carteira-pessoal-L3/commit/e3a17e5b990d36a42d47caa135dbd1e36a2b9bba))
+
 ## [1.171.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.170.0...v1.171.0) (2026-12-27)
 
 
