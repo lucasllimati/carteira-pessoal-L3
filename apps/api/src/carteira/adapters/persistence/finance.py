@@ -436,6 +436,21 @@ class FinanceRepository:
         ).all()
         return [(account, category, Decimal(value)) for account, category, value in found]
 
+    def expense_details(
+        self, user_id: uuid.UUID, *, start: date, end: date
+    ) -> list[tuple[uuid.UUID, uuid.UUID | None, uuid.UUID | None, Decimal]]:
+        """(conta, categoria, subcategoria, soma) por sinal, só do que entra nos totais."""
+        flow = _flows(user_id, start, end).c
+        groups = (flow.account_id, flow.category_id, flow.subcategory_id, flow.outgoing)
+        rows = self._session.execute(
+            select(*groups, func.sum(flow.value))
+            .where(_counts_in_totals(user_id, flow.category_id), flow.value != 0)
+            .group_by(*groups)
+        ).all()
+        return [
+            (account, category, sub, Decimal(total)) for account, category, sub, _, total in rows
+        ]
+
     # --- Orçamentos (F3) ----------------------------------------------------------
 
     def budgets(self, user_id: uuid.UUID) -> Sequence[FinanceBudgetRow]:

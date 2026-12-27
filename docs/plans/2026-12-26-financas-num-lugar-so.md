@@ -28,7 +28,7 @@ A conta do dono está zerada no banco e positiva no app. Conciliar não muda o s
 - [x] **3. Tela completa de lançamento.** Criar, editar e conciliar no mesmo lugar; várias ligações com valor em cada; parcelado, todo mês e gasto fixo; uma compra em várias categorias; divisão por pessoa (igual, por % ou por valor). No lançamento do banco, data, valor e conta não mudam. [ADR 0043](../adr/0043-lancamento-por-inteiro.md).
 - [x] **4. Lista única.** Conciliar vira o filtro "Para resolver" de Lançamentos, com fila de revisão e edição de vários de uma vez.
 - [x] **5. Regras e sugestões que aprendem.** Regra também põe nome e etiqueta e marca como conferido; somas sugeridas (dois Pix que fecham uma conta). Também: colar a tabela de regras, importar a planilha própria e corrigir a regra que ficou velha. [ADR 0044](../adr/0044-regras-que-aprendem.md).
-- [ ] **6. Gráficos e o resto.** Caminho do dinheiro, assinaturas com custo por ano, orçamento que passa a sobra e sugere remanejar, próximas faturas, gasto acumulado contra o normal, clicar no gráfico abre os lançamentos; Resumo com menos blocos.
+- [x] **6. Gráficos e o resto.** Caminho do dinheiro, assinaturas com custo por ano, orçamento que passa a sobra e sugere remanejar, próximas faturas, gasto acumulado contra o normal, clicar no gráfico abre os lançamentos; Resumo com menos blocos (calendário, mês a mês e guardado foram para Tendências). [ADR 0045](../adr/0045-orcamento-que-passa-a-sobra.md).
 
 ## O que vem da planilha do dono
 

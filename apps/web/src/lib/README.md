@@ -165,6 +165,12 @@
 | `entry-editor.test.ts` | Testes de `entry-editor.ts`. |
 | `guess-columns.ts` | As colunas de uma planilha pelo nome do cabeçalho; a pessoa confere na prévia. |
 | `guess-columns.test.ts` | Testes de `guess-columns.ts`. |
+| `money-path.ts` | Caminho do dinheiro: os dois lados que somam o mesmo e a posição de cada faixa. |
+| `money-path.test.ts` | Testes de `money-path.ts`. |
+| `insights-month.ts` | Leituras do mês: gasto contra o normal, essencial × escolha, subcategorias e o que dá para remanejar. |
+| `insights-month.test.ts` | Testes de `insights-month.ts`. |
+| `yearly-cost.ts` | Custo por ano do que se repete, assinaturas primeiro. |
+| `yearly-cost.test.ts` | Testes de `yearly-cost.ts`. |
 | `entry-name.ts` | Nome curto de um texto de extrato (`entryName`): quem é e como foi pago, sem CPF, banco e conta. |
 | `entry-name.test.ts` | Testes de `entry-name.ts`. |
 | `reconcile.ts` | "Para resolver": renda por origem, o que sobra de um lançamento, a pergunta de cada um (`hintsOf`) e a fila do que falta. |

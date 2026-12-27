@@ -15,6 +15,8 @@ import {
 } from "@/lib/format";
 import { CARD } from "@/components/ui";
 
+import type { OpenEntries } from "./finance-view";
+
 const WEEKDAYS = [
   ["D", "domingo"],
   ["S", "segunda"],
@@ -68,7 +70,15 @@ export function dayAmount(value: string, hidden: boolean) {
  * entrou, em reais. É uma tabela (dias da semana nas colunas), lida em ordem pelo leitor
  * de tela. Oculto: sem valores e sem tons.
  */
-export function MonthCalendar({ month, hidden }: { month: string; hidden: boolean }) {
+export function MonthCalendar({
+  month,
+  hidden,
+  onEntries,
+}: {
+  month: string;
+  hidden: boolean;
+  onEntries: OpenEntries;
+}) {
   const load = useCallback(() => api.getMonthDays(month), [month]);
   const days = useResource(load);
   if (days.state.kind === "loading") {
@@ -91,7 +101,7 @@ export function MonthCalendar({ month, hidden }: { month: string; hidden: boolea
         </h2>
         <p className="text-muted text-sm">
           Quanto saiu em cada dia (quanto mais forte, mais gasto) e o que entrou. Em reais, sem
-          transferências.
+          transferências. Toque num dia para ver os lançamentos.
         </p>
       </div>
       {days.state.data.length === 0 ? (
@@ -120,7 +130,7 @@ export function MonthCalendar({ month, hidden }: { month: string; hidden: boolea
                     <td
                       key={i}
                       style={heat(cell.expense, max, hidden)}
-                      className="border-line h-14 rounded-md border p-1 align-top"
+                      className="border-line relative h-14 rounded-md border p-1 align-top"
                     >
                       {/* Sobre o âmbar dos dias de mais gasto, o cinza não tem contraste (3,85:1). */}
                       <span
@@ -141,6 +151,14 @@ export function MonthCalendar({ month, hidden }: { month: string; hidden: boolea
                           <span className="sr-only">entrou </span>
                           {dayAmount(cell.income, hidden)}
                         </span>
+                      )}
+                      {(cell.expense !== "0.00" || cell.income !== "0.00") && (
+                        <button
+                          type="button"
+                          aria-label={`Ver os lançamentos de ${formatDate(cell.iso)}`}
+                          onClick={() => onEntries({ day: cell.iso })}
+                          className="hover:border-muted focus-visible:outline-brand absolute inset-0 rounded-md border border-transparent focus-visible:outline-2"
+                        />
                       )}
                     </td>
                   ),
@@ -164,12 +182,14 @@ export function SpendingHistory({
   categories,
   incomplete,
   hidden,
+  onEntries,
 }: {
   month: string;
   categories: FinanceCategory[];
   /** Meses em que pode faltar extrato: marcados no cabeçalho. */
   incomplete: api.IncompleteMonth[];
   hidden: boolean;
+  onEntries: OpenEntries;
 }) {
   const marked = new Set(incomplete.map((m) => m.month));
   const load = useCallback(() => api.getSpendingHistory(month), [month]);
@@ -260,7 +280,20 @@ export function SpendingHistory({
                       {value === "0.00" ? (
                         <span className="text-muted">—</span>
                       ) : (
-                        compact(value, hidden)
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onEntries({
+                              month: data.months[i],
+                              category: row.category_id ?? "none",
+                              way: row.category_id === null ? "out" : undefined,
+                            })
+                          }
+                          className="focus-visible:outline-brand rounded hover:underline focus-visible:outline-2"
+                        >
+                          {compact(value, hidden)}
+                          <span className="sr-only">: ver os lançamentos</span>
+                        </button>
                       )}
                     </td>
                   ))}

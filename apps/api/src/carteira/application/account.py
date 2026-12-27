@@ -135,7 +135,7 @@ EXPORT_FORMAT: Final = "carteira-export"
 # pode dizer quem deve (`phone_notice_details`).
 # v69: + subcategorias, para que serve cada gasto (`nature`), gasto fixo, partes de um lançamento
 # (`finance.transactions[].parts`) e a parte de cada pessoa (`finance.receivables[].share`).
-EXPORT_VERSION: Final = 70
+EXPORT_VERSION: Final = 71
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 

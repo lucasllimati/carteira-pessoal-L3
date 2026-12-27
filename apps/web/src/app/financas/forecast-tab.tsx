@@ -26,6 +26,7 @@ import { IncompleteMonths } from "./incomplete-months";
 import { PiggyBanks } from "./piggy-banks";
 import { RecurringSuggestions } from "./suggestions";
 import { YearChart } from "./year-chart";
+import { YearlyCostsCard } from "./yearly-costs-card";
 import { CARD } from "@/components/ui";
 
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -115,6 +116,14 @@ export function ForecastTab({
       />
       <PiggyBanks banks={piggyBanks} hidden={hidden} onSaved={data.reload} />
       <YearAhead months={projection.months} balance={projection.balance} hidden={hidden} />
+
+      <YearlyCostsCard
+        month={month}
+        categories={categories}
+        accounts={accounts}
+        found={suggested}
+        hidden={hidden}
+      />
 
       <section aria-labelledby="previsoes-lista" className="flex flex-col gap-3">
         <h2 id="previsoes-lista" className="font-display text-lg font-semibold">

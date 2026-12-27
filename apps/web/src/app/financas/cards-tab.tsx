@@ -18,6 +18,7 @@ import { whenFree } from "@/lib/when-free";
 import type { TabName } from "./finance-view";
 import { CashOrInstallments } from "./cash-or-installments";
 import { RewardsCard } from "./rewards-card";
+import { UpcomingInvoices } from "./upcoming-invoices";
 import { CARD } from "@/components/ui";
 
 /**
@@ -83,6 +84,13 @@ export function CardsTab({
         hidden={hidden}
         onChanged={onChanged}
         onOpen={onOpen}
+      />
+      <UpcomingInvoices
+        key={`proximas-${card.id}-${month}`}
+        cardId={card.id}
+        month={month}
+        currency={card.currency}
+        hidden={hidden}
       />
       <RewardsCard hidden={hidden} />
       <CashOrInstallments />

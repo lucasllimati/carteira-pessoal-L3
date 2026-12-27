@@ -26,6 +26,8 @@ const line = (id: string, budget: string | null, spent: string, monthOnly = true
   pct_used: null,
   status: "ok",
   month_only: monthOnly,
+  carried: "0.00",
+  carries: false,
 });
 
 describe("usualSpending", () => {

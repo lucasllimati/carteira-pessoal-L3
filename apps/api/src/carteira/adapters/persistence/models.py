@@ -1592,6 +1592,10 @@ class FinanceBudgetRow(_Timestamps, Base):
         ),
         CheckConstraint("amount > 0", name="amount_positive"),
         CheckConstraint("month IS NULL OR EXTRACT(DAY FROM month) = 1", name="month_first_day"),
+        CheckConstraint(
+            "carry_from IS NULL OR (month IS NULL AND EXTRACT(DAY FROM carry_from) = 1)",
+            name="carry_from_valid",
+        ),
         ForeignKeyConstraint(
             ["user_id", "category_id"],
             ["finance_categories.user_id", "finance_categories.id"],
@@ -1604,6 +1608,8 @@ class FinanceBudgetRow(_Timestamps, Base):
     category_id: Mapped[uuid.UUID] = mapped_column()
     month: Mapped[date | None] = mapped_column(Date)
     amount: Mapped[Decimal] = mapped_column(Numeric(20, 2))
+    # Só no padrão: desde que mês a sobra passa para o seguinte (nulo = não passa).
+    carry_from: Mapped[date | None] = mapped_column(Date)
 
 
 class FinanceForecastRow(_Timestamps, Base):

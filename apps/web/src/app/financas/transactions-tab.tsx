@@ -10,7 +10,7 @@ import { ShowMore } from "@/components/show-more";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import type { FinanceCategory } from "@/lib/finance";
-import { formatDay, formatMoney } from "@/lib/format";
+import { formatDate, formatDay, formatMoney } from "@/lib/format";
 import { firstPage, limitFor, remaining, showMore } from "@/lib/paging";
 import { count } from "@/lib/plural";
 import {
@@ -48,7 +48,15 @@ import type { Run } from "./run";
 import { SavingsCard } from "./savings-card";
 import { TagTotals } from "./tag-totals";
 import { TransactionRow } from "./transaction-row";
-import { BTN_PRIMARY, BTN_SECONDARY, CARD, FIELD, FIELD_BASE, ROW_LINK } from "@/components/ui";
+import {
+  BTN_PRIMARY,
+  BTN_SECONDARY,
+  CARD,
+  CHIP,
+  FIELD,
+  FIELD_BASE,
+  ROW_LINK,
+} from "@/components/ui";
 
 /** O teto da API para mudar de uma vez. */
 const MAX_BULK = 500;
@@ -70,6 +78,7 @@ const NONE: ReadonlySet<string> = new Set();
  */
 export function TransactionsTab({
   review,
+  start,
   onReview,
   month,
   accounts,
@@ -82,6 +91,8 @@ export function TransactionsTab({
 }: {
   /** "Para resolver" em vez de "Todos". */
   review: boolean;
+  /** Os filtros de quem veio de um gráfico. */
+  start?: Partial<Filters>;
   onReview: (review: boolean) => void;
   month: string;
   accounts: api.FinanceAccount[];
@@ -93,9 +104,11 @@ export function TransactionsTab({
   onMonth: (month: string) => void;
   onOpen: (tab: TabName) => void;
 }) {
-  const [chosen, setFilters] = useState<Filters>(NO_FILTERS);
+  const [chosen, setFilters] = useState<Filters>({ ...NO_FILTERS, ...start });
   // "Para resolver" é sempre do mês e quase sempre sem categoria: esses filtros não aparecem lá.
-  const filters = review ? { ...chosen, category: "", pending: false, year: false } : chosen;
+  const filters = review
+    ? { ...chosen, category: "", pending: false, year: false, day: undefined }
+    : chosen;
   const [order, setOrder] = useState<"day" | "category">("day");
   // Muda a cada gravação: os cartões que leem por conta própria releem.
   const [version, setVersion] = useState(0);
@@ -108,6 +121,7 @@ export function TransactionsTab({
     filters.pending,
     filters.year,
     filters.way,
+    filters.day,
     review,
     order,
   ].join("|");
@@ -314,7 +328,8 @@ export function TransactionsTab({
           <SavingsCard month={month} hidden={hidden} busy={busy} run={run} />
         </>
       )}
-      {!review && (
+      {/* Quem veio de um gráfico quer ver a lista: os recorrentes voltam ao limpar o filtro. */}
+      {!review && !(start && Object.keys(start).length > 0 && hasFilter(filters)) && (
         <RecurringEntries
           key={version}
           month={month}
@@ -407,6 +422,17 @@ export function TransactionsTab({
           </>
         )}
       </div>
+
+      {filters.day && (
+        <button
+          type="button"
+          onClick={() => setFilters({ ...chosen, day: undefined })}
+          className={`${CHIP} bg-mist self-start`}
+        >
+          Só {formatDate(filters.day)} <span aria-hidden="true">✕</span>
+          <span className="sr-only">: ver o mês todo</span>
+        </button>
+      )}
 
       {!review && (
         <SavedFilters
@@ -522,10 +548,10 @@ export function TransactionsTab({
             <div className="bg-surface rounded-2xl">
               {groups.map(({ key, title, info, items }) => (
                 <section key={key} aria-label={title}>
-                  <h3 className="border-line text-muted flex justify-between gap-4 border-b px-4 pt-4 pb-1.5 text-sm font-medium sm:px-5">
+                  <h2 className="border-line text-muted flex justify-between gap-4 border-b px-4 pt-4 pb-1.5 text-sm font-medium sm:px-5">
                     <span className="min-w-0 break-words">{title}</span>
                     {info && <span className="shrink-0 tabular-nums">{info}</span>}
-                  </h3>
+                  </h2>
                   <ul className="divide-line divide-y">{items.map(row)}</ul>
                 </section>
               ))}

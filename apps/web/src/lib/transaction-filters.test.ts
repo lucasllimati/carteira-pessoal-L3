@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { FinanceTransaction } from "./api";
 import {
+  hasFilter,
   matches,
   NO_FILTERS,
   readSaved,
@@ -91,4 +92,15 @@ describe("filtros dos lançamentos", () => {
     expect(csv.startsWith("\ufeffData;Descrição")).toBe(true);
     expect(csv).toContain(`10/03/2026;"'=1+1;""x""";Saúde;Conta;-10,00;BRL;b, c;'@a;;`);
   });
+});
+
+it("o dia vindo do calendário filtra, conta como filtro e não fica guardado", () => {
+  const one = { ...NO_FILTERS, day: "2026-12-05" };
+  const on = (posted_on: string) =>
+    matches(
+      { posted_on, description: "x", tags: [], amount: "-1.00" } as unknown as FinanceTransaction,
+      one,
+    );
+  expect([on("2026-12-05"), on("2026-12-06"), hasFilter(one)]).toEqual([true, false, true]);
+  expect(withSaved([], { name: "a", filters: one })[0].filters.day).toBeUndefined();
 });

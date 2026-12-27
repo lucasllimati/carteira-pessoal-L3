@@ -617,6 +617,7 @@ Orçamento por categoria de gasto (Finanças F3, desde a 0022), em reais.
 | category_id | UUID | não | P3 | Categoria de gasto (FK composta, cascade: apagar a categoria apaga o orçamento) |
 | month | DATE | sim | P2 | Nulo = padrão de todo mês; preenchido = exceção daquele mês (dia 1º, check). Únicos parciais: um padrão e uma exceção por mês por categoria |
 | amount | NUMERIC(20,2) | não | P2 | Valor do mês (check: > 0) |
+| carry_from | DATE | sim | P2 | Só no padrão: mês (dia 1º) desde quando a sobra passa para o seguinte; nulo = não passa (desde a 0093) |
 | created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
 
 ### `finance_budget_groups`

@@ -4,12 +4,13 @@
   um mês (ex.: dezembro com mais Presentes). A exceção vale no lugar do padrão.
 - Gasto da categoria no mês: saídas menos estornos (o mesmo do resumo); estorno maior que
   o gasto conta como nada gasto.
+- Sobra: se a pessoa quiser, o que não foi gasto num mês soma no seguinte.
 - Situação: `OVER` quando o gasto passa do orçado; `WARN` a partir de 80% (no % com uma
   casa, o da tela); `OK` abaixo disso; `NONE` quando houve gasto sem orçamento.
 """
 
 import uuid
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from decimal import Decimal, localcontext
 from enum import StrEnum
@@ -37,6 +38,17 @@ class BudgetLine:
     remaining: Decimal | None  # negativo = passou do orçamento
     pct_used: Decimal | None  # uma casa
     status: BudgetStatus
+    carried: Decimal = Decimal(0)  # a sobra que veio dos meses anteriores
+
+
+def carried_over(months: Iterable[tuple[Decimal | None, Decimal]]) -> Decimal:
+    """A sobra acumulada de meses seguidos de (orçado, gasto). Quem passa do orçamento gasta a
+    sobra, mas não deixa dívida para o mês seguinte. Mês sem orçamento zera."""
+    left = Decimal(0)
+    for budget, spent in months:
+        used = max(spent, Decimal(0))
+        left = Decimal(0) if budget is None else max(left + budget - used, Decimal(0))
+    return left
 
 
 def budget_for(
@@ -61,16 +73,23 @@ def status_of(spent: Decimal, budget: Decimal) -> BudgetStatus:
 
 
 def budget_lines(
-    spent: Mapping[uuid.UUID, Decimal], budgets: Mapping[uuid.UUID, Decimal]
+    spent: Mapping[uuid.UUID, Decimal],
+    budgets: Mapping[uuid.UUID, Decimal],
+    carried: Mapping[uuid.UUID, Decimal] | None = None,
 ) -> list[BudgetLine]:
-    """Uma linha por categoria com orçamento e por categoria com gasto sem orçamento."""
+    """Uma linha por categoria com orçamento e por categoria com gasto sem orçamento. O que
+    falta, o % e a situação já contam a sobra que veio dos meses anteriores (`carried`)."""
     lines: list[BudgetLine] = []
     with localcontext(DOMAIN_DECIMAL_CONTEXT):
         for category_id, budget in budgets.items():
             used = max(spent.get(category_id, Decimal(0)), Decimal(0))
-            pct = (used / budget * _HUNDRED).quantize(_PCT)
+            extra = (carried or {}).get(category_id, Decimal(0))
+            room = budget + extra
+            pct = (used / room * _HUNDRED).quantize(_PCT)
             lines.append(
-                BudgetLine(category_id, budget, used, budget - used, pct, status_of(used, budget))
+                BudgetLine(
+                    category_id, budget, used, room - used, pct, status_of(used, room), extra
+                )
             )
         for category_id, amount in spent.items():
             if category_id in budgets or amount <= 0:

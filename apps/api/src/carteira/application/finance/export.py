@@ -218,6 +218,7 @@ def export_finance(fin: Finance) -> dict[str, Json]:
                 "category_id": str(b.category_id),
                 "month": None if b.month is None else b.month.isoformat()[:7],
                 "amount": _plain(b.amount),
+                "carry_from": None if b.carry_from is None else b.carry_from.isoformat()[:7],
             }
             for b in fin.repo.budgets(fin.user_id)
         ],
