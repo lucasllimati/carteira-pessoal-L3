@@ -47,6 +47,8 @@ class UserRow(_Timestamps, Base):
     data_key: Mapped[bytes | None] = mapped_column(LargeBinary)
     # Abre a tela Administração (ADR 0033). Só a linha de comando do servidor muda.
     is_admin: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
+    # O aviso no celular pode dizer quem deve e quanto (desligado de fábrica).
+    notice_details: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
 
 
 class SessionRow(_Timestamps, Base):
@@ -206,7 +208,8 @@ class PhoneDeviceRow(_Timestamps, Base):
 
 
 class PhoneNoticeRow(Base):
-    """Aviso já mandado: não repete, e é daqui que o aparelho lê o texto (sem valores)."""
+    """Aviso já mandado: não repete, e é daqui que o aparelho lê o texto. `title` nunca tem
+    nomes nem valores; `detail` tem, cifrado, e só existe se a pessoa ligou a opção."""
 
     __tablename__ = "phone_notices"
 
@@ -217,6 +220,7 @@ class PhoneNoticeRow(Base):
     title: Mapped[str] = mapped_column(String(160))
     url: Mapped[str] = mapped_column(String(60))
     sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    detail: Mapped[bytes | None] = mapped_column(LargeBinary)
 
 
 class PortfolioRow(_Timestamps, Base):
@@ -1200,9 +1204,10 @@ class FinanceReceivableRow(_Timestamps, Base):
         UniqueConstraint("expense_id"),
         Index(None, "user_id", "expense_id"),
         CheckConstraint(
-            "(expense_id IS NULL AND amount IS NOT NULL AND amount > 0)"
-            " OR (expense_id IS NOT NULL AND amount IS NULL AND NOT monthly"
-            " AND settled_on IS NULL)",
+            "(amount IS NULL OR amount > 0) AND NOT (settled_on IS NOT NULL AND given_up_on"
+            " IS NOT NULL) AND ((expense_id IS NULL AND amount IS NOT NULL)"
+            " OR (expense_id IS NOT NULL AND NOT monthly AND settled_on IS NULL"
+            " AND (amount IS NULL) = (given_up_on IS NULL)))",
             name="amount_or_expense",
         ),
         ForeignKeyConstraint(
@@ -1221,6 +1226,8 @@ class FinanceReceivableRow(_Timestamps, Base):
     remind_on: Mapped[date] = mapped_column(Date)
     monthly: Mapped[bool] = mapped_column(Boolean, server_default="false")
     settled_on: Mapped[date | None] = mapped_column(Date)
+    # A pessoa desistiu de receber. No gasto dividido, `amount` guarda quanto voltou a ser dela.
+    given_up_on: Mapped[date | None] = mapped_column(Date)
 
 
 class FinanceBoxUseRow(_Timestamps, Base):

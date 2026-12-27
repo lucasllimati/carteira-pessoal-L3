@@ -2517,13 +2517,24 @@ export type PhoneDevice = {
   /** SHA-256 do endereço, para reconhecer este aparelho. */
   fingerprint: string;
 };
-export type PhoneNotices = { public_key: string; devices: PhoneDevice[] };
+export type PhoneNotices = {
+  public_key: string;
+  /** O aviso pode dizer quem deve e quanto, em todos os aparelhos da pessoa. */
+  details: boolean;
+  devices: PhoneDevice[];
+};
 
 export const getPhoneNotices = () => request<PhoneNotices>("/phone-notices");
 export const savePhoneDevice = (endpoint: string, prices: boolean) =>
   request<{ delivered: boolean }>("/phone-notices/device", {
     method: "PUT",
     body: JSON.stringify({ endpoint, prices }),
+    headers: { "Content-Type": "application/json" },
+  });
+export const setNoticeDetails = (details: boolean) =>
+  request<void>("/phone-notices/details", {
+    method: "PUT",
+    body: JSON.stringify({ details }),
     headers: { "Content-Type": "application/json" },
   });
 export const removePhoneDevice = (id: string) =>
@@ -4378,6 +4389,23 @@ export type Closing = {
 };
 export const getClosing = (month: string) =>
   request<Closing>(`/finance/closing?month=${encodeURIComponent(month)}`);
+export type CashAhead = {
+  /** O saldo de hoje nas contas de uso, em reais. */
+  start: string;
+  days: {
+    day: string;
+    balance: string;
+    items: { name: string; amount: string; kind: "recurring" | "invoice" | "entry" }[];
+  }[];
+  /** O primeiro dia abaixo de zero. */
+  short_on: string | null;
+  /** Quanto falta no pior dia. */
+  missing: string;
+  saved: string;
+  owed: string;
+};
+/** `null`: a pessoa não tem conta corrente nem dinheiro cadastrados. */
+export const getCashAhead = () => request<CashAhead | null>("/finance/closing/ahead");
 export const checkBalance = (accountId: string, month: string, balance: string) =>
   jsonRequest<void>(`/finance/closing/accounts/${id(accountId)}/balance`, "PUT", {
     month,
@@ -4401,8 +4429,18 @@ export type Receivable = {
   monthly: boolean;
   settled_on: string | null;
   expense: FinanceTransaction | null;
+  /** Desde quando a pessoa está sem o dinheiro. */
+  since: string;
+  given_up_on: string | null;
+  /** A entrada, ainda sem resposta, que tem o nome de quem deve. */
+  payment: FinanceTransaction | null;
 };
-export type Receivables = { open: Receivable[]; received: Receivable[] };
+export type Receivables = {
+  open: Receivable[];
+  received: Receivable[];
+  /** Os deste ano. */
+  given_up: Receivable[];
+};
 /** `amount` nulo no gasto dividido: vale o que falta dele. */
 export type ReceivableInput = {
   who: string;
@@ -4422,6 +4460,12 @@ export const deleteReceivable = (receivableId: string) =>
 /** `false` desfaz: volta a ficar em aberto. */
 export const markReceived = (receivableId: string, received: boolean) =>
   jsonRequest<void>(`${receivableUrl(receivableId)}/received`, received ? "PUT" : "DELETE");
+/** Recebeu por esta entrada: liga as duas. */
+export const receiveWith = (receivableId: string, income_id: string) =>
+  jsonRequest<void>(`${receivableUrl(receivableId)}/received`, "PUT", { income_id });
+/** `false` desfaz a desistência. */
+export const giveUp = (receivableId: string, given: boolean) =>
+  jsonRequest<void>(`${receivableUrl(receivableId)}/given-up`, given ? "PUT" : "DELETE");
 
 export const leaveSavingsOut = (patterns: string[]) =>
   postJson<{ changed: number }>("/finance/savings", { patterns });

@@ -4,8 +4,10 @@ dia de cobrar quem deve, o motivo de compra para reler, o fechamento do mês, o 
 e, na hora, cada entrada na conta.
 
 Uma conferência por dia. Cada aviso tem uma chave e sai uma vez só: três dias antes, no dia e
-logo depois de vencer; o preço, uma vez por mês. O texto nunca leva valores, porque aparece
-com o celular bloqueado.
+logo depois de vencer; o preço, uma vez por mês; a cobrança, toda semana até receber, adiar ou
+desistir; a falta de dinheiro, uma vez por semana. O texto não leva nomes nem valores, porque
+aparece com o celular bloqueado: quem deve e quanto só entram se a pessoa ligar a opção em Conta,
+e aí ficam cifrados (`Notice.detail`).
 """
 
 import logging
@@ -36,8 +38,9 @@ from carteira.adapters.push import Delivery
 from carteira.application import watchlist
 from carteira.application.darf_payments import DarfStatus, darf_status, payments_by_month
 from carteira.application.finance.cards import invoice
+from carteira.application.finance.cash import cash
 from carteira.application.finance.context import Finance
-from carteira.application.finance.receivables import reminder_days
+from carteira.application.finance.receivables import reminders
 from carteira.application.finance.warranties import list_warranties
 from carteira.application.tax import tax_report
 from carteira.core.crypto import DecryptionError, Keys
@@ -59,6 +62,9 @@ _KEEP = timedelta(days=180)
 _MONTH_DAYS = 5
 _BACKUP_DAYS = 7
 _WARRANTY_DAYS = 30
+_CASH_DAYS = 7  # quanto antes avisar que vai faltar dinheiro
+DETAIL = "phone_notices.detail"
+_DETAIL_ITEMS, _DETAIL_MAX = 3, 160
 _STALE_QUOTE = timedelta(days=7)  # a mesma regra das telas
 MONTH_NAMES = (
     "janeiro",
@@ -84,6 +90,12 @@ class Notice:
     key: str
     title: str
     url: str
+    detail: bytes | None = None  # o texto com nomes e valores, cifrado; só se a pessoa quis
+
+
+def money(value: Decimal, currency: Currency = Currency.BRL) -> str:
+    text = f"{value:,.2f}".translate(str.maketrans(",.", ".,"))
+    return f"{'R$' if currency is Currency.BRL else currency.value} {text}"
 
 
 def month_notice(today: date) -> Notice | None:
@@ -169,16 +181,53 @@ def _warranties(session: Session, keys: Keys, user_id: uuid.UUID, today: date) -
     ]
 
 
+def _detail(fin: Finance, text: str) -> bytes | None:
+    """O texto com nomes e valores, só para quem ligou a opção; cifrado como o resto."""
+    user = fin.users.get(fin.user_id)
+    if user is None or not user.notice_details:
+        return None
+    short = text if len(text) <= _DETAIL_MAX else f"{text[: _DETAIL_MAX - 1]}…"
+    return fin.seal(DETAIL, short)
+
+
 def _receivables(session: Session, keys: Keys, user_id: uuid.UUID, today: date) -> list[Notice]:
-    """Um por dia de lembrete, sem dizer quem deve: o aviso aparece com a tela bloqueada."""
+    """Um por semana e dia de lembrete, até a pessoa receber, adiar ou desistir."""
+    fin = _finance(session, keys, user_id)
+    found = []
+    for reminder in reminders(fin, today):
+        listed = [
+            f"{who}, {money(amount, currency)} (desde {since:%d/%m})"
+            for who, amount, currency, since in reminder.items[:_DETAIL_ITEMS]
+        ]
+        more = len(reminder.items) - len(listed)
+        text = f"Cobrar {'; '.join(listed)}{f' e mais {more}' if more else ''}"
+        found.append(
+            Notice(
+                f"receivable:{reminder.day}",
+                "Lembrete: você tem dinheiro a receber para cobrar",
+                "/financas?aba=receber",
+                _detail(fin, text),
+            )
+        )
+    return found
+
+
+def _cash(session: Session, keys: Keys, user_id: uuid.UUID, today: date) -> list[Notice]:
+    """Vai faltar dinheiro nos próximos dias, pelo que já está marcado."""
+    fin = _finance(session, keys, user_id)
+    if (found := cash(fin, today, _CASH_DAYS)) is None:
+        return []
+    ahead = found.ahead
+    # Já no vermelho hoje: a pessoa sabe, ou o saldo do app está errado.
+    if ahead.short_on is None or ahead.short_on == today:
+        return []
+    year, week, _ = today.isocalendar()
     return [
         Notice(
-            f"receivable:{day}",
-            "Lembrete: você tem dinheiro a receber para cobrar",
-            "/financas?aba=receber",
-        )
-        for day in reminder_days(
-            _finance(session, keys, user_id), today - timedelta(days=_AFTER), today
+            f"cash:{year}-{week:02d}",
+            f"Pode faltar dinheiro na conta em {ahead.short_on:%d/%m}",
+            "/financas?aba=saldo",
+            _detail(fin, f"Faltam {money(ahead.missing)} na conta até {ahead.short_on:%d/%m}"),
         )
     ]
 
@@ -219,6 +268,7 @@ def due_notices(session: Session, keys: Keys, user_id: uuid.UUID, today: date) -
         lambda: _invoices(session, keys, user_id, today),
         lambda: _warranties(session, keys, user_id, today),
         lambda: _receivables(session, keys, user_id, today),
+        lambda: _cash(session, keys, user_id, today),
         lambda: _reasons(session, user_id, today),
     )
     found: list[Notice] = []
@@ -308,7 +358,7 @@ def deliver(
         if not fresh:
             return 0
         for notice in fresh:
-            phones.record(user_id, notice.key, notice.title, notice.url, now)
+            phones.record(user_id, notice.key, notice.title, notice.url, now, notice.detail)
         devices = [
             (row.id, row.endpoint)
             for row in phones.list_for(user_id)

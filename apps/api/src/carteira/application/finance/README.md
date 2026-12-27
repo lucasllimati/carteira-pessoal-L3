@@ -20,6 +20,7 @@ Sempre da pessoa da sessão; recurso de outra pessoa = `FinanceNotFoundError` (4
 | `moved.py` | Guardado e investido: o que saiu e voltou nas categorias fora dos totais, mês a mês, somado no banco. |
 | `receivables.py` | A receber: gasto dividido (valor derivado) e avulso, com quem deve, motivo e dia do lembrete; quem e motivo cifrados; teto `MAX_RECEIVABLES`. |
 | `closing.py` | Saldo dia a dia, conferência com o banco (causas da diferença depois da última que bate), ajuste e mês fechado (ADR 0041). A trava do mês é `refuse_if_closed`, em `transactions.py`. |
+| `cash.py` | O dinheiro da conta nos próximos dias (recorrentes, faturas e lançamentos futuros) e o dia em que falta. Nunca conta com o que os outros devem. |
 | `warranties.py` | Garantias e notas (ideia H12): prazo digitado, nome e nota cifrados, com as regras de arquivo dos comprovantes; teto `MAX_WARRANTIES`. |
 | `unusual.py` | `unusual_spending`: até 5 gastos do mês fora do padrão da categoria nos 12 meses anteriores; o que está conferido não entra. |
 | `rules.py` | Tela de regras (F3c): `create_rule` (texto, categoria, conta e faixa de valor opcionais; só categoria e conta da pessoa; teto `MAX_RULES`; aplica onde casa), `update_rule` (mantém a data de criação, reaplica onde a antiga ou a nova casam) e `preview_rule` (o efeito sem gravar, com até 5 exemplos decifrados da própria pessoa). Texto normalizado e cifrado; auditoria sem texto nem valores. |

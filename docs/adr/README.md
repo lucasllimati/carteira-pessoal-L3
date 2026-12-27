@@ -45,3 +45,4 @@ Use a skill `adr` para criar novos registros.
 | [0039](0039-conciliacao-das-entradas.md) | Conciliação das entradas: reembolso ligado ao gasto com valor (`finance_reimbursements`, migração 0086), totais só com a parte da pessoa, caixinha fora dos totais por confirmação | Aceito |
 | [0040](0040-a-receber-e-caixinha-que-paga.md) | A receber com lembrete (`finance_receivables`), compras pagas com a caixinha (`finance_box_uses`), categoria sugerida e nome próprio do lançamento (migração 0088) | Aceito |
 | [0041](0041-conferir-saldo-e-fechar-o-mes.md) | Conferir o saldo com o banco (`finance_balance_checks`), causas prováveis, ajuste fora dos totais e mês fechado (`finance_closed_months`, migração 0089) | Aceito |
+| [0042](0042-cobrancas-e-falta-de-dinheiro.md) | Cobrança que repete toda semana, desistência, pagamento reconhecido, nomes e valores no aviso só por opção, e aviso de falta de dinheiro (migração 0090) | Aceito |

@@ -2,6 +2,7 @@
 
 - `GET /finance/closing?month=AAAA-MM`: o saldo de cada conta dia a dia, o que o banco mostra, a
   diferença com as causas prováveis e se o mês pode ser fechado.
+- `GET /finance/closing/ahead`: o dinheiro da conta nos próximos dias e o dia em que falta.
 - `PUT /finance/closing/accounts/{id}/balance`: quanto o banco mostra.
 - `POST /finance/closing/accounts/{id}/adjustment`: cria o ajuste do tamanho da diferença.
 - `PUT`/`DELETE /finance/closing/{month}`: fecha e reabre o mês.
@@ -26,8 +27,10 @@ from carteira.api.routes.finance import (
     transaction_out,
 )
 from carteira.application.finance import closing as cases
+from carteira.application.finance.cash import cash
 from carteira.domain.calendar import YearMonth
 from carteira.domain.finance.balance_check import CauseKind
+from carteira.domain.finance.cash import DueKind
 
 router = APIRouter(
     prefix="/finance/closing", tags=["finanças"], dependencies=[Depends(require_web_client)]
@@ -87,6 +90,27 @@ class ClosingOut(BaseModel):
     last_closed: str | None
 
 
+class DueOut(BaseModel):
+    name: str
+    amount: str
+    kind: DueKind
+
+
+class CashDayOut(BaseModel):
+    day: date
+    balance: str
+    items: list[DueOut]
+
+
+class CashAheadOut(BaseModel):
+    start: str
+    days: list[CashDayOut]
+    short_on: date | None
+    missing: str
+    saved: str
+    owed: str
+
+
 def _money(value: Decimal | None) -> str | None:
     return None if value is None else f"{value:.2f}"
 
@@ -139,6 +163,29 @@ def closing(fin: Fin, today: Today, month: Month) -> ClosingOut:
         pending=found.pending,
         accounts=[_account(item) for item in found.accounts],
         last_closed=str(found.last_closed) if found.last_closed else None,
+    )
+
+
+@router.get("/ahead")
+def ahead(fin: Fin, today: Today) -> CashAheadOut | None:
+    with finance_errors():
+        found = cash(fin, today)
+    if found is None:
+        return None
+    return CashAheadOut(
+        start=f"{found.ahead.start:.2f}",
+        days=[
+            CashDayOut(
+                day=d.day,
+                balance=f"{d.balance:.2f}",
+                items=[DueOut(name=i.name, amount=f"{i.amount:.2f}", kind=i.kind) for i in d.items],
+            )
+            for d in found.ahead.days
+        ],
+        short_on=found.ahead.short_on,
+        missing=f"{found.ahead.missing:.2f}",
+        saved=f"{found.saved:.2f}",
+        owed=f"{found.owed:.2f}",
     )
 
 

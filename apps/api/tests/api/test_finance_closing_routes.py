@@ -203,3 +203,35 @@ def test_the_export_has_the_checks_and_the_closed_months(api: TestClient) -> Non
     assert exported["finance"]["balance_checks"] == [
         {"account_id": account, "checked_on": "2026-11-30", "balance": "0.00"}
     ]
+
+
+def test_the_money_ahead_never_counts_on_what_others_owe(api: TestClient) -> None:
+    account = sign_up(api)
+    spend(api, account, "100.00", "Pix", day="2026-12-10")
+    spend(api, account, "-30.00", "Agendado", day="2026-12-22")
+    bill = {
+        "account_id": account,
+        "description": "Aluguel",
+        "amount": "-150.00",
+        "day": 28,
+        "every_months": 1,
+        "start": "2026-12",
+        "end": None,
+        "category_id": None,
+    }
+    assert api.post("/finance/recurring", json=bill, headers=WEB).status_code == 201
+    loan = {"who": "Bia", "amount": "500.00", "remind_on": "2026-12-21"}
+    assert api.post("/finance/receivables", json=loan, headers=WEB).status_code == 201
+
+    found = api.get(f"{URL}/ahead", headers=WEB).json()
+    assert (found["start"], found["short_on"], found["owed"]) == ("100.00", "2026-12-28", "500.00")
+    # Dois aluguéis cabem na janela (28/12 e 28/01).
+    assert found["missing"] == "230.00"
+    busy = {d["day"]: [i["name"] for i in d["items"]] for d in found["days"] if d["items"]}
+    assert busy == {
+        "2026-12-22": ["Agendado"],
+        "2026-12-28": ["Aluguel"],
+        "2027-01-28": ["Aluguel"],
+    }
+    api.cookies.clear()
+    assert api.get(f"{URL}/ahead", headers=WEB).status_code == 401

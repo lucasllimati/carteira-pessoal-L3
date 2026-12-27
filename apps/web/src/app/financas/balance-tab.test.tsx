@@ -6,6 +6,7 @@ import type { AccountClosing, BalanceCause, Closing, FinanceTransaction } from "
 import { BalanceChart } from "./balance-chart";
 import { BalanceCheckCard } from "./balance-check-card";
 import { CloseMonthCard } from "./balance-tab";
+import { CashAhead } from "./cash-ahead-card";
 
 vi.mock("@/components/confirm-dialog", () => ({ useConfirm: () => async () => true }));
 
@@ -120,6 +121,42 @@ describe("Bate com o banco?", () => {
   it("no mês fechado, não oferece mudar nada", () => {
     const found = check(differs([]), { closed: true });
     expect(found).not.toMatch(/Criar ajuste|Mudar o saldo/);
+  });
+});
+
+describe("Próximos dias", () => {
+  const day = (day: string, balance: string, items: { name: string; amount: string }[] = []) => ({
+    day,
+    balance,
+    items: items.map((item) => ({ ...item, kind: "recurring" as const })),
+  });
+  const ahead = (short_on: string | null, hidden = false) =>
+    text(
+      <CashAhead
+        data={{
+          start: "100.00",
+          days: [
+            day("2026-12-26", "100.00"),
+            day("2026-12-27", "-50.00", [{ name: "Aluguel", amount: "-150.00" }]),
+          ],
+          short_on,
+          missing: "50.00",
+          saved: "0.00",
+          owed: "80.00",
+        }}
+        hidden={hidden}
+        onOpen={run}
+      />,
+    );
+
+  it("avisa o dia, quanto falta e o que resolveria", () => {
+    const shown = ahead("2026-12-27");
+    expect(shown).toMatch(/Pode faltar dinheiro em .*27/);
+    expect(shown).toMatch(/Faltam R\$\s50,00/);
+    expect(shown).toContain("Ver quem deve");
+    expect(shown).toContain("Aluguel");
+    expect(ahead("2026-12-27", true)).not.toMatch(/50,00|80,00/);
+    expect(ahead(null)).toContain("dá para as contas marcadas");
   });
 });
 

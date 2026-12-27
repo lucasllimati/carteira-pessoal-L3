@@ -14,7 +14,13 @@ const device = (id: string, label: string): PhoneDevice => ({
 });
 const html = (devices: PhoneDevice[], here: string | null) =>
   renderToStaticMarkup(
-    <NoticesForm public_key="k" devices={devices} here={here} reload={async () => {}} />,
+    <NoticesForm
+      public_key="k"
+      details={false}
+      devices={devices}
+      here={here}
+      reload={async () => {}}
+    />,
   );
 
 describe("NoticesForm", () => {
