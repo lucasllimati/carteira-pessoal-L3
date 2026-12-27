@@ -36,6 +36,7 @@ from carteira.adapters.persistence.models import (
     IncomeEventRow,
     IssueConfirmationRow,
     LendingSettlementRow,
+    LoanExitRow,
     SubscriptionRightRow,
     TradeRow,
 )
@@ -123,6 +124,7 @@ _ScopedTable = (
     | type[HoldingEntryRow]
     | type[SubscriptionRightRow]
     | type[IssueConfirmationRow]
+    | type[LoanExitRow]
 )
 
 

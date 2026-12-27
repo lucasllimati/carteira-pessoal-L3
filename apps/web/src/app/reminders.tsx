@@ -9,8 +9,10 @@ import * as api from "@/lib/api";
 import { dailyEvents, eventReminders } from "@/lib/daily-events";
 import { todayIso } from "@/lib/forms";
 import { type Reminder, reminders } from "@/lib/reminders";
+import { statementReminder } from "@/lib/statement-reminder";
 
-const load = () => Promise.all([api.listPurchaseReasons(), api.listWarranties()]);
+const load = () =>
+  Promise.all([api.listPurchaseReasons(), api.listWarranties(), api.listImports()]);
 
 /** Os da B3 chegam depois, sem segurar o resto; só com as cotações ligadas (ADR 0048). */
 function useEventReminders(): Reminder[] {
@@ -37,7 +39,13 @@ export function Reminders() {
   const { state } = useResource(load);
   const events = useEventReminders();
   // Um lembrete que não carregou não vale um erro na Visão geral: a tela dele mostra.
-  const others = state.kind === "ready" ? reminders(...state.data, todayIso()) : [];
+  const others: Reminder[] = [];
+  if (state.kind === "ready") {
+    const [reasons, warranties, imports] = state.data;
+    const statement = statementReminder(imports, todayIso());
+    if (statement) others.push(statement);
+    others.push(...reminders(reasons, warranties, todayIso()));
+  }
   return <ReminderList items={[...events, ...others]} />;
 }
 

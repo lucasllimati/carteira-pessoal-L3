@@ -84,11 +84,12 @@ export function AssetIssues({
   };
   // "É empréstimo": a venda e a compra saem juntas (dá para trazer de volta pela Lixeira).
   const loan = async (issue: PortfolioIssue) => {
-    if (!issue.trade_id || !issue.other_id) return;
+    const back = issue.kind === "loan_return" ? issue.trade_id : issue.other_id;
+    if (!issue.trade_id || !back) return;
     setConfirming(true);
     setError(null);
     try {
-      await dropLoan(issue.trade_id, issue.other_id);
+      await dropLoan(issue.kind === "loan_return" ? null : issue.trade_id, back);
       await onFixed();
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Não foi possível tirar os dois.");
@@ -162,6 +163,16 @@ export function AssetIssues({
                     É empréstimo: tirar os dois
                   </button>
                 )}
+                {issue.kind === "loan_return" && (
+                  <button
+                    type="button"
+                    disabled={confirming}
+                    onClick={() => void loan(issue)}
+                    className={LINK}
+                  >
+                    É a volta: tirar a compra
+                  </button>
+                )}
                 {issue.kind === "cost_pending" && (
                   <Link href="/lancamentos#eventos" className={LINK}>
                     Informar custo
@@ -196,11 +207,17 @@ export function AssetIssues({
                     aria-label={
                       issue.kind === "round_trip"
                         ? `Foi venda e compra mesmo: ${formatDate(issue.trade_date ?? "")}`
-                        : `Está certo: ${text.title}`
+                        : issue.kind === "loan_return"
+                          ? `Foi compra mesmo: ${formatDate(issue.trade_date ?? "")}`
+                          : `Está certo: ${text.title}`
                     }
                     className={LINK}
                   >
-                    {issue.kind === "round_trip" ? "Foi venda e compra mesmo" : "Está certo"}
+                    {issue.kind === "round_trip"
+                      ? "Foi venda e compra mesmo"
+                      : issue.kind === "loan_return"
+                        ? "Foi compra mesmo"
+                        : "Está certo"}
                   </button>
                 )}
               </div>

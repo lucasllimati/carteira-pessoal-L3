@@ -5,6 +5,7 @@
   "scripts": {
     "start:all": "uv run python scripts/dev.py",
     "start:prod": "uv run python scripts/dev.py --prod",
+    "backup:setup": "uv run python scripts/backup_setup.py",
     "remote:check": "uv run python scripts/remote_access.py check",
     "remote:private": "uv run python scripts/remote_access.py private",
     "remote:public": "uv run python scripts/remote_access.py public",

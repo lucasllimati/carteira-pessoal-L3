@@ -141,7 +141,8 @@ EXPORT_FORMAT: Final = "carteira-export"
 # v76: + lixeira (`trash`: o que foi apagado há até 30 dias), teto por etiqueta
 #      (`finance.tag_limits`), saldos do FGTS (`fgts`), fundo da cota diária
 #      (`holdings[].fund_cnpj` e `fund_quotas`) e aviso do dólar (`dollar_below`).
-EXPORT_VERSION: Final = 76
+# v77: + saídas de empréstimo sem a volta no mesmo extrato (`loan_exits`).
+EXPORT_VERSION: Final = 77
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
@@ -570,6 +571,18 @@ def _holdings_export(data: AccountData, user_id: uuid.UUID) -> dict[str, JsonVal
                 "created_at": row.created_at.isoformat(),
             }
             for row in data.rights.list_rows(user_id)
+        ],
+        "loan_exits": [
+            {
+                "id": str(row.id),
+                "portfolio_id": str(row.portfolio_id),
+                "import_id": str(row.import_id),
+                "exit_date": row.exit_date.isoformat(),
+                "ticker": row.ticker,
+                "quantity": str(row.quantity),
+                "created_at": row.created_at.isoformat(),
+            }
+            for row in data.ledger.loan_exit_rows(user_id)
         ],
         "financial_goals": [
             {

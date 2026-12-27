@@ -5,7 +5,7 @@ from decimal import Decimal
 
 from carteira.domain.ledger import Trade, TradeSide
 from carteira.domain.money import Currency, Money
-from carteira.domain.portfolio.issues import fingerprint, round_trips
+from carteira.domain.portfolio.issues import LoanExit, fingerprint, loan_returns, round_trips
 
 OUT = date(2024, 3, 1)
 
@@ -49,3 +49,17 @@ def test_another_return_date_brings_the_question_back() -> None:
         for n in (3, 4)
     }
     assert len(prints) == 2
+
+
+def test_the_first_equal_purchase_after_a_loan_left_is_asked() -> None:
+    out = LoanExit(OUT, "ITSA4", Decimal(100))
+    before = trade(TradeSide.BUY, OUT - timedelta(days=1))
+    other = trade(TradeSide.BUY, OUT + timedelta(days=3), quantity="50")
+    back = trade(TradeSide.BUY, OUT + timedelta(days=30), price="12")
+    later = trade(TradeSide.BUY, OUT + timedelta(days=60))
+    found = loan_returns([out], list(enumerate([before, other, back, later])))
+    assert [(key, issue.trade_date, issue.out_on) for key, issue in found] == [
+        (2, back.trade_date, OUT)
+    ]
+    assert loan_returns([out], [(0, trade(TradeSide.BUY, OUT + timedelta(days=366)))]) == []
+    assert len(loan_returns([out, out], list(enumerate([back, later])))) == 2

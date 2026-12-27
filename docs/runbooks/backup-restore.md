@@ -16,6 +16,8 @@ Como funciona a proteção:
 
 ## Configurar (uma vez)
 
+**O jeito rápido:** com o Docker aberto e o pendrive no computador, rode `pnpm backup:setup` na pasta do projeto. Ele pergunta onde gravar os backups e onde guardar a chave, preenche o `.env`, faz o primeiro backup e já o confere. Depois, feche e abra o app: ele faz um backup por dia sozinho, enquanto estiver ligado. À mão, o caminho é este:
+
 1. Gere o par de chaves, gravando a privada direto no pendrive:
 
    ```bash
@@ -55,7 +57,13 @@ BACKUP_COPY_DIR=E:\Backups\Carteira-copia
 - **Se a cópia falhar** (disco desconectado, sem espaço): o backup principal fica gravado e a saída mostra um **AVISO**. Confira no log da tarefa.
 - **Teste:** no teste mensal, alterne entre um arquivo da pasta principal e um da cópia.
 
-## Backup diário (Agendador de Tarefas do Windows)
+## Backup diário
+
+Com `BACKUP_DIR` e `BACKUP_AGE_RECIPIENT` no `.env`, a API confere de meia em meia hora e faz um backup quando o mais novo da pasta tem 20 horas ou mais. Não precisa de mais nada. Falha aparece no log como `periodic job failed` e, passados 7 dias, na Visão geral.
+
+### Pelo Agendador de Tarefas do Windows (opcional)
+
+Só vale a pena se o app costuma ficar fechado: a tarefa roda sem ele. As duas formas convivem.
 
 No PowerShell, troque o caminho e rode uma vez:
 

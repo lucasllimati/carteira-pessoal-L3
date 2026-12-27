@@ -56,3 +56,5 @@ As regras saíram da leitura **estrutural** de um extrato real (só tipos de lin
 | `__init__.py` | Marca o pacote. |
 
 Testes: `tests/adapters/connectors/test_b3_movimentacao.py` (proventos), `test_b3_movimentacao_positions.py` (negócios, empréstimo, eventos, frações, direitos, renda fixa) e `test_xlsx_hardening.py`.
+
+A saída sem preço cuja volta não está no arquivo vai em `ParseResult.loans` e é guardada em `loan_exits` (ADR 0049): uma compra igual depois, neste ou em outro arquivo, vira a pergunta `loan_return` na central.

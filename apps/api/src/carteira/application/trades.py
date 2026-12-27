@@ -43,7 +43,7 @@ from carteira.domain.brokers import has_account_number, typed_broker
 from carteira.domain.errors import DomainError, InvalidTransactionError
 from carteira.domain.ledger import Trade, TradeSide
 from carteira.domain.money import Money
-from carteira.domain.portfolio.issues import is_round_trip
+from carteira.domain.portfolio.issues import is_loan_return, is_round_trip
 from carteira.domain.ticker_alias import resolve
 
 MAX_BROKER = 80
@@ -292,19 +292,26 @@ def drop_loan(
     repo: LedgerRepository,
     audit: AuditRepository,
     user_id: uuid.UUID,
-    sale_id: uuid.UUID,
+    sale_id: uuid.UUID | None,
     purchase_id: uuid.UUID,
 ) -> None:
-    """A pessoa confirmou que a venda e a compra eram ações emprestadas indo e voltando: as
-    duas saem juntas, com as chaves lembradas e uma cópia na lixeira. Tirar uma só deixaria a
-    posição errada."""
+    """A pessoa confirmou que eram ações emprestadas indo e voltando: a venda e a compra saem
+    juntas, com as chaves lembradas e uma cópia na lixeira (tirar uma só deixaria a posição
+    errada). Sem `sale_id`, a saída veio sem preço no extrato e só a compra sai."""
     repo.lock_user(user_id)
-    rows = [_row_or_raise(repo, user_id, trade_id) for trade_id in (sale_id, purchase_id)]
-    sale, purchase = (to_trade(row) for row in rows)
-    if any(row.import_id is None for row in rows) or not is_round_trip(sale, purchase):
-        raise InvalidTransactionError("Os dois lançamentos não são ida e volta de um empréstimo.")
-    ticker = rows[0].ticker
-    summary = f"{ticker} de {sale.trade_date:%d/%m/%Y} a {purchase.trade_date:%d/%m/%Y}"
+    purchase_row = _row_or_raise(repo, user_id, purchase_id)
+    purchase = to_trade(purchase_row)
+    if sale_id is None:
+        rows = [purchase_row]
+        exits = repo.list_loan_exits(user_id)
+        out_on = min((o.day for o in exits if is_loan_return(o, purchase)), default=None)
+    else:
+        sale_row = _row_or_raise(repo, user_id, sale_id)
+        rows, sale = [sale_row, purchase_row], to_trade(sale_row)
+        out_on = sale.trade_date if is_round_trip(sale, purchase) else None
+    if out_on is None or any(row.import_id is None for row in rows):
+        raise InvalidTransactionError("Isto não é ida e volta de um empréstimo.")
+    ticker = purchase.ticker
     require_room(repo.count_exclusions(user_id), len(rows), MAX_IMPORT_EXCLUSIONS_PER_USER)
     repo.keep_deleted(user_id, "trade", rows)
     for row in rows:
@@ -312,8 +319,10 @@ def drop_loan(
     try:
         _revalidate(repo, user_id, ticker)
     except DomainError:
-        raise TradeInUseError(
-            "Não dá para tirar os dois: outra venda depende desta compra."
-        ) from None
+        raise TradeInUseError("Não dá para tirar: outra venda depende desta compra.") from None
     forget_orphans(repo, audit, user_id)
-    audit.record(user_id, "trade.loan_dropped", f"empréstimo de {summary}")
+    audit.record(
+        user_id,
+        "trade.loan_dropped",
+        f"empréstimo de {ticker} de {out_on:%d/%m/%Y} a {purchase.trade_date:%d/%m/%Y}",
+    )

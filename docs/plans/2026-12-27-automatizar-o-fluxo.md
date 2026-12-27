@@ -2,7 +2,7 @@
 
 Pergunta do dono em 2026-12-27: "o que mais dá para automatizar e melhorar o meu fluxo?". Já feito no mesmo pedido: eventos da B3 com preço oficial e busca diária ([ADR 0048](../adr/0048-precos-oficiais-dos-eventos.md)) e a pergunta do empréstimo de ações.
 
-**Esforço:** P (até meio dia), M (um PR), G (vários PRs). Nada daqui está aprovado: o dono escolhe.
+**Esforço:** P (até meio dia), M (um PR), G (vários PRs). O dono pediu todas em 2026-12-27; L1 a L6 estão prontas ([ADR 0049](../adr/0049-rotina-automatica.md)). No L1, falta ele rodar `pnpm backup:setup`.
 
 | # | Ideia | Hoje | Como ficaria | Esf. |
 | --- | --- | --- | --- | --- |

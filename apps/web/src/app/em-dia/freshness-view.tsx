@@ -7,63 +7,20 @@ import { Skeleton } from "@/components/card";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { BTN_SECONDARY, CARD, CARD_TITLE, SUBTITLE } from "@/components/ui";
 import { useResource } from "@/components/use-resource";
-import * as api from "@/lib/api";
-import {
-  backupCheck,
-  banksCheck,
-  type Freshness,
-  holdingsCheck,
-  investmentsCheck,
-  ordered,
-  quotesCheck,
-  statementCheck,
-} from "@/lib/freshness";
+import type { Freshness } from "@/lib/freshness";
 import { count } from "@/lib/plural";
 
-/** Cada fonte por si: uma que falhe não esconde as outras. */
-async function load() {
-  const [banks, accounts, statements, imports, holdings, backup] = await Promise.allSettled([
-    api.getBanks(),
-    api.listFinanceAccounts(),
-    api.listFinanceImports(),
-    api.listImports(),
-    api.listHoldings(),
-    api.getBackupStatus(),
-  ]);
-  const value = <T,>(result: PromiseSettledResult<T>) =>
-    result.status === "fulfilled" ? result.value : null;
-  return {
-    banks: value(banks),
-    accounts: value(accounts),
-    statements: value(statements),
-    imports: value(imports),
-    holdings: value(holdings),
-    backup: value(backup),
-  };
-}
+import { checkSources, loadSources, SOURCE_COUNT } from "./load";
 
 /** Todas as fontes num lugar só: quando cada uma foi lida e o que resolver. */
 export function FreshnessView() {
-  const { state } = useResource(load);
+  const { state } = useResource(loadSources);
   const { data, quotes, status } = usePortfolio();
   const [now] = useState(() => new Date());
   if (state.kind !== "ready" || (!data && status.kind === "loading"))
     return <Skeleton label="Conferindo cada fonte…" className="h-[32rem]" />;
-  const read = state.data;
-  const items = ordered(
-    [
-      read.banks && banksCheck(read.banks.links, now),
-      read.banks &&
-        read.accounts &&
-        read.statements &&
-        statementCheck(read.accounts, read.banks.links, read.statements, now),
-      data && quotesCheck(data.positions, quotes, now),
-      read.imports && investmentsCheck(read.imports, now),
-      read.holdings && holdingsCheck(read.holdings, now),
-      read.backup && backupCheck(read.backup, now),
-    ].filter((item) => item !== null),
-  );
-  return <FreshnessList items={items} missing={6 - items.length} />;
+  const items = checkSources(state.data, data, quotes, now);
+  return <FreshnessList items={items} missing={SOURCE_COUNT - items.length} />;
 }
 
 export function FreshnessList({ items, missing }: { items: Freshness[]; missing: number }) {

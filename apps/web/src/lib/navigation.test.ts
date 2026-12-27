@@ -126,7 +126,6 @@ describe("abas do menu de verdade", () => {
       "/resumo",
       "/revisao",
       "/relatorio-anual",
-      "/em-dia",
     ]);
     expect(currentDestination("/relatorio-anual", DESTINATIONS)?.label).toBe("Relatório anual");
   });

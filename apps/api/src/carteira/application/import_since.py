@@ -20,6 +20,7 @@ def cut_before(parsed: ParseResult, since: date) -> tuple[ParseResult, int]:
     income = _keep(parsed.income, lambda item: item.pay_date >= since)
     fixed_income = _keep(parsed.fixed_income, lambda item: item.entry.entry_date >= since)
     rights = _keep(parsed.rights, lambda item: item.day >= since)
+    loans = _keep(parsed.loans, lambda item: item.day >= since)
     older = (
         trades.count(False)
         + events.count(False)
@@ -37,6 +38,7 @@ def cut_before(parsed: ParseResult, since: date) -> tuple[ParseResult, int]:
             income=income,
             fixed_income=fixed_income,
             rights=rights,
+            loans=loans,
         ),
         older,
     )

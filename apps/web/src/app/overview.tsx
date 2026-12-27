@@ -25,6 +25,7 @@ import { usePortfolio } from "@/components/portfolio-provider";
 import { PortfolioUnavailable } from "@/components/service-status";
 import { StaleBalances } from "@/components/stale-balances";
 import { StaleQuotes } from "@/components/stale-quotes";
+import { DailyIncome } from "@/components/daily-income";
 import { StartScreenPicker } from "@/components/start-screen";
 import { Segmented } from "@/components/segmented";
 import { useResource, type Resource } from "@/components/use-resource";
@@ -71,7 +72,7 @@ import { BTN_LINK, CARD } from "@/components/ui";
 const NO_WATCH: api.WatchItem[] = [];
 
 export function Overview() {
-  const { data, hidden, status, offline, quotes, activePortfolio, activePortfolioId } =
+  const { data, hidden, status, offline, quotes, activePortfolio, activePortfolioId, refresh } =
     usePortfolio();
   const currencies = useMemo(() => data?.summary.map((s) => s.currency) ?? [], [data]);
   const view = useMoneyView(currencies);
@@ -175,6 +176,7 @@ export function Overview() {
     <div className="flex flex-col gap-6">
       {/* Sem cotações, o convite fica só no "Hoje no mercado" (antes aparecia três vezes). */}
       {quotes && <MarketTape />}
+      <DailyIncome onChanged={() => Promise.all([income.reload(), refresh()])} />
       {/* No celular a ordem é a do dia a dia (revisão 2026-12-14): o número, os próximos 7
           dias, os proventos e as oportunidades; o resto depois. Abaixo de `xl` as colunas
           viram `contents` e cada cartão leva a sua ordem; no `xl` volta o painel. */}

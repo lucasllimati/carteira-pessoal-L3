@@ -679,3 +679,20 @@ def test_a_source_that_breaks_does_not_silence_the_rest(
 
     assert down.asked == 1
     assert any("Nubank" in title for title in titles(session_factory))
+
+
+@pytest.mark.parametrize(
+    ("imported", "today", "told"),
+    [
+        (datetime(2026, 12, 20, tzinfo=UTC), date(2027, 1, 4), True),
+        (datetime(2027, 1, 2, tzinfo=UTC), date(2027, 1, 4), False),
+        (datetime(2026, 12, 20, tzinfo=UTC), date(2027, 1, 11), False),
+        (None, date(2027, 1, 4), False),
+    ],
+)
+def test_the_statement_of_the_closed_month_is_asked_once(
+    monkeypatch: pytest.MonkeyPatch, imported: datetime | None, today: date, told: bool
+) -> None:
+    monkeypatch.setattr(cases.LedgerRepository, "last_b3_import", lambda _self, _user: imported)
+    found = cases._statement(None, UUID(int=1), today)  # type: ignore[arg-type]
+    assert [n.key for n in found] == (["statement:2026-12"] if told else [])

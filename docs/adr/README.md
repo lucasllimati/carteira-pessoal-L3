@@ -52,3 +52,4 @@ Use a skill `adr` para criar novos registros.
 | [0046](0046-open-finance-pela-pluggy.md) | Open Finance pela Pluggy: chaves de cada pessoa cifradas, começo na data escolhida e a mesma importação do arquivo (migração 0094) | Aceito |
 | [0047](0047-relatorio-do-mes-para-a-familia.md) | Relatório do mês para a família: página com patrimônio, proventos, metas e gastos, com permissão própria (migração 0096) | Aceito |
 | [0048](0048-precos-oficiais-dos-eventos.md) | Eventos da B3 com preço oficial (subscrição pela B3, bonificação ou comunicado pela CVM), subscrições abertas e busca diária; a pessoa confirma ou edita antes de gravar | Aceito |
+| [0049](0049-rotina-automatica.md) | Rotina automática: proventos e backup diários, tela de Pendências, lembrete do extrato, pasta lida pelo navegador e saídas de empréstimo guardadas para perguntar da volta | Aceito |

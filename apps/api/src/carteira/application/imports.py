@@ -59,6 +59,7 @@ from carteira.application.dedupe import (
     holding_entry_fields,
     income_fields,
     keys_in_order,
+    loan_fields,
     rights_fields,
     statement_line_fields,
     trade_fields,
@@ -71,6 +72,7 @@ from carteira.application.limits import (
     MAX_HOLDING_ENTRIES_PER_USER,
     MAX_HOLDINGS_PER_USER,
     MAX_INCOME_PER_USER,
+    MAX_LOAN_EXITS_PER_USER,
     MAX_RIGHTS_MOVES_PER_USER,
     MAX_TRADES_PER_USER,
     check_entry_ranges,
@@ -97,6 +99,7 @@ from carteira.domain.income import IncomeEvent
 from carteira.domain.ledger import CorporateEvent, LedgerEntry, Trade
 from carteira.domain.money import Currency
 from carteira.domain.portfolio.brokers import broker_split, brokers_by_ticker
+from carteira.domain.portfolio.issues import LoanExit
 from carteira.domain.portfolio.position import apply_candidates, build_portfolio
 from carteira.domain.portfolio.rights import RightsMove
 from carteira.domain.portfolio.trading_costs import trading_costs
@@ -442,6 +445,7 @@ def _same_file_again(  # noqa: PLR0917 - etapa interna de _import_statement
     subscrição que uma versão antiga do app não lia."""
     total = _total_read(parsed)
     backfilled = _store_rights(repos, user_id, existing.id, parsed.rights)
+    loans = _loan_notes(_store_loans(repos, user_id, existing.id, parsed.loans))
     if backfilled:
         repos.audit.record(
             user_id,
@@ -450,7 +454,7 @@ def _same_file_again(  # noqa: PLR0917 - etapa interna de _import_statement
             "de direitos de subscrição",
         )
         found = _rights_backfilled(existing, source, total, parsed, backfilled)
-        return replace(found, notes=(*found.notes, *_broker_notes(brokers)))
+        return replace(found, notes=(*found.notes, *_broker_notes(brokers), *loans))
     return _already_imported(
         existing.id,
         existing.file_name,
@@ -459,7 +463,7 @@ def _same_file_again(  # noqa: PLR0917 - etapa interna de _import_statement
         total,
         parsed,
         file_keys.excluded(repos, user_id),
-        notes=_broker_notes(brokers),
+        notes=(*_broker_notes(brokers), *loans),
     )
 
 
@@ -542,6 +546,7 @@ def _import_statement(  # noqa: PLR0917 - etapa interna de import_file
     refused = _exclude_again(repos, user_id, positions, freed.trades, freed.events)
     fixed = _store_fixed_income(repos, user_id, row.id, movements, line_keys, chosen=chosen)
     rights = _store_rights(repos, user_id, row.id, parsed.rights)
+    loans = _store_loans(repos, user_id, row.id, parsed.loans)
     inserted = income + positions.trades + positions.events + fixed + rights
     row.trades_inserted = inserted if existing is None else repo.count_of_import(user_id, row.id)
     excluded = file_keys.excluded(repos, user_id)
@@ -584,6 +589,7 @@ def _import_statement(  # noqa: PLR0917 - etapa interna de import_file
         notes=(
             *_statement_notes(parsed, positions),
             *_broker_notes(brokers + positions.brokers),
+            *_loan_notes(loans),
         ),
         excluded=excluded,
     )
@@ -1023,6 +1029,28 @@ def _store_rights(
         return 0
     require_room(repos.rights.count(user_id), len(new), MAX_RIGHTS_MOVES_PER_USER)
     return repos.rights.add(user_id, import_id, new)
+
+
+def _store_loans(
+    repos: Repositories, user_id: uuid.UUID, import_id: uuid.UUID, exits: list[LoanExit]
+) -> int:
+    """Saídas de empréstimo sem volta no arquivo, sem repetir. Como os direitos, valem também
+    para um extrato já importado: enviar o mesmo arquivo de novo as completa."""
+    if not exits:
+        return 0
+    keys = keys_in_order(loan_fields(out) for out in exits)
+    require_room(repos.ledger.count_loan_exits(user_id), len(exits), MAX_LOAN_EXITS_PER_USER)
+    return repos.ledger.add_loan_exits(user_id, import_id, list(zip(exits, keys, strict=True)))
+
+
+def _loan_notes(stored: int) -> tuple[str, ...]:
+    if not stored:
+        return ()
+    return (
+        f"{plural.count(stored, 'saída')} de ações sem preço (empréstimo) sem a volta neste "
+        "arquivo: continuam suas. Se uma compra igual aparecer depois, o app pergunta se é a "
+        "volta.",
+    )
 
 
 def _rights_backfilled(

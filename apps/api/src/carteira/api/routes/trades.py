@@ -162,7 +162,7 @@ def set_broker(
 
 
 class LoanIn(BaseModel):
-    sale_id: uuid.UUID
+    sale_id: uuid.UUID | None = None  # nulo: as ações saíram sem preço, só a volta entrou
     purchase_id: uuid.UUID
 
 
@@ -172,7 +172,8 @@ class LoanIn(BaseModel):
     dependencies=[Depends(require_web_client)],
 )
 def drop_loan(body: LoanIn, user_id: CurrentUserId, repo: Ledger, audit_repo: Audit) -> Response:
-    """ "É empréstimo": tira a venda e a compra que eram a mesma ação saindo e voltando."""
+    """ "É empréstimo": tira a venda e a compra que eram a mesma ação saindo e voltando, ou
+    só a compra, quando a saída veio sem preço no extrato."""
     try:
         trades.drop_loan(repo, audit_repo, user_id, body.sale_id, body.purchase_id)
     except DomainError as exc:

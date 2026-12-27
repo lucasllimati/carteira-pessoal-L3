@@ -15,6 +15,7 @@ import {
   MonthCloseIcon,
   MoreIcon,
   OverviewIcon,
+  PendingIcon,
   PositionsIcon,
   ShieldIcon,
   TargetIcon,
@@ -149,6 +150,13 @@ export const GROUPS: { label: string | null; items: NavItem[] }[] = [
         Icon: TargetIcon,
       },
       {
+        href: "/pendencias",
+        label: "Pendências",
+        hint: "Tudo o que espera uma resposta sua",
+        also: ["/em-dia"],
+        Icon: PendingIcon,
+      },
+      {
         href: "/agenda",
         label: "Agenda",
         hint: "Vencimentos e proventos a receber",
@@ -207,6 +215,9 @@ export const SECTIONS: readonly (readonly Tab[])[] = [
     { href: "/resumo", label: "Resumo da semana" },
     { href: "/revisao", label: "Revisão do trimestre" },
     { href: "/relatorio-anual", label: "Relatório anual" },
+  ],
+  [
+    { href: "/pendencias", label: "Pendências" },
     { href: "/em-dia", label: "Tudo em dia?" },
   ],
   [

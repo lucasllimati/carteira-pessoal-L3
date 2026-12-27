@@ -117,6 +117,8 @@
 | `income-snowball.ts` | `incomeSnowball`: quanto do dinheiro novo de cada ano os proventos do mesmo ano cobriram (até 100%, sem levar a sobra), a partir de `yearByYear`. |
 | `income-snowball.test.ts` | Divisão por ano, teto de 100%, ano com mais vendas do que compras e carteira sem proventos. |
 | `income-auto.ts` | `AutoSyncResult` e `syncMessage` (resumo da busca de proventos na B3: criados, atualizados, removidos, já existentes, sem posição na data com, data com por vir e códigos que falharam). Conta os proventos do extrato que ganharam a data com (`dated`). |
+| `daily-income.ts` | A busca de proventos da B3 que roda sozinha uma vez por dia (ADR 0049); falha ou resposta incompleta não conta. |
+| `daily-income.test.ts` | Uma por dia e pessoa, nova tentativa depois de falha e quando avisar. |
 | `income-auto.test.ts` | Testes Vitest do resumo (plural, nada novo, mudanças, o que ficou de fora, falhas). |
 | `income-check.ts` | `CHECK_STATUS_LABEL` e `checkSummary` (resumo da conferência com o Yahoo, sem valores: diferenças, ativos conferidos, os que falharam e os de fora). `CHECK_PERIODS`, `missingItems` e `fixableItems` (o que o app pode acertar) e `historyMessage` (o que foi gravado). `paidOnExDate`: o estimado que ficou na data-ex por falta do dia do pagamento. |
 | `income-check.test.ts` | Testes Vitest do resumo (sem diferença, plural com falha, carteira vazia). |
@@ -347,6 +349,12 @@
 | `backup.ts` | `backupWarning`: texto do aviso quando o último backup passou de 7 dias ou não existe. |
 | `freshness.ts` | "Tudo em dia?": quantos dias cada fonte (bancos, extratos, cotações, arquivos da B3, saldos, backup) pode ficar sem leitura e o que fazer com a que parou. |
 | `freshness.test.ts` | Testes de `freshness.ts`. |
+| `pending.ts` | `pendingGroups`: a lista de Pendências (vencido, investimentos, atualizar, lembretes), só com o que tem algo a fazer. |
+| `pending.test.ts` | Ordem dos grupos, um item por ativo e valores ocultos. |
+| `statement-reminder.ts` | Do dia 1 ao 10, o período do extrato da B3 que falta baixar. |
+| `statement-reminder.test.ts` | Período, prazo e quem não recebe. |
+| `inbox-folder.ts` | A pasta de notas e extratos lida pelo navegador (ADR 0049): escolher, liberar de novo, arquivos ainda não vistos e esquecer. Guarda a permissão no IndexedDB, por conta. |
+| `inbox-folder.test.ts` | Tipos aceitos, ordem e o que já foi visto. |
 | `error-page.ts` | `errorReference(error)`: a referência (`digest`) que o Next dá aos erros do servidor, só se for curta (até 32) e sem símbolos; é o único dado do erro que a tela de erro mostra. |
 | `error-page.test.ts` | Testes: digest válido, ausente, vazio, comprido, com símbolos e de tipo errado. |
 | `backup.test.ts` | Testes Vitest do aviso de backup. |

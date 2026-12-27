@@ -754,7 +754,7 @@ class IssueConfirmationRow(_Timestamps, Base):
         ),
         CheckConstraint(
             "kind IN ('price_outlier', 'value_outlier', 'income_without_position', "
-            "'income_quantity_mismatch', 'round_trip')",
+            "'income_quantity_mismatch', 'round_trip', 'loan_return')",
             name="kind_valid",
         ),
     )
@@ -2075,6 +2075,36 @@ class SubscriptionRightRow(_Timestamps, Base):
     kind: Mapped[str] = mapped_column(String(16))
     quantity: Mapped[Decimal] = mapped_column(Numeric(28, 10))
     unit_price: Mapped[Decimal | None] = mapped_column(Numeric(20, 8))
+    dedupe_key: Mapped[str] = mapped_column(String(64))
+
+
+class LoanExitRow(_Timestamps, Base):
+    """Ações que saíram sem preço no extrato (empréstimo) e não voltaram no mesmo arquivo.
+    Fora do ledger: só serve para perguntar se uma compra igual depois é a volta."""
+
+    __tablename__ = "loan_exits"
+    __table_args__ = (
+        UniqueConstraint("portfolio_id", "dedupe_key"),
+        ForeignKeyConstraint(
+            ["user_id", "portfolio_id"], ["portfolios.user_id", "portfolios.id"], ondelete="CASCADE"
+        ),
+        ForeignKeyConstraint(
+            ["portfolio_id", "import_id"],
+            ["imports.portfolio_id", "imports.id"],
+            ondelete="CASCADE",
+        ),
+        Index(None, "user_id", "portfolio_id"),
+        Index(None, "import_id"),
+        CheckConstraint("quantity > 0", name="quantity_positive"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    portfolio_id: Mapped[uuid.UUID] = mapped_column()
+    import_id: Mapped[uuid.UUID] = mapped_column()
+    exit_date: Mapped[date] = mapped_column(Date)
+    ticker: Mapped[str] = mapped_column(String(12))
+    quantity: Mapped[Decimal] = mapped_column(Numeric(28, 10))
     dedupe_key: Mapped[str] = mapped_column(String(64))
 
 

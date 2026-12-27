@@ -565,6 +565,7 @@ class IssueOut(BaseModel):
         "price_outlier",
         "value_outlier",
         "round_trip",
+        "loan_return",
         "income_without_position",
         "income_quantity_mismatch",
     ]
@@ -586,6 +587,7 @@ class IssueOut(BaseModel):
     # Saiu e voltou: a compra que devolve a venda (`trade_id`) e o dia dela.
     other_id: uuid.UUID | None = None
     back_on: date | None = None
+    out_on: date | None = None  # volta de empréstimo: quando as ações saíram sem preço
     # Aviso que se pode confirmar ("está certo assim"): devolver em POST /portfolio/issues/confirm.
     fingerprint: str | None = None
 
@@ -601,6 +603,7 @@ class ConfirmIssueIn(BaseModel):
         "price_outlier",
         "value_outlier",
         "round_trip",
+        "loan_return",
         "income_without_position",
         "income_quantity_mismatch",
     ]
@@ -683,6 +686,7 @@ def portfolio_issues(
                 held=None if view.issue.held is None else plain(view.issue.held),
                 other_id=view.other_id,
                 back_on=view.issue.back_on,
+                out_on=view.issue.out_on,
                 fingerprint=fingerprint(view.issue)
                 if view.issue.kind in CONFIRMABLE and issues_cases.ref_of(view) is not None
                 else None,

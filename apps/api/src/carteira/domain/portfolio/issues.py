@@ -71,6 +71,7 @@ class IssueKind(StrEnum):
     PRICE_OUTLIER = "price_outlier"
     VALUE_OUTLIER = "value_outlier"
     ROUND_TRIP = "round_trip"
+    LOAN_RETURN = "loan_return"
     INCOME_WITHOUT_POSITION = "income_without_position"
     INCOME_QUANTITY_MISMATCH = "income_quantity_mismatch"
 
@@ -83,6 +84,7 @@ CONFIRMABLE = frozenset(
         IssueKind.PRICE_OUTLIER,
         IssueKind.VALUE_OUTLIER,
         IssueKind.ROUND_TRIP,
+        IssueKind.LOAN_RETURN,
         IssueKind.INCOME_WITHOUT_POSITION,
         IssueKind.INCOME_QUANTITY_MISMATCH,
     }
@@ -107,6 +109,7 @@ class Issue:
     # Provento: a posição do ledger na data comparada; venda maior: o que havia para vender.
     held: Decimal | None = None
     back_on: date | None = None  # saiu e voltou: o dia da compra
+    out_on: date | None = None  # volta de empréstimo: o dia em que as ações saíram sem preço
 
 
 def position_issues(entries: Iterable[LedgerEntry]) -> list[Issue]:
@@ -279,6 +282,54 @@ def round_trips[K](trades: Sequence[tuple[K, Trade]]) -> list[tuple[K, K, Issue]
             back_on=purchase.trade_date,
         )
         found.append((key, back, issue))
+    return found
+
+
+@dataclass(frozen=True, slots=True)
+class LoanExit:
+    """Ações que saíram da custódia sem preço no extrato (empréstimo), sem a volta no mesmo
+    arquivo. Não mexe na posição: elas continuam da pessoa."""
+
+    day: date
+    ticker: str
+    quantity: Decimal
+
+
+def is_loan_return(out: LoanExit, purchase: Trade) -> bool:
+    """A compra pode ser a volta: mesmo ativo e quantidade, em até um ano da saída."""
+    return (
+        purchase.side is TradeSide.BUY
+        and out.ticker == purchase.ticker
+        and out.quantity == purchase.quantity
+        and timedelta(0) <= purchase.trade_date - out.day <= ROUND_TRIP_WINDOW
+    )
+
+
+def loan_returns[K](
+    exits: Sequence[LoanExit], trades: Sequence[tuple[K, Trade]]
+) -> list[tuple[K, Issue]]:
+    """(compra, aviso) da primeira compra livre depois de cada saída."""
+    purchases: dict[tuple[str, Decimal], list[tuple[K, Trade]]] = {}
+    for key, trade in sorted(trades, key=lambda pair: pair[1].trade_date):
+        if trade.side is TradeSide.BUY:
+            purchases.setdefault((trade.ticker, trade.quantity), []).append((key, trade))
+    found: list[tuple[K, Issue]] = []
+    for out in sorted(exits, key=lambda item: item.day):
+        queue = purchases.get((out.ticker, out.quantity), [])
+        while queue and queue[0][1].trade_date < out.day:
+            queue.pop(0)
+        if not queue or not is_loan_return(out, queue[0][1]):
+            continue
+        key, purchase = queue.pop(0)
+        issue = Issue(
+            IssueKind.LOAN_RETURN,
+            purchase.ticker,
+            trade_date=purchase.trade_date,
+            price=purchase.unit_price,
+            quantity=purchase.quantity,
+            out_on=out.day,
+        )
+        found.append((key, issue))
     return found
 
 
@@ -455,4 +506,6 @@ def fingerprint(issue: Issue) -> str:
     # Só neste tipo: um campo a mais nos outros faria voltar o que a pessoa já confirmou.
     if issue.back_on is not None:
         parts.append(issue.back_on.isoformat())
+    if issue.out_on is not None:
+        parts.append(issue.out_on.isoformat())
     return "|".join(parts)

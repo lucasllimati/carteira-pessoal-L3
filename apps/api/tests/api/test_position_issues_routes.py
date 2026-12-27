@@ -1,11 +1,13 @@
 """`GET /portfolio/issues`: a central de inconsistências da carteira em uso."""
 
+import io
 from collections.abc import Iterator, Mapping
 from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
 from fastapi.testclient import TestClient
+from openpyxl import Workbook
 
 from carteira.api.deps import today
 from carteira.api.routes.portfolio import get_history_provider
@@ -437,3 +439,85 @@ def test_only_the_owner_drops_a_loan_and_only_a_matching_pair(
     login(api, "bia@example.com")
     body = {"sale_id": found["trade_id"], "purchase_id": found["other_id"]}
     assert api.post("/trades/loan", json=body, headers=WEB).status_code == 404
+
+
+LIQ = "Transferência - Liquidação"
+HEADER = ["Entrada/Saída", "Data", "Movimentação", "Produto", "Quantidade", "Preço unitário"]
+BUY = ["Credito", "12/01/2026", LIQ, "PETR4 - PETROBRAS", 50, 30, 1500]
+OUT = ["Debito", "10/02/2026", LIQ, "PETR4 - PETROBRAS", 50, "-", "-"]
+BACK = ["Credito", "20/03/2026", LIQ, "PETR4 - PETROBRAS", 50, 35, 1750]
+
+
+def send_statement(api: TestClient, *rows: list[object]) -> dict[str, object]:
+    book = Workbook()
+    sheet = book.active
+    assert sheet is not None
+    for row in ([*HEADER, "Valor da Operação"], *rows):
+        sheet.append(row)
+    content = io.BytesIO()
+    book.save(content)
+    kind = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    file = ("movimentacao.xlsx", content.getvalue(), kind)
+    response = api.post("/imports", files={"file": file}, headers=WEB)
+    assert response.status_code == 201, response.text
+    return response.json()  # type: ignore[no-any-return]
+
+
+def loan_return(api: TestClient) -> list[dict[str, str]]:
+    items = issues(api)["items"]
+    return [i for i in items if i["kind"] == "loan_return"]  # type: ignore[attr-defined]
+
+
+def test_a_loan_that_left_in_one_file_and_came_back_in_another_is_asked(
+    api: TestClient, history: FakeHistory
+) -> None:
+    login(api)
+    first = send_statement(api, BUY, OUT)
+    assert any("empréstimo" in note for note in first["notes"])  # type: ignore[attr-defined]
+    assert loan_return(api) == []
+    send_statement(api, BACK)
+
+    [found] = loan_return(api)
+    assert (found["out_on"], found["trade_date"]) == ("2026-02-10", "2026-03-20")
+    asked = api.post("/account/export", json={"password": PASSWORD}, headers=WEB)
+    exported = asked.json()["loan_exits"]
+    assert [(e["exit_date"], e["ticker"]) for e in exported] == [("2026-02-10", "PETR4")]
+
+    body = {"purchase_id": found["trade_id"]}
+    assert api.post("/trades/loan", json=body, headers=WEB).status_code == 204
+    assert petr(api) == [("2026-01-12", "buy")]
+    send_statement(api, BACK, BACK)  # reenviado: a volta excluída não reaparece sozinha
+    assert ("2026-01-12", "buy") in petr(api)
+
+
+def test_a_real_purchase_after_a_loan_is_confirmed_and_undoing_the_file_forgets_the_exit(
+    api: TestClient, history: FakeHistory
+) -> None:
+    login(api)
+    first = send_statement(api, BUY, OUT)
+    send_statement(api, BACK)
+    [found] = loan_return(api)
+    body = {
+        "kind": "loan_return",
+        "ref_id": found["trade_id"],
+        "fingerprint": found["fingerprint"],
+    }
+    assert api.post("/portfolio/issues/confirm", json=body, headers=WEB).status_code == 204
+    assert loan_return(api) == []
+    api.delete("/portfolio/issues/confirmations", headers=WEB)
+    assert len(loan_return(api)) == 1
+    assert api.delete(f"/imports/{first['import_id']}", headers=WEB).status_code in {200, 204}
+    assert loan_return(api) == []
+
+
+def test_a_lone_purchase_without_an_exit_is_not_a_loan(
+    api: TestClient, history: FakeHistory
+) -> None:
+    login(api)
+    send_statement(api, BACK)
+    [purchase] = [t for t in api.get("/trades", headers=WEB).json() if t["ticker"] == "PETR4"]
+    body = {"purchase_id": purchase["id"]}
+    assert api.post("/trades/loan", json=body, headers=WEB).status_code == 422
+    login(api, "bia@example.com")
+    assert api.post("/trades/loan", json=body, headers=WEB).status_code == 404
+    assert loan_return(api) == []
