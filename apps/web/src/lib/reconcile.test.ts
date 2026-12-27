@@ -33,6 +33,7 @@ const tx = (over: Partial<FinanceTransaction>): FinanceTransaction => ({
   reconciled: false,
   reimbursed: "0.00",
   own_share: null,
+  title: null,
   ...over,
 });
 const category = (id: string, kind: "income" | "expense", name: string) =>
@@ -75,6 +76,7 @@ describe("conciliar", () => {
       ],
       pending: ["p", "r", "g", "e"],
       suggestions: [],
+      guesses: [],
       reimbursements: [],
       receivable: [],
       other_months: [],

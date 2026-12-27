@@ -11,7 +11,7 @@ import { subtractMoney, sumMoney, toCents } from "./decimal";
 import { GROSS_NOTE } from "./fixed-income";
 import type { CurrencyCode } from "./format";
 
-export type AgendaKind = "darf" | "invoice" | "income" | "maturity" | "recurring";
+export type AgendaKind = "darf" | "invoice" | "income" | "maturity" | "recurring" | "receivable";
 
 export type AgendaItem = {
   id: string;
@@ -55,6 +55,14 @@ export type AgendaSources = {
     amount: string;
     currency: CurrencyCode;
   }[];
+  /** O que alguém deve à pessoa, com o dia de cobrar. */
+  receivables?: {
+    id: string;
+    who: string;
+    remind_on: string;
+    amount: string;
+    currency: CurrencyCode;
+  }[];
   /** `uncertain`: falta o custo de uma venda, e o valor pode mudar. */
   darfs: { month: string; due_date: string | null; darf: string; uncertain?: boolean }[];
   invoices: {
@@ -93,6 +101,7 @@ export const AGENDA_KIND_LABEL: Record<AgendaKind, string> = {
   income: "Proventos",
   maturity: "Vencimentos",
   recurring: "Recorrentes",
+  receivable: "A receber",
 };
 
 const INCOME_NAME: Record<IncomeKind, string> = {
@@ -198,6 +207,23 @@ function recurringItems(recurring: NonNullable<AgendaSources["recurring"]>): Age
   });
 }
 
+/** Lembrete de cobrar: o que passou do dia continua em "hoje" até a pessoa resolver. */
+function receivableItems(
+  receivables: NonNullable<AgendaSources["receivables"]>,
+  today: string,
+): AgendaItem[] {
+  return receivables.map((r) => ({
+    id: `receivable-${r.id}`,
+    kind: "receivable" as const,
+    date: r.remind_on < today ? today : r.remind_on,
+    title: `Cobrar ${r.who}`,
+    amount: r.amount,
+    currency: r.currency,
+    estimated: false,
+    incoming: true,
+  }));
+}
+
 function incomeItems(sources: AgendaSources): AgendaItem[] {
   const key = (ticker: string, kind: string, date: string) => `${ticker}|${kind}|${date}`;
   const recorded = new Set(sources.events.map((e) => key(e.ticker, e.kind, e.pay_date)));
@@ -240,6 +266,7 @@ export function buildAgenda(sources: AgendaSources, today: string, days: number)
     ...maturityItems(sources.holdings ?? []),
     ...lendingItems(sources.lending ?? []),
     ...recurringItems(sources.recurring ?? []),
+    ...receivableItems(sources.receivables ?? [], today),
   ].sort((a, b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title));
   return {
     overdue: all.filter((i) => i.kind !== "income" && i.kind !== "recurring" && i.date < today),
@@ -362,12 +389,16 @@ export function toIcs(
   const events = items.flatMap((item) => {
     const value = options.withValues ? `: ${options.format(item.amount, item.currency)}` : "";
     // Provento (e recorrente que entra) só aparece no dia: não "vence" nem avisa.
-    const arrives = item.kind === "income" || (item.kind === "recurring" && isIncoming(item));
+    const collect = item.kind === "receivable";
+    const arrives =
+      collect || item.kind === "income" || (item.kind === "recurring" && isIncoming(item));
+    // O calendário pode sincronizar com um serviço de fora: quem deve não vai no arquivo.
+    const title = collect ? "Cobrar dinheiro a receber" : item.title;
     const due = arrives ? "" : " vence";
     // A nota do recorrente ("ainda não lançado") envelheceria no calendário depois do lançamento.
     const note = item.kind === "recurring" ? "recorrente" : (item.note ?? "estimado");
     const estimated = item.estimated ? ` (${note})` : "";
-    const summary = escapeText(`${item.title}${due}${value}${estimated}`);
+    const summary = escapeText(`${title}${due}${value}${estimated}`);
     // O que se paga avisa na véspera, às 9h.
     const alarm = arrives
       ? []

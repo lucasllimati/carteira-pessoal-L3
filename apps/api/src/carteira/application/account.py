@@ -128,7 +128,9 @@ EXPORT_FORMAT: Final = "carteira-export"
 # v63: + por que comprei (`purchase_reasons`) e garantias em Finanças (`finance.warranties`).
 # v64: + reembolsos ligados aos gastos (`finance.reimbursements`).
 # v65: + a parte da pessoa no gasto dividido (`finance.transactions[].own_share`).
-EXPORT_VERSION: Final = 65
+# v66: + a receber (`finance.receivables`) pago com a caixinha
+# (`finance.box_uses`) e o nome dado a um lançamento (`finance.transactions[].title`).
+EXPORT_VERSION: Final = 66
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 

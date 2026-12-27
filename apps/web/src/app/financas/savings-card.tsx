@@ -99,7 +99,7 @@ export function SavingsFound({
             {" "}
             ·{" "}
             {data.month.count > 0
-              ? `guardou ${brl(data.month.stored)} e tirou ${brl(data.month.taken)}, fora da renda e dos gastos`
+              ? "fora da renda e dos gastos; os valores estão no Resumo"
               : "nada encontrado neste mês"}
           </span>
         </summary>

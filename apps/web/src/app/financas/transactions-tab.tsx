@@ -8,7 +8,7 @@ import { RevealGate } from "@/components/reveal-gate";
 import { ShowMore } from "@/components/show-more";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
-import { entryName } from "@/lib/entry-name";
+import { entryOf } from "@/lib/entry-name";
 import type { FinanceCategory } from "@/lib/finance";
 import { formatDate, formatDay, formatMoney } from "@/lib/format";
 import { firstPage, limitFor, remaining, showMore } from "@/lib/paging";
@@ -26,6 +26,8 @@ import {
 } from "@/lib/transaction-filters";
 
 import type { TabName } from "./finance-view";
+import { EntryTitle } from "./entry-title";
+import { PayeeRanking } from "./payee-ranking";
 import { RecurringEntries } from "./recurring-entries";
 import { SavedFilters } from "./saved-filters";
 import { SignedMoney } from "./resolve-panel";
@@ -247,6 +249,7 @@ export function TransactionsTab({
               É o movimento da conta: inclui caixinha, transferências e devoluções. O que é renda e
               gasto de verdade está no Resumo.
             </p>
+            <PayeeRanking items={shown} categories={categories} hidden={hidden} />
             <div className="bg-surface rounded-2xl">
               {byDay(shown.slice(0, limit)).map(({ day, items }) => (
                 <section key={day} aria-label={formatDate(day)}>
@@ -342,15 +345,17 @@ function Row({
   const [details, setDetails] = useState(false);
   const selectId = useId();
 
-  async function run(action: () => Promise<string | null>, everything = false) {
+  async function run(action: () => Promise<string | null>, everything = false): Promise<boolean> {
     setBusy(true);
     setMessage(null);
     try {
       const text = await action();
       if (text) setMessage({ ok: true, text });
       await (everything ? onChanged() : onReload());
+      return true;
     } catch (err) {
       setMessage({ ok: false, text: err instanceof Error ? err.message : "Não deu certo." });
+      return false;
     } finally {
       setBusy(false);
     }
@@ -370,7 +375,7 @@ function Row({
       return `Regra criada: ${count(result.recategorized, "lançamento parecido também mudou", "lançamentos parecidos também mudaram")}.`;
     });
 
-  const { name, how } = entryName(item.description);
+  const { name, how } = entryOf(item);
   const sub = [how, account, item.note, ...item.tags.map((tag) => `#${tag}`)].filter(Boolean);
   return (
     <li className="flex flex-col gap-2 px-4 py-3 sm:px-5">
@@ -448,6 +453,16 @@ function Row({
               {item.category_source === "rule" && " · categoria escolhida por uma regra"}
             </span>
           </p>
+          <EntryTitle
+            item={item}
+            busy={busy}
+            save={(action) =>
+              run(async () => {
+                await action();
+                return null;
+              })
+            }
+          />
           <TransactionMarks item={item} onSaved={onMarked} />
           <TransactionReceipts item={item} />
           <div className="flex flex-wrap items-center gap-2">

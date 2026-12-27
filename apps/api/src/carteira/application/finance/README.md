@@ -16,6 +16,9 @@ Sempre da pessoa da sessão; recurso de outra pessoa = `FinanceNotFoundError` (4
 | `rewards.py` | Cashback, pontos e milhas: cadastro digitado (nome cifrado, teto `MAX_REWARDS`, trava por pessoa, auditoria sem valores); pontos e milhas inteiros. |
 | `reconciliation.py` | Conciliar: transações do mês e o que falta em cada mês, sugestões e busca do outro lado de uma devolução, reembolso ligado ao gasto (os totais descontam dos dois lados) e dinheiro que voltou. |
 | `savings.py` | Caixinhas: acha pelo texto do extrato o que foi guardado e o que voltou e, confirmado, deixa fora dos totais com regra para os próximos. |
+| `box_uses.py` | Pago com a caixinha: que compras cada resgate pagou, a sugestão pelo valor e a escolha à mão. Não muda totais (ADR 0040). |
+| `moved.py` | Guardado e investido: o que saiu e voltou nas categorias fora dos totais, mês a mês, somado no banco. |
+| `receivables.py` | A receber: gasto dividido (valor derivado) e avulso, com quem deve, motivo e dia do lembrete; quem e motivo cifrados; teto `MAX_RECEIVABLES`. |
 | `warranties.py` | Garantias e notas (ideia H12): prazo digitado, nome e nota cifrados, com as regras de arquivo dos comprovantes; teto `MAX_WARRANTIES`. |
 | `unusual.py` | `unusual_spending`: até 5 gastos do mês fora do padrão da categoria nos 12 meses anteriores; o que está conferido não entra. |
 | `rules.py` | Tela de regras (F3c): `create_rule` (texto, categoria, conta e faixa de valor opcionais; só categoria e conta da pessoa; teto `MAX_RULES`; aplica onde casa), `update_rule` (mantém a data de criação, reaplica onde a antiga ou a nova casam) e `preview_rule` (o efeito sem gravar, com até 5 exemplos decifrados da própria pessoa). Texto normalizado e cifrado; auditoria sem texto nem valores. |

@@ -172,7 +172,7 @@ export function filterTransactions(
     if (account !== "" && item.account_id !== account) return false;
     return (
       wanted === "" ||
-      plain(item.description).includes(wanted) ||
+      plain(`${item.description} ${item.title ?? ""}`).includes(wanted) ||
       item.amount.replace(".", ",").includes(wanted.replace(/\./g, ""))
     );
   });

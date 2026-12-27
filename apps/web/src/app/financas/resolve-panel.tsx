@@ -5,12 +5,13 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Segmented } from "@/components/segmented";
 import { BTN_PRIMARY, BTN_SECONDARY, FIELD, LABEL, NOTICE, ROW_ACTION } from "@/components/ui";
 import * as api from "@/lib/api";
-import { entryName } from "@/lib/entry-name";
+import { entryOf } from "@/lib/entry-name";
 import type { FinanceCategory } from "@/lib/finance";
 import { formatDate, formatMoney } from "@/lib/format";
 import { leftOf } from "@/lib/reconcile";
 
 import { MatchPicker } from "./match-picker";
+import { EntryTitle } from "./entry-title";
 import { ShareForm } from "./share-form";
 
 /** Roda a ação e relê a tela; `true` quando deu certo. */
@@ -66,10 +67,12 @@ export function ResolvePanel({
   categories,
   pair,
   suggestion,
+  guess,
   links,
   hidden,
   busy,
   onAnswer,
+  onRename,
 }: {
   item: api.FinanceTransaction;
   account: api.FinanceAccount | undefined;
@@ -78,18 +81,24 @@ export function ResolvePanel({
   /** O outro lado de uma transferência entre contas, se parece uma. */
   pair: api.FinanceTransaction | null;
   suggestion: api.FinanceTransaction | null;
+  /** A categoria que parece ser: já vem escolhida. */
+  guess: api.CategoryGuess | null;
   /** Os reembolsos já ligados a este lançamento. */
   links: api.Reimbursement[];
   hidden: boolean;
   busy: boolean;
   onAnswer: Run;
+  /** Grava o nome sem passar para a próxima da fila. */
+  onRename: Run;
 }) {
   const key = useId();
   const heading = useRef<HTMLParagraphElement>(null);
   const out = item.amount.startsWith("-");
   const isCard = account?.kind === "credit_card";
-  const [answer, setAnswer] = useState<Answer | null>(item.own_share !== null ? "shared" : null);
-  const { name, how } = entryName(item.description);
+  const [answer, setAnswer] = useState<Answer | null>(
+    item.own_share !== null ? "shared" : guess && !suggestion ? "category" : null,
+  );
+  const { name, how } = entryOf(item);
   const money = (value: string) => formatMoney(value, item.currency, hidden);
   // Na fila, cada transação nova leva o foco (e o leitor de tela) para o começo dela.
   useEffect(() => heading.current?.focus(), []);
@@ -136,10 +145,12 @@ export function ResolvePanel({
         </details>
       )}
 
+      <EntryTitle item={item} busy={busy} save={onRename} />
+
       {links.length > 0 && (
         <ul className="flex flex-col gap-2 text-sm">
           {links.map((link) => {
-            const other = entryName((out ? link.income : link.expense).description).name;
+            const other = entryOf(out ? link.income : link.expense).name;
             return (
               <li
                 key={link.id}
@@ -178,7 +189,7 @@ export function ResolvePanel({
       ) : (
         suggestion && (
           <Guess
-            text={`Parece a devolução de “${entryName(suggestion.description).name}”, que você pagou em ${formatDate(suggestion.posted_on)} (${money(suggestion.amount.replace("-", ""))}).`}
+            text={`Parece a devolução de “${entryOf(suggestion).name}”, que você pagou em ${formatDate(suggestion.posted_on)} (${money(suggestion.amount.replace("-", ""))}).`}
             yes="Sim, é isso"
             busy={busy}
             onYes={() => void onAnswer(() => api.linkReimbursement(suggestion.id, item.id, null))}
@@ -214,6 +225,7 @@ export function ResolvePanel({
                   <CategoryAnswer
                     item={item}
                     asExpense={out || isCard}
+                    guess={guess}
                     categories={categories}
                     busy={busy}
                     onAnswer={onAnswer}
@@ -304,12 +316,14 @@ function Guess({
 function CategoryAnswer({
   item,
   asExpense,
+  guess,
   categories,
   busy,
   onAnswer,
 }: {
   item: api.FinanceTransaction;
   asExpense: boolean;
+  guess: api.CategoryGuess | null;
   categories: FinanceCategory[];
   busy: boolean;
   onAnswer: Run;
@@ -322,9 +336,8 @@ function CategoryAnswer({
       !c.neutral &&
       (asExpense || c.name !== "Reembolsos"),
   );
-  const [category, setCategory] = useState(
-    options.some((c) => c.id === item.category_id) ? (item.category_id ?? "") : "",
-  );
+  const likely = item.category_id ?? guess?.category_id ?? "";
+  const [category, setCategory] = useState(options.some((c) => c.id === likely) ? likely : "");
   const [similar, setSimilar] = useState(false);
   return (
     <form
@@ -404,7 +417,16 @@ function SharedAnswer(props: {
           item={item}
           hidden={hidden}
           busy={busy}
-          onSave={(own) => void onAnswer(() => api.shareExpense(item.id, own))}
+          onSave={(own, reminder) =>
+            void onAnswer(async () => {
+              await api.shareExpense(item.id, own);
+              if (reminder)
+                await api.createReceivable(
+                  { ...reminder, note: null, amount: null, monthly: false },
+                  item.id,
+                );
+            })
+          }
         />
       ) : leftOf(item) === "0.00" ? (
         <p className="text-sm">Já devolveram este gasto inteiro.</p>

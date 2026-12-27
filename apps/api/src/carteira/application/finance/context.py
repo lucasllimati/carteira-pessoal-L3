@@ -18,6 +18,7 @@ from carteira.domain.errors import DomainError
 
 DESCRIPTION = "finance_transactions.description"
 NOTE = "finance_transactions.note"
+TITLE = "finance_transactions.title"
 PATTERN = "finance_rules.pattern"
 LAST4 = "finance_accounts.number_last4"
 

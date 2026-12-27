@@ -7,6 +7,10 @@
 - `POST /finance/reimbursements` e `DELETE /finance/reimbursements/{id}`: liga e desfaz.
 - `PUT /finance/reconciliation/{id}/own-money`: é dinheiro da pessoa que mudou de lugar.
 - `PUT /finance/reconciliation/{id}/share`: a parte da pessoa num gasto dividido.
+- `POST /finance/reconciliation/guesses`: aceita as categorias sugeridas.
+- `GET /finance/moved`: guardado e retirado, mês a mês (categorias fora dos totais).
+- `GET /finance/box-uses`, `GET .../{id}/options` e `PUT .../{id}`: as compras que cada resgate
+  da caixinha pagou.
 - `GET`/`POST /finance/savings`: os movimentos de caixinha achados e a confirmação deles.
 
 Lançamento de outra pessoa = 404. Anti-CSRF no roteador inteiro.
@@ -34,8 +38,12 @@ from carteira.api.routes.finance import (
     finance_slot,
     transaction_out,
 )
+from carteira.application.finance import box_uses as box_cases
+from carteira.application.finance import moved as moved_cases
 from carteira.application.finance import reconciliation as cases
 from carteira.application.finance import savings as savings_cases
+from carteira.domain.finance.categories import CategoryKind
+from carteira.domain.finance.guess import Source
 from carteira.domain.finance.matching import Reason
 from carteira.domain.finance.reimbursements import InvalidReimbursementError
 from carteira.domain.finance.rules import MAX_PATTERN
@@ -72,6 +80,61 @@ class SuggestionOut(BaseModel):
     reason: Reason
 
 
+class GuessOut(BaseModel):
+    transaction_id: uuid.UUID
+    kind: CategoryKind
+    # Nula: aceitar cria a categoria.
+    category_id: uuid.UUID | None
+    name: str
+    source: Source
+
+
+class GuessIn(BaseModel):
+    transaction_id: uuid.UUID
+    kind: CategoryKind
+    name: Annotated[str, Field(min_length=1, max_length=40)]
+
+
+class GuessesIn(BaseModel):
+    items: list[GuessIn] = Field(min_length=1, max_length=500)
+
+
+class BoxUseOut(BaseModel):
+    withdrawal: TransactionOut
+    expenses: list[TransactionOut]
+    suggested: bool
+
+
+class BoxUsesOut(BaseModel):
+    items: list[BoxUseOut]
+    covered: str
+
+
+class BoxUsesIn(BaseModel):
+    # Vazia desfaz.
+    expense_ids: list[uuid.UUID] = Field(max_length=box_cases.MAX_USES)
+
+
+class MovedMonthOut(BaseModel):
+    month: str
+    stored: str
+    taken: str
+
+
+class MovedCategoryOut(BaseModel):
+    category_id: uuid.UUID
+    stored: str
+    taken: str
+    count: int
+
+
+class MovedMoneyOut(BaseModel):
+    months: list[MovedMonthOut]
+    categories: list[MovedCategoryOut]
+    total_stored: str
+    total_taken: str
+
+
 class OtherMonthOut(BaseModel):
     month: str
     count: int
@@ -93,6 +156,7 @@ class ReconciliationOut(BaseModel):
     # Ids de `transactions` que ainda não dizem o que são.
     pending: list[uuid.UUID]
     suggestions: list[SuggestionOut]
+    guesses: list[GuessOut]
     reimbursements: list[ReimbursementOut]
     # De todos os meses: gastos divididos que ainda não voltaram inteiros.
     receivable: list[ReceivableOut]
@@ -158,6 +222,16 @@ def reconciliation(fin: Fin, month: Month) -> ReconciliationOut:
             SuggestionOut(income_id=s.income_id, expense=transaction_out(expense), reason=s.reason)
             for s, expense in found.suggestions
         ],
+        guesses=[
+            GuessOut(
+                transaction_id=g.transaction_id,
+                kind=g.kind,
+                category_id=g.category_id,
+                name=g.name,
+                source=g.source,
+            )
+            for g in found.guesses
+        ],
         reimbursements=[
             ReimbursementOut(
                 id=r.id,
@@ -192,6 +266,69 @@ def matches(
         ],
         more=found.more,
     )
+
+
+@router.post("/reconciliation/guesses", status_code=status.HTTP_204_NO_CONTENT)
+def accept_guesses(body: GuessesIn, fin: Fin) -> Response:
+    with _errors():
+        cases.accept_guesses(fin, [(i.transaction_id, i.kind, i.name) for i in body.items])
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/moved")
+def moved_money(fin: Fin, month: Month) -> MovedMoneyOut:
+    with _errors():
+        found = moved_cases.moved_money(fin, calendar_month(month))
+    return MovedMoneyOut(
+        months=[
+            MovedMonthOut(month=str(m.month), stored=f"{m.stored:.2f}", taken=f"{m.taken:.2f}")
+            for m in found.months
+        ],
+        categories=[
+            MovedCategoryOut(
+                category_id=c.category_id,
+                stored=f"{c.stored:.2f}",
+                taken=f"{c.taken:.2f}",
+                count=c.count,
+            )
+            for c in found.categories
+        ],
+        total_stored=f"{found.total_stored:.2f}",
+        total_taken=f"{found.total_taken:.2f}",
+    )
+
+
+@router.get("/box-uses")
+def box_uses(fin: Fin, month: Month) -> BoxUsesOut:
+    with _errors():
+        found = box_cases.box_uses(fin, calendar_month(month))
+    return BoxUsesOut(
+        items=[
+            BoxUseOut(
+                withdrawal=transaction_out(item.withdrawal),
+                expenses=[transaction_out(e) for e in item.expenses],
+                suggested=item.suggested,
+            )
+            for item in found.items
+        ],
+        covered=f"{found.covered:.2f}",
+    )
+
+
+@router.get("/box-uses/{withdrawal_id}/options")
+def box_use_options(withdrawal_id: str, fin: Fin) -> list[TransactionOut]:
+    with _errors():
+        found = box_cases.options(fin, finance_id(withdrawal_id, "Lançamento não encontrado."))
+    return [transaction_out(item) for item in found]
+
+
+@router.put("/box-uses/{withdrawal_id}", status_code=status.HTTP_204_NO_CONTENT)
+def set_box_uses(withdrawal_id: str, body: BoxUsesIn, fin: Fin) -> Response:
+    with _errors():
+        box_cases.set_uses(
+            fin, finance_id(withdrawal_id, "Lançamento não encontrado."), body.expense_ids
+        )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.put("/reconciliation/{transaction_id}/own-money", status_code=status.HTTP_204_NO_CONTENT)

@@ -4,10 +4,11 @@ import { useId, useState } from "react";
 
 import { MoneyInput } from "@/components/number-input";
 import { BTN_PRIMARY, BTN_SECONDARY, FIELD, LABEL, ROW_ACTION } from "@/components/ui";
+import { addDays } from "@/lib/agenda";
 import type { FinanceTransaction } from "@/lib/api";
 import { divideMoney, subtractMoney } from "@/lib/decimal";
 import { formatMoney } from "@/lib/format";
-import { DECIMAL_HINT, parseDecimalInput } from "@/lib/forms";
+import { DECIMAL_HINT, parseDecimalInput, todayIso } from "@/lib/forms";
 
 const PEOPLE = [2, 3, 4, 5];
 
@@ -22,11 +23,13 @@ export function ShareForm({
   hidden: boolean;
   busy: boolean;
   /** `null`: desfaz a divisão. */
-  onSave: (own: string | null) => void;
+  onSave: (own: string | null, reminder?: { who: string; remind_on: string }) => void;
 }) {
   const key = useId();
   const paid = item.amount.replace("-", "");
   const [text, setText] = useState((item.own_share ?? "").replace(".", ","));
+  const [who, setWho] = useState("");
+  const [day, setDay] = useState(() => addDays(todayIso(), 7));
   const own = parseDecimalInput(text, 2);
   const others = own === null ? null : subtractMoney(paid, own);
   const tooMuch = others !== null && (others.startsWith("-") || others === "0.00");
@@ -35,7 +38,9 @@ export function ShareForm({
       className="bg-mist flex flex-col gap-3 rounded-xl p-4"
       onSubmit={(event) => {
         event.preventDefault();
-        if (own !== null && !tooMuch) onSave(own);
+        if (own === null || tooMuch) return;
+        const name = who.trim();
+        onSave(own, name && day ? { who: name, remind_on: day } : undefined);
       }}
     >
       <div className="flex flex-wrap items-end gap-3">
@@ -80,6 +85,31 @@ export function ShareForm({
               ? "Sua parte precisa ser menor que o valor do gasto."
               : `Os outros te devem ${formatMoney(others ?? "0.00", item.currency, hidden)}.`}
       </p>
+      {/* Já dividido: o lembrete se cria e se muda na aba A receber. */}
+      {item.own_share === null && (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className={LABEL}>
+            Quem te deve (se quiser um lembrete)
+            <input
+              value={who}
+              maxLength={60}
+              onChange={(e) => setWho(e.target.value)}
+              className={FIELD}
+            />
+          </label>
+          {who.trim() !== "" && (
+            <label className={LABEL}>
+              Lembrar de cobrar em
+              <input
+                type="date"
+                value={day}
+                onChange={(e) => setDay(e.target.value)}
+                className={FIELD}
+              />
+            </label>
+          )}
+        </div>
+      )}
       <div className="flex flex-wrap gap-3">
         <button type="submit" disabled={busy || own === null || tooMuch} className={BTN_PRIMARY}>
           Salvar divisão

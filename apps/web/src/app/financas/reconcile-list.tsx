@@ -15,7 +15,7 @@ import {
   ROW_LINK,
 } from "@/components/ui";
 import * as api from "@/lib/api";
-import { entryName } from "@/lib/entry-name";
+import { entryOf } from "@/lib/entry-name";
 import type { FinanceCategory } from "@/lib/finance";
 import { formatDate, formatMoney, formatMonthLong } from "@/lib/format";
 import { firstPage, limitFor, remaining, showMore } from "@/lib/paging";
@@ -42,6 +42,7 @@ type Open = { id: string; queue: boolean } | "new" | null;
 /** Todas as transações do mês, de todas as contas e cartões, e o que falta resolver. */
 export function AllTransactions({
   data,
+  fromBox,
   accounts,
   categories,
   hidden,
@@ -51,6 +52,8 @@ export function AllTransactions({
   onMonth,
 }: {
   data: api.Reconciliation;
+  /** As compras ligadas a um resgate da caixinha. */
+  fromBox: ReadonlySet<string>;
   accounts: api.FinanceAccount[];
   categories: FinanceCategory[];
   hidden: boolean;
@@ -94,6 +97,15 @@ export function AllTransactions({
   const used = accounts.filter((a) => data.transactions.some((t) => t.account_id === a.id));
   const active = accounts.filter((a) => !a.archived);
   const suggested = new Map(data.suggestions.map((s) => [s.income_id, s.expense]));
+  // Com outra pergunta na linha (devolução, transferência), a categoria não é a dúvida.
+  const guesses = new Map(
+    data.guesses
+      .filter((g) => {
+        const item = data.transactions.find((t) => t.id === g.transaction_id);
+        return item && !suggested.has(item.id) && !transferPair(item, data.transactions);
+      })
+      .map((g) => [g.transaction_id, g]),
+  );
   const current =
     open === null || open === "new" ? undefined : data.transactions.find((t) => t.id === open.id);
   const inQueue = open !== null && open !== "new" && open.queue;
@@ -120,6 +132,9 @@ export function AllTransactions({
       suggestion={pending.has(item.id) ? (suggested.get(item.id) ?? null) : null}
       hidden={hidden}
       busy={busy}
+      guess={guesses.get(item.id) ?? null}
+      fromBox={fromBox.has(item.id)}
+      onGuess={(guess) => void run(() => api.acceptGuesses([guess]))}
       onAccept={(expense) => void run(() => api.linkReimbursement(expense.id, item.id, null))}
       onOpen={() => setOpen({ id: item.id, queue: false })}
     />
@@ -175,6 +190,11 @@ export function AllTransactions({
               />
             </div>
           </div>
+          <GuessNote
+            guesses={[...guesses.values()]}
+            busy={busy}
+            onAccept={(all) => void run(() => api.acceptGuesses(all))}
+          />
           <OtherMonths items={data.other_months} onMonth={onMonth} />
           <div className="flex flex-wrap items-end gap-3">
             <Segmented
@@ -288,6 +308,8 @@ export function AllTransactions({
               categories={categories}
               pair={transferPair(current, data.transactions)}
               suggestion={pending.has(current.id) ? (suggested.get(current.id) ?? null) : null}
+              guess={guesses.get(current.id) ?? null}
+              onRename={run}
               links={data.reimbursements.filter(
                 (r) => r.income.id === current.id || r.expense.id === current.id,
               )}
@@ -320,6 +342,42 @@ export function AllTransactions({
         )}
       </Modal>
     </section>
+  );
+}
+
+/** Aceitar de uma vez as categorias que o app reconheceu, com o que ele vai fazer à vista. */
+export function GuessNote({
+  guesses,
+  busy,
+  onAccept,
+}: {
+  guesses: api.CategoryGuess[];
+  busy: boolean;
+  onAccept: (guesses: api.CategoryGuess[]) => void;
+}) {
+  if (guesses.length < 2) return null;
+  const names = [...new Set(guesses.map((g) => g.name))].map((name) => ({
+    name,
+    size: guesses.filter((g) => g.name === name).length,
+  }));
+  names.sort((a, b) => b.size - a.size || a.name.localeCompare(b.name, "pt-BR"));
+  return (
+    <div className="bg-mist flex flex-wrap items-center justify-between gap-3 rounded-xl p-4 text-sm">
+      <p className="min-w-0 flex-1 basis-64">
+        <strong className="font-semibold">
+          O app reconheceu a categoria de {guesses.length} transações.
+        </strong>{" "}
+        {names.map((n) => `${n.name} (${n.size})`).join(", ")}.
+      </p>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => onAccept(guesses)}
+        className={`${BTN_SECONDARY} bg-surface`}
+      >
+        Aceitar as {guesses.length}
+      </button>
+    </div>
   );
 }
 
@@ -358,8 +416,11 @@ function TransactionRow({
   group,
   account,
   suggestion,
+  guess,
+  fromBox,
   hidden,
   busy,
+  onGuess,
   onAccept,
   onOpen,
 }: {
@@ -370,14 +431,17 @@ function TransactionRow({
   group: string;
   account: string | undefined;
   suggestion: api.FinanceTransaction | null;
+  guess: api.CategoryGuess | null;
+  fromBox: boolean;
   hidden: boolean;
   busy: boolean;
+  onGuess: (guess: api.CategoryGuess) => void;
   onAccept: (expense: api.FinanceTransaction) => void;
   onOpen: () => void;
 }) {
   const out = item.amount.startsWith("-");
   const money = (value: string) => formatMoney(value, item.currency, hidden);
-  const { name, how } = entryName(item.description);
+  const { name, how } = entryOf(item);
   const extra =
     item.own_share !== null
       ? `Sua parte: ${money(ownOf(item))}${
@@ -400,6 +464,7 @@ function TransactionRow({
           </p>
           {what !== null && what !== group && <p className="text-muted text-sm">{what}</p>}
           {extra && <p className="text-sm">{extra}</p>}
+          {fromBox && <p className="text-muted text-sm">Pago com a caixinha</p>}
           {extra && what === null && out && (
             <p className="text-warn-ink text-sm">Falta a categoria da sua parte</p>
           )}
@@ -425,7 +490,7 @@ function TransactionRow({
       {suggestion && (
         <div className="bg-mist flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2 text-sm">
           <p className="min-w-0 flex-1 basis-56 break-words">
-            É a devolução de <strong>{entryName(suggestion.description).name}</strong> (
+            É a devolução de <strong>{entryOf(suggestion).name}</strong> (
             {formatDate(suggestion.posted_on)}, {money(suggestion.amount.replace("-", ""))})?
           </p>
           <button
@@ -435,6 +500,27 @@ function TransactionRow({
             className={`${ROW_ACTION} bg-surface`}
           >
             Sim, ligar<span className="sr-only"> ({name})</span>
+          </button>
+        </div>
+      )}
+      {guess && !suggestion && (
+        <div className="bg-mist flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2 text-sm">
+          <p className="min-w-0 flex-1 basis-40 break-words">
+            É <strong>{guess.name}</strong>?
+            {guess.source === "history" && (
+              <span className="text-muted"> Foi o que você escolheu antes.</span>
+            )}
+          </p>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => onGuess(guess)}
+            className={`${ROW_ACTION} bg-surface`}
+          >
+            Sim
+            <span className="sr-only">
+              , {name} é {guess.name}
+            </span>
           </button>
         </div>
       )}

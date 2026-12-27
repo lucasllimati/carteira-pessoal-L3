@@ -89,6 +89,8 @@ erDiagram
     finance_transactions |o--o| finance_recurring_months : "realiza"
     finance_transactions ||--o{ finance_attachments : "comprova"
     finance_transactions ||--o{ finance_reimbursements : "devolve ou é devolvido"
+    finance_transactions ||--o| finance_receivables : "falta receber"
+    finance_transactions ||--o{ finance_box_uses : "paga ou é pago"
     invites
     key_checks
     index_rates
@@ -564,6 +566,7 @@ Por pessoa (não por carteira de investimentos). FKs compostas `(user_id, ...)`:
 | origin | VARCHAR(6) | não | P3 | `manual`, `ofx` ou `table` (planilha, desde a 0021) |
 | dedupe_key | VARCHAR(64) | não | P3 | HMAC (chave da pessoa) de `origem                                | fitid | FITID`(ou o identificador da linha da planilha) ou de`origem | data | valor | descrição | ordem`; `origem`=`ofx`, `table`ou`manual`. Único por conta. OFX e planilha da mesma operação não se reconhecem |
 | own_share | NUMERIC(20,2) | sim | P2 | Gasto dividido: a parte da pessoa, sem sinal, menor que o valor (ADR 0039) |
+| title | BYTEA | sim | **P1, cifrado** | O nome que a pessoa deu ("Aspirador"); a descrição do banco não muda (ADR 0040) |
 | transfer_id | UUID | sim | P3 | O mesmo nos dois lados de uma transferência |
 
 - **Índices:** `(user_id, posted_on)`, `(account_id, posted_on)`, `import_id`, `(user_id, transfer_id)` parcial (só transferências); único `(account_id, dedupe_key)`.
@@ -669,6 +672,33 @@ Quanto de uma entrada devolve um gasto (ADR 0039). Apagar um dos lançamentos ap
 | income_id | UUID | não | P3 | A entrada; a dupla gasto e entrada é única |
 | amount | NUMERIC(20,2) | não | P2 | Quanto foi devolvido, maior que zero, na moeda dos dois |
 | created_at, updated_at | TIMESTAMPTZ | não | P3 | Quando ligou |
+
+### `finance_receivables`
+
+Dinheiro a receber de alguém e o dia de cobrar (ADR 0040, desde a 0088). Com `expense_id`, o valor é o que falta do gasto dividido; sem ele, o digitado, em reais (check: um ou outro).
+
+| Coluna | Tipo | Nulo | Classificação | Descrição |
+| --- | --- | --- | --- | --- |
+| id / user_id | UUID | não | P3 | Identificador e dono (FK, cascade) |
+| expense_id | UUID | sim | P3 | O gasto dividido (FK composta com `user_id`, cascade); único |
+| who | BYTEA | não | **P1, cifrado** | Quem deve (nome de terceiro) |
+| note | BYTEA | sim | **P1, cifrado** | Motivo |
+| amount | NUMERIC(20,2) | sim | P2 | Só no avulso, maior que zero |
+| remind_on | DATE | não | P3 | O dia de cobrar |
+| monthly | BOOLEAN | não | P3 | Avulso que repete: ao receber, vai para o mês seguinte |
+| settled_on | DATE | sim | P3 | Quando recebeu o avulso |
+| created_at, updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
+
+### `finance_box_uses`
+
+Uma compra paga com um resgate da caixinha (ADR 0040, desde a 0088). Não muda nenhum total.
+
+| Coluna | Tipo | Nulo | Classificação | Descrição |
+| --- | --- | --- | --- | --- |
+| id / user_id | UUID | não | P3 | Identificador e dono (FK, cascade) |
+| withdrawal_id | UUID | não | P3 | O resgate (FK composta com `user_id`, cascade) |
+| expense_id | UUID | não | P3 | A compra (FK composta com `user_id`, cascade); única |
+| created_at, updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
 
 ### `finance_attachments`
 

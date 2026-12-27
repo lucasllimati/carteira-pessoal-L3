@@ -43,6 +43,13 @@ Por pessoa (não pela carteira de investimentos em uso). Contas e categorias sã
 | `reconcile-tab.test.tsx` | Testes da aba Conciliar, do cartão de caixinhas e do aviso no Resumo. |
 | `share-form.tsx` | "Dividi com alguém" no Conciliar: a parte da pessoa num gasto, com atalhos para dividir em partes iguais. |
 | `savings-card.tsx` | Caixinhas: o que o app achou no extrato, a confirmação e o texto escrito pela pessoa. |
+| `box-uses-card.tsx` | "O que você pagou com a caixinha": sugestões, aceitar todas, escolher outras compras e desfazer. |
+| `moved-money-card.tsx` | "Guardado e investido" no Resumo: o mês, as categorias, 12 meses e o aviso de categoria de investimento que ainda conta como gasto. |
+| `receivables-tab.tsx` | Aba A receber (`?aba=receber`): quem deve, quanto, quando cobrar, já recebi, lembrar de novo e a mensagem para copiar. |
+| `receivable-form.tsx` | Formulário do lembrete: quem, quanto (só no avulso), quando, motivo e todo mês. |
+| `entry-title.tsx` | "Dar um nome" a um lançamento, em Lançamentos e no Conciliar. |
+| `payee-ranking.tsx` | "Para quem foi o dinheiro" em Lançamentos: gastos por loja ou pessoa. |
+| `saved-money.test.tsx` | Testes de marcação: caixinha que paga, guardado e investido, fatura num gasto só e a receber. |
 | `loan-form.tsx` | Cadastro do contrato e, se quiser, o saldo que o banco mostra. |
 | `loan-details.tsx` | Simulação de adiantar (acabar antes, parcela menor, comparação com um investimento) e a tabela de parcelas. |
 | `loans-tab.test.tsx` | Testes de marcação: situação, vazio, oculto, terminada e a simulação. |

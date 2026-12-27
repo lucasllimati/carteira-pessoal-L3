@@ -26,6 +26,7 @@ const HREF = {
   income: "/proventos",
   maturity: "/renda-fixa",
   recurring: "/financas?aba=lancamentos",
+  receivable: "/financas?aba=receber",
 } as const;
 
 export function AgendaView() {

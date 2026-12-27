@@ -45,3 +45,9 @@ export function entryName(description: string): EntryName {
   }
   return { name: titleCase(description), how: null };
 }
+
+/** O nome para mostrar: o que a pessoa deu ("Aspirador"), com o da loja embaixo, ou o curto. */
+export function entryOf(item: { description: string; title?: string | null }): EntryName {
+  const bank = entryName(item.description);
+  return item.title ? { name: item.title, how: bank.name } : bank;
+}

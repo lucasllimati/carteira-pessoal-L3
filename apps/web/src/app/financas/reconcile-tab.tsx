@@ -3,15 +3,28 @@
 import { useCallback, useState } from "react";
 
 import { LoadError } from "@/components/load-error";
-import { CARD, CARD_TITLE, KPI_2, KPI_LABEL, NOTICE, ROW_ACTION, SUBTITLE } from "@/components/ui";
+import {
+  BTN_SECONDARY,
+  CARD,
+  CARD_TITLE,
+  KPI_2,
+  KPI_LABEL,
+  NOTICE,
+  ROW_ACTION,
+  SUBTITLE,
+} from "@/components/ui";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import { sumMoney } from "@/lib/decimal";
-import { entryName } from "@/lib/entry-name";
+import { entryOf } from "@/lib/entry-name";
 import type { FinanceCategory } from "@/lib/finance";
 import { formatDate, formatMoney, formatMonthLong } from "@/lib/format";
+import { count } from "@/lib/plural";
 import { looseIncome, type MonthMoney, monthMoney, ownOf } from "@/lib/reconcile";
+import { whenFree } from "@/lib/when-free";
 
+import { BoxUsesCard } from "./box-uses-card";
+import type { TabName } from "./finance-view";
 import { AllTransactions } from "./reconcile-list";
 import type { Run } from "./resolve-panel";
 import { SavingsCard } from "./savings-card";
@@ -29,6 +42,7 @@ export function ReconcileTab({
   hidden,
   onChanged,
   onMonth,
+  onOpen,
 }: {
   month: string;
   accounts: api.FinanceAccount[];
@@ -36,9 +50,13 @@ export function ReconcileTab({
   hidden: boolean;
   onChanged: () => Promise<void>;
   onMonth: (month: string) => void;
+  onOpen: (tab: TabName) => void;
 }) {
   const load = useCallback(() => api.getReconciliation(month), [month]);
   const { state, reload } = useResource(load);
+  const loadBox = useCallback(() => whenFree(() => api.getBoxUses(month)), [month]);
+  // Um extra: se falhar, a conciliação segue sem ele.
+  const box = useResource(loadBox);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -60,7 +78,7 @@ export function ReconcileTab({
     try {
       await action();
       // Relê aqui e avisa as outras abas; a lista fica onde está, com os filtros.
-      await Promise.all([reload(), onChanged()]);
+      await Promise.all([reload(), box.reload(), onChanged()]);
       return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Não deu certo.");
@@ -77,8 +95,20 @@ export function ReconcileTab({
         {error ?? ""}
       </p>
       <SavingsCard month={month} hidden={hidden} busy={busy} run={run} />
+      {box.state.kind === "ready" && (
+        <BoxUsesCard data={box.state.data} hidden={hidden} busy={busy} run={run} />
+      )}
       <AllTransactions
         data={data}
+        fromBox={
+          new Set(
+            box.state.kind === "ready"
+              ? box.state.data.items
+                  .filter((item) => !item.suggested)
+                  .flatMap((item) => item.expenses.map((e) => e.id))
+              : [],
+          )
+        }
         accounts={accounts}
         categories={categories}
         hidden={hidden}
@@ -87,7 +117,7 @@ export function ReconcileTab({
         run={run}
         onMonth={onMonth}
       />
-      <Receivables items={data.receivable} hidden={hidden} />
+      <Receivables items={data.receivable} hidden={hidden} onOpen={() => onOpen("receivables")} />
       <LinkedReimbursements items={data.reimbursements} hidden={hidden} busy={busy} run={run} />
     </div>
   );
@@ -161,52 +191,43 @@ function Figure({ label, value }: { label: string; value: string }) {
   );
 }
 
-/** Gastos divididos que ainda não voltaram inteiros, de todos os meses. */
+/** Uma linha: quanto falta voltar dos gastos divididos. Quem deve fica na aba A receber. */
 export function Receivables({
   items,
   hidden,
+  onOpen,
 }: {
   items: api.Reconciliation["receivable"];
   hidden: boolean;
+  onOpen: () => void;
 }) {
   if (items.length === 0) return null;
   const currencies = [...new Set(items.map((item) => item.expense.currency))];
   return (
-    <section aria-labelledby="falta-receber" className={CARD}>
-      <div>
-        <h2 id="falta-receber" className={CARD_TITLE}>
-          Falta receber
-        </h2>
-        <p className={SUBTITLE}>
-          O que ainda não voltou dos gastos que você dividiu, de todos os meses. Quando o dinheiro
-          entrar, ligue a entrada ao gasto.
-        </p>
-      </div>
-      {currencies.map((currency) => (
-        <p key={currency} className={KPI_2}>
-          {formatMoney(
-            sumMoney(items.filter((i) => i.expense.currency === currency).map((i) => i.missing)),
-            currency,
-            hidden,
-          )}
-        </p>
-      ))}
-      <ul className="divide-line divide-y text-sm">
-        {items.map(({ expense, missing }) => (
-          <li key={expense.id} className="flex items-start justify-between gap-4 py-3">
-            <div className="min-w-0">
-              <p className="font-medium break-words">{entryName(expense.description).name}</p>
-              <p className="text-muted">
-                {formatDate(expense.posted_on)} · pagou{" "}
-                {formatMoney(expense.amount.replace("-", ""), expense.currency, hidden)}
-              </p>
-            </div>
-            <p className="font-semibold tabular-nums">
-              {formatMoney(missing, expense.currency, hidden)}
-            </p>
-          </li>
-        ))}
-      </ul>
+    <section
+      aria-label="Falta receber"
+      className="bg-surface flex flex-wrap items-center justify-between gap-3 rounded-2xl p-5 text-sm sm:px-6"
+    >
+      <p className="min-w-0 flex-1 basis-56">
+        Falta receber{" "}
+        <strong className="font-semibold tabular-nums">
+          {currencies
+            .map((currency) =>
+              formatMoney(
+                sumMoney(
+                  items.filter((i) => i.expense.currency === currency).map((i) => i.missing),
+                ),
+                currency,
+                hidden,
+              ),
+            )
+            .join(" + ")}
+        </strong>{" "}
+        de {count(items.length, "gasto dividido", "gastos divididos")}.
+      </p>
+      <button type="button" onClick={onOpen} className={BTN_SECONDARY}>
+        Ver quem deve
+      </button>
     </section>
   );
 }
@@ -238,8 +259,8 @@ export function LinkedReimbursements({
           <li key={id} className="flex flex-wrap items-center justify-between gap-3 py-3">
             <div className="min-w-0 flex-1 basis-64">
               <p className="font-medium break-words">
-                {formatMoney(amount, income.currency, hidden)} de{" "}
-                {entryName(income.description).name} → {entryName(expense.description).name}
+                {formatMoney(amount, income.currency, hidden)} de {entryOf(income).name} →{" "}
+                {entryOf(expense).name}
               </p>
               <p className="text-muted">
                 Pagou {formatMoney(expense.amount.replace("-", ""), expense.currency, hidden)} em{" "}
@@ -254,7 +275,7 @@ export function LinkedReimbursements({
               className={ROW_ACTION}
             >
               Desfazer
-              <span className="sr-only"> o reembolso {entryName(income.description).name}</span>
+              <span className="sr-only"> o reembolso {entryOf(income).name}</span>
             </button>
           </li>
         ))}

@@ -17,9 +17,11 @@ import {
   uncategorizedShare,
   institutionLabel,
   type CategoryBar,
+  type CategoryTotal,
   type FinanceCategory,
 } from "@/lib/finance";
-import { entryName } from "@/lib/entry-name";
+import { sumMoney } from "@/lib/decimal";
+import { entryOf } from "@/lib/entry-name";
 import { formatDate, formatMoney, type CurrencyCode } from "@/lib/format";
 import { activeMonths, averageIncome, closedMonths } from "@/lib/insights";
 import { workTime } from "@/lib/work-hours";
@@ -31,6 +33,7 @@ import type { TabName } from "./finance-view";
 import { FirstSteps } from "./first-steps";
 import { MonthCalendar, SpendingHistory } from "./history";
 import { IncompleteMonths } from "./incomplete-months";
+import { MovedMoneyCard } from "./moved-money-card";
 import { UnusualSpending } from "./unusual-spending";
 import { useWorkHours, WorkHoursOption } from "./work-hours";
 import { BTN_PRIMARY, BTN_SECONDARY, CARD } from "@/components/ui";
@@ -110,22 +113,29 @@ export function SummaryTab({
 
       <UnusualSpending month={month} categories={categories} hidden={hidden} />
 
+      <InvoiceNote
+        hasCard={active.some((a) => a.kind === "credit_card")}
+        total={cardSpending(data.totals, categories)}
+        hidden={hidden}
+        onOpen={() => onOpen("accounts")}
+      />
+
       <CardCreditsNote credits={data.card_credits} hidden={hidden} />
 
-      {data.owed !== "0.00" && (
-        <section aria-labelledby="fin-owed" className="bg-surface rounded-2xl p-5 sm:p-6">
-          <h2 id="fin-owed" className="text-muted text-sm">
-            Te devem
-          </h2>
-          <p className="text-xl font-semibold tabular-nums">
-            {formatMoney(data.owed, "BRL", hidden)}
-          </p>
-          <p className="text-muted text-xs">
-            Saldo de &quot;Para terceiros (a receber)&quot; desde o começo: o que você pagou por
-            alguém menos o que já devolveram.
-          </p>
-        </section>
-      )}
+      <OwedNote
+        receivable={data.receivable}
+        owed={data.owed}
+        hidden={hidden}
+        onOpen={() => onOpen("receivables")}
+      />
+
+      <MovedMoneyCard
+        month={month}
+        categories={categories}
+        totals={data.totals}
+        hidden={hidden}
+        onChanged={onChanged}
+      />
 
       {/* Uma conta só, sem diferença do banco: o saldo já está nos números do topo. */}
       {(active.length > 1 || active.some((a) => balanceGap(a.balance, a.bank_balance))) && (
@@ -313,6 +323,87 @@ function Bars({
   );
 }
 
+/** O que saiu em categorias de cartão ("Cartão de crédito"): a fatura inteira num gasto só. */
+export function cardSpending(totals: CategoryTotal[], categories: FinanceCategory[]): string {
+  const cards = new Set(
+    categories.filter((c) => c.kind === "expense" && /^cart[aã]o/i.test(c.name)).map((c) => c.id),
+  );
+  return sumMoney(
+    totals
+      .filter((t) => t.currency === "BRL" && t.category_id !== null && cards.has(t.category_id))
+      .map((t) => t.total),
+  );
+}
+
+/** Sem o cartão cadastrado, a fatura não diz em que a pessoa gastou. */
+export function InvoiceNote({
+  hasCard,
+  total,
+  hidden,
+  onOpen,
+}: {
+  hasCard: boolean;
+  total: string;
+  hidden: boolean;
+  onOpen: () => void;
+}) {
+  if (hasCard || total === "0.00") return null;
+  return (
+    <section
+      aria-label="Fatura do cartão"
+      className="bg-surface flex flex-wrap items-center justify-between gap-3 rounded-2xl p-5 text-sm sm:px-6"
+    >
+      <p className="min-w-0 flex-1 basis-64">
+        <strong className="font-semibold">
+          A fatura do cartão entrou como um gasto só ({formatMoney(total, "BRL", hidden)}).
+        </strong>{" "}
+        Cadastre o cartão e importe a fatura para ver cada compra na categoria certa.
+      </p>
+      <button type="button" onClick={onOpen} className={BTN_SECONDARY}>
+        Cadastrar o cartão
+      </button>
+    </section>
+  );
+}
+
+/** Tudo o que devem à pessoa: a aba A receber mais o saldo de "Para terceiros". */
+export function OwedNote({
+  receivable,
+  owed,
+  hidden,
+  onOpen,
+}: {
+  receivable: string;
+  owed: string;
+  hidden: boolean;
+  onOpen: () => void;
+}) {
+  const total = sumMoney([receivable, owed]);
+  if (total === "0.00") return null;
+  return (
+    <section
+      aria-labelledby="fin-owed"
+      className="bg-surface flex flex-wrap items-center justify-between gap-3 rounded-2xl p-5 sm:p-6"
+    >
+      <div className="min-w-0 flex-1 basis-56">
+        <h2 id="fin-owed" className="text-muted text-sm">
+          Te devem
+        </h2>
+        <p className="text-xl font-semibold tabular-nums">{formatMoney(total, "BRL", hidden)}</p>
+        {owed !== "0.00" && (
+          <p className="text-muted text-xs">
+            Inclui {formatMoney(owed, "BRL", hidden)} da categoria &quot;Para terceiros (a
+            receber)&quot;: o que você pagou por alguém menos o que já devolveram.
+          </p>
+        )}
+      </div>
+      <button type="button" onClick={onOpen} className={BTN_SECONDARY}>
+        Ver quem deve
+      </button>
+    </section>
+  );
+}
+
 /** Enquanto faltar resolver, devolução e caixinha podem contar como renda ou gasto. */
 export function ToReconcileNote({
   waiting,
@@ -381,8 +472,8 @@ function Transfers({ hidden, onChanged }: { hidden: boolean; onChanged: () => Pr
               <span className="font-semibold tabular-nums">
                 {formatMoney(incoming.amount, incoming.currency, hidden)}
               </span>{" "}
-              em {formatDate(outgoing.posted_on)}: {entryName(outgoing.description).name} →{" "}
-              {entryName(incoming.description).name}
+              em {formatDate(outgoing.posted_on)}: {entryOf(outgoing).name} →{" "}
+              {entryOf(incoming).name}
             </span>
             <button
               type="button"

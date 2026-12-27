@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
-import type { FinanceAccount, FinanceTransaction } from "@/lib/api";
+import type { CategoryGuess, FinanceAccount, FinanceTransaction } from "@/lib/api";
 
 import { AllTransactions } from "./reconcile-list";
 import { LinkedReimbursements, MonthIncome, Receivables } from "./reconcile-tab";
@@ -42,14 +42,22 @@ describe("Conciliar", () => {
     expect(text(<MonthIncome month="2026-11" rows={[row]} hidden />)).not.toMatch(/1\.000|250/);
   });
 
-  const list = (items: FinanceTransaction[], pending: string[], hidden = false) =>
+  const list = (
+    items: FinanceTransaction[],
+    pending: string[],
+    hidden = false,
+    guesses: CategoryGuess[] = [],
+    fromBox: string[] = [],
+  ) =>
     text(
       <AllTransactions
+        fromBox={new Set(fromBox)}
         data={{
           totals: [],
           transactions: items,
           pending,
           suggestions: [],
+          guesses,
           reimbursements: [],
           receivable: [],
           other_months: [{ month: "2026-10", count: 2 }],
@@ -148,10 +156,42 @@ describe("Conciliar", () => {
   it("o gasto dividido aparece no que falta receber e na linha", () => {
     const split = tx({ id: "1", account_id: "a", own_share: "500.00", reimbursed: "400.00" });
     const missing = (hidden: boolean) =>
-      text(<Receivables items={[{ expense: split, missing: "600.00" }]} hidden={hidden} />);
+      text(
+        <Receivables
+          items={[{ expense: split, missing: "600.00" }]}
+          hidden={hidden}
+          onOpen={run}
+        />,
+      );
     expect(missing(false)).toContain("600,00");
     expect(missing(true)).not.toContain("600,00");
-    expect(text(<Receivables items={[]} hidden={false} />)).toBe("");
+    expect(text(<Receivables items={[]} hidden={false} onOpen={run} />)).toBe("");
     expect(list([split], ["1"])).toMatch(/Sua parte: R\$\s500,00 · falta receber R\$\s600,00/);
+  });
+
+  it("sugere a categoria, mostra o nome que a pessoa deu e o que a caixinha pagou", () => {
+    const guess = (transaction_id: string, name: string): CategoryGuess => ({
+      transaction_id,
+      kind: "expense",
+      category_id: null,
+      name,
+      source: "word",
+    });
+    const items = [
+      tx({ id: "1", description: "Amazon", title: "Aspirador", amount: "-350.00" }),
+      tx({ id: "2", description: "Drogaria", amount: "-20.00" }),
+    ];
+    const shown = list(
+      items,
+      ["1", "2"],
+      false,
+      [guess("1", "Compras"), guess("2", "Saúde")],
+      ["2"],
+    );
+    expect(shown).toContain("O app reconheceu a categoria de 2 transações.");
+    expect(shown).toContain("Compras (1), Saúde (1)");
+    expect(shown).toMatch(/Aspirador .*Amazon/);
+    expect(shown).toMatch(/É Saúde \?/);
+    expect(shown).toContain("Pago com a caixinha");
   });
 });

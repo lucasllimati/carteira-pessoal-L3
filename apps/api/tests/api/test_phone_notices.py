@@ -439,3 +439,19 @@ def test_a_warranty_about_to_end_and_a_reason_to_reread(
     } <= set(titles(session_factory))
     assert not any("Fogão" in title for title in titles(session_factory))
     assert check(session_factory, push, MORNING + timedelta(days=1)) == 0
+
+
+def test_the_day_to_collect_never_says_who(
+    api: TestClient, push: FakePush, session_factory: sessionmaker[Session]
+) -> None:
+    sign_up(api)
+    turn_on(api)
+    loan = {"who": "Bia", "amount": "50.00", "remind_on": MORNING.date().isoformat()}
+    assert api.post("/finance/receivables", json=loan, headers=WEB).status_code == 201
+    later = {**loan, "remind_on": (MORNING.date() + timedelta(days=9)).isoformat()}
+    assert api.post("/finance/receivables", json=later, headers=WEB).status_code == 201
+
+    check(session_factory, push)
+
+    assert titles(session_factory).count("Lembrete: você tem dinheiro a receber para cobrar") == 1
+    assert not any("Bia" in title for title in titles(session_factory))
