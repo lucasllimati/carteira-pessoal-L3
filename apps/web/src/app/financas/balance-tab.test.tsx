@@ -151,7 +151,7 @@ describe("Próximos dias", () => {
 
   it("avisa o dia, quanto falta e o que resolveria", () => {
     const shown = ahead("2026-12-27");
-    expect(shown).toMatch(/Pode faltar dinheiro em .*27/);
+    expect(shown).toMatch(/Pode faltar dinheiro em 27/);
     expect(shown).toMatch(/Faltam R\$\s50,00/);
     expect(shown).toContain("Ver quem deve");
     expect(shown).toContain("Aluguel");

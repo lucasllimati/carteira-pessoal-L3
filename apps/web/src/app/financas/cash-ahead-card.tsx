@@ -6,7 +6,13 @@ import { BTN_SECONDARY, CARD, CARD_TITLE, NOTICE, SUBTITLE } from "@/components/
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import { cashFixes } from "@/lib/cash-ahead";
-import { formatCompactMoney, formatDay, formatMoney, toChartNumber } from "@/lib/format";
+import {
+  formatCompactMoney,
+  formatDate,
+  formatDay,
+  formatMoney,
+  toChartNumber,
+} from "@/lib/format";
 
 import type { TabName } from "./finance-view";
 
@@ -47,13 +53,13 @@ export function CashAhead({
       <div>
         <h2 id="proximos-dias" className={CARD_TITLE}>
           {data.short_on
-            ? `Pode faltar dinheiro em ${formatDay(data.short_on)}`
+            ? `Pode faltar dinheiro em ${formatDate(data.short_on)}`
             : "O dinheiro dá para as contas marcadas"}
         </h2>
         <p className={SUBTITLE}>
           {data.short_on
             ? `Faltam ${money(data.missing)} no pior dia.`
-            : `Sobram ${money(last?.balance ?? data.start)} em ${formatDay(last?.day ?? "")}.`}{" "}
+            : `Sobram ${money(last?.balance ?? data.start)} em ${formatDate(last?.day ?? "")}.`}{" "}
           Conta corrente e dinheiro, com recorrentes, faturas e lançamentos futuros. O gasto do dia
           a dia não está aqui, nem o que te devem.
         </p>
@@ -116,7 +122,7 @@ export function CashAhead({
                 >
                   <span className="min-w-0 break-words">
                     {item.name}
-                    <span className="text-muted"> em {formatDay(day.day)}</span>
+                    <span className="text-muted"> em {formatDate(day.day)}</span>
                   </span>
                   <span
                     className={`shrink-0 tabular-nums ${item.amount.startsWith("-") ? "" : "text-gain"}`}
