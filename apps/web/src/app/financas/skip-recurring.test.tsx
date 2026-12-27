@@ -24,7 +24,9 @@ describe("SkipRecurringOption", () => {
   });
 
   it("asks in the plural for several lines", () => {
-    expect(option(3)).toContain("Deixar de fora 3 linhas que parecem já lançadas por recorrentes");
+    expect(option(3)).toContain(
+      "Deixar de fora 3 linhas que parecem já lançadas por você ou por um recorrente",
+    );
   });
 
   it("says nothing about duplicates while the lines are left out", () => {
