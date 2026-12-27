@@ -41,6 +41,7 @@ import { RecommendationsCard } from "./recommendations-card";
 import { ResultSourcesCard } from "./result-sources-card";
 import { RiskCard } from "./risk-card";
 import { SnapshotCard } from "./snapshot-card";
+import { usePriceRanges } from "./use-price-ranges";
 import { WatchlistCard } from "./watchlist-card";
 import { TILE } from "@/components/ui";
 
@@ -101,6 +102,16 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
   const [search, setSearch] = useTabFilter<string>("analise:busca", "");
   const loadWatch = useCallback(() => api.getWatchlist(quotes), [quotes]);
   const watch = useResource(loadWatch);
+  const ranges = usePriceRanges(
+    data?.positions.length && !view.all ? view.currency : null,
+    quotes && tab === "oportunidades",
+  );
+  const prices = ranges.state.kind === "ready" ? ranges.state.data.items : [];
+  const watchChanged = async () => {
+    await watch.reload();
+    // O ativo novo da lista ainda não tem gráfico: chega depois, sem segurar o formulário.
+    void ranges.reload();
+  };
   if (!data) {
     if (offline) return <PortfolioUnavailable />;
     return status.kind === "loading" ? <AnalysisSkeleton /> : <EmptyAnalysis tab={tab} />;
@@ -125,7 +136,8 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
         {tab === "oportunidades" && (
           <WatchlistCard
             state={watch.state}
-            reload={watch.reload}
+            reload={watchChanged}
+            prices={prices}
             currency={null}
             hidden={hidden}
           />
@@ -292,6 +304,7 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
                   hidden={hidden}
                   quotes={quotes}
                   limits={limits}
+                  ranges={ranges}
                 />
               </Stretch>
               <Stretch>
@@ -308,7 +321,8 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
           )}
           <WatchlistCard
             state={watch.state}
-            reload={watch.reload}
+            reload={watchChanged}
+            prices={prices}
             currency={only}
             hidden={hidden}
           />

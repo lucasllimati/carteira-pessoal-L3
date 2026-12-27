@@ -274,8 +274,8 @@ def test_a_cache_without_coverage_is_not_shown_either() -> None:
     assert found == []
 
 
-@pytest.mark.parametrize(("days_ago", "shown"), [(1, True), (3, True), (4, False)])
-def test_the_cache_may_lag_the_provider_by_the_settle_days(days_ago: int, shown: bool) -> None:
+@pytest.mark.parametrize(("days_ago", "shown"), [(1, True), (4, True), (7, True), (8, False)])
+def test_the_cache_may_lag_by_a_long_holiday(days_ago: int, shown: bool) -> None:
     ledger = {ANA: [trade("ITSA4", TradeSide.BUY, "2026-01-10")]}
     store = _stale_store("ITSA4", TODAY - timedelta(days=days_ago))
 

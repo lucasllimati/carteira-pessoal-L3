@@ -1,7 +1,8 @@
 """Faixa de preço (Oportunidades) e variação do preço com o gráfico pequeno (Posições).
 
 - `GET /portfolio/price-ranges?currency=BRL|USD&quotes=true`: os ativos abertos na carteira em
-  uso e os da lista de acompanhamento, na moeda pedida, com uma faixa por janela. Sempre com o
+  uso e os da lista de acompanhamento, na moeda pedida, com uma faixa por janela e os pontos
+  do gráfico pequeno de 30 dias. Sempre com o
   header anti-CSRF e uma conta por pessoa de cada vez.
 - `GET /portfolio/price-trends?currency=...&days=30|90|365&quotes=true`: para cada ativo aberto,
   quanto o preço variou em 7, 30, 60, 90 dias e 12 meses e os pontos do gráfico pequeno de
@@ -70,11 +71,6 @@ class WindowOut(BaseModel):
     unavailable: Gap | None
 
 
-class AssetRangesOut(BaseModel):
-    ticker: str
-    windows: list[WindowOut]
-
-
 class ChartDays(IntEnum):
     """Os períodos do gráfico pequeno (os de `CHART_WINDOWS`)."""
 
@@ -94,6 +90,14 @@ class ChangeOut(BaseModel):
 class PointOut(BaseModel):
     date: date
     close: str
+
+
+class AssetRangesOut(BaseModel):
+    ticker: str
+    windows: list[WindowOut]
+    # O gráfico pequeno de 30 dias, com os mesmos fechamentos da faixa.
+    month_change_pct: str | None
+    month_points: list[PointOut]
 
 
 class AssetTrendOut(BaseModel):
@@ -184,10 +188,25 @@ def price_ranges(
         currency=money,
         quotes_requested=True,
         items=[
-            AssetRangesOut(ticker=asset.ticker, windows=[_window(w) for w in asset.windows])
+            AssetRangesOut(
+                ticker=asset.ticker,
+                windows=[_window(w) for w in asset.windows],
+                month_change_pct=_month_change(asset.trend),
+                month_points=_points(asset.trend),
+            )
             for asset in found
         ],
     )
+
+
+def _month_change(trend: PriceTrend | None) -> str | None:
+    changes = trend.changes if trend else ()
+    found = next((c.change_pct for c in changes if c.days == cases.TREND_DAYS), None)
+    return None if found is None else str(found)
+
+
+def _points(trend: PriceTrend | None) -> list[PointOut]:
+    return [PointOut(date=day, close=plain(close)) for day, close in trend.points] if trend else []
 
 
 def _trend(ticker: str, trend: PriceTrend) -> AssetTrendOut:
@@ -205,7 +224,7 @@ def _trend(ticker: str, trend: PriceTrend) -> AssetTrendOut:
             )
             for change in trend.changes
         ],
-        points=[PointOut(date=day, close=plain(close)) for day, close in trend.points],
+        points=_points(trend),
     )
 
 

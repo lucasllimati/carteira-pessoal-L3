@@ -36,7 +36,12 @@ describe("períodos", () => {
 });
 
 describe("windowOf", () => {
-  const item: AssetPriceRanges = { ticker: "ITSA4", windows: [window(30), window(90)] };
+  const item: AssetPriceRanges = {
+    ticker: "ITSA4",
+    windows: [window(30), window(90)],
+    month_change_pct: null,
+    month_points: [],
+  };
 
   it("acha a janela pelos dias", () => {
     expect(windowOf(item, 90)?.days).toBe(90);
