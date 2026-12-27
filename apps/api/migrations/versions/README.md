@@ -100,3 +100,4 @@ Ao criar uma migração, adicione a linha aqui e atualize `docs/architecture/mod
 | `20261231_0094_open_finance.py` | `0094` | `finance_bank_access` (chaves da Pluggy, cifradas) e `finance_bank_links` (conta do banco → conta de Finanças, com o começo); origem `bank` nos lançamentos. Voltar apaga as chaves e as ligações e deixa os lançamentos como se fossem de extrato. |
 | `20270101_0095_receivable_details.py` | `0095` | `finance_receivables` ganha `details` (cifrado), `lent_on`, `due_on` e `income_id`. Voltar apaga esses campos. |
 | `20270102_0096_share_report.py` | `0096` | `portfolio_shares.allow_report`: permissão para ver o relatório do mês (ADR 0047), desligada nos acessos que já existiam. |
+| `20270103_0097_pension_plans.py` | `0097` | `holdings` ganha `pension_plan` e `pension_regime` (previdência privada, caso previdencia-001). |

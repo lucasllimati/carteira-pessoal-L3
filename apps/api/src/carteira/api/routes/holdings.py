@@ -62,6 +62,7 @@ from carteira.domain.money import Currency, Money
 from carteira.domain.portfolio.classes import AssetClass
 from carteira.domain.portfolio.custom_classes import ClassNotFoundError, PersonClasses
 from carteira.domain.tax.fixed_income import NetEstimate, TaxRegime
+from carteira.domain.tax.pension import PensionPlan, PensionRegime
 
 router = APIRouter(prefix="/holdings", tags=["renda fixa e outros"])
 Holdings = Annotated[HoldingRepository, Depends(holdings)]
@@ -139,6 +140,8 @@ class HoldingIn(BaseModel):
     indexer: IndexerIn | None = None
     treasury: TreasuryIn | None = None
     tax_regime: Literal["regressive", "exempt", "flat"] | None = None
+    pension_plan: Literal["pgbl", "vgbl"] | None = None
+    pension_regime: Literal["progressive", "regressive"] | None = None
     first_entry: FirstEntryIn | None = None
     # Classe criada pela pessoa (ADR 0035); `asset_class` é a base dela. Fora do pedido, a
     # edição mantém a que estava; nula, tira.
@@ -164,6 +167,10 @@ class HoldingIn(BaseModel):
                 else (TreasuryBond(self.treasury.bond), self.treasury.quantity)
             ),
             tax_regime=None if self.tax_regime is None else TaxRegime(self.tax_regime),
+            pension_plan=None if self.pension_plan is None else PensionPlan(self.pension_plan),
+            pension_regime=(
+                None if self.pension_regime is None else PensionRegime(self.pension_regime)
+            ),
             custom_class_id=self.custom_class_id,
             keep_custom_class="custom_class_id" not in self.model_fields_set,
         )
@@ -244,6 +251,8 @@ class HoldingOut(BaseModel):
     indexer: IndexerOut | None = None
     treasury: TreasuryOut | None = None
     tax_regime: str | None = None
+    pension_plan: str | None = None
+    pension_regime: str | None = None
     projection: ProjectionOut | None = None  # só na lista e no detalhe
     treasury_quote: TreasuryQuoteOut | None = None  # só com ?quotes=true
 
@@ -354,6 +363,8 @@ def holding_out(view: cases.HoldingView) -> HoldingOut:
             )
         ),
         tax_regime=None if view.tax_regime is None else view.tax_regime.value,
+        pension_plan=None if view.pension_plan is None else view.pension_plan.value,
+        pension_regime=None if view.pension_regime is None else view.pension_regime.value,
     )
 
 

@@ -275,6 +275,7 @@
 | `fixed-income-compare.ts` | Comparador de renda fixa: campos → pedido (`compareInput`), prazos e a lista do maior líquido para o menor (`rankOptions`). |
 | `fixed-income-compare.test.ts` | Tributação por tipo, erros por campo, fim de mês, ordem, empate e opção sem cálculo. |
 | `fgc.ts` | Cobertura do FGC: classifica o produto pelo nome (sem chutar), tira o emissor do formato da B3, soma por banco e aponta o que passa de R$ 250 mil e o teto de R$ 1 milhão; fonte no topo do arquivo. |
+| `pension.ts` | Nomes dos planos e dos regimes de previdência. |
 | `fgc.test.ts` | Testes da cobertura do FGC. |
 | `forms.test.ts` | Testes Vitest da leitura de números (inclui frações com ponto e os casos ambíguos) e da data de hoje, inclusive no fuso de São Paulo perto da meia-noite. |
 | `credentials.ts` | `credentialsError(email, senha, modo)`: valida o formulário de entrar/criar conta antes de chamar a API (e-mail com formato válido, senha preenchida, 12+ caracteres no cadastro). `newPasswordError` (senha nova: 12+ caracteres, confirmação igual e, se informada, diferente da atual). |

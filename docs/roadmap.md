@@ -19,5 +19,5 @@ Nada aberto: a próxima revisão das telas traz os próximos.
 
 ## P4: funcionalidades novas
 
-1. A8 (previdência) e D1 (calendário do ano), das [ideias de 2026-12-24](plans/2026-12-24-novas-ideias.md): esperam fonte oficial.
+1. **Período do IRPF 2027:** acrescentar em `domain/tax/year_calendar.py` quando a Receita divulgar (em geral, em março).
 2. As ideias novas de [2026-12-26](plans/2026-12-26-novas-ideias.md), no fim da página: o dono pediu todas, e todas foram feitas.

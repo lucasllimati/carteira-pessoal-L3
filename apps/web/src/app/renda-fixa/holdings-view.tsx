@@ -29,6 +29,7 @@ import { formatDate, formatMoney, formatPercent } from "@/lib/format";
 
 import { FgcCard } from "./fgc-card";
 import { MaturityCard } from "./maturity-card";
+import { PensionCard } from "./pension-card";
 import { BTN_ACCENT, BTN_PANEL, TILE } from "@/components/ui";
 
 const CURRENCIES: CurrencyCode[] = ["BRL", "USD"];
@@ -59,8 +60,8 @@ export function HoldingsView() {
       <h1 className="sr-only">Renda fixa e outros</h1>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-muted max-w-prose">
-          CDB, Tesouro, fundos, cripto e saldo em conta, acompanhados pelo valor. Atualize o saldo
-          de vez em quando: a diferença é o rendimento. Os da{" "}
+          CDB, Tesouro, fundos, previdência, cripto e saldo em conta, acompanhados pelo valor.
+          Atualize o saldo de vez em quando: a diferença é o rendimento. Os da{" "}
           <Link
             href="/reserva"
             className="text-brand font-medium underline-offset-4 hover:underline"
@@ -103,6 +104,7 @@ export function HoldingsView() {
             </div>
             <HoldingsList holdings={holdings.state.data} hidden={hidden} onOpen={setSelected} />
             <MaturityCard holdings={holdings.state.data} hidden={hidden} />
+            <PensionCard holdings={holdings.state.data} hidden={hidden} />
             <FgcCard holdings={holdings.state.data} hidden={hidden} />
           </>
         ))}
@@ -143,7 +145,9 @@ function EmptyHoldings({ onCreate }: { onCreate: () => void }) {
         Tudo o que não tem código na bolsa, num lugar só
       </h2>
       <ul className="text-on-panel-muted mt-4 flex max-w-prose list-disc flex-col gap-1.5 pl-5">
-        <li>CDB, LCI, LCA, Tesouro Direto, fundos, cripto e o saldo parado no banco.</li>
+        <li>
+          CDB, LCI, LCA, Tesouro Direto, fundos, previdência, cripto e o saldo parado no banco.
+        </li>
         <li>
           Cadastre com o valor aplicado e, uma vez por mês, informe o saldo: o app calcula quanto
           rendeu.

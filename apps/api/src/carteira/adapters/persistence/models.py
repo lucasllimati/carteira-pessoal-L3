@@ -1944,6 +1944,18 @@ class HoldingRow(_Timestamps, Base):
             "tax_regime IS NULL OR (currency = 'BRL' AND asset_class IN ('renda_fixa', 'tesouro'))",
             name="tax_regime_fixed_income",
         ),
+        # Previdência privada (caso previdencia-001): um fundo em reais, com o plano.
+        CheckConstraint("pension_plan IN ('pgbl', 'vgbl')", name="pension_plan_valid"),
+        CheckConstraint(
+            "pension_regime IN ('progressive', 'regressive')", name="pension_regime_valid"
+        ),
+        CheckConstraint(
+            "pension_regime IS NULL OR pension_plan IS NOT NULL", name="pension_regime_needs_plan"
+        ),
+        CheckConstraint(
+            "pension_plan IS NULL OR (currency = 'BRL' AND asset_class = 'fundos')",
+            name="pension_is_fund",
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
@@ -1968,6 +1980,9 @@ class HoldingRow(_Timestamps, Base):
     treasury_quantity: Mapped[Decimal | None] = mapped_column(Numeric(28, 10))
     # Tributação (regressive, exempt, flat) para o líquido estimado na curva (caso rf-001).
     tax_regime: Mapped[str | None] = mapped_column(String(16))
+    # PGBL ou VGBL e como o resgate é tributado (nulo = ainda não escolheu).
+    pension_plan: Mapped[str | None] = mapped_column(String(8))
+    pension_regime: Mapped[str | None] = mapped_column(String(16))
     # Classe criada pela pessoa; `asset_class` guarda a base dela.
     custom_class_id: Mapped[uuid.UUID | None] = mapped_column()
     source_ref: Mapped[str | None] = mapped_column(String(64))

@@ -76,17 +76,19 @@ export function NextDaysCard({ hidden }: { hidden: boolean }) {
                   </span>
                 )}
               </span>
-              <span className="shrink-0 tabular-nums">
-                {isIncoming(item) && <span className="sr-only">a receber </span>}
-                {isIncoming(item) ? "+" : ""}
-                {formatMoney(item.amount, item.currency, hidden)}
-                {item.estimated && (
-                  <span className="text-muted">
-                    {" "}
-                    ({item.kind === "darf" ? TO_CHECK : "estimado"})
-                  </span>
-                )}
-              </span>
+              {item.amount !== null && (
+                <span className="shrink-0 tabular-nums">
+                  {isIncoming(item) && <span className="sr-only">a receber </span>}
+                  {isIncoming(item) ? "+" : ""}
+                  {formatMoney(item.amount, item.currency, hidden)}
+                  {item.estimated && (
+                    <span className="text-muted">
+                      {" "}
+                      ({item.kind === "darf" ? TO_CHECK : "estimado"})
+                    </span>
+                  )}
+                </span>
+              )}
             </li>
           ))}
         </ul>

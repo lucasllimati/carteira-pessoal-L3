@@ -57,6 +57,7 @@ from carteira.domain.money import Currency, Money
 from carteira.domain.portfolio.classes import AssetClass, require_class_for_currency
 from carteira.domain.portfolio.custom_classes import CustomClass, PersonClasses
 from carteira.domain.tax.fixed_income import TaxRegime
+from carteira.domain.tax.pension import PensionPlan, PensionRegime
 
 MAX_NAME = 80
 MAX_RATE_LABEL = 40
@@ -99,6 +100,8 @@ class HoldingDraft:
     indexer: Indexer | None = None
     treasury: tuple[TreasuryBond, Decimal] | None = None  # título e quantidade
     tax_regime: TaxRegime | None = None  # para o líquido estimado (caso rf-001)
+    pension_plan: PensionPlan | None = None  # PGBL ou VGBL (caso previdencia-001)
+    pension_regime: PensionRegime | None = None
     # Classe criada pela pessoa (ADR 0035); `asset_class` é a base dela.
     custom_class_id: uuid.UUID | None = None
     # O pedido não falou da classe criada (aba antiga): na edição, fica a que estava.
@@ -125,6 +128,15 @@ class HoldingDraft:
                 )
         require_class_for_currency(self.asset_class, self.currency)
         check_tax_regime(self.tax_regime, self.asset_class, self.currency)
+        self._check_pension()
+
+    def _check_pension(self) -> None:
+        if self.pension_plan is None:
+            if self.pension_regime is not None:
+                raise InvalidTransactionError("Escolha PGBL ou VGBL antes do regime.")
+            return
+        if self.asset_class is not AssetClass.FUNDOS or self.currency is not Currency.BRL:
+            raise InvalidTransactionError("Previdência fica na classe Fundos, em reais.")
 
 
 TAXED_CLASSES = frozenset({AssetClass.RENDA_FIXA, AssetClass.TESOURO})
@@ -174,6 +186,8 @@ class HoldingView:
     treasury: tuple[TreasuryBond, Decimal] | None = None
     tax_regime: TaxRegime | None = None
     custom_class: CustomClass | None = None
+    pension_plan: PensionPlan | None = None
+    pension_regime: PensionRegime | None = None
 
     def monthly(self, until: YearMonth) -> list[MonthYield]:
         return monthly_yield([e.entry for e in self.entries], self.currency, until)
@@ -280,6 +294,8 @@ def _view(
             if classes is None or row.custom_class_id is None
             else classes.custom.get(row.custom_class_id)
         ),
+        pension_plan=None if row.pension_plan is None else PensionPlan(row.pension_plan),
+        pension_regime=None if row.pension_regime is None else PensionRegime(row.pension_regime),
     )
 
 
@@ -356,6 +372,8 @@ def create_holding(  # noqa: PLR0917 - repositórios + dados do cadastro
         treasury_bond=None if draft.treasury is None else draft.treasury[0].value,
         treasury_quantity=None if draft.treasury is None else draft.treasury[1],
         tax_regime=None if draft.tax_regime is None else draft.tax_regime.value,
+        pension_plan=None if draft.pension_plan is None else draft.pension_plan.value,
+        pension_regime=None if draft.pension_regime is None else draft.pension_regime.value,
         custom_class_id=draft.custom_class_id,
     )
     if first_entry is not None:
@@ -401,6 +419,8 @@ def update_holding(  # noqa: PLR0917 - repositórios + dados do cadastro
     row.treasury_bond = None if draft.treasury is None else draft.treasury[0].value
     row.treasury_quantity = None if draft.treasury is None else draft.treasury[1]
     row.tax_regime = None if draft.tax_regime is None else draft.tax_regime.value
+    row.pension_plan = None if draft.pension_plan is None else draft.pension_plan.value
+    row.pension_regime = None if draft.pension_regime is None else draft.pension_regime.value
     audit.record(user_id, "holding.updated", draft.name)
 
 

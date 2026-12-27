@@ -25,7 +25,7 @@ O detalhe de cada item está nas tabelas mais abaixo.
 7. Mandar ou decidir os itens M1 a M6 e M9 e a preparação do computador (H1 a H7).
 8. Conferir a reforma de Finanças e ligar os bancos (M7).
 
-**Esperam fonte oficial:** previdência (A8) e calendário do ano (D1). **Com prazo:** o aviso aceito do Pillow vence em 2027-01-21. Revisto em 2026-12-27: ainda não há versão corrigida, e o app só extrai texto de PDF, então segue aceito até a data.
+**Com prazo:** o período do IRPF 2027 entra na Agenda quando a Receita divulgar (em geral, em março); o aviso aceito do Pillow vence em 2027-01-21. Revisto em 2026-12-27: ainda não há versão corrigida, e o app só extrai texto de PDF, então segue aceito até a data.
 
 ## Decisões
 
@@ -41,7 +41,7 @@ O detalhe de cada item está nas tabelas mais abaixo.
 
 | # | Pendência | Como conseguir | Status |
 | --- | --- | --- | --- |
-| M1 | IRPF do aluguel (texto oficial 2026) | Perguntão do IRPF da Receita; colar o trecho e o link | aberto |
+| M1 | IRPF do aluguel (texto oficial 2026) | A remuneração está resolvida (dúvida 23, caso aluguel-001). Conferido de novo em 2026-12-27: o Perguntas e Respostas IRPF 2026 não trata do aluguel de ações | falta só o reembolso (dúvida 23) |
 | M2 | Arquivo "Posição" da B3 anonimizado | Portal do Investidor, Extratos; anonimizar e guardar em `anonimizado` | aberto |
 | M3 | CSV de corretora estrangeira anonimizado | Exportar o histórico, remover nome e conta | aberto |
 | M4 | Fonte fiscal para os recibos | Norma ou guia da Receita para o tipo de recibo desejado | aberto |
@@ -58,8 +58,8 @@ Decisão do dono em 2026-12-23: ainda não está testando o app no celular, ent�
 | # | Pendência | Como será implementada | Status |
 | --- | --- | --- | --- |
 | C1 | **E3: perder o celular com 2FA ligado e não ter guardado os códigos de recuperação.** | `uv run python -m carteira.admin disable-2fa <e-mail> --yes`, com o passo a passo e a conferência de identidade em [password-reset.md](../runbooks/password-reset.md); também em Administração → Pessoas, "Perdeu o celular" | feito |
-| C2 | Roteiro de teste no celular (instalar como app, ligar o 2FA com um autenticador, passkey com digital ou rosto, "ocultar valores", sair por inatividade, importar no toque) | Roteiro curto em `docs/runbooks/` com o resultado esperado de cada passo; depende da hospedagem em HTTPS (M6) | aberto |
-| C3 | Conferir no celular o que a revisão de 2026-12-23 (E5 e E10) entregou só com teste de tela: o cartão "Instalar no celular" (os passos de iPhone e Android batem com o que o aparelho mostra) e a faixa "Proteja sua conta" (cabe em 360 px, "Agora não" some por 7 dias) | Abrir pelo endereço https depois de M6, seguir os passos do cartão, conferir o ícone e a tela cheia; ligar o 2FA e ver a faixa sumir | aberto (depende de M6) |
+| C2 | Roteiro de teste no celular | Escrito em [phone-test.md](../runbooks/phone-test.md), com o resultado esperado de cada passo | roteiro pronto; falta você testar, depois do endereço https |
+| C3 | Conferir no celular o que a revisão de 2026-12-23 (E5 e E10) entregou só com teste de tela: o cartão "Instalar no celular" (os passos de iPhone e Android batem com o que o aparelho mostra) e a faixa "Proteja sua conta" (cabe em 360 px, "Agora não" some por 7 dias) | Abrir pelo endereço https depois de M6, seguir os passos do cartão, conferir o ícone e a tela cheia; ligar o 2FA e ver a faixa sumir | está no roteiro do C2; falta você testar |
 
 ## O que a revisão de 2026-12-23 já virou código (sem depender de você)
 
@@ -120,7 +120,7 @@ Cada ideia de [`2026-12-24-novas-ideias.md`](2026-12-24-novas-ideias.md) foi con
 | A5 E se eu não tivesse vendido | feito | O resultado de cada venda | Nada | 14 |
 | A6 Escada de vencimentos | pronto | Em Renda fixa: colunas por ano e indexador, e a tabela por faixa de prazo (com o que já venceu) | Nada | 12 |
 | A7 Comparador de renda fixa | pronto | Aba "Comparador" em Renda fixa: líquido por opção no mesmo prazo, taxa líquida ao ano e CDB equivalente (caso rf-002) | Nada | 12 |
-| A8 Previdência | falta | Nada | Fonte legal com vigência para o limite e as tabelas | espera fonte |
+| A8 Previdência | feito | Em Renda fixa e outros: PGBL ou VGBL, aportes do ano, quanto ainda abate e a alíquota de cada aporte (caso previdencia-001) | Nada | 2026-12-27 |
 | A9 Bola de neve | pronto | Em Análise, abaixo do "Ano a ano": quanto do dinheiro novo de cada ano veio de proventos, e o acumulado | Nada | 12 |
 | A10 Carteira de referência | feito | Comparação com índices | Índice de fundos imobiliários | 14 |
 | A11 Lembrete de rebalancear | pronto | Em Análise → Risco: aviso por distância da meta e a cada N meses, na Visão geral, no Resumo da semana e na Agenda | Nada | 12 |
@@ -141,7 +141,7 @@ Cada ideia de [`2026-12-24-novas-ideias.md`](2026-12-24-novas-ideias.md) foi con
 | C5 Gasto fora do padrão | feito | O aviso parecido dos ativos | Nada | 14 |
 | C6 Ano contra ano | pronto | Em Finanças → Tendências: o mês ou o ano até aqui contra o mesmo período do ano passado, por categoria (os proventos, em Proventos) | Nada | 13 |
 | C7 Pergunta livre | feito | Filtros em cada tela; em Finanças, ano inteiro, filtros guardados e CSV | Nada | 14 |
-| D1 Calendário do ano | em parte | Agenda de 60 dias, com arquivo | Datas oficiais do ano, com fonte | espera fonte |
+| D1 Calendário do ano | feito | "Datas do ano" na Agenda (caso datas-001) | O período do IRPF 2027, quando sair | 2026-12-27 |
 | D2 Lista para o IRPF | feito | Conferência do ano e pacote do contador | Nada | 14 |
 | D3 Relatório para a família | feito | Relatório do mês em Família, com permissão própria (ADR 0047) | Nada | 2026-12-27 |
 | D4 Revisão do trimestre | feito | Resumo da semana e Fechamento do mês | Nada | 14 |
