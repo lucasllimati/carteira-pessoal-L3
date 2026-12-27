@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.176.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.175.0...v1.176.0) (2026-12-27)
+
+
+### Features
+
+* **financas:** a receber com mais campos e ligado a um lançamento ([f4bb1bb](https://github.com/lucasllimati/carteira-pessoal-L3/commit/f4bb1bbb6e44f90c806becd9cea52e5654e44f9a))
+
 ## [1.175.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.174.0...v1.175.0) (2026-12-27)
 
 
