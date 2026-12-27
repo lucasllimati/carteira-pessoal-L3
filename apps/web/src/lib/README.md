@@ -382,6 +382,8 @@
 | `in-reais.ts` | As respostas da API com os dólares convertidos e somados em reais, para "Tudo" (ADR 0036): carteira, vendas, evolução, proventos, retrato e Família. As metas saem nulas: são de cada moeda. |
 | `in-reais.test.ts` | Somas, pesos refeitos, classes juntas, dias sem pregão e grupos das duas moedas. |
 | `both-currencies.ts` | Pede à API as duas moedas (uma depois da outra) e junta em reais: evolução, resultado, retrato e faixas de preço. |
+| `account-kinds.ts` | Contas de Finanças por tipo: nome curto, opções do filtro e ordem. |
+| `account-kinds.test.ts` | Testes de `account-kinds.ts`. |
 | `trash.ts` | Lixeira: o que cada item é, o nome e quantos dias faltam. |
 | `trash.test.ts` | Testes de `trash.ts`. |
 

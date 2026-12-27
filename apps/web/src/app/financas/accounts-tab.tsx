@@ -6,6 +6,7 @@ import { MoneyInput } from "@/components/number-input";
 import { Modal } from "@/components/modal";
 import { RevealGate } from "@/components/reveal-gate";
 import { FIELD, LABEL, PRIMARY } from "@/components/trade-form";
+import type { KindFilter } from "@/lib/account-kinds";
 import * as api from "@/lib/api";
 import { ACCOUNT_KINDS, INSTITUTIONS, institutionLabel, type FinanceCategory } from "@/lib/finance";
 import { formatDate, formatMoney } from "@/lib/format";
@@ -14,6 +15,7 @@ import { DECIMAL_HINT, parseDecimalInput, todayIso } from "@/lib/forms";
 import { BTN_LINK, ROW_LINK, ROW_QUIET } from "@/components/ui";
 import { useResource } from "@/components/use-resource";
 
+import { KindChips } from "./kind-filter";
 import { CategoryDetails } from "./subcategory-list";
 
 export function AccountsTab({
@@ -28,6 +30,8 @@ export function AccountsTab({
   onChanged: () => Promise<void>;
 }) {
   const [editing, setEditing] = useState<api.FinanceAccount | "new" | null>(null);
+  const [kind, setKind] = useState<KindFilter>("all");
+  const chosen = accounts.some((account) => account.kind === kind) ? kind : "all";
 
   return (
     <div className="flex flex-col gap-8">
@@ -46,17 +50,22 @@ export function AccountsTab({
             extrato OFX ou lance à mão.
           </p>
         ) : (
-          <ul className="grid items-start gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {accounts.map((account) => (
-              <AccountCard
-                key={account.id}
-                account={account}
-                hidden={hidden}
-                onEdit={() => setEditing(account)}
-                onChanged={onChanged}
-              />
-            ))}
-          </ul>
+          <>
+            <KindChips accounts={accounts} value={chosen} onChange={setKind} />
+            <ul className="grid items-start gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {accounts
+                .filter((account) => chosen === "all" || account.kind === chosen)
+                .map((account) => (
+                  <AccountCard
+                    key={account.id}
+                    account={account}
+                    hidden={hidden}
+                    onEdit={() => setEditing(account)}
+                    onChanged={onChanged}
+                  />
+                ))}
+            </ul>
+          </>
         )}
       </section>
 

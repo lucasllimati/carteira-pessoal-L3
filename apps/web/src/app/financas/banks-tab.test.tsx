@@ -11,7 +11,10 @@ const show = (data: BankOverview) =>
     <ConfirmProvider>
       <Banks
         data={data}
-        accounts={[{ id: "a", name: "Minha conta" } as FinanceAccount]}
+        accounts={[
+          { id: "a", name: "Minha conta", kind: "checking", last4: "1234" } as FinanceAccount,
+          { id: "b", name: "Cartão da casa", kind: "credit_card", last4: null } as FinanceAccount,
+        ]}
         hidden={false}
         onChanged={vi.fn()}
       />
@@ -40,9 +43,28 @@ describe("Bancos", () => {
     };
     const page = show({ connected: true, links: [link] });
     expect(page).toContain("Minha conta");
-    expect(page).toContain("Nubank · desde 01/12/2026");
+    expect(page).toContain("Conta · final 1234 · Nubank");
+    expect(page).toContain("desde 01/12/2026");
+    expect(page).toContain("Mudar nome");
+    expect(page).not.toContain("Todas (");
     expect(page).toContain("A autorização venceu");
     expect(page).toContain("Item ID");
     expect(page).not.toContain("Aceito que");
+  });
+
+  it("com mais de um tipo, oferece o filtro e põe as contas antes dos cartões", () => {
+    const link = (id: string) => ({
+      id,
+      account_id: id,
+      bank: "Nubank",
+      since: "2026-12-01",
+      status: "ok" as const,
+      synced_at: "2026-12-27T12:00:00Z",
+      due: false,
+    });
+    const page = show({ connected: true, links: [link("b"), link("a")] });
+    expect(page).toContain("Todas (2)");
+    expect(page).toContain("Cartões (1)");
+    expect(page.indexOf("Minha conta")).toBeLessThan(page.indexOf("Cartão da casa"));
   });
 });

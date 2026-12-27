@@ -40,11 +40,10 @@ export const saveBankAccess = (client_id: string, client_secret: string) =>
 export const forgetBankAccess = () => jsonRequest<void>("/finance/bank/access", "DELETE");
 export const getBankOffers = (item_id: string) =>
   jsonRequest<BankOffer[]>("/finance/bank/accounts", "POST", { item_id });
-export const linkBank = (
-  item_id: string,
-  since: string,
-  accounts: { external_id: string; account_id: string | null }[],
-) => jsonRequest<BankSynced[]>("/finance/bank/links", "POST", { item_id, since, accounts });
+/** `name`: o da conta nova; sem ele, o app usa o banco e o tipo. */
+export type BankChoice = { external_id: string; account_id: string | null; name?: string };
+export const linkBank = (item_id: string, since: string, accounts: BankChoice[]) =>
+  jsonRequest<BankSynced[]>("/finance/bank/links", "POST", { item_id, since, accounts });
 /** O que ligar traria: nada foi gravado. */
 export type BankPreview = {
   external_id: string;
@@ -61,11 +60,8 @@ export type BankPreview = {
   /** Os mais novos, até 100. */
   lines: { posted_on: string; description: string; amount: string }[];
 };
-export const previewBank = (
-  item_id: string,
-  since: string,
-  accounts: { external_id: string; account_id: string | null }[],
-) => jsonRequest<BankPreview[]>("/finance/bank/preview", "POST", { item_id, since, accounts });
+export const previewBank = (item_id: string, since: string, accounts: BankChoice[]) =>
+  jsonRequest<BankPreview[]>("/finance/bank/preview", "POST", { item_id, since, accounts });
 export const syncBanks = (only_due: boolean) =>
   jsonRequest<BankSynced[]>("/finance/bank/sync", "POST", { only_due });
 export const unlinkBank = (linkId: string) =>

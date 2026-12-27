@@ -287,6 +287,9 @@ export const createFinanceAccount = (input: FinanceAccountInput) =>
   postJson<{ id: string }>("/finance/accounts", input);
 export const updateFinanceAccount = (accountId: string, input: FinanceAccountInput) =>
   jsonRequest<void>(`/finance/accounts/${id(accountId)}`, "PUT", input);
+/** Só o nome da conta. */
+export const renameFinanceAccount = (accountId: string, name: string) =>
+  jsonRequest<void>(`/finance/accounts/${id(accountId)}/name`, "PUT", { name });
 export const deleteFinanceAccount = (accountId: string, confirmation?: string) =>
   jsonRequest<void>(
     `/finance/accounts/${id(accountId)}`,
