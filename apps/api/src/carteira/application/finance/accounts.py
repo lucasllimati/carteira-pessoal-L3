@@ -27,6 +27,7 @@ from carteira.application.limits import require_room
 from carteira.domain.errors import DomainError
 from carteira.domain.finance.accounts import AccountKind, Institution
 from carteira.domain.finance.categories import (
+    ADJUSTMENT_CATEGORY,
     DEFAULT_CATEGORIES,
     OWED_CATEGORY,
     CategoryKind,
@@ -355,9 +356,16 @@ def rename_category(fin: Finance, category_id: uuid.UUID, raw_name: str) -> None
     kind = CategoryKind(row.kind)
     if row.name == fallback_name(kind):
         raise FinanceConflictError("A categoria de sobra não muda de nome.")
+    _refuse_adjustment(row)
     _unique_category(fin, kind, name, category_id)
     row.name = name
     fin.audit.record(fin.user_id, "finance.category_renamed", kind.value)
+
+
+def _refuse_adjustment(row: FinanceCategoryRow) -> None:
+    """Sem isto, um ajuste de saldo viraria gasto ou renda sem ninguém perceber."""
+    if row.name == ADJUSTMENT_CATEGORY and row.is_neutral:
+        raise FinanceConflictError("Esta categoria guarda os ajustes de saldo e não muda.")
 
 
 def set_category_neutral(fin: Finance, category_id: uuid.UUID, *, neutral: bool) -> None:
@@ -367,6 +375,8 @@ def set_category_neutral(fin: Finance, category_id: uuid.UUID, *, neutral: bool)
     if neutral and row.name in {fallback_name(CategoryKind(row.kind)), OWED_CATEGORY}:
         # "Para terceiros" precisa contar: o saldo dela é o "Te devem".
         raise FinanceConflictError("Esta categoria sempre conta nos totais.")
+    if not neutral:
+        _refuse_adjustment(row)
     row.is_neutral = neutral
     fin.audit.record(fin.user_id, "finance.category_totals", row.kind)
 
@@ -378,6 +388,7 @@ def delete_category(fin: Finance, category_id: uuid.UUID) -> None:
     kind = CategoryKind(row.kind)
     if row.name == fallback_name(kind):
         raise FinanceConflictError("A categoria de sobra não pode ser apagada.")
+    _refuse_adjustment(row)
     fin.repo.add_categories(fin.user_id, [(kind.value, fallback_name(kind))])
     target = next(
         item

@@ -6,7 +6,7 @@ Os códigos D, T, R e O são da [revisão de 2026-12-23](plans/2026-12-23-revisa
 
 ## P1: em andamento
 
-Nada aberto: o próximo é o primeiro item do P2.
+1. **Finanças num lugar só:** reforma aprovada pelo dono em 2026-12-26, em seis etapas ([plano](plans/2026-12-26-financas-num-lugar-so.md)). A etapa 1 (saldo e fechamento) saiu; a próxima é a 2 (cobranças e falta de dinheiro).
 
 ## P2: melhorias seguintes, na ordem sugerida
 

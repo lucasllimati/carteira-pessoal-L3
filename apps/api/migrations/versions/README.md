@@ -92,3 +92,4 @@ Ao criar uma migração, adicione a linha aqui e atualize `docs/architecture/mod
 | `20261226_0086_reimbursements.py` | `0086` | `finance_reimbursements`: quanto de uma entrada devolve um gasto (FKs compostas com `user_id`, cascata com os dois lançamentos). |
 | `20261227_0088_receivables_titles.py` | `0088` | `finance_receivables` (dinheiro a receber e o dia de cobrar), `finance_box_uses` (compras pagas com um resgate da caixinha) e `finance_transactions.title` (o nome que a pessoa deu, cifrado). Só acrescenta; voltar perde só esses dados. |
 | `20261227_0087_own_share.py` | `0087` | `finance_transactions.own_share`: a parte da pessoa num gasto dividido (check: só gasto, de zero a menos que o valor). Só acrescenta; voltar perde só esse dado. |
+| `20261227_0089_balance_closing.py` | `0089` | `finance_balance_checks` (o saldo que o banco mostrava, um por conta e mês) e `finance_closed_months` (meses fechados). Só acrescenta; voltar perde só esses dados. |

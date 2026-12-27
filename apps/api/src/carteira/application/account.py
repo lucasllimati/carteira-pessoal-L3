@@ -130,7 +130,7 @@ EXPORT_FORMAT: Final = "carteira-export"
 # v65: + a parte da pessoa no gasto dividido (`finance.transactions[].own_share`).
 # v66: + a receber (`finance.receivables`) pago com a caixinha
 # (`finance.box_uses`) e o nome dado a um lançamento (`finance.transactions[].title`).
-EXPORT_VERSION: Final = 66
+EXPORT_VERSION: Final = 67
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 

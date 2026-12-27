@@ -38,6 +38,7 @@ from carteira.application.finance.context import (
     FinanceNotFoundError,
 )
 from carteira.application.limits import require_room
+from carteira.domain.calendar import YearMonth
 from carteira.domain.finance.rules import MAX_PATTERN, pick, suggest_pattern
 from carteira.domain.finance.text import normalize
 from carteira.domain.finance.transfers import Movement, suggest_transfers
@@ -104,6 +105,23 @@ class CategorizeResult:
 class TransferSuggestion:
     outgoing: TransactionView
     incoming: TransactionView
+
+
+_MONTHS = (
+    *("janeiro", "fevereiro", "março", "abril", "maio", "junho"),
+    *("julho", "agosto", "setembro", "outubro", "novembro", "dezembro"),
+)
+
+
+def refuse_if_closed(fin: Finance, *days: date) -> None:
+    """Mês fechado não ganha, não perde e não muda valor até a pessoa reabrir. Categoria, nome,
+    ligação e etiqueta continuam livres: não mexem no saldo."""
+    closed = {YearMonth.from_date(row.month) for row in fin.repo.closed_months(fin.user_id)}
+    for month in sorted({YearMonth.from_date(day) for day in days} & closed):
+        raise FinanceConflictError(
+            f"{_MONTHS[month.month - 1].capitalize()} de {month.year} está fechado. "
+            "Reabra o mês em Finanças, Saldo, para mudar."
+        )
 
 
 def _clean_text(raw: str, limit: int, label: str) -> str:
@@ -207,6 +225,7 @@ def create_transaction(fin: Finance, data: TransactionInput) -> uuid.UUID:
     fin.repo.lock_user(fin.user_id)
     if fin.repo.account(fin.user_id, data.account_id) is None:
         raise FinanceNotFoundError("Conta não encontrada.")
+    refuse_if_closed(fin, data.posted_on)
     require_room(fin.repo.count_transactions(fin.user_id), 1, MAX_TRANSACTIONS)
     category, source = data.category_id, "manual" if data.category_id else None
     if category is not None:
@@ -266,6 +285,12 @@ def update_transaction(fin: Finance, transaction_id: uuid.UUID, data: Transactio
         raise FinanceNotFoundError("Conta não encontrada.")
     if target.currency != currencies(fin)[row.account_id]:
         raise FinanceConflictError("A conta nova tem outra moeda: lance de novo nela.")
+    if (data.amount, data.posted_on, data.account_id) != (
+        row.amount,
+        row.posted_on,
+        row.account_id,
+    ):
+        refuse_if_closed(fin, row.posted_on, data.posted_on)
     if data.amount != row.amount:
         refuse_if_reimbursed(fin, [row.id], "mudar o valor")
         refuse_if_shared([row], "mudar o valor")
@@ -367,6 +392,7 @@ def delete_transaction(fin: Finance, transaction_id: uuid.UUID) -> None:
         raise FinanceConflictError(
             "Lançamento do arquivo sai desfazendo a importação (o banco o traria de volta)."
         )
+    refuse_if_closed(fin, row.posted_on)
     if row.transfer_id is not None:
         unlink_groups(fin, [row.transfer_id])
     fin.repo.delete_transaction(fin.user_id, transaction_id)

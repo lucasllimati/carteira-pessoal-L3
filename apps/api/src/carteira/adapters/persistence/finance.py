@@ -34,11 +34,13 @@ from sqlalchemy.orm import Session, SessionTransaction, undefer
 from carteira.adapters.persistence.models import (
     FinanceAccountRow,
     FinanceAttachmentRow,
+    FinanceBalanceCheckRow,
     FinanceBoxUseRow,
     FinanceBudgetGroupMemberRow,
     FinanceBudgetGroupRow,
     FinanceBudgetRow,
     FinanceCategoryRow,
+    FinanceClosedMonthRow,
     FinanceForecastRow,
     FinanceImportRow,
     FinanceLoanRow,
@@ -1228,6 +1230,73 @@ class FinanceRepository:
             row(user_id=user_id, withdrawal_id=withdrawal_id, expense_id=key) for key in expense_ids
         )
         self._session.flush()
+
+    # --- Saldo conferido e mês fechado ------------------------------------------------
+
+    def balance_checks(self, user_id: uuid.UUID) -> Sequence[FinanceBalanceCheckRow]:
+        row = FinanceBalanceCheckRow
+        return self._session.scalars(
+            select(row).where(row.user_id == user_id).order_by(row.month, row.account_id)
+        ).all()
+
+    def add_balance_check(self, row: FinanceBalanceCheckRow) -> None:
+        self._session.add(row)
+        self._session.flush()
+
+    def closed_months(self, user_id: uuid.UUID) -> Sequence[FinanceClosedMonthRow]:
+        row = FinanceClosedMonthRow
+        return self._session.scalars(
+            select(row).where(row.user_id == user_id).order_by(row.month)
+        ).all()
+
+    def add_closed_month(self, row: FinanceClosedMonthRow) -> None:
+        self._session.add(row)
+        self._session.flush()
+
+    def delete_closed_month(self, row: FinanceClosedMonthRow) -> None:
+        self._session.delete(row)
+        self._session.flush()
+
+    def balance_days(
+        self, user_id: uuid.UUID, end: date
+    ) -> list[tuple[uuid.UUID, date, Decimal, Decimal]]:
+        """Por conta (sem cartão) e dia, desde o saldo inicial até `end`: quanto entrou e
+        quanto saiu (positivos), com transferências, caixinha e ajustes. É o saldo do banco."""
+        row, account = FinanceTransactionRow, FinanceAccountRow
+        into = func.coalesce(func.sum(row.amount).filter(row.amount > 0), 0)
+        out = func.coalesce(func.sum(row.amount).filter(row.amount < 0), 0)
+        found = self._session.execute(
+            select(row.account_id, row.posted_on, into, out)
+            .join(account, and_(account.user_id == row.user_id, account.id == row.account_id))
+            .where(
+                row.user_id == user_id,
+                account.kind != "credit_card",
+                row.posted_on >= account.opening_date,
+                row.posted_on <= end,
+            )
+            .group_by(row.account_id, row.posted_on)
+            .order_by(row.account_id, row.posted_on)
+        ).all()
+        return [(key, day, Decimal(i), -Decimal(o)) for key, day, i, o in found]
+
+    def amounts_between(
+        self, user_id: uuid.UUID, start: date, end: date
+    ) -> list[tuple[uuid.UUID, uuid.UUID, date, Decimal, str, bool]]:
+        """(id, conta, dia, valor, origem, é transferência), sem as colunas cifradas."""
+        row = FinanceTransactionRow
+        found = self._session.execute(
+            select(
+                row.id,
+                row.account_id,
+                row.posted_on,
+                row.amount,
+                row.origin,
+                row.transfer_id.is_not(None),
+            )
+            .where(row.user_id == user_id, row.posted_on >= start, row.posted_on <= end)
+            .order_by(row.posted_on, row.id)
+        ).all()
+        return [(i, a, d, Decimal(v), o, bool(t)) for i, a, d, v, o, t in found]
 
     def link_transfer(self, user_id: uuid.UUID, ids: Sequence[uuid.UUID]) -> uuid.UUID:
         """Os dois lados passam a ser uma transferência (sem categoria: não é gasto)."""

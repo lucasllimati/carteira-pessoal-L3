@@ -104,6 +104,8 @@ def export_finance(fin: Finance) -> dict[str, Json]:
             "reimbursements": [],
             "receivables": [],
             "box_uses": [],
+            "balance_checks": [],
+            "closed_months": [],
             "recurring": [],
             "recurring_months": [],
             "attachments": [],
@@ -259,6 +261,15 @@ def export_finance(fin: Finance) -> dict[str, Json]:
             }
             for row in fin.repo.receivables(fin.user_id)
         ],
+        "balance_checks": [
+            {
+                "account_id": str(row.account_id),
+                "checked_on": str(row.checked_on),
+                "balance": str(row.balance),
+            }
+            for row in fin.repo.balance_checks(fin.user_id)
+        ],
+        "closed_months": [row.month.isoformat()[:7] for row in fin.repo.closed_months(fin.user_id)],
         "box_uses": [
             {"withdrawal_id": str(row.withdrawal_id), "expense_id": str(row.expense_id)}
             for row in fin.repo.box_uses(fin.user_id)

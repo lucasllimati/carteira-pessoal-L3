@@ -1250,6 +1250,49 @@ class FinanceBoxUseRow(_Timestamps, Base):
     expense_id: Mapped[uuid.UUID] = mapped_column()
 
 
+class FinanceBalanceCheckRow(_Timestamps, Base):
+    """O saldo que a pessoa viu no banco no dia `checked_on`, um por conta e mês. Se bate com
+    o do app é derivado na leitura: mudar um lançamento antigo faz a conferência falhar."""
+
+    __tablename__ = "finance_balance_checks"
+    __table_args__ = (
+        UniqueConstraint("account_id", "month"),
+        Index(None, "user_id", "month"),
+        CheckConstraint("EXTRACT(DAY FROM month) = 1", name="month_first_day"),
+        CheckConstraint(
+            "checked_on >= month AND checked_on < month + interval '1 month'",
+            name="checked_in_month",
+        ),
+        ForeignKeyConstraint(
+            ["user_id", "account_id"],
+            ["finance_accounts.user_id", "finance_accounts.id"],
+            ondelete="CASCADE",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    account_id: Mapped[uuid.UUID] = mapped_column()
+    month: Mapped[date] = mapped_column(Date)
+    checked_on: Mapped[date] = mapped_column(Date)
+    balance: Mapped[Decimal] = mapped_column(Numeric(20, 2))
+
+
+class FinanceClosedMonthRow(_Timestamps, Base):
+    """Mês fechado pela pessoa: lançamento à mão não entra, não muda de valor e não sai dele
+    até reabrir (apagar a linha)."""
+
+    __tablename__ = "finance_closed_months"
+    __table_args__ = (
+        UniqueConstraint("user_id", "month"),
+        CheckConstraint("EXTRACT(DAY FROM month) = 1", name="month_first_day"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    month: Mapped[date] = mapped_column(Date)
+
+
 class FinanceAttachmentRow(_Timestamps, Base):
     """Comprovante (PDF ou imagem) de um lançamento de Finanças. O conteúdo fica cifrado
     com a chave da pessoa; o nome do arquivo enviado não é guardado. Apagar o lançamento

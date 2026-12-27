@@ -21,6 +21,9 @@ OWED_CATEGORY = "Para terceiros (a receber)"
 # Entrada que devolve um gasto; enquanto não é ligada a ele, soma como receita.
 REIMBURSED_CATEGORY = "Reembolsos"
 
+# Criada com o primeiro ajuste de saldo e sempre fora dos totais: ajuste não é gasto nem renda.
+ADJUSTMENT_CATEGORY = "Ajuste de saldo"
+
 _EXPENSES = (
     "Moradia",
     "Contas da casa",
