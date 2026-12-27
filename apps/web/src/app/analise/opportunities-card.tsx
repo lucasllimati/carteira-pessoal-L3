@@ -1,13 +1,12 @@
 "use client";
 
-import { useScopedResource } from "@/components/use-scoped-resource";
-import { priceRangesIn } from "@/lib/both-currencies";
-import { useCallback, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
 import { LoadError } from "@/components/load-error";
 import { NotAdvice } from "@/components/not-advice";
 import { StaleQuoteNote } from "@/components/stale-quotes";
 import { CHIP, CARD } from "@/components/ui";
+import type { Resource } from "@/components/use-resource";
 import type { Opportunity } from "@/lib/analysis";
 import { opportunities } from "@/lib/analysis";
 import type { Limits } from "@/lib/concentration";
@@ -25,6 +24,7 @@ import {
   type Period,
 } from "@/lib/price-range";
 
+import { MonthChart } from "./month-chart";
 import { PriceRangeDetails } from "./price-range-details";
 import { PriceRangeLegend, PriceRangeTrack } from "./price-range-track";
 import { Tags } from "./tags";
@@ -50,6 +50,7 @@ export function OpportunitiesCard({
   hidden,
   quotes,
   limits,
+  ranges,
 }: {
   positions: Position[];
   watch: WatchItem[];
@@ -58,6 +59,8 @@ export function OpportunitiesCard({
   hidden: boolean;
   quotes: boolean;
   limits: Limits;
+  /** A faixa e o gráfico de 30 dias, que a aba busca uma vez (`usePriceRanges`). */
+  ranges: { state: Resource<PriceRanges>; reload: () => Promise<void> };
 }) {
   const [period, setPeriod] = useState<Period>(DEFAULT_PERIOD);
   const rows = opportunities(
@@ -65,15 +68,6 @@ export function OpportunitiesCard({
     watch.filter((item) => currency === null || item.currency === currency),
     limits,
   );
-  const load = useCallback(
-    (): Promise<PriceRanges> =>
-      quotes
-        ? priceRangesIn(currency)
-        : Promise.resolve({ currency: currency ?? "BRL", quotes_requested: false, items: [] }),
-    [currency, quotes],
-  );
-  // Trocar de moeda ou ligar as cotações não pode mostrar a faixa (ou a falta dela) de antes.
-  const ranges = useScopedResource(load, `${currency} ${quotes}`);
   const current = ranges.state.kind === "ready" ? ranges.state.data : null;
   const status: RangeStatus = ranges.state.kind;
   const byTicker = useMemo(
@@ -177,7 +171,10 @@ function OpportunityRow({
             <span className="text-muted text-xs">acompanhando</span>
           )}
         </span>
-        <span className="text-sm tabular-nums">{money(row.price)}</span>
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <MonthChart item={item} />
+          <span className="text-sm tabular-nums">{money(row.price)}</span>
+        </span>
       </div>
       <StaleQuoteNote quotedOn={row.quotedOn} />
       {row.vsAverage !== null && <AverageBar pct={row.vsAverage} />}

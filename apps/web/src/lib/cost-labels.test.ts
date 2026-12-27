@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 const SRC = join(__dirname, "..");
 const files = readdirSync(SRC, { recursive: true, encoding: "utf8" })
   .filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file))
-  .map((file) => join(SRC, file));
+  .map((file) => ({ file, text: readFileSync(join(SRC, file), "utf8") }));
 
 const OLD_NAMES = [
   "Custo na bolsa",
@@ -28,11 +28,10 @@ describe("nome do custo nas telas", () => {
   it.each(OLD_NAMES.map((name) => [String(name), name] as const))(
     "nenhuma tela usa o nome antigo %s",
     (_label, name) => {
-      const found = files.filter((file) => {
-        const text = readFileSync(file, "utf8");
-        return typeof name === "string" ? text.includes(name) : name.test(text);
-      });
-      expect(found).toEqual([]);
+      const found = files.filter(({ text }) =>
+        typeof name === "string" ? text.includes(name) : name.test(text),
+      );
+      expect(found.map(({ file }) => file)).toEqual([]);
     },
   );
 

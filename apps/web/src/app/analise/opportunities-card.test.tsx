@@ -5,7 +5,9 @@ import { opportunities } from "@/lib/analysis";
 import type { Limits } from "@/lib/concentration";
 import type { AssetPriceRanges, Position, PriceRanges, PriceWindow, WatchItem } from "@/lib/api";
 
+import { MonthChart } from "./month-chart";
 import { OpportunitiesCard, RangeBlock } from "./opportunities-card";
+import { usePriceRanges } from "./use-price-ranges";
 
 const mock = vi.hoisted(() => ({
   state: { kind: "loading" } as {
@@ -49,6 +51,11 @@ function ranges(over: Partial<PriceWindow> = {}): PriceRanges {
       {
         ticker: "ITSA4",
         windows: [window(30), window(60), window(90, over), window(120)],
+        month_change_pct: "-3.10",
+        month_points: [
+          { date: "2026-12-01", close: "12.00" },
+          { date: "2026-12-02", close: "11.63" },
+        ],
       },
     ],
   };
@@ -85,6 +92,13 @@ const watch: WatchItem = {
   ceiling_gap_pct: "11.11",
 };
 
+type CardProps = Omit<React.ComponentProps<typeof OpportunitiesCard>, "ranges">;
+
+/** Como na aba: a busca fica fora do card. */
+function Card(props: CardProps) {
+  return <OpportunitiesCard {...props} ranges={usePriceRanges(props.currency, props.quotes)} />;
+}
+
 function render({
   hidden = false,
   quotes = true,
@@ -92,7 +106,7 @@ function render({
   limits = { asset: null, class: null } as Limits,
 } = {}) {
   return renderToStaticMarkup(
-    <OpportunitiesCard
+    <Card
       positions={items}
       watch={[watch]}
       currency="BRL"
@@ -145,6 +159,15 @@ describe("OpportunitiesCard: preço médio sem viés e limite por ativo", () => 
 });
 
 describe("OpportunitiesCard: faixa de preço", () => {
+  it("mostra o gráfico de 30 dias com a variação escrita, e nada sem fechamentos", () => {
+    const html = render();
+    expect(html).toMatch(/aria-label="ITSA4 em 30 dias: [^"]*3,10%"/);
+    expect(html).toContain("em 30 dias");
+    // O WEGE3, só acompanhado, não tem fechamentos nesta resposta.
+    expect(html.match(/<polyline/g)).toHaveLength(1);
+    expect(renderToStaticMarkup(<MonthChart item={undefined} />)).toBe("");
+  });
+
   it("mostra a frase do período, o PM e o teto, e a variação sobre a média", () => {
     const html = render();
     expect(html).toContain("Últimos 90 dias: média");
@@ -262,6 +285,8 @@ describe("OpportunitiesCard: faixa de preço", () => {
 describe("RangeBlock: o período escolhido manda", () => {
   const item: AssetPriceRanges = {
     ticker: "ITSA4",
+    month_change_pct: null,
+    month_points: [],
     windows: [
       window(30, { average: "11.00", low: "10.50", high: "11.50" }),
       window(60, { average: "12.00", low: "10.40", high: "12.50" }),

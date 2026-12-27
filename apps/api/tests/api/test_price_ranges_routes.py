@@ -304,6 +304,22 @@ def test_trends_bring_the_changes_and_points_of_the_open_assets(
     assert itsa["points"][-1] == {"date": "2026-04-01", "close": "11"}
 
 
+def test_ranges_bring_the_small_chart_of_open_and_watched_assets(
+    api: TestClient, history: FakeHistory
+) -> None:
+    login_with_portfolio(api)
+    watch(api, "TAEE11")
+
+    body = ranges(api)
+
+    assert tickers(body) == ["ITSA4", "MXRF11", "TAEE11"]
+    for item in body["items"]:  # type: ignore[attr-defined]
+        assert item["month_change_pct"] == "0.00"
+        assert len(item["month_points"]) == 30
+        assert item["month_points"][-1]["date"] == "2026-04-01"
+    assert len(history.asked) == 1  # os mesmos fechamentos da faixa
+
+
 def test_trends_without_quotes_touch_nothing(api: TestClient, history: FakeHistory) -> None:
     login_with_portfolio(api)
 

@@ -16,16 +16,16 @@ O detalhe de cada item está nas tabelas mais abaixo.
 
 **Só você pode fazer:**
 
-1. Atualizar o banco, com o Docker ligado: `uv run alembic -c apps/api/alembic.ini upgrade head` (entram todas as migrações que ainda não rodaram; a última é a 0084).
+1. Atualizar o banco, com o Docker ligado: `uv run alembic -c apps/api/alembic.ini upgrade head` (entram todas as migrações que ainda não rodaram; `pnpm start:all` já faz isso, com backup antes).
 2. Informar a corretora nas compras que aparecem como "Sem corretora" (Lançamentos, preenchimento em lote).
 3. Criar a chave gratuita da Massive e pôr `MASSIVE_API_KEY` no `.env`, para o dia do pagamento dos proventos dos EUA.
-4. Completar o CNPJ do TRXF11 no cadastro: 28.548.288/0001-52.
-5. Dizer o texto exato da linha de reembolso de ação alugada (dúvida 23).
-6. Rever o limite por ativo em Análise → Risco: o peso agora é sobre a carteira inteira.
-7. Corrigir `.claude/rules/pipelines.md`, linha 28: ainda diz que day trade é recusado (o arquivo é editado só por você, ADR 0011).
-8. Mandar ou decidir os itens M1 a M7 e M9, a preparação do computador (H1 a H7) e o relatório para a família (D3).
+4. Dizer o texto exato da linha de reembolso de ação alugada (dúvida 23).
+5. Rever o limite por ativo em Análise → Risco: o peso agora é sobre a carteira inteira.
+6. Corrigir `.claude/rules/pipelines.md`, linha 28: ainda diz que day trade é recusado (o arquivo é editado só por você, ADR 0011).
+7. Mandar ou decidir os itens M1 a M6 e M9 e a preparação do computador (H1 a H7).
+8. Conferir a reforma de Finanças e ligar os bancos (M7).
 
-**Esperam fonte oficial:** previdência (A8) e calendário do ano (D1). **Com prazo:** o aviso aceito do Pillow vence em 2027-01-21.
+**Esperam fonte oficial:** previdência (A8) e calendário do ano (D1). **Com prazo:** o aviso aceito do Pillow vence em 2027-01-21. Revisto em 2026-12-27: ainda não há versão corrigida, e o app só extrai texto de PDF, então segue aceito até a data.
 
 ## Decisões
 
@@ -57,7 +57,7 @@ Decisão do dono em 2026-12-23: ainda não está testando o app no celular, ent�
 
 | # | Pendência | Como será implementada | Status |
 | --- | --- | --- | --- |
-| C1 | **E3: perder o celular com 2FA ligado e não ter guardado os códigos de recuperação não tem saída.** O app gera 10 códigos de uso único ao ligar o 2FA, mas quem não os guardou depende do dono, e o `admin.py` não tem comando para desligar o 2FA (a redefinição de senha apaga as passkeys, mas não o TOTP) | 1) Comando `admin disable-2fa <e-mail>`: acha a pessoa pelo hash do e-mail, apaga o segredo TOTP (`second_factor`), com `--passkeys` apaga também as chaves de acesso, encerra todas as sessões dela e grava a auditoria `second_factor.disabled_by_admin` ("2FA desligado pelo administrador"); imprime o próximo passo ("entre só com a senha e ligue o 2FA de novo"). 2) Runbook `docs/runbooks/lost-phone.md`: confirmar a identidade por outro canal antes (voz ou mensagem conhecida), nunca por e-mail ou mensagem nova. 3) Aviso ao ligar o 2FA em Conta: "Sem o celular e sem os códigos você perde o acesso; avise quem administra". 4) Teste de integração (apaga só a pessoa pedida, encerra as sessões, registra a auditoria, e-mail inexistente não revela nada) e linha STRIDE no threat model (recuperação por administrador: engenharia social, auditoria obrigatória). 5) Ao ligar o 2FA, reforçar que os 10 códigos de recuperação só aparecem uma vez e pedir uma confirmação de que foram guardados | aberto: fazer ao começar a testar no celular |
+| C1 | **E3: perder o celular com 2FA ligado e não ter guardado os códigos de recuperação.** | `uv run python -m carteira.admin disable-2fa <e-mail> --yes`, com o passo a passo e a conferência de identidade em [password-reset.md](../runbooks/password-reset.md); também em Administração → Pessoas, "Perdeu o celular" | feito |
 | C2 | Roteiro de teste no celular (instalar como app, ligar o 2FA com um autenticador, passkey com digital ou rosto, "ocultar valores", sair por inatividade, importar no toque) | Roteiro curto em `docs/runbooks/` com o resultado esperado de cada passo; depende da hospedagem em HTTPS (M6) | aberto |
 | C3 | Conferir no celular o que a revisão de 2026-12-23 (E5 e E10) entregou só com teste de tela: o cartão "Instalar no celular" (os passos de iPhone e Android batem com o que o aparelho mostra) e a faixa "Proteja sua conta" (cabe em 360 px, "Agora não" some por 7 dias) | Abrir pelo endereço https depois de M6, seguir os passos do cartão, conferir o ícone e a tela cheia; ligar o 2FA e ver a faixa sumir | aberto (depende de M6) |
 
@@ -91,7 +91,7 @@ A ordem única: os seus pedidos (N1 a N7) e o que falta das [novas ideias](2026-
 | 1 | N1 Novo lançamento | "Venda" em vermelho; corretora em cada compra e venda, com filtro e preenchimento em lote; compra e venda no mesmo dia em dólar; venda maior que a posição gravada para corrigir depois; fim do aviso falso de recibo de subscrição sem movimento guardado | #514 e #516 |
 | 2 | N2 Buscar eventos | Desdobramentos, grupamentos e bonificações buscados na B3 e no Yahoo, com um clique para lançar o que falta | #518 |
 | 3 | Números que não batem | D1 a D4 da revisão (ver a tabela acima) | PR do D1 a D4 |
-| 4 | N3 Posições por classe | Uma caixa por classe, que se arrasta para mudar de ordem, com a lista ordenável por qualquer coluna, a corretora, o gráfico pequeno (30 dias, 90 dias, 12 meses) e a variação por período. Junto, D5: o peso de cada ativo é sobre a carteira inteira em todas as telas, e o limite por ativo segue esse peso. **Falta:** o gráfico pequeno nas outras listas de ativos | #520 |
+| 4 | N3 Posições por classe | Uma caixa por classe, que se arrasta para mudar de ordem, com a lista ordenável por qualquer coluna, a corretora, o gráfico pequeno (30 dias, 90 dias, 12 meses) e a variação por período. Junto, D5: o peso de cada ativo é sobre a carteira inteira em todas as telas, e o limite por ativo segue esse peso. O gráfico pequeno chegou a Oportunidades e Acompanhar em 2026-12-27 | #520 |
 | 5 | N4 Dados dos FIIs | P/VP, valor patrimonial, vacância e cotistas (CVM) na página do fundo; P/VP em Posições; dividend yield de 12 meses em todo ativo. O último rendimento e o yield on cost já estavam no card de proventos. Corrigido o CNPJ trocado do TRXF11 | #526 |
 | 6 | D7 e D8 | Exterior passou a ser a região do cadastro (BDR conta, mesmo em reais), na meta e na distribuição; o aporte do mês soma bolsa e renda fixa no Fechamento, nas Metas e no simulador | #528 |
 | 7 | Modo de produção | B1 da revisão: `pnpm start:prod` e o [runbook](../runbooks/production.md), que também cobre o túnel. **Falta:** o dono testar o túnel de verdade | #530 |

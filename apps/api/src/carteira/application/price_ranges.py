@@ -29,6 +29,7 @@ from carteira.domain.market import PriceHistoryProvider
 from carteira.domain.money import Currency
 from carteira.domain.portfolio.position import build_portfolio
 from carteira.domain.portfolio.price_range import WINDOWS, Unavailable, WindowRange, price_ranges
+from carteira.domain.portfolio.price_trend import PriceTrend, price_trend
 
 # O provedor atende até 100 códigos por chamada (`MAX_QUOTED_TICKERS`): acima disso, os últimos
 # em ordem alfabética ficariam sem fechamento em silêncio, então o pedido é recusado.
@@ -37,6 +38,9 @@ MAX_RANGE_TICKERS = 100
 
 class TooManyRangeAssetsError(DomainError):
     """Mais ativos do que o limite do pedido."""
+
+
+TREND_DAYS = 30
 
 
 class WatchedRow(Protocol):
@@ -67,6 +71,7 @@ class RangeSources:
 class AssetRanges:
     ticker: str
     windows: list[WindowRange]
+    trend: PriceTrend | None = None  # os últimos `TREND_DAYS`, para o gráfico pequeno
 
 
 def load_price_ranges(
@@ -90,7 +95,7 @@ def load_price_ranges(
     fresh = fresh_tickers(sources.prices, tickers, currency, today)
     found = [(t, price_ranges(closes.get(t, {}), today)) for t in tickers if t in fresh]
     return [
-        AssetRanges(ticker, windows)
+        AssetRanges(ticker, windows, price_trend(closes.get(ticker, {}), today, chart=TREND_DAYS))
         for ticker, windows in found
         if any(w.unavailable is not Unavailable.NO_DATA for w in windows)
     ]

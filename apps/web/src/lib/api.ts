@@ -1904,7 +1904,13 @@ export type PriceWindow = {
   unavailable: PriceWindowGap | null;
 };
 
-export type AssetPriceRanges = { ticker: string; windows: PriceWindow[] };
+export type AssetPriceRanges = {
+  ticker: string;
+  windows: PriceWindow[];
+  /** O gráfico pequeno de 30 dias; vazio com um possível desdobramento no período. */
+  month_change_pct: string | null;
+  month_points: { date: string; close: string }[];
+};
 
 export type PriceRanges = {
   currency: CurrencyCode;

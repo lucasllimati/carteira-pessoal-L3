@@ -10,7 +10,7 @@ import { FIELD, LABEL, PRIMARY } from "@/components/trade-form";
 import type { Resource } from "@/components/use-resource";
 import { useWatchReports } from "@/components/use-watch-reports";
 import * as api from "@/lib/api";
-import type { WatchItem } from "@/lib/api";
+import type { AssetPriceRanges, WatchItem } from "@/lib/api";
 import { formatPriceToBook } from "@/lib/fund-report";
 import type { CurrencyCode } from "@/lib/format";
 import { formatMoney, formatPercent, isNegative } from "@/lib/format";
@@ -18,6 +18,8 @@ import { DECIMAL_HINT, parseDecimalInput, todayIso } from "@/lib/forms";
 import { Pulse } from "@/components/card";
 import { belowBook, multiplesText } from "@/lib/watch-multiples";
 import { BTN_SECONDARY, CARD } from "@/components/ui";
+
+import { MonthChart } from "./month-chart";
 
 const ROW_ACTION =
   "focus-visible:outline-brand inline-flex min-h-11 items-center rounded-full px-2 text-xs font-semibold focus-visible:outline-2 sm:min-h-8";
@@ -32,12 +34,15 @@ export function WatchlistCard({
   reload,
   currency,
   hidden,
+  prices,
 }: {
   state: Resource<{ quotes_requested: boolean; items: WatchItem[] }>;
   reload: () => Promise<void>;
   /** `null` = "Tudo": a pessoa escolhe a moeda de cada ativo novo. */
   currency: CurrencyCode | null;
   hidden: boolean;
+  /** O gráfico de 30 dias de cada ativo; vazio enquanto não chega ou sem cotações. */
+  prices: readonly AssetPriceRanges[];
 }) {
   const items = state.kind === "ready" ? state.data.items : [];
   const [editing, setEditing] = useState<WatchItem | null>(null);
@@ -79,6 +84,7 @@ export function WatchlistCard({
             <WatchRow
               key={item.ticker}
               item={item}
+              price={prices.find((p) => p.ticker === item.ticker)}
               multiples={
                 reports.state.kind === "ready" ? multiplesText(item, reports.state.data) : null
               }
@@ -103,6 +109,7 @@ export function WatchlistCard({
 
 function WatchRow({
   item,
+  price,
   multiples,
   cheap,
   hidden,
@@ -110,6 +117,7 @@ function WatchRow({
   onRemoved,
 }: {
   item: WatchItem;
+  price: AssetPriceRanges | undefined;
   /** P/L e P/VP; `null` enquanto carrega ou sem número confiável. */
   multiples: string | null;
   /** No P/VP máximo que a pessoa definiu, ou abaixo. */
@@ -186,6 +194,7 @@ function WatchRow({
           )}
         </p>
       )}
+      <MonthChart item={price} />
       <StaleQuoteNote quotedOn={item.quote_as_of} />
       {error && (
         <p role="alert" className="text-loss text-xs">

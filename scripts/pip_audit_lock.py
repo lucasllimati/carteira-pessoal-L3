@@ -25,7 +25,8 @@ ROOT = Path(__file__).resolve().parents[1]
 ACCEPTED: dict[str, tuple[str, date]] = {
     "CVE-2026-137940": (
         "pillow (vem do pdfplumber): ImageMath com TIFF forjado. O código só extrai texto de "
-        "PDF: não usa ImageMath, to_image nem TIFF. Sem versão corrigida em 2026-12-22.",
+        "PDF: não usa ImageMath, to_image nem TIFF. Sem versão "
+        "corrigida em 2026-12-27 (a última é a 13.0.0).",
         date(2027, 1, 21),
     ),
 }
