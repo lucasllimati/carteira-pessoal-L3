@@ -5,7 +5,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
-from test_finance_reconciliation_routes import PASSWORD, WEB, link, sign_up, spend
+from test_finance_reconciliation_routes import PASSWORD, WEB, flow, link, sign_up, spend
 
 pytestmark = pytest.mark.integration
 
@@ -230,3 +230,169 @@ def test_a_session_and_the_app_are_required(api: TestClient) -> None:
     assert api.get(URL, headers=WEB).status_code == 401
     sign_up(api)
     assert api.post(URL, json=LOAN).status_code == 403
+
+
+def on_expense(api: TestClient, loan: str, expense: str) -> Any:
+    return api.put(f"{URL}/{loan}/expense", json={"expense_id": expense}, headers=WEB)
+
+
+def entries(api: TestClient, side: str, amount: str = "50.00", search: str = "") -> list[str]:
+    params = {"side": side, "amount": amount, "near": "2026-11-10", "search": search}
+    found = api.get(f"{URL}/entries", params=params, headers=WEB)
+    assert found.status_code == 200, found.text
+    return [item["description"] for item in found.json()]
+
+
+def spent(api: TestClient) -> str:
+    return flow(api)[1]
+
+
+def test_the_new_fields_are_kept_sealed_and_can_be_cleared(api: TestClient, engine: Engine) -> None:
+    sign_up(api)
+    more = {"details": "Pix combinado no dia 5", "lent_on": "2026-11-02", "due_on": "2026-12-10"}
+    loan = create(api, **more)
+    [item] = listed(api)["open"]
+    assert {key: item[key] for key in more} == more
+    assert item["since"] == "2026-11-02"
+    with engine.connect() as connection:
+        sealed = connection.execute(text("SELECT details FROM finance_receivables")).scalar_one()
+    assert b"Pix" not in bytes(sealed)
+    exported = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
+    assert exported["finance"]["receivables"][0]["details"] == more["details"]
+
+    assert api.put(f"{URL}/{loan}", json=LOAN, headers=WEB).status_code == 204
+    [item] = listed(api)["open"]
+    assert [item[key] for key in more] == [None, None, None]
+
+
+def test_a_loan_linked_to_the_expense_it_came_from(api: TestClient) -> None:
+    account = sign_up(api)
+    dinner = spend(api, account, "-120.00", "Jantar", "Lazer")
+    assert spent(api) == "120.00"
+    loan = create(api, details="metade da conta")
+
+    assert on_expense(api, loan, dinner).status_code == 204
+
+    [item] = listed(api)["open"]
+    assert (item["id"], item["amount"], item["expense"]["id"]) == (loan, "50.00", dinner)
+    assert (item["details"], item["since"]) == ("metade da conta", item["expense"]["posted_on"])
+    assert spent(api) == "70.00"
+    assert on_expense(api, loan, dinner).status_code == 409
+
+    # Outra pessoa no mesmo gasto, já no cadastro.
+    create(api, who="Caio", amount="30.00", origin_id=dinner)
+    assert spent(api) == "40.00"
+    assert {i["who"]: i["amount"] for i in listed(api)["open"]} == {"Bia": "50.00", "Caio": "30.00"}
+
+    assert api.delete(f"{URL}/{loan}/expense", headers=WEB).status_code == 204
+    found = {i["who"]: (i["amount"], i["expense"] is None) for i in listed(api)["open"]}
+    assert found == {"Bia": ("50.00", True), "Caio": ("30.00", False)}
+    assert spent(api) == "90.00"
+    assert api.delete(f"{URL}/{loan}/expense", headers=WEB).status_code == 409
+
+
+def test_unlinking_the_only_part_leaves_a_common_expense(api: TestClient) -> None:
+    account = sign_up(api)
+    dinner = spend(api, account, "-50.00", "Jantar", "Lazer")
+    loan = create(api, origin_id=dinner)
+    assert spent(api) == "0.00"
+    link(api, dinner, spend(api, account, "20.00", "Pix Bia"))
+    assert api.delete(f"{URL}/{loan}/expense", headers=WEB).status_code == 204
+    [item] = listed(api)["open"]
+    assert item["amount"] == "30.00"
+    assert spent(api) == "30.00"
+
+
+def test_what_does_not_fit_an_expense_is_refused(api: TestClient) -> None:
+    account = sign_up(api)
+    small = spend(api, account, "-10.00", "Café", "Lazer")
+    income = spend(api, account, "50.00", "Pix Bia")
+    loan = create(api)
+    assert on_expense(api, loan, small).status_code == 409
+    assert on_expense(api, loan, income).status_code == 409
+    big = spend(api, account, "-90.00", "Jantar", "Lazer")
+    assert on_expense(api, create(api, monthly=True), big).status_code == 409
+    # Cadastro com origem que não cabe não deixa nada para trás.
+    before = len(listed(api)["open"])
+    refused = api.post(URL, json={**LOAN, "origin_id": small}, headers=WEB)
+    assert refused.status_code == 409
+    assert len(listed(api)["open"]) == before
+
+
+def test_the_person_picks_the_entry_that_paid(api: TestClient) -> None:
+    account = sign_up(api)
+    paid = spend(api, account, "50.00", "TED 123", "Salário")  # sem o nome de quem deve
+    spend(api, account, "80.00", "Maior que a dívida")
+    spend(api, account, "-90.00", "Jantar", "Lazer")
+    spend(api, account, "-20.00", "Café", "Lazer")
+    assert entries(api, "income") == ["TED 123"]
+    assert entries(api, "expense") == ["Jantar"]
+    assert entries(api, "expense", search="JANT") == entries(api, "expense", search="90,0")
+    assert entries(api, "expense", search="nada") == []
+
+    loan = create(api)
+    received = f"{URL}/{loan}/received"
+    assert api.put(received, json={"income_id": paid}, headers=WEB).status_code == 204
+    [item] = listed(api)["received"]
+    assert item["income"]["id"] == paid
+    assert entries(api, "income") == []  # já pagou uma dívida
+    again = api.put(f"{URL}/{create(api)}/received", json={"income_id": paid}, headers=WEB)
+    assert again.status_code == 409
+
+    assert api.delete(received, headers=WEB).status_code == 204
+    assert entries(api, "income") == ["TED 123"]
+
+    assert api.put(received, json={"income_id": paid}, headers=WEB).status_code == 204
+    assert api.delete(f"/finance/transactions/{paid}", headers=WEB).status_code == 204
+    [item] = listed(api)["received"]
+    assert item["income"] is None
+
+
+def test_splitting_again_keeps_the_notes(api: TestClient) -> None:
+    account = sign_up(api)
+    dinner = spend(api, account, "-120.00", "Jantar", "Lazer")
+    create(api, origin_id=dinner, details="paga dia 10", due_on="2026-12-10")
+    people = [
+        {"who": "bia", "amount": "40.00", "remind_on": "2026-12-01"},
+        {"who": "Caio", "amount": "30.00", "remind_on": "2026-12-01"},
+    ]
+    saved = api.put(f"/finance/entries/{dinner}", json={"people": people}, headers=WEB)
+    assert saved.status_code == 204, saved.text
+    found = {i["who"]: (i["amount"], i["details"], i["due_on"]) for i in listed(api)["open"]}
+    assert found == {
+        "bia": ("40.00", "paga dia 10", "2026-12-10"),
+        "Caio": ("30.00", None, None),
+    }
+
+
+def test_a_part_that_was_nobodys_is_not_counted_twice(api: TestClient) -> None:
+    account = sign_up(api)
+    market = split(api, account)  # R$ 1.000 a receber, sem dizer de quem
+    create(api, amount="300.00", origin_id=market)
+    assert sorted(i["amount"] for i in listed(api)["open"]) == ["300.00", "700.00"]
+    assert spent(api) == "500.00"
+
+
+def test_a_new_debtor_is_not_charged_from_who_already_paid(api: TestClient) -> None:
+    account = sign_up(api)
+    dinner = spend(api, account, "-120.00", "Jantar", "Lazer")
+    create(api, origin_id=dinner)
+    link(api, dinner, spend(api, account, "50.00", "Pix Bia"))
+    assert listed(api)["open"] == []
+    create(api, who="Caio", amount="30.00", remind_on="2027-01-05", origin_id=dinner)
+    assert [(i["who"], i["amount"]) for i in listed(api)["open"]] == [("Caio", "30.00")]
+    assert spent(api) == "40.00"
+
+
+def test_links_never_cross_people(api: TestClient) -> None:
+    account = sign_up(api)
+    dinner = spend(api, account, "-120.00", "Jantar", "Lazer")
+    loan = create(api)
+    api.cookies.clear()
+    sign_up(api, "bia@example.com")
+    assert entries(api, "expense") == []
+    assert on_expense(api, loan, dinner).status_code == 404
+    assert api.delete(f"{URL}/{loan}/expense", headers=WEB).status_code == 404
+    assert on_expense(api, create(api), dinner).status_code == 404
+    refused = api.post(URL, json={**LOAN, "origin_id": dinner}, headers=WEB)
+    assert refused.status_code == 404

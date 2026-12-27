@@ -23,9 +23,11 @@ import type { FinanceCategory } from "@/lib/finance";
 import { formatDate, formatMoney } from "@/lib/format";
 import { todayIso } from "@/lib/forms";
 import { count } from "@/lib/plural";
-import { chargeMessage, LATER, reasonOf, remindText } from "@/lib/receivables";
+import { entryOf } from "@/lib/entry-name";
+import { chargeMessage, dueText, inputOf, LATER, reasonOf, remindText } from "@/lib/receivables";
 
 import { EntryEditor } from "./entry-editor";
+import { EntryPicker } from "./entry-picker";
 import { PayingCard } from "./paying-card";
 import { ReceivableForm } from "./receivable-form";
 import type { Run } from "./run";
@@ -100,6 +102,11 @@ export function ReceivableList({
   const ask = useConfirm();
   const [editing, setEditing] = useState<string | null>(null);
   const [returning, setReturning] = useState<api.FinanceTransaction | null>(null);
+  /** O avulso à espera de um lançamento: o que pagou ou o gasto de que veio. */
+  const [linking, setLinking] = useState<{
+    item: api.Receivable;
+    side: "income" | "expense";
+  } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
@@ -121,11 +128,15 @@ export function ReceivableList({
     }
   };
 
-  const save = async (item: api.Receivable | null, body: api.ReceivableInput) => {
+  const save = async (
+    item: api.Receivable | null,
+    body: api.ReceivableInput,
+    origin: api.FinanceTransaction | null,
+  ) => {
     const ok = await run(() =>
       item?.id
         ? api.updateReceivable(item.id, body)
-        : api.createReceivable(body, item?.expense?.id ?? null),
+        : api.createReceivable(body, item?.expense?.id ?? null, origin?.id ?? null),
     );
     if (ok) setEditing(null);
   };
@@ -153,15 +164,29 @@ export function ReceivableList({
   };
 
   const later = (item: api.Receivable, day: string) =>
-    run(() =>
-      api.updateReceivable(item.id ?? "", {
-        who: item.who ?? "",
-        note: item.note,
-        amount: item.expense ? null : item.amount,
-        remind_on: day,
-        monthly: item.monthly,
-      }),
+    run(() => api.updateReceivable(item.id ?? "", inputOf(item, { remind_on: day })));
+
+  const link = async (entry: api.FinanceTransaction | null) => {
+    if (!linking) return;
+    const { item, side } = linking;
+    const key = item.id ?? "";
+    const ok = await run(() =>
+      side === "expense"
+        ? api.linkReceivable(key, entry?.id ?? "")
+        : entry
+          ? api.receiveWith(key, entry.id)
+          : api.markReceived(key, true),
     );
+    if (ok) setLinking(null);
+  };
+
+  const unlink = async (item: api.Receivable) => {
+    const sure = await ask(
+      `${formatMoney(item.amount, item.currency, hidden)} voltam a contar como gasto seu, no mês da compra. O valor continua a receber.`,
+      { title: "Desligar do gasto?", confirmLabel: "Desligar" },
+    );
+    if (sure) await run(() => api.unlinkReceivable(item.id ?? ""));
+  };
 
   return (
     <div className="flex flex-col gap-6">
@@ -188,7 +213,7 @@ export function ReceivableList({
             current={null}
             fromExpense={false}
             busy={busy}
-            onSave={(body) => void save(null, body)}
+            onSave={(body, origin) => void save(null, body, origin)}
             onCancel={() => setEditing(null)}
           />
         )}
@@ -203,6 +228,7 @@ export function ReceivableList({
             {data.open.map((item) => {
               const when = remindText(item.remind_on, today);
               const reason = reasonOf(item);
+              const due = dueText(item.due_on, today);
               const label = item.who ?? reason ?? "este valor";
               return (
                 <li key={keyOf(item)} className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0">
@@ -214,7 +240,11 @@ export function ReceivableList({
                       <p className="text-muted text-sm break-words">
                         {[
                           reason,
-                          item.expense && `pago em ${formatDate(item.expense.posted_on)}`,
+                          item.expense &&
+                            (item.note
+                              ? `de ${entryOf(item.expense).name}, em ${formatDate(item.expense.posted_on)}`
+                              : `pago em ${formatDate(item.expense.posted_on)}`),
+                          item.lent_on && `emprestado em ${formatDate(item.lent_on)}`,
                           item.monthly && "todo mês",
                         ]
                           .filter(Boolean)
@@ -225,6 +255,12 @@ export function ReceivableList({
                       >
                         {when.text}
                       </p>
+                      {due && <p className="text-muted text-sm">{due}</p>}
+                      {item.details && (
+                        <p className="mt-1 text-sm break-words whitespace-pre-line">
+                          {item.details}
+                        </p>
+                      )}
                     </div>
                     <p className="shrink-0 text-lg font-semibold tabular-nums">
                       {formatMoney(item.amount, item.currency, hidden)}
@@ -259,7 +295,7 @@ export function ReceivableList({
                       current={item}
                       fromExpense={item.expense !== null}
                       busy={busy}
-                      onSave={(body) => void save(item, body)}
+                      onSave={(body) => void save(item, body, null)}
                       onCancel={() => setEditing(null)}
                     />
                   ) : (
@@ -270,7 +306,7 @@ export function ReceivableList({
                         onClick={() =>
                           item.expense
                             ? setReturning(item.expense)
-                            : void run(() => api.markReceived(item.id ?? "", true))
+                            : setLinking({ item, side: "income" })
                         }
                         className={ROW_ACTION}
                       >
@@ -314,6 +350,30 @@ export function ReceivableList({
                               </option>
                             ))}
                           </select>
+                          {item.expense ? (
+                            item.currency === "BRL" && (
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => void unlink(item)}
+                                className={ROW_QUIET}
+                              >
+                                Desligar do gasto<span className="sr-only">: {label}</span>
+                              </button>
+                            )
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={busy || item.monthly}
+                              title={
+                                item.monthly ? "O que se repete não vem de um gasto só" : undefined
+                              }
+                              onClick={() => setLinking({ item, side: "expense" })}
+                              className={ROW_LINK}
+                            >
+                              Ligar a um lançamento<span className="sr-only">: {label}</span>
+                            </button>
+                          )}
                           {!hidden && (
                             <button
                               type="button"
@@ -358,8 +418,8 @@ export function ReceivableList({
               Já recebidos
             </h2>
             <p className={SUBTITLE}>
-              Se o dinheiro caiu na conta, em Lançamentos escolha a categoria “Caixinha ou outra
-              conta minha”: assim ele não conta como renda.
+              A entrada que você escolheu não conta como renda. Se foi engano, desfaça e escolha
+              outra.
             </p>
           </div>
           <ul className="divide-line divide-y text-sm">
@@ -371,6 +431,7 @@ export function ReceivableList({
                     {" "}
                     · {formatMoney(item.amount, item.currency, hidden)} em{" "}
                     {formatDate(item.settled_on ?? today)}
+                    {item.income && `, por ${entryOf(item.income).name}`}
                   </span>
                 </span>
                 <button
@@ -426,6 +487,43 @@ export function ReceivableList({
           sem lembrete.
         </p>
       )}
+
+      <Modal
+        open={linking !== null}
+        onClose={() => setLinking(null)}
+        title={linking?.side === "income" ? "Como você recebeu?" : "Ligar a um lançamento"}
+      >
+        {linking && (
+          <div className="flex flex-col gap-4">
+            <p className="text-muted text-sm">
+              {linking.side === "income"
+                ? "Se o dinheiro caiu numa conta, escolha a entrada: ela deixa de contar como renda. Se for menos que o total, o resto continua a receber."
+                : "Escolha o gasto, ou o Pix que você mandou. Esta parte deixa de contar como gasto seu, e as devoluções ligadas a ele baixam o que falta."}
+            </p>
+            <p role="alert" className="text-loss text-sm empty:hidden">
+              {error ?? ""}
+            </p>
+            <EntryPicker
+              side={linking.side}
+              amount={linking.item.amount}
+              near={linking.side === "income" ? today : linking.item.since}
+              hidden={hidden}
+              busy={busy}
+              onPick={(entry) => void link(entry)}
+            />
+            {linking.side === "income" && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void link(null)}
+                className={BTN_SECONDARY}
+              >
+                Recebi em dinheiro ou fora do app
+              </button>
+            )}
+          </div>
+        )}
+      </Modal>
 
       <Modal
         open={returning !== null}

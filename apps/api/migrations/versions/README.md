@@ -98,3 +98,4 @@ Ao criar uma migração, adicione a linha aqui e atualize `docs/architecture/mod
 | `20261229_0092_learning_rules.py` | `0092` | `finance_rules` ganha `title` (cifrado), `subcategory_id`, `tags` e `reconciled`; `category_source` aceita `auto`. Voltar apaga esses campos e deixa o que era automático como escolha de regra. |
 | `20261230_0093_budget_carry.py` | `0093` | `finance_budgets.carry_from`: desde que mês a sobra passa para o seguinte (só no padrão). Voltar apaga a coluna. |
 | `20261231_0094_open_finance.py` | `0094` | `finance_bank_access` (chaves da Pluggy, cifradas) e `finance_bank_links` (conta do banco → conta de Finanças, com o começo); origem `bank` nos lançamentos. Voltar apaga as chaves e as ligações e deixa os lançamentos como se fossem de extrato. |
+| `20270101_0095_receivable_details.py` | `0095` | `finance_receivables` ganha `details` (cifrado), `lent_on`, `due_on` e `income_id`. Voltar apaga esses campos. |

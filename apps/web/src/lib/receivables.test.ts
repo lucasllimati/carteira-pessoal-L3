@@ -4,6 +4,8 @@ import { buildAgenda, isIncoming, toIcs } from "./agenda";
 import type { FinanceTransaction, Receivable } from "./api";
 import {
   chargeMessage,
+  dueText,
+  inputOf,
   LATER,
   byPerson,
   owedSince,
@@ -26,6 +28,10 @@ const owed = (over: Partial<Receivable>): Receivable => ({
   since: "2026-12-01",
   given_up_on: null,
   payment: null,
+  details: null,
+  lent_on: null,
+  due_on: null,
+  income: null,
   ...over,
 });
 
@@ -43,6 +49,26 @@ it("lembra de novo a partir de hoje, sem pular o mês curto", () => {
     "2027-02-07",
     "2027-02-28",
   ]);
+});
+
+it("diz o prazo combinado, e quando ele passou", () => {
+  expect(dueText(null, TODAY)).toBeNull();
+  expect(dueText(TODAY, TODAY)).toBe("Combinou pagar até 26/12/2026");
+  expect(dueText("2026-12-25", TODAY)).toBe("O combinado era até 25/12/2026");
+});
+
+it("adiar o lembrete não apaga os outros campos", () => {
+  const item = owed({ details: "em 2 vezes", lent_on: "2026-12-01", due_on: "2027-01-10" });
+  expect(inputOf(item, { remind_on: "2027-01-02" })).toEqual({
+    who: "Bia",
+    note: "almoço",
+    amount: "50.00",
+    remind_on: "2027-01-02",
+    monthly: false,
+    details: "em 2 vezes",
+    lent_on: "2026-12-01",
+    due_on: "2027-01-10",
+  });
 });
 
 it("soma por moeda e por pessoa, juntando maiúscula e minúscula", () => {

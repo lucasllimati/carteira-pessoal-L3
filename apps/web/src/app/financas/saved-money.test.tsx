@@ -119,6 +119,10 @@ describe("A receber", () => {
     since: "2026-01-01",
     given_up_on: null,
     payment: null,
+    details: null,
+    lent_on: null,
+    due_on: null,
+    income: null,
   };
   const list = (open: Receivable[], hidden = false, given_up: Receivable[] = []) =>
     text(
@@ -139,6 +143,22 @@ describe("A receber", () => {
     expect(shown).toContain("Criar lembrete");
     expect(list([item], true)).not.toContain("50,00");
     expect(list([])).toContain("Ninguém te deve nada");
+  });
+
+  it("mostra prazo e observações, e liga só o que não se repete", () => {
+    const full = {
+      ...item,
+      monthly: false,
+      details: "Em 2 vezes",
+      lent_on: "2025-12-20",
+      due_on: "2026-01-10",
+    };
+    const shown = list([full]);
+    expect(shown).toMatch(/almoço · emprestado em 20\/12\/2025/);
+    expect(shown).toMatch(/O combinado era até 10\/01\/2026 Em 2 vezes/);
+    expect(shown).toContain("Ligar a um lançamento");
+    const linked = { ...full, lent_on: null, expense: tx("e", "Mercado", "-100.00") };
+    expect(list([linked])).toMatch(/almoço · de Mercado, em 10\/11\/2026.*Desligar do gasto/);
   });
 
   it("mostra o pagamento reconhecido e o que a pessoa desistiu de receber", () => {
