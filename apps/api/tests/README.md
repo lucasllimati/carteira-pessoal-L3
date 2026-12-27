@@ -10,6 +10,7 @@
 | `test_logging.py` | `redact()` mascara CPF, CNPJ e números de cartão e preserva valores comuns; o traceback de exceções e os loggers do uvicorn saem redigidos; o `httpx` não escreve os endereços consultados |
 | `test_csrf_coverage.py` | Toda rota que altera dados (POST, PUT, PATCH, DELETE) exige o header anti-CSRF `x-carteira-client`: lê o OpenAPI do app montado, sem banco; guarda contra teste vazio (mais de cem rotas), contra rota escondida do OpenAPI (`include_in_schema`) e contra isenção velha, e prova que o verificador reprova uma rota sem o header; confere também em modo local e de produção, e o comportamento da própria dependência `require_web_client`. |
 | `test_web_proxy_coverage.py` | Todo recurso da API está na lista de repasse do `next.config.ts`: fora dela, a rota dá 404 no navegador. |
+| `test_api_schema_file.py` | O retrato dos formatos da API que o teste da web compara (`lib/api/schema.json`) está em dia. |
 | `test_activity_labels_contract.py` | Contrato entre a auditoria e a tela: todo código gravado por `audit.record` (lido do código-fonte por AST, mais os montados sem literal) tem frase em `apps/web/src/lib/activity-labels.ts`, e nenhum rótulo sobra para código que a API não grava mais. |
 | `conftest.py` | Fixtures (CDI, IPCA e Tesouro falsos, sem rede): PostgreSQL real via testcontainers (sobe uma vez por sessão, só se algum teste pedir; aplica as migrações; esvazia as tabelas após cada teste) e o cliente `api` ligado a esse banco. Sem Docker, os testes de integração são pulados. `postgres_container` expõe o container de teste (o backup roda `pg_dump` dentro dele); se ele não subir, é parado e os testes de banco são pulados. |
 | `soft_passkey.py` | `SoftKey`: autenticador de passkey de mentira (chave P-256 gerada no teste, atestação "none") que monta as respostas de `navigator.credentials` para os testes de passkey. |
@@ -58,6 +59,11 @@
 | `adapters/market_data/test_yahoo_profile.py` | Busca do Yahoo simulada: setor e segmento traduzidos, `.SA` nos de reais, só o mesmo símbolo, setor desconhecido e textos hostis viram falha, cache, prazo e limite de 100. Resposta sem setor fica um dia no cache. |
 | `adapters/market_data/test_cvm_funds.py` | ZIPs sintéticos da CVM: gestora e administrador pelo código, um download por dia, ano anterior, arquivos quebrados ou grandes, nomes hostis, iniciais maiúsculas . CVM: índice mantido na falha com espera de uma hora, ZIP quebrado vira falha, prazo total, User-Agent. ETF pelo CNPJ da lista fixa. ISIN copiado por outro fundo não troca o CNPJ. |
 | `adapters/market_data/test_cvm_balances.py` | Balanços das empresas: 12 meses, minoritários, reentrega, unidade das ações, individual, código repetido e começo do ano. |
+| `adapters/market_data/test_cvm_quotas.py` | Cota diária dos fundos: última cota do mês, mês anterior, subclasses, arquivo quebrado ou grande demais. |
+| `api/test_trash_routes.py` | Lixeira: cada tipo volta como estava, o que não cabe mais fica, isolamento, 30 dias e exportação. |
+| `api/test_fgts_routes.py` | Saldos do FGTS: total pelo último de cada empregador e isolamento. |
+| `api/test_finance_tag_limits_routes.py` | Teto por etiqueta: período, estorno e isolamento. |
+| `application/test_redeem_order.py` | Caso rf-003: ordem, parte de cada um, próxima queda e o que fica de fora. |
 | `adapters/market_data/test_cvm_files.py` | Índice do dia com dois pedidos ao mesmo tempo. |
 | `adapters/market_data/test_cvm_reports.py` | Informes dos FIIs: mês e versão mais recentes, vacância por área, arquivo do ano anterior, valor inválido, sem o trimestral e sem nada. |
 | `adapters/market_data/test_massive.py` | Dia do pagamento nos EUA: um pedido só, chave só no cabeçalho, linhas duvidosas de fora, falha e cache. |

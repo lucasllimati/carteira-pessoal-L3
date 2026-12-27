@@ -18,6 +18,7 @@ import {
   TREASURY_LABEL,
   type TreasuryBond,
 } from "@/lib/fixed-income";
+import { formatCnpj } from "@/lib/cnpj";
 import type { CurrencyCode } from "@/lib/format";
 import { PENSION_PLAN_LABEL, PENSION_REGIME_LABEL } from "@/lib/pension";
 import { DECIMAL_HINT, parseDecimalInput, todayIso } from "@/lib/forms";
@@ -45,10 +46,25 @@ type Values = {
   tax_regime: TaxRegime | "";
   pension_plan: api.PensionPlan | "";
   pension_regime: api.PensionRegime | "";
+  fund_cnpj: string;
+  fund_quotas: string;
   first_kind: "deposit" | "balance";
   first_amount: string;
   first_date: string;
 };
+
+/** O fundo da cota diária (CNPJ e cotas), nulo sem os dois; texto = o que corrigir. */
+function parseFund(values: Values): api.HoldingFund | string | null {
+  const cnpj = values.fund_cnpj.trim();
+  if (values.currency !== "BRL" || values.asset_class !== "fundos") return null;
+  if (!cnpj && !values.fund_quotas.trim()) return null;
+  if (cnpj.replace(/[\s./-]/g, "").length !== 14)
+    return "CNPJ do fundo: são 14 caracteres. Ele está no extrato ou no informe do fundo.";
+  const quotas = parseDecimalInput(values.fund_quotas, 10);
+  if (quotas === null || /^0(\.0*)?$/.test(quotas))
+    return "Informe quantas cotas você tem (está no extrato do fundo).";
+  return { cnpj, quotas };
+}
 
 function toInput(values: Values, editing: boolean): HoldingInput | string {
   const name = values.name.trim();
@@ -83,6 +99,9 @@ function toInput(values: Values, editing: boolean): HoldingInput | string {
   const pension = brl && values.asset_class === "fundos" && values.pension_plan !== "";
   input.pension_plan = pension ? values.pension_plan || null : null;
   input.pension_regime = pension ? values.pension_regime || null : null;
+  const fund = parseFund(values);
+  if (typeof fund === "string") return fund;
+  input.fund = fund;
   if (editing || values.first_amount.trim() === "") return input;
   const amount = parseDecimalInput(values.first_amount, 2);
   if (amount === null) return `Valor inválido (${DECIMAL_HINT}).`;
@@ -126,6 +145,8 @@ export function HoldingForm({
     tax_regime: holding?.tax_regime ?? "",
     pension_plan: holding?.pension_plan ?? "",
     pension_regime: holding?.pension_regime ?? "",
+    fund_cnpj: holding?.fund ? formatCnpj(holding.fund.cnpj) : "",
+    fund_quotas: holding?.fund?.quotas.replace(".", ",") ?? "",
     first_kind: "deposit",
     first_amount: "",
     first_date: todayIso(),
@@ -390,6 +411,37 @@ export function HoldingForm({
             <p className="text-muted text-xs sm:col-span-2">
               Registre cada aporte com a data: é ela que conta para o limite do PGBL e para a
               alíquota.
+            </p>
+          </fieldset>
+        )}
+        {values.currency === "BRL" && values.asset_class === "fundos" && (
+          <fieldset className="border-line grid gap-4 rounded-xl border p-4 sm:col-span-2 sm:grid-cols-2">
+            <legend className="px-1 text-sm font-medium">Cota diária do fundo (opcional)</legend>
+            <label className={LABEL}>
+              CNPJ do fundo
+              <input
+                value={values.fund_cnpj}
+                onChange={set("fund_cnpj")}
+                placeholder="00.000.000/0000-00"
+                maxLength={20}
+                autoComplete="off"
+                className={FIELD}
+                aria-describedby="cota-dica"
+              />
+            </label>
+            <label className={LABEL}>
+              Quantas cotas você tem
+              <QuantityInput
+                value={values.fund_quotas}
+                onChange={set("fund_quotas")}
+                placeholder="1.234,567"
+                className={FIELD}
+              />
+            </label>
+            <p id="cota-dica" className="text-muted text-xs sm:col-span-2">
+              Com os dois e as cotações ligadas, o app mostra o valor de hoje pela cota que a CVM
+              publica. No PGBL e no VGBL, use o CNPJ do fundo em que o plano investe. Depois de cada
+              aporte ou resgate, corrija as cotas.
             </p>
           </fieldset>
         )}

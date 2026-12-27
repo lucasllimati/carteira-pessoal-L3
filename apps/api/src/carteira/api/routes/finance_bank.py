@@ -4,7 +4,9 @@
 - `PUT /finance/bank/access` e `DELETE /finance/bank/access`: guarda (depois de conferir) ou
   apaga as chaves. Guardar exige o aceite do envio à Pluggy.
 - `POST /finance/bank/accounts`: as contas de uma conexão, para escolher onde cada uma entra.
+- `POST /finance/bank/preview`: o que ligar traria, sem gravar.
 - `POST /finance/bank/links` e `DELETE /finance/bank/links/{id}`: liga (e já traz) ou desliga.
+- `POST /finance/bank/investments`: compara os investimentos do banco com os do app, sem gravar.
 - `POST /finance/bank/sync`: traz o que é novo; `only_due` pula o que foi lido há pouco.
 
 Uma consulta por pessoa de cada vez e o limite de alterações pesadas. Anti-CSRF no roteador.
@@ -19,10 +21,12 @@ from fastapi import APIRouter, Depends, Response, status
 from pydantic import BaseModel, Field, SecretStr
 
 from carteira.adapters.connectors.pluggy.client import BankKeys, BankSource, PluggySource
-from carteira.api.deps import Today, require_web_client
+from carteira.adapters.persistence.repositories import HoldingRepository, LedgerRepository
+from carteira.api.deps import DbSession, Today, require_web_client
 from carteira.api.report_gate import ReportGate, get_finance_bank_gate
 from carteira.api.routes.finance import Fin, finance_errors, finance_id, finance_slot
 from carteira.application.finance import bank
+from carteira.application.finance.bank_investments import compare_investments
 
 router = APIRouter(
     prefix="/finance/bank", tags=["finanças"], dependencies=[Depends(require_web_client)]
@@ -176,6 +180,108 @@ def link(body: LinkIn, fin: Fin, gate: Gate, source: Source, today: Today) -> li
             today=today,
         )
     return _synced(done)
+
+
+class PreviewLineOut(BaseModel):
+    posted_on: date
+    description: str
+    amount: str
+
+
+class PreviewOut(BaseModel):
+    external_id: uuid.UUID
+    name: str
+    new_account: bool
+    inserted: int
+    already: int
+    unread: int
+    currency: str
+    balance: str
+    bank_balance: str | None
+    lines: list[PreviewLineOut]
+
+
+@router.post("/preview")
+def preview(body: LinkIn, fin: Fin, gate: Gate, source: Source, today: Today) -> list[PreviewOut]:
+    """O que `POST /links` com o mesmo corpo traria. Nada fica gravado."""
+    with finance_slot(gate, fin.user_id), finance_errors():
+        found = bank.preview_links(
+            fin,
+            source,
+            body.item_id,
+            [bank.Choice(item.external_id, item.account_id) for item in body.accounts],
+            since=body.since,
+            now=datetime.now(UTC),
+            today=today,
+        )
+    return [
+        PreviewOut(
+            external_id=item.external_id,
+            name=item.name,
+            new_account=item.new_account,
+            inserted=item.inserted,
+            already=item.already,
+            unread=item.unread,
+            currency=item.currency.value,
+            balance=f"{item.balance:.2f}",
+            bank_balance=None if item.bank_balance is None else f"{item.bank_balance:.2f}",
+            lines=[
+                PreviewLineOut(
+                    posted_on=line.posted_on,
+                    description=line.description,
+                    amount=f"{line.amount:.2f}",
+                )
+                for line in item.lines
+            ],
+        )
+        for item in found
+    ]
+
+
+class DifferenceOut(BaseModel):
+    code: str
+    name: str
+    bank_quantity: str
+    app_quantity: str
+
+
+class UncomparedOut(BaseModel):
+    name: str
+    balance: str | None
+    currency: str
+
+
+class InvestmentsOut(BaseModel):
+    same: int
+    different: list[DifferenceOut]
+    uncompared: list[UncomparedOut]
+
+
+@router.post("/investments")
+def investments(fin: Fin, db: DbSession, gate: Gate, source: Source) -> InvestmentsOut:
+    ledger, holdings = LedgerRepository(db, None), HoldingRepository(db, None)
+    with finance_slot(gate, fin.user_id), finance_errors():
+        found = compare_investments(fin, source, ledger, holdings)
+    return InvestmentsOut(
+        same=found.same,
+        different=[
+            DifferenceOut(
+                code=item.code,
+                name=item.name,
+                bank_quantity=f"{item.bank.normalize():f}",
+                app_quantity=f"{item.app.normalize():f}",
+            )
+            for item in found.different
+        ],
+        uncompared=[
+            UncomparedOut(
+                name=item.name,
+                balance=None if item.balance is None else f"{item.balance:.2f}",
+                currency=item.currency,
+            )
+            for item in found.uncompared
+        ],
+    )
 
 
 @router.post("/sync")

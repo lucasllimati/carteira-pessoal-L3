@@ -17,6 +17,7 @@ import { LoadError } from "@/components/load-error";
 import { Modal } from "@/components/modal";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { SheetDownload } from "@/components/sheet-download";
+import { PhoneFold } from "@/components/phone-fold";
 import { ShowMore } from "@/components/show-more";
 import { PRIMARY, toField } from "@/components/trade-form";
 import { useResource } from "@/components/use-resource";
@@ -427,16 +428,18 @@ function IncomeDashboard({
             hidden={hidden}
           />
 
-          <IncomeAnalysisCard
-            currency={currency}
-            rate={rate}
-            hidden={hidden}
-            revision={data}
-            firstIncome={data.events.reduce<string | null>(
-              (first, e) => (first === null || e.pay_date < first ? e.pay_date : first),
-              null,
-            )}
-          />
+          <PhoneFold title="Análise com filtros" hint="Por período, tipo e ativo">
+            <IncomeAnalysisCard
+              currency={currency}
+              rate={rate}
+              hidden={hidden}
+              revision={data}
+              firstIncome={data.events.reduce<string | null>(
+                (first, e) => (first === null || e.pay_date < first ? e.pay_date : first),
+                null,
+              )}
+            />
+          </PhoneFold>
 
           {currency === "BRL" && <RealGrowthCard hidden={hidden} />}
           {activePortfolio?.is_main && currency === "BRL" && (
@@ -457,14 +460,16 @@ function IncomeDashboard({
             </p>
             <TickerRanking tickers={tickers} money={money} hidden={hidden} />
           </section>
-          <HistoryCard
-            events={shown.events}
-            announced={currency === "BRL" ? data.announced : []}
-            outlook={shown.outlook.filter((m) => m.currency === currency)}
-            tickers={shown.tickers}
-            currency={currency}
-            hidden={hidden}
-          />
+          <PhoneFold title="Histórico mês a mês" hint="Todos os meses, em gráfico e tabela">
+            <HistoryCard
+              events={shown.events}
+              announced={currency === "BRL" ? data.announced : []}
+              outlook={shown.outlook.filter((m) => m.currency === currency)}
+              tickers={shown.tickers}
+              currency={currency}
+              hidden={hidden}
+            />
+          </PhoneFold>
 
           <section aria-labelledby="extrato-proventos" className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -667,8 +672,8 @@ function EventRow({
             {event.source === "auto"
               ? "Excluir? A busca e a conferência não trazem de volta."
               : event.source === "import"
-                ? "Excluir? Para recuperar depois, importe o arquivo de novo e toque em Trazer de volta."
-                : "Excluir?"}
+                ? "Excluir? Fica 30 dias na Lixeira. Depois, só importando o arquivo de novo e tocando em Trazer de volta."
+                : "Excluir? Fica 30 dias na Lixeira."}
           </span>
           <button
             type="button"

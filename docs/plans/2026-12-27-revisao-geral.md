@@ -24,7 +24,7 @@ Abaixo de 0,1 o salto é considerado bom. FIIs no celular fica em 0,09: os aviso
 
 ## Novas melhorias
 
-Conferidas no código: nenhuma existe hoje. **Esforço:** P (até meio dia), M (um PR), G (vários PRs).
+Escolhidas todas pelo dono em 2026-12-27. Conferidas no código uma a uma: K7 existia em parte (tarifas e IOF, sem os juros) e K8 também (soma por etiqueta, sem teto). **Esforço:** P (até meio dia), M (um PR), G (vários PRs).
 
 | #   | Ideia                                        | O que resolve                                                                                                                         | Esf. |
 | --- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ---- |
@@ -49,6 +49,8 @@ Conferidas no código: nenhuma existe hoje. **Esforço:** P (até meio dia), M (
 | Q2  | Dividir `lib/api.ts` (4,8 mil linhas) e `repositories.py` (4,1 mil) por área | Cada mudança mexe nos mesmos arquivos e gera conflito | M    |
 | Q3  | Reprovar tela com salto acima de 0,1                                         | `screens.py` já mede; hoje ninguém é avisado          | P    |
 | Q4  | TypeScript 7                                                                 | Conferir antes se o ESLint e o Next já aceitam        | P    |
+
+**Situação em 2026-12-27:** K1 a K12 e Q3 feitos (o Q3 no `screens.py`, que agora falha acima de 0,1). Q4 espera: o `typescript-eslint` 8.77 só aceita TypeScript abaixo da 6.1. Q1 e Q2 feitos: o teste da web compara cada chamada com o retrato dos formatos da API, e os dois arquivos grandes viraram pastas por área. Do K12 falta testar com um banco de verdade.
 
 ## Ordem sugerida
 

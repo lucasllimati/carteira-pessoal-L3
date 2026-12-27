@@ -111,7 +111,7 @@ def test_lifespan_starts_the_cleanup_with_the_app_factory(
     def fake(f: object, **kwargs: object) -> PurgeResult:
         seen.append(f)
         days.append(kwargs["audit_days"])
-        return PurgeResult(0, 0, 0, 0, 0)
+        return PurgeResult(0, 0, 0, 0, 0, 0)
 
     monkeypatch.setattr(maintenance, "purge_expired_auth", fake)
     app = create_app(_settings(60, audit_days=365))
@@ -181,7 +181,7 @@ def test_purge_keeps_what_is_still_valid(
         return maintenance.purge_expired_auth(session_factory, audit_days=730, now=now + after)
 
     # Link (30 min) e convite (7 dias) ainda valem: nada sai.
-    assert purge(timedelta(minutes=29)) == PurgeResult(0, 0, 0, 0, 0)
+    assert purge(timedelta(minutes=29)) == PurgeResult(0, 0, 0, 0, 0, 0)
     # O link venceu; o convite ainda vale.
     assert purge(timedelta(minutes=31)).resets == 1
     # Convite vencido há 23 dias: ainda aparece no `invite-list`.

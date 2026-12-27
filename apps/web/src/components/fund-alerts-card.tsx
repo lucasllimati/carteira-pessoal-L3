@@ -43,7 +43,10 @@ export function FundAlertsCard({ funds, quiet = false }: { funds: Position[]; qu
         <p className={SUBTITLE}>O que mudou e merece um olhar no relatório do fundo.</p>
       </div>
       {state.kind === "loading" ? (
-        <Pulse label="Procurando mudanças nos fundos…" className="bg-mist h-16 rounded-xl" />
+        <Pulse
+          label="Procurando mudanças nos fundos…"
+          className="bg-mist h-64 rounded-xl sm:h-16"
+        />
       ) : state.kind === "error" ? (
         <LoadError message={state.message} onRetry={reload} />
       ) : (

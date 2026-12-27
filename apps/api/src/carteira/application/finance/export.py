@@ -90,6 +90,7 @@ def export_finance(fin: Finance) -> dict[str, Json]:
         and not fin.repo.rewards(fin.user_id)
         and not fin.repo.warranties(fin.user_id)
         and not fin.repo.receivables(fin.user_id)
+        and not fin.repo.tag_limits(fin.user_id)
     ):
         return {
             "accounts": [],
@@ -113,6 +114,7 @@ def export_finance(fin: Finance) -> dict[str, Json]:
             "recurring_months": [],
             "attachments": [],
             "bank_links": [],
+            "tag_limits": [],
         }
     mappings: dict[object, Json] = {
         row.id: _mapping(row.table_mapping) for row in fin.repo.accounts(fin.user_id)
@@ -148,6 +150,15 @@ def export_finance(fin: Finance) -> dict[str, Json]:
                 "synced_at": _plain(b.synced_at),
             }
             for b in fin.repo.bank_links(fin.user_id)
+        ],
+        "tag_limits": [
+            {
+                "tag": row.tag,
+                "amount": str(row.amount),
+                "starts_on": _plain(row.starts_on),
+                "ends_on": _plain(row.ends_on),
+            }
+            for row in fin.repo.tag_limits(fin.user_id)
         ],
         "categories": [
             {

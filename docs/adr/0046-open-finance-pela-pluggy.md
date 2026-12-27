@@ -17,6 +17,9 @@ O extrato entrava por arquivo ou digitado. O dono pediu o Open Finance em 2026-1
 6. **Conta nova fecha com o banco:** saldo inicial = saldo de hoje menos o que se mexeu desde o começo. Cartão começa em zero.
 7. **Pendentes:** no cartão, a compra da fatura aberta entra, e o lançamento acompanha se o valor ou o dia mudarem ao confirmar (menos em mês fechado ou valor já ligado). Parcela futura e agendamento em conta ficam de fora.
 8. **Atualiza ao abrir Finanças**, se a última leitura tem mais de 12 horas, ou no botão. Cada leitura volta 60 dias além da última que deu certo, então uma falha longa não deixa buraco.
+9. **Prévia antes de ligar (2026-12-27).** `POST /finance/bank/preview` liga de verdade dentro de um ponto de retorno do banco de dados e desfaz: mostra o que entraria, com as mesmas regras, e nada fica gravado.
+10. **Uma pergunta por dia (2026-12-27).** Para quem ligou os avisos no celular, o servidor pergunta à Pluggy só se a autorização vale (`GET /items/{id}`). Não traz lançamentos: isso continua só com a tela aberta.
+11. **Investimentos, só para comparar (2026-12-27).** `POST /finance/bank/investments` lê `/investments` no clique e devolve a diferença de quantidade. Nada é gravado: a posição continua vindo do ledger. Falta conferir com um banco de verdade se o acesso pessoal entrega investimentos.
 
 ## Consequências
 

@@ -40,3 +40,4 @@
 - A chave Reais/Dólares aparece quando há proventos nas duas moedas.
 - Sem proventos, a tela explica como obter o extrato da B3 ou registrar à mão.
 - Dados de `GET /income`, recarregados depois de cada mudança.
+- No celular, a Análise com filtros e o Histórico mês a mês começam recolhidos (`components/phone-fold.tsx`).

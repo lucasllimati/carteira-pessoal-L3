@@ -79,3 +79,4 @@
     comparação com o CDI, sem o opt-in de cotações; desligável com `BENCHMARKS_ENABLED=false`).
 - **Revisar quando:** houver regra fiscal da renda fixa documentada; o Tesouro mudar o
   formato do arquivo; a pessoa pedir que o preço do Tesouro entre no patrimônio.
+- **Cota dos fundos (2026-12-27):** a mesma regra do Tesouro vale para o informe diário da CVM: o valor pela cota aparece ao lado do saldo, e só vira saldo quando a pessoa confirma.

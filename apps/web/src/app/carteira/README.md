@@ -22,3 +22,4 @@
 - Os dados vêm do `PortfolioProvider` (carteira salva do usuário logado).
 - Seções "Ativos" (uma tabela, uma moeda por vez) e "Vendas". No celular cada ativo e cada venda vira um cartão (valor atual, quantidade e preço médio, resultado e % da carteira), sem rolagem lateral; a partir de `md`, tabela. Ganho/perda com cor, seta e texto.
 - Tabelas largas (resultado, balanceamento e vendas): a área que rola para o lado é uma região com nome e foco pelo teclado (`tabIndex=0`), para quem não usa mouse conseguir rolar (axe `scrollable-region-focusable`).
+- No celular, Alocação e Vendas começam recolhidas (`components/phone-fold.tsx`); a lista de ativos aparece inteira.

@@ -57,11 +57,11 @@ describe("deleteNote", () => {
     expect(deleteNote(trade({ import_file_name: null }))).toContain("Importar o arquivo de novo");
   });
 
-  it("à mão: avisa que não dá para desfazer", () => {
+  it("à mão: avisa que fica na Lixeira", () => {
     const note = deleteNote(trade({ source: "manual", import_id: null, import_file_name: null }));
 
     expect(note).toContain("preço médio");
-    expect(note).toContain("Não dá para desfazer");
+    expect(note).toContain("30 dias na Lixeira");
     expect(note).not.toContain("arquivo");
   });
 });

@@ -1,6 +1,7 @@
 """Open Finance (ADR 0046): chaves, ligação, começo na data escolhida e isolamento.
 A Pluggy é de mentira: nada sai do teste. Dados sintéticos."""
 
+import base64
 import json
 from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
@@ -15,8 +16,11 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session, sessionmaker
 
 from carteira.adapters.connectors.pluggy.client import BankKeys, BankProblem, BankSourceError
+from carteira.adapters.persistence.repositories import UserRepository
 from carteira.api.deps import today as today_dep
 from carteira.api.routes.finance_bank import get_bank_source
+from carteira.application.phone_notices import due_notices
+from carteira.core.crypto import Keys
 
 pytestmark = pytest.mark.integration
 
@@ -51,6 +55,8 @@ class FakeBank:
         self.problem: BankProblem | None = None
         self.status = "UPDATED"
         self.balance = 1000.0
+        self.consent_ends: str | None = None
+        self.invested: list[dict[str, Any]] | None = []
         self.rows: dict[str, list[dict[str, Any]]] = {
             BANK: [
                 tx(1, "2026-11-20", -999, "Antigo"),
@@ -69,7 +75,11 @@ class FakeBank:
     def item(self, item_id: UUID) -> dict[str, Any]:
         if str(item_id) != ITEM:
             raise BankSourceError(BankProblem.NOT_FOUND)
-        return {"status": self.status, "connector": {"name": "Nubank"}}
+        return {
+            "status": self.status,
+            "connector": {"name": "Nubank"},
+            "consentExpiresAt": self.consent_ends,
+        }
 
     def accounts(self, _: UUID) -> list[dict[str, Any]]:
         return [
@@ -85,6 +95,11 @@ class FakeBank:
     def transactions(self, account_id: UUID, since: date) -> list[dict[str, Any]]:
         self.asked.append((str(account_id), since))
         return real(self.rows[str(account_id)])  # type: ignore[no-any-return]
+
+    def investments(self, _: UUID) -> list[dict[str, Any]]:
+        if self.invested is None:
+            raise BankSourceError(BankProblem.KEYS)
+        return real(self.invested)  # type: ignore[no-any-return]
 
 
 @pytest.fixture
@@ -358,3 +373,145 @@ def test_another_person_sees_and_changes_nothing(api: TestClient, bank: FakeBank
 def test_changes_need_the_web_header(api: TestClient, bank: FakeBank) -> None:
     sign_up(api)
     assert api.post("/finance/bank/sync", json={}).status_code == 403
+
+
+def preview(api: TestClient, *accounts: tuple[str, str | None], since: str = "2026-12-01") -> Any:
+    chosen = [{"external_id": ext, "account_id": own} for ext, own in accounts]
+    body = {"item_id": ITEM, "since": since, "accounts": chosen}
+    return api.post("/finance/bank/preview", json=body, headers=WEB)
+
+
+def test_the_preview_shows_what_linking_brings_and_saves_nothing(
+    api: TestClient, bank: FakeBank
+) -> None:
+    sign_up(api)
+    connect(api)
+
+    account, card = ok(preview(api, (BANK, None), (CARD, None)))
+
+    assert (account["new_account"], account["inserted"], account["already"]) == (True, 2, 0)
+    assert (account["balance"], account["bank_balance"]) == ("1000.00", "1000.00")
+    assert [(line["description"], line["amount"]) for line in account["lines"]] == [
+        ("Salário", "700.00"),
+        ("Padaria", "-200.00"),
+    ]
+    assert card["bank_balance"] is None
+    assert accounts(api) == {}
+    assert ok(api.get("/finance/bank", headers=WEB))["links"] == []
+    assert ok(api.get("/finance/imports", headers=WEB)) == []
+    # Ligar depois traz exatamente o que a prévia disse.
+    linked = ok(link(api, (BANK, None), (CARD, None)), 201)
+    assert [item["inserted"] for item in linked] == [2, card["inserted"]]
+
+
+def test_the_preview_counts_what_is_already_there(api: TestClient, bank: FakeBank) -> None:
+    sign_up(api)
+    connect(api)
+    ok(link(api, (BANK, None)), 201)
+    own = next(iter(accounts(api).values()))["id"]
+    link_id = ok(api.get("/finance/bank", headers=WEB))["links"][0]["id"]
+    ok(api.delete(f"/finance/bank/links/{link_id}", headers=WEB), 204)
+
+    (found,) = ok(preview(api, (BANK, own)))
+
+    assert (found["new_account"], found["inserted"], found["already"]) == (False, 0, 2)
+    assert found["lines"] == []
+
+
+def test_the_preview_refuses_another_persons_account(api: TestClient, bank: FakeBank) -> None:
+    sign_up(api)
+    connect(api)
+    ok(link(api, (BANK, None)), 201)
+    hers = next(iter(accounts(api).values()))["id"]
+    sign_up(api, "bia@example.com")
+    connect(api)
+
+    assert preview(api, (BANK, hers)).status_code == 404
+
+
+def notices(factory: sessionmaker[Session], bank: FakeBank) -> list[str]:
+    keys = Keys(master=base64.b64encode(b"k" * 32).decode(), hashing="")
+    with factory.begin() as session:
+        user = UserRepository(session).get_by_email("ana@example.com")
+        assert user is not None
+        found = due_notices(session, keys, user.id, TODAY, bank)
+    return [item.title for item in found]
+
+
+def test_the_phone_warns_before_and_after_the_consent_ends(
+    api: TestClient, bank: FakeBank, session_factory: sessionmaker[Session]
+) -> None:
+    sign_up(api)
+    connect(api)
+    ok(link(api, (BANK, None)), 201)
+    bank.asked.clear()
+    assert notices(session_factory, bank) == []
+
+    bank.consent_ends = "2027-01-02T15:00:00.000Z"
+    assert notices(session_factory, bank) == ["A autorização de um banco acaba em 02/01"]
+    bank.problem = BankProblem.UNAVAILABLE  # sem resposta não é autorização vencida
+    assert notices(session_factory, bank) == []
+    bank.problem = None
+
+    bank.consent_ends = "2026-12-20T15:00:00.000Z"
+    assert notices(session_factory, bank) == ["Um banco parou de atualizar: renove a autorização"]
+    assert ok(api.get("/finance/bank", headers=WEB))["links"][0]["status"] == "renew"
+    assert bank.asked == []  # só pergunta pela autorização: nenhum lançamento foi pedido
+
+
+def buy(api: TestClient, ticker: str, quantity: str) -> None:
+    body = {
+        "trade_date": "2026-01-10",
+        "ticker": ticker,
+        "side": "buy",
+        "quantity": quantity,
+        "unit_price": "10.00",
+        "fees": "0.00",
+    }
+    ok(api.post("/trades", json=body, headers=WEB), 201)
+
+
+def test_investments_show_only_what_differs(api: TestClient, bank: FakeBank) -> None:
+    sign_up(api)
+    connect(api)
+    nothing = api.post("/finance/bank/investments", headers=WEB)
+    assert nothing.status_code == 409
+    ok(link(api, (BANK, None)), 201)
+    buy(api, "ITSA4", "100")
+    buy(api, "HGLG11", "10")
+    buy(api, "WEGE3", "5")
+    bank.invested = [
+        {"code": "ITSA4", "name": "ITAUSA PN", "quantity": 90, "balance": 900},
+        {"code": "ITSA4F", "name": "ITAUSA PN", "quantity": 10, "balance": 100},
+        {"code": "HGLG11", "name": "CSHG LOG", "quantity": 12, "balance": 1900.5},
+        {"code": "PETR4", "name": "PETROBRAS PN", "quantity": 0, "balance": 0},
+        {"code": "0001-02", "name": "CDB BANCO X", "balance": 2000, "currencyCode": "BRL"},
+        {"code": "VALE3", "quantity": 3, "balance": 9, "status": "TOTAL_WITHDRAWAL"},
+    ]
+
+    found = ok(api.post("/finance/bank/investments", headers=WEB))
+
+    assert found == {
+        "same": 1,
+        "different": [
+            {
+                "code": "HGLG11",
+                "name": "CSHG LOG",
+                "bank_quantity": "12",
+                "app_quantity": "10",
+            }
+        ],
+        "uncompared": [{"name": "CDB BANCO X", "balance": "2000.00", "currency": "BRL"}],
+    }
+
+
+def test_connection_without_investments_says_so(api: TestClient, bank: FakeBank) -> None:
+    sign_up(api)
+    connect(api)
+    ok(link(api, (BANK, None)), 201)
+    bank.invested = None
+
+    refused = api.post("/finance/bank/investments", headers=WEB)
+
+    assert refused.status_code == 409
+    assert "não liberou os investimentos" in refused.json()["detail"]

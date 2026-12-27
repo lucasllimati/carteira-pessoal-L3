@@ -12,6 +12,7 @@ import {
   GROUPS,
   mobileBar,
   PORTFOLIOS,
+  TRASH,
   type NavItem,
 } from "@/components/nav-items";
 import { usePortfolio } from "@/components/portfolio-provider";
@@ -90,6 +91,9 @@ export function MoreMenu() {
           </li>
           <li>
             <Row item={GLOSSARY} />
+          </li>
+          <li>
+            <Row item={TRASH} />
           </li>
           {session.kind === "signed-in" && session.account.admin && (
             <li>

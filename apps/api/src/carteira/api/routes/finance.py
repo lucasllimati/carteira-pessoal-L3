@@ -1772,11 +1772,18 @@ class RepeatedChargeOut(BaseModel):
     refunded: int
 
 
+class FeeOut(BaseModel):
+    name: str
+    amount: str
+
+
 class YearFeesOut(BaseModel):
     year: int
     fees: str
     iof: str
+    interest: str
     count: int
+    top: list[FeeOut]
 
 
 class SuggestionsOut(BaseModel):
@@ -1844,7 +1851,9 @@ def suggestions(fin: Fin, gate: SuggestionsGate, today: Today) -> SuggestionsOut
             year=result.fees.year,
             fees=f"{result.fees.fees:.2f}",
             iof=f"{result.fees.iof:.2f}",
+            interest=f"{result.fees.interest:.2f}",
             count=result.fees.count,
+            top=[FeeOut(name=n, amount=f"{a:.2f}") for n, a in result.fees.top],
         ),
     )
 

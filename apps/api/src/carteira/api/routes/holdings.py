@@ -32,6 +32,7 @@ from carteira.api.deps import (
     Today,
     assets,
     audit,
+    get_fund_quota_provider,
     get_inflation_provider,
     get_rate_provider,
     get_selic_provider,
@@ -46,6 +47,7 @@ from carteira.application import benchmark
 from carteira.application import fixed_income as curve
 from carteira.application import holdings as cases
 from carteira.application.allocation import load_classes
+from carteira.application.redeem_order import Candidate, Missing, redeem_order
 from carteira.domain.benchmark import Comparison, RateProvider, SelicProvider
 from carteira.domain.calendar import YearMonth
 from carteira.domain.errors import DomainError
@@ -61,6 +63,7 @@ from carteira.domain.holdings import HoldingEntry, HoldingEntryKind, MonthYield
 from carteira.domain.money import Currency, Money
 from carteira.domain.portfolio.classes import AssetClass
 from carteira.domain.portfolio.custom_classes import ClassNotFoundError, PersonClasses
+from carteira.domain.portfolio.fund_quota import FundQuota, FundQuotaProvider, fund_value
 from carteira.domain.tax.fixed_income import NetEstimate, TaxRegime
 from carteira.domain.tax.pension import PensionPlan, PensionRegime
 
@@ -74,6 +77,7 @@ Rates = Annotated[RateProvider | None, Depends(get_rate_provider)]
 Selic = Annotated[SelicProvider | None, Depends(get_selic_provider)]
 Ipca = Annotated[curve.InflationProvider | None, Depends(get_inflation_provider)]
 Treasury = Annotated[TreasuryPriceProvider, Depends(get_treasury_provider)]
+Quotas = Annotated[FundQuotaProvider, Depends(get_fund_quota_provider)]
 Quotes = Annotated[bool, Query(description="Preço do Tesouro (arquivo público inteiro)")]
 _NOT_FOUND = "Investimento não encontrado."
 _SERIES_MONTHS = 24
@@ -129,6 +133,13 @@ class TreasuryIn(BaseModel):
     quantity: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
 
 
+class FundIn(BaseModel):
+    """O fundo no informe diário da CVM e quantas cotas a pessoa tem."""
+
+    cnpj: str = Field(min_length=14, max_length=20)
+    quotas: Decimal = Field(gt=0, max_digits=28, decimal_places=10)
+
+
 class HoldingIn(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     asset_class: ClassName
@@ -142,6 +153,7 @@ class HoldingIn(BaseModel):
     tax_regime: Literal["regressive", "exempt", "flat"] | None = None
     pension_plan: Literal["pgbl", "vgbl"] | None = None
     pension_regime: Literal["progressive", "regressive"] | None = None
+    fund: FundIn | None = None
     first_entry: FirstEntryIn | None = None
     # Classe criada pela pessoa (ADR 0035); `asset_class` é a base dela. Fora do pedido, a
     # edição mantém a que estava; nula, tira.
@@ -171,6 +183,7 @@ class HoldingIn(BaseModel):
             pension_regime=(
                 None if self.pension_regime is None else PensionRegime(self.pension_regime)
             ),
+            fund=None if self.fund is None else (self.fund.cnpj, self.fund.quotas),
             custom_class_id=self.custom_class_id,
             keep_custom_class="custom_class_id" not in self.model_fields_set,
         )
@@ -219,6 +232,52 @@ class TreasuryQuoteOut(BaseModel):
     base_date: date
 
 
+class FundOut(BaseModel):
+    cnpj: str
+    quotas: str
+
+
+class FundQuoteOut(BaseModel):
+    """Valor = cota publicada pela CVM x quantidade de cotas, antes do IR."""
+
+    value: str
+    quota: str
+    base_date: date
+
+
+class RedeemPartOut(NetOut):
+    gross: str
+
+
+class NextDropOut(BaseModel):
+    day: date
+    saving: str
+
+
+class CandidateOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    is_emergency_reserve: bool
+    maturity_date: date | None
+    source: Literal["treasury", "curve", "balance"]
+    total: RedeemPartOut
+    tax_pct: str
+    next_drop: NextDropOut | None
+    take: RedeemPartOut | None
+
+
+class UnknownTaxOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    reason: Missing
+
+
+class RedeemOrderOut(BaseModel):
+    items: list[CandidateOut]
+    unknown: list[UnknownTaxOut]
+    missing: str
+
+
 class PremisesOut(BaseModel):
     cdi_annual_pct: str | None
     cdi_days: int
@@ -255,6 +314,8 @@ class HoldingOut(BaseModel):
     pension_regime: str | None = None
     projection: ProjectionOut | None = None  # só na lista e no detalhe
     treasury_quote: TreasuryQuoteOut | None = None  # só com ?quotes=true
+    fund: FundOut | None = None
+    fund_quote: FundQuoteOut | None = None  # só com ?quotes=true
 
 
 class EntryOut(BaseModel):
@@ -365,6 +426,11 @@ def holding_out(view: cases.HoldingView) -> HoldingOut:
         tax_regime=None if view.tax_regime is None else view.tax_regime.value,
         pension_plan=None if view.pension_plan is None else view.pension_plan.value,
         pension_regime=None if view.pension_regime is None else view.pension_regime.value,
+        fund=(
+            None
+            if view.fund is None
+            else FundOut(cnpj=view.fund[0], quotas=format(view.fund[1].normalize(), "f"))
+        ),
     )
 
 
@@ -373,6 +439,7 @@ def _with_curve(
     found: curve.Premises,
     prices: Mapping[TreasuryKey, TreasuryPrice],
     today: date,
+    quotas: Mapping[str, FundQuota],
 ) -> HoldingOut:
     out = holding_out(view)
     projected = curve.projection(view, found, today)
@@ -391,6 +458,12 @@ def _with_curve(
             unit_price=money_out(Money(quote.price.redemption_price, Currency.BRL)),
             rate=pct_out(quote.price.redemption_rate),
             base_date=quote.price.base_date,
+        )
+    if view.fund is not None and (quota := quotas.get(view.fund[0])) is not None:
+        out.fund_quote = FundQuoteOut(
+            value=money_out(fund_value(quota.value, view.fund[1])),
+            quota=format(quota.value.normalize(), "f"),
+            base_date=quota.base_date,
         )
     return out
 
@@ -414,6 +487,30 @@ def _growth_out(found: curve.Growth | None, today: date) -> GrowthOut | None:
         points=[GrowthPointOut(day=day, value=money_out(value)) for day, value in found.points],
         reals=[_real_out(real) for real in found.reals],
         market=[_real_out(real) for real in found.market],
+    )
+
+
+def _part_out(found: NetEstimate) -> RedeemPartOut:
+    return RedeemPartOut(
+        gross=f"{found.gross:.2f}",
+        iof=f"{found.iof:.2f}",
+        income_tax=f"{found.income_tax:.2f}",
+        net=f"{found.net:.2f}",
+    )
+
+
+def _candidate_out(item: Candidate) -> CandidateOut:
+    drop = item.next_drop
+    return CandidateOut(
+        id=item.id,
+        name=item.name,
+        is_emergency_reserve=item.is_emergency_reserve,
+        maturity_date=item.maturity_date,
+        source=item.source.value,
+        total=_part_out(item.estimate),
+        tax_pct=f"{item.tax_pct:.2f}",
+        next_drop=None if drop is None else NextDropOut(day=drop.day, saving=f"{drop.saving:.2f}"),
+        take=None if item.take is None else _part_out(item.take),
     )
 
 
@@ -449,6 +546,15 @@ def _prices(
     if not quotes or not any(view.treasury is not None for view in views):
         return {}
     return provider.prices()
+
+
+def _quotas(
+    views: list[cases.HoldingView], provider: FundQuotaProvider, *, quotes: bool
+) -> Mapping[str, FundQuota]:
+    """Só com o opt-in e só se algum investimento tem o fundo ligado."""
+    if not quotes or not any(view.fund is not None for view in views):
+        return {}
+    return provider.quotas()
 
 
 def comparison_out(item: Comparison | None) -> ComparisonOut | None:
@@ -541,6 +647,7 @@ def list_holdings(
     selic: Selic,
     ipca: Ipca,
     treasury: Treasury,
+    quota_provider: Quotas,
     quotes: Quotes = False,
     x_carteira_client: Annotated[str | None, Header()] = None,
     sec_fetch_site: Annotated[str | None, Header()] = None,
@@ -556,7 +663,46 @@ def list_holdings(
         selic_for(rate_repo, selic, today),
     )
     prices = _prices(views, treasury, quotes=quotes)
-    return [_with_curve(view, found, prices, today) for view in views]
+    published = _quotas(views, quota_provider, quotes=quotes)
+    return [_with_curve(view, found, prices, today, published) for view in views]
+
+
+@router.get("/redeem-order")
+def get_redeem_order(
+    *,
+    user_id: CurrentUserId,
+    repo: Holdings,
+    today: Today,
+    rate_repo: IndexRates,
+    provider: Rates,
+    selic: Selic,
+    ipca: Ipca,
+    treasury: Treasury,
+    quotes: Quotes = False,
+    amount: Annotated[
+        Decimal | None, Query(gt=0, le=Decimal(1_000_000_000), decimal_places=2)
+    ] = None,
+    x_carteira_client: Annotated[str | None, Header()] = None,
+    sec_fetch_site: Annotated[str | None, Header()] = None,
+) -> RedeemOrderOut:
+    """De onde resgatar primeiro, da menor para a maior mordida de imposto (caso rf-003)."""
+    if quotes:
+        require_web_client(x_carteira_client, sec_fetch_site)
+    views = cases.list_holdings(repo, user_id)
+    found = curve.premises(
+        views,
+        rates_for(rate_repo, provider, today),
+        ipca,
+        today,
+        selic_for(rate_repo, selic, today),
+    )
+    prices = _prices(views, treasury, quotes=quotes)
+    order = redeem_order(views, found, prices, today, amount)
+    return RedeemOrderOut(
+        items=[_candidate_out(item) for item in order.items],
+        unknown=[UnknownTaxOut(id=u.id, name=u.name, reason=u.reason) for u in order.unknown],
+        missing=f"{order.missing:.2f}",
+    )
 
 
 @router.post("", status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_web_client)])
@@ -606,6 +752,7 @@ def get_holding(
     selic: Selic,
     ipca: Ipca,
     treasury: Treasury,
+    quota_provider: Quotas,
     quotes: Quotes = False,
     x_carteira_client: Annotated[str | None, Header()] = None,
     sec_fetch_site: Annotated[str | None, Header()] = None,
@@ -630,7 +777,9 @@ def get_holding(
     month = YearMonth.from_date(today)
     monthly = [m for m in view.monthly(month) if m.month > month.shift(-_SERIES_MONTHS)]
     return HoldingDetailOut(
-        holding=_with_curve(view, found, prices, today),
+        holding=_with_curve(
+            view, found, prices, today, _quotas([view], quota_provider, quotes=quotes)
+        ),
         premises=premises_out(found),
         growth=_growth_out(
             curve.growth(view, found, today, curve.treasury_quote(view, prices, treasury.history)),

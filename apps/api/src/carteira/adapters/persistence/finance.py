@@ -31,6 +31,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, SessionTransaction, undefer
 
+from carteira.adapters.persistence.db import Base
 from carteira.adapters.persistence.models import (
     FinanceAccountRow,
     FinanceAttachmentRow,
@@ -53,11 +54,13 @@ from carteira.adapters.persistence.models import (
     FinanceRewardRow,
     FinanceRuleRow,
     FinanceSubcategoryRow,
+    FinanceTagLimitRow,
     FinanceTransactionPartRow,
     FinanceTransactionRow,
     FinanceWarrantyRow,
 )
 from carteira.adapters.persistence.repositories import LedgerRepository
+from carteira.adapters.persistence.trash import keep_deleted
 from carteira.domain.finance.coverage import ImportedMonth
 from carteira.domain.finance.matching import CHANGE_LIMIT, CHANGE_SHARE
 
@@ -230,6 +233,10 @@ class FinanceRepository:
     def savepoint(self) -> SessionTransaction:
         """Ponto de retorno dentro do pedido (`with`): um erro desfaz só o bloco."""
         return self._session.begin_nested()
+
+    def keep_deleted(self, user_id: uuid.UUID, rows: Sequence[Base]) -> None:
+        """Guarda na lixeira o lançamento que vai ser apagado (30 dias)."""
+        keep_deleted(self._session, user_id, None, "transaction", rows)
 
     def lock_user(self, user_id: uuid.UUID) -> None:
         """O mesmo advisory lock das importações de investimentos: uma mudança por vez."""
@@ -1026,15 +1033,34 @@ class FinanceRepository:
             if category is not None
         ]
 
-    def tagged_amounts(
+    def tag_limits(self, user_id: uuid.UUID) -> Sequence[FinanceTagLimitRow]:
+        return self._session.scalars(
+            select(FinanceTagLimitRow)
+            .where(FinanceTagLimitRow.user_id == user_id)
+            .order_by(func.lower(FinanceTagLimitRow.tag), FinanceTagLimitRow.id)
+        ).all()
+
+    def add_tag_limit(self, row: FinanceTagLimitRow) -> None:
+        self._session.add(row)
+        self._session.flush()
+
+    def delete_tag_limit(self, user_id: uuid.UUID, limit_id: uuid.UUID) -> bool:
+        found = self._session.scalar(
+            delete(FinanceTagLimitRow)
+            .where(FinanceTagLimitRow.user_id == user_id, FinanceTagLimitRow.id == limit_id)
+            .returning(FinanceTagLimitRow.id)
+        )
+        return found is not None
+
+    def tagged_days(
         self, user_id: uuid.UUID, *, start: date, end: date
-    ) -> list[tuple[uuid.UUID, Decimal, list[str]]]:
+    ) -> list[tuple[date, uuid.UUID, Decimal, list[str]]]:
         """Só os lançamentos com etiqueta (sem transferências), do mais antigo ao mais
-        novo, sem ler as colunas cifradas: (conta, valor, etiquetas)."""
+        novo, sem ler as colunas cifradas: (dia, conta, valor, etiquetas)."""
         row = FinanceTransactionRow
         linked = _linked(user_id)
         found = self._session.execute(
-            select(row.account_id, _own(linked), row.tags)
+            select(row.posted_on, row.account_id, _own(linked), row.tags)
             .outerjoin(linked, linked.c.id == row.id)
             .where(
                 row.user_id == user_id,
@@ -1045,7 +1071,7 @@ class FinanceRepository:
             )
             .order_by(row.posted_on, row.created_at, row.id.desc())
         ).all()
-        return [(account, amount, list(tags)) for account, amount, tags in found]
+        return [(day, account, amount, list(tags)) for day, account, amount, tags in found]
 
     def card_sums(
         self, user_id: uuid.UUID, account_id: uuid.UUID, *, bought_before: date, paid_before: date

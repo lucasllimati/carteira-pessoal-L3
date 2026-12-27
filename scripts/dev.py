@@ -225,6 +225,9 @@ def migrate(uv: str) -> None:
 def commands(uv: str, pnpm: str, *, prod: bool) -> Commands:
     """Como subir a API e o web em cada modo; os dois só escutam neste computador."""
     api = [uv, "run", "uvicorn", "carteira.api.main:app", "--host", "127.0.0.1"]
+    # O Next reaproveita a conexão: no padrão (5 s) a API a fecha entre um clique e outro, e o
+    # pedido que chega nesse instante vira erro 500.
+    api += ["--timeout-keep-alive", "75"]
     if not prod:
         return {"api": [*api, "--reload"], "web": [pnpm, "dev:web"]}
     # Sem confiar no X-Forwarded-For, que qualquer um escreve: atrás do túnel, o IP vem de

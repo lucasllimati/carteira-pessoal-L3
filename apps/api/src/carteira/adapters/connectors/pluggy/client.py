@@ -2,7 +2,8 @@
 
 - Só com as chaves da própria pessoa, que ela põe em Finanças; sem elas nada sai do computador.
 - Só leitura: `POST /auth` (troca as chaves por um acesso de 2 horas), `GET /items/{id}`,
-  `GET /accounts` e `GET /v2/transactions`. Nenhuma chamada muda nada na Pluggy nem no banco.
+  `GET /accounts`, `GET /v2/transactions` e, se a pessoa pedir, `GET /investments`.
+  Nenhuma chamada muda nada na Pluggy nem no banco.
 - Host fixo, sem cookies, proxy nem redirecionamento, resposta com tamanho máximo e um prazo
   total por pedido. As chaves vão no corpo ou no cabeçalho, nunca na URL nem em log.
 - Os ids que entram na URL são sempre UUID, e o endereço da página seguinte só vale se for da
@@ -67,6 +68,8 @@ class BankSession(Protocol):
     def accounts(self, item_id: UUID) -> list[Json]: ...
 
     def transactions(self, account_id: UUID, since: date) -> list[Json]: ...
+
+    def investments(self, item_id: UUID) -> list[Json]: ...
 
 
 class BankSource(Protocol):
@@ -135,6 +138,17 @@ class PluggySession:
                 return found
             path = f"/v2/transactions{_same_account(following, account_id)}"
         # Parar no meio esconderia lançamentos: melhor dizer que não deu.
+        raise BankSourceError(BankProblem.UNAVAILABLE)
+
+    def investments(self, item_id: UUID) -> list[Json]:
+        found = list[Json]()
+        for page in range(1, MAX_PAGES + 1):
+            query = urlencode({"itemId": str(item_id), "page": page, "pageSize": 500})
+            body = self._get(f"/investments?{query}")
+            found.extend(_rows(body))
+            pages = body.get("totalPages")
+            if not isinstance(pages, int) or page >= pages:
+                return found
         raise BankSourceError(BankProblem.UNAVAILABLE)
 
 

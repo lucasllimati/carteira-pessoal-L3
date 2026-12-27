@@ -17,6 +17,7 @@ const html = (devices: PhoneDevice[], here: string | null) =>
     <NoticesForm
       public_key="k"
       details={false}
+      dollar_below={null}
       devices={devices}
       here={here}
       reload={async () => {}}

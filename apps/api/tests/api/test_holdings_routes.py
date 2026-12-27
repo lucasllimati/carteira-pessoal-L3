@@ -2,11 +2,13 @@
 
 from collections.abc import Iterator
 from datetime import date
+from decimal import Decimal
 
 import pytest
 from fastapi.testclient import TestClient
 
-from carteira.api.deps import today
+from carteira.api.deps import get_fund_quota_provider, today
+from carteira.domain.portfolio.fund_quota import FundQuota
 
 pytestmark = pytest.mark.integration
 
@@ -339,3 +341,63 @@ def test_reserve_separates_what_only_matures_later(api: TestClient) -> None:
     assert reserve["locked_value"] == "10000.00"
     # A cobertura conta só o que dá para sacar já: 20 mil ÷ 4 mil.
     assert reserve["months_covered"] == "5.00"
+
+
+FUND = {
+    "name": "Previdência",
+    "asset_class": "fundos",
+    "fund": {"cnpj": "00.000.000/0001-91", "quotas": "10.5"},
+}
+
+
+def test_fund_value_comes_from_the_public_quota_only_when_asked(api: TestClient) -> None:
+    class Published:
+        asked = 0
+
+        def quotas(self) -> dict[str, FundQuota]:
+            self.asked += 1
+            return {"00000000000191": FundQuota(date(2026, 11, 3), Decimal("45.6859154"))}
+
+    source = Published()
+    api.app.dependency_overrides[get_fund_quota_provider] = lambda: source  # type: ignore[attr-defined]
+    login_as(api, "ana@example.com")
+    holding_id = create(api, FUND)
+
+    quiet = api.get(f"/holdings/{holding_id}").json()["holding"]
+    assert (quiet["fund"], quiet["fund_quote"], source.asked) == (
+        {"cnpj": "00000000000191", "quotas": "10.5"},
+        None,
+        0,
+    )
+    [listed] = api.get("/holdings", params={"quotes": True}, headers=WEB).json()
+    assert listed["fund_quote"] == {
+        "value": "479.70",
+        "quota": "45.6859154",
+        "base_date": "2026-11-03",
+    }
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"fund": {"cnpj": "00.000.000/0001-92", "quotas": "1"}},
+        {"fund": {"cnpj": "00.000.000/0001-91", "quotas": "0"}},
+        {"asset_class": "renda_fixa"},
+    ],
+)
+def test_invalid_fund_link_is_refused(api: TestClient, changes: dict[str, object]) -> None:
+    login_as(api, "ana@example.com")
+    assert api.post("/holdings", json=FUND | changes, headers=WEB).status_code == 422
+
+
+def test_redeem_order_is_isolated_and_reads_the_amount(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    create(api, CDB | {"tax_regime": "exempt"})
+    found = api.get("/holdings/redeem-order", params={"amount": "400.00"}).json()
+    assert [(i["name"], i["take"]["net"]) for i in found["items"]] == [(CDB["name"], "400.00")]
+    assert found["missing"] == "0.00"
+    assert api.get("/holdings/redeem-order", params={"amount": "0"}).status_code == 422
+
+    login_as(api, "bia@example.com")
+    empty = {"items": [], "unknown": [], "missing": "400.00"}
+    assert api.get("/holdings/redeem-order", params={"amount": "400.00"}).json() == empty

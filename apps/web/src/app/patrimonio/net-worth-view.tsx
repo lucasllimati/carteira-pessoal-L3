@@ -18,6 +18,7 @@ import { incomeInReais } from "@/lib/in-reais";
 import { netWorthStory } from "@/lib/screen-stories";
 import { whenFree } from "@/lib/when-free";
 
+import { FgtsCard } from "./fgts-card";
 import { YearAgoCard } from "./year-ago-card";
 
 const loadHistory = () => whenFree(api.getNetWorthHistory);
@@ -146,6 +147,7 @@ export function NetWorthView() {
         hasDollars={hasDollars}
         history={recent}
       />
+      <FgtsCard hidden={hidden} />
       {/* Quem ainda não investe (só usa Finanças) vê o convite curto aqui. */}
       {!brl && <InvestInvite />}
     </div>

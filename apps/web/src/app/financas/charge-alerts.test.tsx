@@ -65,15 +65,25 @@ describe("cobranças para conferir", () => {
   });
 });
 
-describe("tarifas e IOF do ano", () => {
-  const fees = { year: 2026, fees: "55.00", iof: "3.50", count: 5 };
+describe("juros, tarifas e IOF do ano", () => {
+  const fees = {
+    year: 2026,
+    fees: "55.00",
+    iof: "3.50",
+    interest: "100.00",
+    count: 6,
+    top: [
+      { name: "ENCARGOS ROTATIVO", amount: "100.00" },
+      { name: "TARIFA PACOTE", amount: "55.00" },
+    ],
+  };
 
-  it("soma os dois e mostra cada um", () => {
+  it("soma tudo, mostra cada um e o que mais pesou", () => {
     const shown = text(<YearFeesNote fees={fees} hidden={false} />);
 
-    expect(shown).toContain("Tarifas e IOF em 2026");
-    expect(shown).toContain("R$ 58,50");
-    expect(shown).toContain("R$ 55,00 em tarifas e R$ 3,50 em IOF.");
+    expect(shown).toContain("Juros, tarifas e IOF em 2026");
+    expect(shown).toContain("R$ 158,50");
+    expect(shown).toContain("R$ 100,00 em juros e multas, R$ 55,00 em tarifas e R$ 3,50 em IOF.");
     expect(text(<YearFeesNote fees={fees} hidden />)).not.toContain("R$");
   });
 

@@ -101,3 +101,4 @@ Ao criar uma migração, adicione a linha aqui e atualize `docs/architecture/mod
 | `20270101_0095_receivable_details.py` | `0095` | `finance_receivables` ganha `details` (cifrado), `lent_on`, `due_on` e `income_id`. Voltar apaga esses campos. |
 | `20270102_0096_share_report.py` | `0096` | `portfolio_shares.allow_report`: permissão para ver o relatório do mês (ADR 0047), desligada nos acessos que já existiam. |
 | `20270103_0097_pension_plans.py` | `0097` | `holdings` ganha `pension_plan` e `pension_regime` (previdência privada, caso previdencia-001). |
+| `20270104_0098_trash_fund_quotes_and_limits.py` | `0098` | `deleted_items` (lixeira de 30 dias), `finance_tag_limits`, `fgts_balances`, `holdings.fund_cnpj` e `fund_quotas`, `users.dollar_below`. Voltar esvazia a lixeira e apaga esses dados. |

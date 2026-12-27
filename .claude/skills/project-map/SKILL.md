@@ -33,13 +33,14 @@ Camadas: `domain` (puro) → `application` (casos de uso) → `adapters` (banco,
 | Backup cifrado | `api:core/backup.py`, `api:adapters/postgres_backup.py`, `api:admin.py` |  | `test:core/test_backup.py`, `test:test_admin_backup.py` | `doc:runbooks/backup-restore.md` |
 | Casca do app, tema, gráficos |  | `web:components/app-shell.tsx`, `web:lib/navigation.ts`, `web:components/nav-items.ts`, `web:components/section-tabs.tsx`, `web:components/theme-picker.tsx`, `web:lib/theme.ts`, `web:app/globals.css`, `web:components/charts/`, `web:lib/format.ts` |  | `doc:architecture/identidade-visual.md`, `doc:plans/2026-11-19-ui-redesign.md` |
 
-Transversal: modelos em `api:adapters/persistence/models.py`, repositórios em `api:adapters/persistence/repositories.py`, migrações em `apps/api/migrations/versions/`, dependências da rota em `api:api/deps.py`, limites de leitura pesada em `api:api/report_gate.py`, cifra em `api:core/crypto.py`, app em `api:api/main.py`.
+Transversal: modelos em `api:adapters/persistence/models.py`, repositórios em `api:adapters/persistence/repositories/`, migrações em `apps/api/migrations/versions/`, dependências da rota em `api:api/deps.py`, limites de leitura pesada em `api:api/report_gate.py`, cifra em `api:core/crypto.py`, app em `api:api/main.py`.
 
 ## Onde mexer para...
 
 - **Coluna ou tabela nova:** `api:adapters/persistence/models.py` → migração (skill `migration`) → `doc:architecture/modelo-de-dados.md` → se for dado da pessoa, exportação em `api:application/account.py` (subir `EXPORT_VERSION` e o teste em `test:api/test_account.py`).
-- **Rota nova:** arquivo em `api:api/routes/` (skill `new-endpoint`) → cliente em `web:lib/api.ts` → teste de isolamento entre pessoas → README de `api:api/routes/`.
+- **Rota nova:** arquivo em `api:api/routes/` (skill `new-endpoint`) → cliente na área certa de `web:lib/api/` e `uv run python scripts/api_schema.py` → teste de isolamento entre pessoas → README de `api:api/routes/`.
 - **Tela nova:** pasta em `web:app/` + item em `web:components/nav-items.ts` (aba nova: `SECTIONS`) (skill `ui-component`; gráfico: `dataviz`) → QA com a skill `qa-browser`.
 - **Fonte de arquivo nova:** pasta em `api:adapters/connectors/` (skill `new-connector`) com golden files sintéticos em `test:fixtures/`.
 - **Regra fiscal:** skill `tax-rules` → caso em `doc:fiscal/casos/` → `api:domain/tax/` → `/tax-check`.
 - **Status do roadmap:** `doc:roadmap.md`; plano ativo em `doc:plans/`.
+- **Lixeira:** `web:app/lixeira/` → `api:application/trash.py` e `adapters/persistence/trash.py`. Tabela nova que a pessoa apaga linha a linha: ver se entra em `_MODELS`.

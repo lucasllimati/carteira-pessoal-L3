@@ -9,6 +9,7 @@
 - **Outra moeda:** vale o valor na moeda da conta; sem ele, a linha fica de fora e é contada.
 """
 
+import re
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time
 from decimal import Decimal, InvalidOperation
@@ -25,6 +26,8 @@ _SAO_PAULO = ZoneInfo("America/Sao_Paulo")
 _MAX_TEXT = 180
 _MAX_NAME = 60
 _LIMIT = Decimal("1e15")
+_B3_CODE = re.compile(r"[A-Z][A-Z0-9]{3}[0-9]{1,2}F?")
+_CNPJ = re.compile(r"[0-9A-Z]{12}[0-9]{2}")
 _CENT = Decimal("0.01")
 _CURRENCIES = {"BRL", "USD"}
 # O conector pessoal da Pluggy não é um banco: o nome vem da conta.
@@ -98,8 +101,66 @@ def institution_of(*names: str) -> Institution:
 def needs_renewal(item: Json) -> bool:
     """A autorização venceu ou o banco pediu para entrar de novo."""
     return item.get("status") in {"LOGIN_ERROR", "WAITING_USER_INPUT"} or (
-        item.get("executionStatus") == "USER_AUTHORIZATION_EXPIRED"
+        item.get("executionStatus") in {"USER_AUTHORIZATION_EXPIRED", "USER_AUTHORIZATION_REVOKED"}
     )
+
+
+def consent_ends(item: Json) -> date | None:
+    """O dia em que a autorização acaba, se o banco pôs prazo."""
+    raw = item.get("consentExpiresAt")
+    try:
+        moment = datetime.fromisoformat(raw) if isinstance(raw, str) else None
+    except ValueError:
+        return None
+    if moment is None or moment.tzinfo is None:
+        return None
+    return moment.astimezone(_SAO_PAULO).date()
+
+
+@dataclass(frozen=True, slots=True)
+class BankInvestment:
+    """Um investimento que o banco mostra. `code`: código da bolsa ou CNPJ do fundo."""
+
+    name: str
+    code: str | None
+    quantity: Decimal | None
+    balance: Decimal | None
+    currency: str
+
+
+def read_investments(rows: list[Json]) -> list[BankInvestment]:
+    """Os que ainda têm saldo. O código fracionário (PETR4F) é o mesmo papel."""
+    found = []
+    for row in rows:
+        if row.get("status") == "TOTAL_WITHDRAWAL":
+            continue
+        quantity, balance = _quantity(row.get("quantity")), _money(row.get("balance"))
+        if not quantity and not balance:
+            continue
+        code = _text(row.get("code"), _MAX_NAME).upper()
+        cnpj = re.sub(r"[./-]", "", code)
+        if _B3_CODE.fullmatch(code):
+            code = code.removesuffix("F")
+        else:
+            code = cnpj if _CNPJ.fullmatch(cnpj) else ""
+        currency = row.get("currencyCode")
+        found.append(
+            BankInvestment(
+                _text(row.get("name"), _MAX_NAME) or code or "Investimento",
+                code or None,
+                quantity,
+                balance,
+                currency if isinstance(currency, str) and currency in _CURRENCIES else "BRL",
+            )
+        )
+    return found
+
+
+def _quantity(raw: object) -> Decimal | None:
+    if isinstance(raw, bool) or not isinstance(raw, (int, Decimal)):
+        return None
+    value = Decimal(raw)
+    return value if value.is_finite() and 0 <= value < _LIMIT else None
 
 
 def read_accounts(item: Json, rows: list[Json]) -> list[BankAccount]:

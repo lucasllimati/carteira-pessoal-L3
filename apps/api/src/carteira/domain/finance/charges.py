@@ -6,7 +6,8 @@
   (luz, água) fica de fora, e o aviso some na cobrança seguinte ou se a última foi estornada.
 - **Veio repetida:** o que nas duas vezes anteriores veio uma vez só e, neste mês ou no passado,
   veio duas ou mais com o mesmo valor. Estorno do mesmo valor no mês desconta.
-- **Tarifas e IOF do ano:** pelo texto do lançamento, já com os estornos abatidos.
+- **Juros, tarifas e IOF do ano:** pelo texto do lançamento, já com os estornos abatidos, e os
+  que mais pesaram.
 """
 
 import re
@@ -35,6 +36,14 @@ _CENTS = Decimal("0.01")
 _IOF = re.compile(r"\bIOF\b")
 # "ANUIDADE" sozinha pode ser a de um conselho profissional; "CESTA", a de supermercado.
 _FEE = re.compile(r"\bTARIFAS?\b|\bTAR\b|\bCESTA (DE )?SERV|\bANUIDADE (DIFERENCIADA|.*\bCARTAO)\b")
+# Os juros que a pessoa recebe (JCP, rendimento) entram positivos e não contam.
+_INTEREST = re.compile(
+    r"\bJUROS\b|\bENCARGOS?\b|\bROTATIVO\b|\bMORA\b|\bMULTA (POR |DE |DO )?(ATRASO|FATURA|MORA)"
+    r"|\bCHEQUE ESPECIAL\b"
+)
+_NOT_INTEREST = re.compile(r"\bCAPITAL\b|\bJCP\b|\bSEM JUROS\b")
+_REFUND = re.compile(r"\bESTORNO|\bDEVOL|\bCANCEL|\bREEMBOLSO")
+_TOP = 5
 
 
 @dataclass(frozen=True, slots=True)
@@ -64,6 +73,8 @@ class YearFees:
     fees: Decimal
     iof: Decimal
     count: int  # lançamentos somados, com os estornos
+    interest: Decimal = Decimal(0)  # juros, multa e encargos de atraso
+    top: tuple[tuple[str, Decimal], ...] = ()  # os textos que mais pesaram
 
 
 def _by_pattern(entries: Iterable[Seen]) -> dict[str, dict[YearMonth, list[Seen]]]:
@@ -149,8 +160,9 @@ def repeated_charges(entries: Iterable[Seen], today: YearMonth) -> list[Repeated
 
 
 def year_fees(entries: Iterable[Seen], year: int) -> YearFees:
-    fees = iof = Decimal(0)
+    fees = iof = interest = Decimal(0)
     count = 0
+    by_text: dict[str, Decimal] = {}
     for item in entries:
         if item.month.year != year:
             continue
@@ -158,7 +170,18 @@ def year_fees(entries: Iterable[Seen], year: int) -> YearFees:
             iof -= item.amount
         elif _FEE.search(item.text):
             fees -= item.amount
+        elif _is_interest(item):
+            interest -= item.amount
         else:
             continue
         count += 1
-    return YearFees(year, fees, iof, count)
+        name = suggest_pattern(item.text) or item.text
+        by_text[name] = by_text.get(name, Decimal(0)) - item.amount
+    top = sorted((pair for pair in by_text.items() if pair[1] > 0), key=lambda p: (-p[1], p[0]))
+    return YearFees(year, fees, iof, count, interest, tuple(top[:_TOP]))
+
+
+def _is_interest(item: Seen) -> bool:
+    if not _INTEREST.search(item.text) or _NOT_INTEREST.search(item.text):
+        return False
+    return item.amount < 0 or _REFUND.search(item.text) is not None

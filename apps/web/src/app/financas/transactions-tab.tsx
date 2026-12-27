@@ -46,6 +46,7 @@ import { LinkedReimbursements, MonthIncome, Receivables } from "./review-cards";
 import { ReviewHead } from "./review-head";
 import type { Run } from "./run";
 import { SavingsCard } from "./savings-card";
+import { TagLimits } from "./tag-limits";
 import { TagTotals } from "./tag-totals";
 import { TransactionRow } from "./transaction-row";
 import {
@@ -588,7 +589,12 @@ export function TransactionsTab({
           <LinkedReimbursements items={data.reimbursements} hidden={hidden} busy={busy} run={run} />
         </>
       )}
-      {!review && <TagTotals year={Number(month.slice(0, 4))} version={version} hidden={hidden} />}
+      {!review && (
+        <>
+          <TagLimits version={version} hidden={hidden} />
+          <TagTotals year={Number(month.slice(0, 4))} version={version} hidden={hidden} />
+        </>
+      )}
 
       <Modal
         open={open !== null && (open.kind === "new" || editing !== null)}

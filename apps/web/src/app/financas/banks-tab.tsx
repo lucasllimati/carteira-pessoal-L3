@@ -31,6 +31,8 @@ import {
 import { type CurrencyCode, formatDate, formatMoney } from "@/lib/format";
 import { todayIso } from "@/lib/forms";
 
+import { InvestmentsCheck } from "./investments-check";
+import { LinkPreview } from "./link-preview";
 import type { Run } from "./run";
 
 const dateTime = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });
@@ -205,6 +207,7 @@ export function Banks({
               </p>
             </section>
           )}
+          {data.links.length > 0 && <InvestmentsCheck hidden={hidden} />}
           <LinkBank
             links={data.links}
             accounts={accounts}
@@ -344,13 +347,15 @@ function LinkBank({
     event.preventDefault();
     if (!isCode(item)) return setError(NOT_A_CODE);
     setError(null);
+    setFound(null);
     void run(async () => {
-      const found = await api.getBankOffers(item.trim());
-      setOffers(found);
-      setTargets(Object.fromEntries(found.map((offer) => [offer.external_id, NEW])));
+      const list = await api.getBankOffers(item.trim());
+      setOffers(list);
+      setTargets(Object.fromEntries(list.map((offer) => [offer.external_id, NEW])));
     });
   }
 
+  const [found, setFound] = useState<api.BankPreview[] | null>(null);
   const free = offers?.filter((offer) => offer.linked_to === null) ?? [];
 
   function link(event: React.FormEvent) {
@@ -363,16 +368,18 @@ function LinkBank({
     if (!since || since < oldestDay(today) || since > today)
       return setError("Escolha um dia dos últimos 12 meses, até hoje.");
     setError(null);
+    const picked = chosen.map((offer) => {
+      const target = targets[offer.external_id];
+      return { external_id: offer.external_id, account_id: target === NEW ? null : target };
+    });
+    if (found === null) {
+      void run(async () => setFound(await api.previewBank(item.trim(), since, picked)));
+      return;
+    }
     void run(async () => {
-      const done = await api.linkBank(
-        item.trim(),
-        since,
-        chosen.map((offer) => {
-          const target = targets[offer.external_id];
-          return { external_id: offer.external_id, account_id: target === NEW ? null : target };
-        }),
-      );
+      const done = await api.linkBank(item.trim(), since, picked);
       setOffers(null);
+      setFound(null);
       setItem("");
       await onLinked(done);
     });
@@ -405,6 +412,7 @@ function LinkBank({
             onChange={(e) => {
               setItem(e.target.value);
               setOffers(null);
+              setFound(null);
             }}
             autoComplete="off"
             spellCheck={false}
@@ -439,9 +447,10 @@ function LinkBank({
                 <select
                   aria-label={`Onde entra: ${offer.bank}, ${offerLabel(offer)}`}
                   value={targets[offer.external_id]}
-                  onChange={(e) =>
-                    setTargets((old) => ({ ...old, [offer.external_id]: e.target.value }))
-                  }
+                  onChange={(e) => {
+                    setTargets((old) => ({ ...old, [offer.external_id]: e.target.value }));
+                    setFound(null);
+                  }}
                   className={`${FIELD} sm:w-64`}
                 >
                   <option value={NEW}>Criar uma conta nova</option>
@@ -462,7 +471,10 @@ function LinkBank({
               value={since}
               min={oldestDay(today)}
               max={today}
-              onChange={(e) => setSince(e.target.value)}
+              onChange={(e) => {
+                setSince(e.target.value);
+                setFound(null);
+              }}
               className={FIELD}
             />
           </label>
@@ -470,8 +482,15 @@ function LinkBank({
             Nada antes desse dia é buscado, nem agora nem nas próximas atualizações. Na conta nova,
             o saldo inicial é calculado para fechar com o saldo do banco.
           </p>
+          {found !== null && <LinkPreview items={found} hidden={hidden} />}
           <button type="submit" disabled={busy} className={`${BTN_PRIMARY} self-start`}>
-            {busy ? "Trazendo…" : "Ligar e trazer"}
+            {found === null
+              ? busy
+                ? "Conferindo…"
+                : "Ver o que vai entrar"
+              : busy
+                ? "Trazendo…"
+                : "Ligar e trazer"}
           </button>
         </form>
       )}

@@ -7,7 +7,7 @@ paths:
 
 - Next 16 tem APIs novas: antes de usar API do Next que não está no código, ler `apps/web/node_modules/next/dist/docs/`.
 - Server Components por padrão; `"use client"` só onde há estado/interação.
-- Dados da API só pelo cliente `lib/api.ts` (tipos escritos à mão espelhando os schemas da API, tudo via `/api/*`); nada de `fetch` solto nos componentes.
+- Dados da API só pelo cliente `lib/api.ts` (um arquivo por área em `lib/api/`; tipos escritos à mão espelhando os schemas da API, conferidos por `schema.test.ts`, tudo via `/api/*`); nada de `fetch` solto nos componentes.
 - Dinheiro: só via `lib/format.ts` (`formatMoney`), recebendo string decimal; nunca `toFixed` ou conta com float para exibir saldo.
 - Modo "ocultar valores" (olho) respeitado em todo componente que mostra valor.
 - Todo componente de dados tem estados: carregando (skeleton), vazio (com ação), erro (com retry).

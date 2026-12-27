@@ -365,10 +365,25 @@ def test_charges_to_check_come_with_the_suggestions_and_stay_private(api: TestCl
             "refunded": 0,
         }
     ]
-    assert found["fees"] == {"year": 2026, "fees": "30.00", "iof": "3.50", "count": 2}
+    top = found["fees"].pop("top")
+    assert found["fees"] == {
+        "year": 2026,
+        "fees": "30.00",
+        "iof": "3.50",
+        "interest": "0.00",
+        "count": 2,
+    }
+    assert (top[0]["name"], top[0]["amount"]) == ("TARIFA PACOTE DE SERVICOS", "30.00")
 
     sign_up(api, "bia@example.com")
     account(api)
     other = suggestions(api)
     assert (other["price_rises"], other["repeated"]) == ([], [])
-    assert other["fees"] == {"year": 2026, "fees": "0.00", "iof": "0.00", "count": 0}
+    assert other["fees"] == {
+        "year": 2026,
+        "fees": "0.00",
+        "iof": "0.00",
+        "interest": "0.00",
+        "count": 0,
+        "top": [],
+    }

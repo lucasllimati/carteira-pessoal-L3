@@ -46,6 +46,7 @@ Um arquivo por caso: fonte, vigência, entrada, cálculo e resultado esperado. C
 | `altas-rendas-001.md` | Lei 15.270/2025: retenção de 10% sobre dividendos acima de R$ 50 mil no mês da mesma empresa e aviso de IRPFM acima de R$ 600 mil no ano (só avisos) |
 | `rf-001-liquido-estimado.md` | Renda fixa: líquido estimado de um resgate (tabela regressiva por aplicação, IOF antes de 30 dias, LCI/LCA/CRI/CRA/LIG isentos até 2026 e 5% a partir de 2027, Lei 15.588/2026) |
 | `rf-002-comparador.md` | Comparador de renda fixa: líquido por opção no mesmo prazo e o CDB equivalente, em % do CDI |
+| `rf-003-de-onde-resgatar.md` | De onde resgatar primeiro: fila da menor para a maior mordida de IR e IOF, e quanto tirar de cada um |
 | `previdencia-001-limite-do-pgbl.md` | PGBL abate até 12% do rendimento tributável; alíquota da tabela regressiva pelo tempo de cada aporte |
 | `datas-001-prazos-do-ano.md` | Informes, declaração e último dia do PGBL, sem inventar período não divulgado |
 | `irrf-006-dedo-duro-da-nota.md` | Venda com nota usa o IRRF impresso nela; sem nota, segue estimada |

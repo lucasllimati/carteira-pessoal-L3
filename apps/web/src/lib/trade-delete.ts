@@ -18,9 +18,9 @@ export function deleteNote(trade: TradeItem): string {
       : "As cotas voltam para a posição e o resultado dessa venda deixa de contar no imposto.";
   if (trade.source === "import") {
     const file = trade.import_file_name ?? "o arquivo";
-    return `${effect} Importar ${file} de novo, ou outro arquivo com esta linha, não traz de volta.`;
+    return `${effect} Importar ${file} de novo, ou outro arquivo com esta linha, não traz de volta; a Lixeira traz, por 30 dias.`;
   }
-  return `${effect} Não dá para desfazer.`;
+  return `${effect} Fica 30 dias na Lixeira.`;
 }
 
 /** Resultado de "Sim, excluir": deu certo, ou o que dizer (e se a exclusão chegou a valer). */

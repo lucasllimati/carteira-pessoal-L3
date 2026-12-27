@@ -22,6 +22,7 @@ from carteira.adapters.market_data.bcb import (
     BcbPtaxProvider,
     BcbSelicProvider,
 )
+from carteira.adapters.market_data.cvm_quotas import CvmQuotaProvider
 from carteira.adapters.market_data.tesouro_transparente import TesouroTransparenteProvider
 from carteira.adapters.persistence.db import (
     PRICE_WRITER_MAX_OVERFLOW,
@@ -75,6 +76,7 @@ from carteira.core.devices import describe
 from carteira.domain.benchmark import RateProvider, SelicProvider
 from carteira.domain.fixed_income import TreasuryPriceProvider
 from carteira.domain.market import UsdBuyRateProvider, UsdRateProvider
+from carteira.domain.portfolio.fund_quota import FundQuotaProvider
 
 logger = logging.getLogger(__name__)
 
@@ -552,10 +554,13 @@ def _bcb_ptax() -> BcbPtaxProvider:
     return BcbPtaxProvider()
 
 
-def get_ptax_provider(request: Request) -> UsdRateProvider | None:
+def ptax_provider(settings: Settings) -> UsdRateProvider | None:
     """PTAX do Banco Central; `None` com BENCHMARKS_ENABLED=false."""
-    settings: Settings = request.app.state.settings
     return _bcb_ptax() if settings.benchmarks_enabled else None
+
+
+def get_ptax_provider(request: Request) -> UsdRateProvider | None:
+    return ptax_provider(request.app.state.settings)
 
 
 @lru_cache(maxsize=1)
@@ -578,6 +583,17 @@ def _tesouro() -> TesouroTransparenteProvider:
 def get_treasury_provider() -> TreasuryPriceProvider:
     """Preços do Tesouro Transparente; as rotas só chamam com o opt-in de cotações."""
     return _tesouro()
+
+
+@lru_cache(maxsize=1)
+def _cvm_quotas() -> CvmQuotaProvider:
+    """Um por processo: o arquivo público vale o dia para todos."""
+    return CvmQuotaProvider()
+
+
+def get_fund_quota_provider() -> FundQuotaProvider:
+    """Cotas dos fundos na CVM; as rotas só chamam com o opt-in de cotações."""
+    return _cvm_quotas()
 
 
 def import_repositories(db: DbSession, portfolio_id: CurrentPortfolio) -> Repositories:

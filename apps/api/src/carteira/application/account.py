@@ -6,6 +6,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Final, cast
 
+from carteira.adapters.persistence.fgts import FgtsRepository
 from carteira.adapters.persistence.models import BrokerageNoteFeeRow
 from carteira.adapters.persistence.passkeys import PasskeyRepository
 from carteira.adapters.persistence.phones import PhoneRepository
@@ -137,7 +138,10 @@ EXPORT_FORMAT: Final = "carteira-export"
 # (`finance.transactions[].parts`) e a parte de cada pessoa (`finance.receivables[].share`).
 # v74: + acesso com o relatório do mês (`shares[].allow_report`).
 # v75: + previdência (`holdings[].pension_plan` e `pension_regime`).
-EXPORT_VERSION: Final = 75
+# v76: + lixeira (`trash`: o que foi apagado há até 30 dias), teto por etiqueta
+#      (`finance.tag_limits`), saldos do FGTS (`fgts`), fundo da cota diária
+#      (`holdings[].fund_cnpj` e `fund_quotas`) e aviso do dólar (`dollar_below`).
+EXPORT_VERSION: Final = 76
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
@@ -193,6 +197,7 @@ class AccountData:
     passkeys: PasskeyRepository
     phones: PhoneRepository
     reasons: PurchaseReasonRepository
+    fgts: FgtsRepository
     rights: SubscriptionRightsRepository
 
 
@@ -531,6 +536,8 @@ def _holdings_export(data: AccountData, user_id: uuid.UUID) -> dict[str, JsonVal
                 "tax_regime": row.tax_regime,
                 "pension_plan": row.pension_plan,
                 "pension_regime": row.pension_regime,
+                "fund_cnpj": row.fund_cnpj,
+                "fund_quotas": None if row.fund_quotas is None else _plain(row.fund_quotas),
                 "custom_class_id": _optional_id(row.custom_class_id),
                 "imported": row.source_ref is not None,
                 "created_at": row.created_at.isoformat(),
@@ -659,6 +666,17 @@ def _holdings_export(data: AccountData, user_id: uuid.UUID) -> dict[str, JsonVal
         # O endereço do aparelho fica de fora: quem o tem pode tentar mandar avisos a ele.
         "phone_notice_details": (user := data.users.get(user_id)) is not None
         and user.notice_details,
+        "dollar_below": None
+        if user is None or user.dollar_below is None
+        else str(user.dollar_below),
+        "fgts": [
+            {
+                "employer": row.employer,
+                "on_date": row.on_date.isoformat(),
+                "balance": str(row.balance),
+            }
+            for row in data.fgts.list_for(user_id)
+        ],
         "phone_devices": [
             {"label": row.label, "prices": row.prices, "created_at": row.created_at.isoformat()}
             for row in data.phones.list_for(user_id)

@@ -447,6 +447,8 @@ def delete_transaction(fin: Finance, transaction_id: uuid.UUID) -> None:
     refuse_if_closed(fin, row.posted_on)
     if row.transfer_id is not None:
         unlink_groups(fin, [row.transfer_id])
+    parts = fin.repo.parts(fin.user_id, [transaction_id]).get(transaction_id, [])
+    fin.repo.keep_deleted(fin.user_id, [row, *parts])
     fin.repo.delete_transaction(fin.user_id, transaction_id)
     fin.audit.record(fin.user_id, "finance.transaction_deleted", "lançamento apagado")
 

@@ -67,6 +67,7 @@ case "${1:-}" in
     qa_env
     cd "$QA_DIR"
     exec uv run --project "$REPO" uvicorn carteira.api.main:app \
+      --timeout-keep-alive 75 \
       --host 127.0.0.1 --port "$QA_API_PORT"
     ;;
   web)

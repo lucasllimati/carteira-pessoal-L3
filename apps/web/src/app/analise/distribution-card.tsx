@@ -17,10 +17,14 @@ import {
   type Dimension,
 } from "@/lib/distribution";
 import type { CurrencyCode } from "@/lib/format";
+import { count } from "@/lib/plural";
 import { targetView } from "@/lib/target-compare";
 
 import { DistributionPanel } from "./distribution-panel";
-import { CHIP } from "@/components/ui";
+import { BTN_SECONDARY, CHIP } from "@/components/ui";
+
+/** No celular, quantos gráficos aparecem antes do botão. */
+const PHONE_PANELS = 2;
 
 /** Visões que não dependem do cadastro dos ativos: aparecem sem esperar por ele. */
 const WITHOUT_PROFILE: Dimension[] = ["classe", "corretora", "ativo"];
@@ -56,6 +60,7 @@ export function DistributionCard({
 }) {
   const profiles = useAssetProfiles();
   const [assetClass, setAssetClass] = useState<ClassKey | null>(null);
+  const [all, setAll] = useState(false);
 
   const byTicker = useMemo(
     () => (profiles.state.kind === "ready" ? profileMap(profiles.state.data) : {}),
@@ -159,18 +164,31 @@ export function DistributionCard({
         </div>
       ) : (
         <div className="mt-5 grid items-start gap-4 @4xl/grade:grid-cols-2">
-          {shown.map(({ id, label, result, target }) => (
-            <DistributionPanel
-              // Outra classe ou moeda: partes diferentes, então o destaque e a lista recomeçam.
+          {/* Outra classe ou moeda: partes diferentes, então o destaque e a lista recomeçam. */}
+          {shown.map(({ id, label, result, target }, index) => (
+            <div
               key={`${id}-${chosenClass ?? "todas"}-${currency}`}
-              dimension={id}
-              title={label}
-              result={result}
-              target={target}
-              currency={currency}
-              hidden={hidden}
-            />
+              className={!all && index >= PHONE_PANELS ? "max-md:hidden md:contents" : "contents"}
+            >
+              <DistributionPanel
+                dimension={id}
+                title={label}
+                result={result}
+                target={target}
+                currency={currency}
+                hidden={hidden}
+              />
+            </div>
           ))}
+          {!all && shown.length > PHONE_PANELS && (
+            <button
+              type="button"
+              onClick={() => setAll(true)}
+              className={`${BTN_SECONDARY} justify-self-center md:hidden`}
+            >
+              Ver mais {count(shown.length - PHONE_PANELS, "gráfico", "gráficos")}
+            </button>
+          )}
           {profiles.state.kind === "loading" && (
             <div role="status" className="bg-mist h-64 animate-pulse rounded-xl">
               <span className="sr-only">Carregando o cadastro dos ativos…</span>
