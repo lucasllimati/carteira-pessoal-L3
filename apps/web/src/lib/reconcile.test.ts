@@ -33,6 +33,11 @@ const tx = (over: Partial<FinanceTransaction>): FinanceTransaction => ({
   reconciled: false,
   reimbursed: "0.00",
   own_share: null,
+  subcategory_id: null,
+  is_fixed: null,
+  parts: [],
+  installment: null,
+  invoice: null,
   title: null,
   ...over,
 });

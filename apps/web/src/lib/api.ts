@@ -3062,7 +3062,16 @@ export type FinanceTransaction = {
   reimbursed: string;
   /** Gasto dividido: a parte da pessoa, sem sinal; `null` = não dividido. */
   own_share: string | null;
+  subcategory_id: string | null;
+  /** Gasto fixo; `null` = vale o da subcategoria. */
+  is_fixed: boolean | null;
+  /** O que é de outra categoria, sem sinal; o resto fica na do lançamento. */
+  parts: EntryPart[];
+  installment: { number: number; total: number } | null;
+  /** Cartão: primeiro dia do mês em que vence a fatura desta compra. */
+  invoice: string | null;
 };
+export type EntryPart = { category_id: string; subcategory_id: string | null; amount: string };
 
 export type TagTotal = {
   tag: string;
@@ -3095,6 +3104,56 @@ export type FinanceTransactionInput = {
   note?: string | null;
   category_id?: string | null;
 };
+
+// O lançamento por inteiro (ADR 0043): tudo num pedido só.
+export type EntryPerson = { who: string; amount: string; remind_on: string; note: string | null };
+export type Entry = {
+  transaction: FinanceTransaction;
+  links: { id: string; other: FinanceTransaction; amount: string }[];
+  people: EntryPerson[];
+};
+export type EntryInput = {
+  /** Só o lançamento à mão muda isto. */
+  base: Pick<FinanceTransactionInput, "account_id" | "posted_on" | "amount" | "description"> | null;
+  title: string | null;
+  category_id: string | null;
+  subcategory_id: string | null;
+  is_fixed: boolean | null;
+  note: string | null;
+  tags: string[];
+  reconciled: boolean;
+  parts: EntryPart[];
+  /** `null`: deixa como está. */
+  people: EntryPerson[] | null;
+  links: { other_id: string; amount: string | null }[] | null;
+};
+export type EntryRepeat =
+  | { kind: "installments"; count: number; number: number }
+  | { kind: "every"; months: number; end: string | null };
+export const getEntry = (entryId: string) => request<Entry>(`/finance/entries/${id(entryId)}`);
+export const createEntry = (body: EntryInput & { repeat: EntryRepeat | null }) =>
+  postJson<{ id: string }>("/finance/entries", body);
+export const updateEntry = (entryId: string, body: EntryInput) =>
+  jsonRequest<void>(`/finance/entries/${id(entryId)}`, "PUT", body);
+
+export type Subcategory = {
+  id: string;
+  category_id: string;
+  name: string;
+  /** `null`: a da categoria. */
+  nature: import("./finance").Nature | null;
+  is_fixed: boolean;
+};
+export type SubcategoryInput = Pick<Subcategory, "name" | "nature" | "is_fixed">;
+export const listSubcategories = () => request<Subcategory[]>("/finance/subcategories");
+export const createSubcategory = (category_id: string, body: SubcategoryInput) =>
+  postJson<{ id: string }>("/finance/subcategories", { ...body, category_id });
+export const updateSubcategory = (subcategoryId: string, body: SubcategoryInput) =>
+  jsonRequest<void>(`/finance/subcategories/${id(subcategoryId)}`, "PUT", body);
+export const deleteSubcategory = (subcategoryId: string) =>
+  jsonRequest<void>(`/finance/subcategories/${id(subcategoryId)}`, "DELETE");
+export const setCategoryNature = (categoryId: string, nature: import("./finance").Nature | null) =>
+  jsonRequest<void>(`/finance/categories/${id(categoryId)}/nature`, "PUT", { nature });
 
 export type FinanceRule = {
   id: string;

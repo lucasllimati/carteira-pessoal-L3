@@ -26,24 +26,14 @@ import {
 } from "@/lib/transaction-filters";
 
 import type { TabName } from "./finance-view";
-import { EntryTitle } from "./entry-title";
+import { EntryEditor } from "./entry-editor";
 import { PayeeRanking } from "./payee-ranking";
 import { RecurringEntries } from "./recurring-entries";
 import { SavedFilters } from "./saved-filters";
 import { SignedMoney } from "./resolve-panel";
 import { TagTotals } from "./tag-totals";
-import { CategoryOptions, TransactionForm } from "./transaction-form";
-import { TransactionMarks } from "./transaction-marks";
-import { TransactionReceipts } from "./transaction-receipts";
-import {
-  BTN_PRIMARY,
-  BTN_SECONDARY,
-  CARD,
-  FIELD,
-  FIELD_BASE,
-  ROW_ACTION,
-  ROW_LINK,
-} from "@/components/ui";
+import { CategoryOptions } from "./transaction-form";
+import { BTN_PRIMARY, BTN_SECONDARY, CARD, FIELD, FIELD_BASE, ROW_LINK } from "@/components/ui";
 
 const SMALL =
   "border-line bg-bg focus-visible:outline-brand rounded-xl border px-2 py-1 text-sm focus-visible:outline-2";
@@ -69,7 +59,8 @@ export function TransactionsTab({
   onOpen: (tab: TabName) => void;
 }) {
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
-  const [marked, setMarked] = useState(0);
+  // Muda a cada gravação: os cartões que leem por conta própria releem.
+  const [version, setVersion] = useState(0);
   // Mês e filtros valem como "escopo": ao mudar, a lista volta à primeira página.
   const scope = [
     month,
@@ -93,15 +84,19 @@ export function TransactionsTab({
     [month, filters.account, filters.category, filters.year],
   );
   const list = useResource(load);
-  const [editing, setEditing] = useState<api.FinanceTransaction | "new" | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
   const names = new Map(accounts.map((a) => [a.id, a.name]));
   const active = accounts.filter((a) => !a.archived);
 
   const refresh = async () => {
     await Promise.all([list.reload(), onChanged()]);
+    setVersion((n) => n + 1);
   };
   const shown =
     list.state.kind === "ready" ? list.state.data.filter((i) => matches(i, filters)) : [];
+
+  const place = shown.findIndex((item) => item.id === editing);
+  const next = place === -1 ? undefined : shown[place + 1]?.id;
 
   function download() {
     const kinds = new Map(categories.map((c) => [c.id, c.name]));
@@ -118,6 +113,7 @@ export function TransactionsTab({
   return (
     <div className="flex flex-col gap-4">
       <RecurringEntries
+        key={version}
         month={month}
         accounts={accounts}
         categories={categories}
@@ -264,13 +260,8 @@ export function TransactionsTab({
                         account={names.get(item.account_id) ?? "Conta"}
                         categories={categories}
                         hidden={hidden}
-                        onEdit={() => setEditing(item)}
+                        onEdit={() => setEditing(item.id)}
                         onReload={list.reload}
-                        onChanged={refresh}
-                        onMarked={async () => {
-                          await list.reload();
-                          setMarked((n) => n + 1);
-                        }}
                       />
                     ))}
                   </ul>
@@ -291,24 +282,23 @@ export function TransactionsTab({
           </>
         ))}
 
-      <TagTotals year={Number(month.slice(0, 4))} version={marked} hidden={hidden} />
+      <TagTotals year={Number(month.slice(0, 4))} version={version} hidden={hidden} />
 
       <Modal
         open={editing !== null}
         onClose={() => setEditing(null)}
-        title={editing === "new" ? "Novo lançamento" : "Editar lançamento"}
+        title={editing === "new" ? "Novo lançamento" : "Lançamento"}
       >
         {editing !== null && (
           <RevealGate hidden={hidden && editing !== "new"}>
-            <TransactionForm
-              key={editing === "new" ? "novo" : editing.id}
-              saved={editing === "new" ? null : editing}
-              accounts={active}
+            <EntryEditor
+              key={editing}
+              id={editing === "new" ? null : editing}
+              accounts={editing === "new" ? active : accounts}
               categories={categories}
-              onSaved={async () => {
-                setEditing(null);
-                await refresh();
-              }}
+              onChanged={refresh}
+              onClose={() => setEditing(null)}
+              onNext={next === undefined ? undefined : () => setEditing(next)}
             />
           </RevealGate>
         )}
@@ -324,8 +314,6 @@ function Row({
   hidden,
   onEdit,
   onReload,
-  onChanged,
-  onMarked,
 }: {
   item: api.FinanceTransaction;
   account: string;
@@ -334,24 +322,19 @@ function Row({
   onEdit: () => void;
   /** Só a lista (categoria): a linha continua montada para oferecer "aplicar a parecidos". */
   onReload: () => Promise<void>;
-  /** Tudo (saldos e contagens): excluir e desfazer transferência. */
-  onChanged: () => Promise<void>;
-  onMarked: () => Promise<void>;
 }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [similar, setSimilar] = useState<string | null>(null);
-  const [confirming, setConfirming] = useState(false);
-  const [details, setDetails] = useState(false);
   const selectId = useId();
 
-  async function run(action: () => Promise<string | null>, everything = false): Promise<boolean> {
+  async function run(action: () => Promise<string | null>): Promise<boolean> {
     setBusy(true);
     setMessage(null);
     try {
       const text = await action();
       if (text) setMessage({ ok: true, text });
-      await (everything ? onChanged() : onReload());
+      await onReload();
       return true;
     } catch (err) {
       setMessage({ ok: false, text: err instanceof Error ? err.message : "Não deu certo." });
@@ -376,7 +359,14 @@ function Row({
     });
 
   const { name, how } = entryOf(item);
-  const sub = [how, account, item.note, ...item.tags.map((tag) => `#${tag}`)].filter(Boolean);
+  const sub = [
+    how,
+    account,
+    item.installment && `parcela ${item.installment.number} de ${item.installment.total}`,
+    item.parts.length > 0 && `em ${item.parts.length + 1} categorias`,
+    item.note,
+    ...item.tags.map((tag) => `#${tag}`),
+  ].filter(Boolean);
   return (
     <li className="flex flex-col gap-2 px-4 py-3 sm:px-5">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -433,105 +423,12 @@ function Row({
               </select>
             </>
           )}
-          <button
-            type="button"
-            aria-expanded={details}
-            onClick={() => setDetails(!details)}
-            className={ROW_LINK}
-          >
-            {details ? "Fechar" : "Detalhes"}
+          <button type="button" onClick={onEdit} className={ROW_LINK}>
+            Abrir
             <span className="sr-only"> ({name})</span>
           </button>
         </div>
       </div>
-      {details && (
-        <div className="bg-mist flex flex-col gap-3 rounded-xl p-4 text-sm">
-          <p className="break-words">
-            {item.description}
-            <span className="text-muted">
-              {item.origin === "ofx" ? " · veio do extrato" : " · lançado à mão"}
-              {item.category_source === "rule" && " · categoria escolhida por uma regra"}
-            </span>
-          </p>
-          <EntryTitle
-            item={item}
-            busy={busy}
-            save={(action) =>
-              run(async () => {
-                await action();
-                return null;
-              })
-            }
-          />
-          <TransactionMarks item={item} onSaved={onMarked} />
-          <TransactionReceipts item={item} />
-          <div className="flex flex-wrap items-center gap-2">
-            {item.origin === "manual" &&
-              (confirming ? (
-                <span className="flex items-center gap-2">
-                  <span>Excluir este lançamento?</span>
-                  <button
-                    type="button"
-                    autoFocus
-                    disabled={busy}
-                    onClick={() =>
-                      void run(async () => {
-                        await api.deleteFinanceTransaction(item.id);
-                        return null;
-                      }, true)
-                    }
-                    aria-label={`Sim, excluir ${name}`}
-                    className={`${ROW_ACTION} text-loss`}
-                  >
-                    Sim
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setConfirming(false)}
-                    aria-label={`Não excluir ${name}`}
-                    className={ROW_ACTION}
-                  >
-                    Não
-                  </button>
-                </span>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    onClick={onEdit}
-                    aria-label={`Editar ${name}`}
-                    className={ROW_ACTION}
-                  >
-                    Editar
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setConfirming(true)}
-                    aria-label={`Excluir ${name}`}
-                    className={ROW_ACTION}
-                  >
-                    Excluir
-                  </button>
-                </>
-              ))}
-            {item.transfer_id && (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() =>
-                  void run(async () => {
-                    await api.unlinkTransfer(item.transfer_id ?? "");
-                    return "Transferência desfeita: os dois lançamentos voltam a contar.";
-                  }, true)
-                }
-                className={ROW_ACTION}
-              >
-                Não é transferência
-              </button>
-            )}
-          </div>
-        </div>
-      )}
       {similar && (
         <p className="flex flex-wrap items-center gap-2 text-sm sm:basis-full">
           <span className="text-muted">

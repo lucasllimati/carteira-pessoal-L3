@@ -290,8 +290,9 @@ export function FinanceView() {
               />
             )}
             {tab === "transactions" && (
+              // Sem a versão na chave: salvar não fecha a janela nem os filtros.
               <TransactionsTab
-                key={`${month}-${version}`}
+                key={month}
                 month={month}
                 accounts={accounts.state.data}
                 categories={categories.state.data}

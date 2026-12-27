@@ -6,6 +6,17 @@ import { formatMoney, formatMonthLong, type CurrencyCode } from "./format";
 import { progressPercent, subtractMoney, sumMoney } from "./decimal";
 import { count, pick } from "./plural";
 
+/** Para que serve um gasto (mesma lista da API). */
+export const NATURES = [
+  { value: "essential", label: "Essencial" },
+  { value: "lifestyle", label: "Estilo de vida" },
+  { value: "growth", label: "Estudo e carreira" },
+  { value: "giving", label: "Presentes e doações" },
+  { value: "fees", label: "Impostos e tarifas" },
+  { value: "owed", label: "De outra pessoa" },
+] as const;
+export type Nature = (typeof NATURES)[number]["value"];
+
 export type FinanceCategory = {
   id: string;
   kind: "expense" | "income";
@@ -13,6 +24,8 @@ export type FinanceCategory = {
   fallback: boolean;
   /** Fora dos totais de gasto e receita (ex.: investimentos). */
   neutral: boolean;
+  /** Só nas de gasto; `null` = não definida. */
+  nature?: Nature | null;
 };
 
 export type CategoryTotal = {

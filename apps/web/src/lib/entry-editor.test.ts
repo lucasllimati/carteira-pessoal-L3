@@ -1,0 +1,153 @@
+import { describe, expect, it } from "vitest";
+
+import type { FinanceTransaction } from "./api";
+import {
+  type Draft,
+  draftOf,
+  entryValue,
+  installmentValues,
+  linkAmount,
+  newDraft,
+  OWN_MONEY,
+  peopleShares,
+  readDraft,
+  type Ready,
+  sumsOf,
+} from "./entry-editor";
+
+const draft = (over: Partial<Draft> = {}) =>
+  newDraft({
+    account_id: "a",
+    posted_on: "2026-11-10",
+    amount: "100,00",
+    name: "Jantar",
+    ...over,
+  });
+const person = (who: string, value = "") => ({
+  who,
+  value,
+  remind_on: "2026-12-01",
+  note: null,
+});
+const tx = (over: Partial<FinanceTransaction> = {}) =>
+  ({
+    id: "t",
+    account_id: "a",
+    posted_on: "2026-11-10",
+    amount: "-100.00",
+    currency: "BRL",
+    description: "PIX FULANO",
+    title: null,
+    note: null,
+    category_id: null,
+    subcategory_id: null,
+    is_fixed: null,
+    origin: "ofx",
+    tags: [],
+    reconciled: false,
+    reimbursed: "0.00",
+    own_share: null,
+    parts: [],
+    ...over,
+  }) as FinanceTransaction;
+const ready = (value: Ready | string) => {
+  if (typeof value === "string") throw new Error(value);
+  return value;
+};
+
+describe("divisão por pessoa", () => {
+  it("igual: os centavos que sobram ficam com quem paga, ou com os primeiros", () => {
+    const people = [person("Bia"), person("Caio")];
+    expect(peopleShares(draft({ people }))).toEqual(["33.33", "33.33"]);
+    expect(sumsOf(draft({ people }))?.own).toBe("33.34");
+    const without = draft({ people: [...people, person("Davi")], withMe: false });
+    expect(peopleShares(without)).toEqual(["33.34", "33.33", "33.33"]);
+    expect(sumsOf(without)?.own).toBe("0.00");
+  });
+
+  it("por porcentagem e por valor", () => {
+    const percent = draft({ split: "percent", people: [person("Bia", "12,5"), person("Caio")] });
+    expect(peopleShares(percent)).toEqual(["12.50", null]);
+    expect(readDraft(percent, null)).toBe("Diga quanto cada pessoa deve.");
+    const value = draft({ split: "value", people: [person("Bia", "120")] });
+    expect(readDraft(value, null)).toMatch(/somam mais que o gasto/);
+  });
+});
+
+describe("parcelas", () => {
+  it("a conta é a da parcela, e o pedido leva o total", () => {
+    expect(installmentValues("100.00", 3)).toEqual(["33.34", "33.33"]);
+    const first = draft({ repeat: "installments", count: "3" });
+    expect(entryValue(first)).toBe("33.34");
+    expect(entryValue({ ...first, number: "2" })).toBe("33.33");
+    const { body, repeat } = ready(readDraft(first, null));
+    expect(body.base?.amount).toBe("-100.00");
+    expect(repeat).toEqual({ kind: "installments", count: 3, number: 1 });
+    expect(readDraft({ ...first, number: "4" }, null)).toMatch(/não pode passar/);
+    expect(readDraft(draft({ repeat: "every", end: "2026-10" }), null)).toMatch(/último mês/);
+  });
+});
+
+describe("partes e ligações", () => {
+  it("o resto fica na categoria principal e nunca zera", () => {
+    const part = { category_id: "lazer", subcategory_id: "", amount: "30" };
+    const split = draft({ category_id: "mercado", parts: [part] });
+    expect(sumsOf(split)?.rest).toBe("70.00");
+    expect(ready(readDraft(split, null)).body.parts).toEqual([
+      { category_id: "lazer", subcategory_id: null, amount: "30.00" },
+    ]);
+    expect(readDraft({ ...split, category_id: "" }, null)).toMatch(/do que sobra/);
+    expect(readDraft({ ...split, parts: [{ ...part, amount: "100" }] }, null)).toMatch(/menos/);
+  });
+
+  it("a ligação nova recebe só o que cabe dos dois lados", () => {
+    const other = tx({ id: "o", amount: "80.00" });
+    const one = draft({ links: [{ other, room: "80.00", amount: "80,00" }] });
+    expect(linkAmount(one, "50.00")).toBe("20.00");
+    expect(linkAmount(draft(), "50.00")).toBe("50.00");
+    const over = draft({ links: [{ other, room: "80.00", amount: "81" }] });
+    expect(readDraft(over, null)).toMatch(/cada ligação/);
+  });
+});
+
+describe("o que vai no pedido", () => {
+  it("do banco: sem data nem valor, e pessoas e ligações só se mudaram", () => {
+    const item = tx({ own_share: "40.00" });
+    const opened = draftOf({ transaction: item, links: [], people: [] });
+    const saved = { item, draft: opened };
+    const { body } = ready(readDraft({ ...opened, name: "Aspirador" }, saved));
+    expect(body).toMatchObject({ base: null, title: "Aspirador", people: null, links: null });
+    const shared = ready(readDraft({ ...opened, people: [person("Bia")] }, saved)).body;
+    expect(shared.people).toEqual([
+      { who: "Bia", amount: "50.00", remind_on: "2026-12-01", note: null },
+    ]);
+  });
+
+  it("à mão: o nome é a descrição; com nome próprio, muda só ele", () => {
+    const item = tx({ origin: "manual", description: "Feira" });
+    const opened = draftOf({ transaction: item, links: [], people: [] });
+    const plain = ready(readDraft({ ...opened, name: "Mercado" }, { item, draft: opened })).body;
+    expect([plain.base?.description, plain.title]).toEqual(["Mercado", null]);
+    const named = tx({ origin: "manual", description: "TV parcela 1/3", title: "TV" });
+    const start = draftOf({ transaction: named, links: [], people: [] });
+    const body = ready(readDraft({ ...start, name: "Tela" }, { item: named, draft: start })).body;
+    expect([body.base?.description, body.title]).toEqual(["TV parcela 1/3", "Tela"]);
+  });
+
+  it("valor novo à mão: refaz a divisão com ele", () => {
+    const item = tx({ origin: "manual", description: "Jantar", own_share: "50.00" });
+    const people = [{ who: "Bia", amount: "50.00", remind_on: "2026-12-01", note: null }];
+    const opened = draftOf({ transaction: item, links: [], people });
+    const saved = { item, draft: opened };
+    expect(ready(readDraft(opened, saved)).body.people).toBeNull();
+    expect(ready(readDraft({ ...opened, amount: "80" }, saved)).body.people).toHaveLength(1);
+  });
+
+  it("dinheiro da própria pessoa não leva categoria nem partes; e o que falta é dito", () => {
+    const part = { category_id: "x", subcategory_id: "", amount: "1" };
+    const own = ready(readDraft(draft({ category_id: OWN_MONEY, parts: [part] }), null)).body;
+    expect([own.category_id, own.parts]).toEqual([null, []]);
+    expect(readDraft(draft({ amount: "" }), null)).toMatch(/Informe o valor/);
+    expect(readDraft(draft({ name: " " }), null)).toBe("Diga o que foi.");
+  });
+});

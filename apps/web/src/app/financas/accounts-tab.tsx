@@ -12,6 +12,9 @@ import { formatDate, formatMoney } from "@/lib/format";
 import { count } from "@/lib/plural";
 import { DECIMAL_HINT, parseDecimalInput, todayIso } from "@/lib/forms";
 import { BTN_LINK, ROW_LINK, ROW_QUIET } from "@/components/ui";
+import { useResource } from "@/components/use-resource";
+
+import { CategoryDetails } from "./subcategory-list";
 
 export function AccountsTab({
   accounts,
@@ -491,13 +494,15 @@ function Categories({
     name: "",
   });
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const subcategories = useResource(api.listSubcategories);
+  const [open, setOpen] = useState<string | null>(null);
 
   async function run(action: () => Promise<unknown>, text: string) {
     setMessage(null);
     try {
       await action();
       setMessage({ ok: true, text });
-      await onChanged();
+      await Promise.all([subcategories.reload(), onChanged()]);
     } catch (err) {
       setMessage({ ok: false, text: err instanceof Error ? err.message : "Não deu certo." });
     }
@@ -509,6 +514,9 @@ function Categories({
         <h2 id="fin-categories" className="font-display text-lg font-semibold">
           Categorias
         </h2>
+        <p className="text-muted text-sm">
+          Toque no nome para dizer para que ela serve e criar subcategorias.
+        </p>
         <p className="text-muted text-sm">
           Apagar uma categoria leva os lançamentos e as regras dela para Outros (ou Outras
           receitas).
@@ -577,7 +585,37 @@ function Categories({
             {categories
               .filter((c) => c.kind === kind)
               .map((c) => (
-                <CategoryRow key={c.id} category={c} run={run} />
+                <li key={c.id} className="flex flex-col gap-2 px-3 py-2">
+                  <CategoryRow
+                    category={c}
+                    subcategories={
+                      subcategories.state.kind === "ready"
+                        ? subcategories.state.data.filter((s) => s.category_id === c.id).length
+                        : 0
+                    }
+                    open={open === c.id}
+                    onOpen={() => setOpen(open === c.id ? null : c.id)}
+                    run={run}
+                  />
+                  {open === c.id &&
+                    (subcategories.state.kind === "ready" ? (
+                      <CategoryDetails
+                        category={c}
+                        items={subcategories.state.data.filter((s) => s.category_id === c.id)}
+                        run={run}
+                      />
+                    ) : subcategories.state.kind === "error" ? (
+                      <button
+                        type="button"
+                        onClick={() => void subcategories.reload()}
+                        className={ROW_LINK}
+                      >
+                        Não deu para ler. Tentar de novo
+                      </button>
+                    ) : (
+                      <p role="status">Carregando…</p>
+                    ))}
+                </li>
               ))}
           </ul>
         ))}
@@ -588,53 +626,72 @@ function Categories({
 
 function CategoryRow({
   category,
+  subcategories,
+  open,
+  onOpen,
   run,
 }: {
   category: FinanceCategory;
+  /** Quantas ela tem. */
+  subcategories: number;
+  open: boolean;
+  onOpen: () => void;
   run: (action: () => Promise<unknown>, text: string) => Promise<void>;
 }) {
   const [renaming, setRenaming] = useState<string | null>(null);
   if (renaming !== null) {
     return (
-      <li className="px-3 py-2">
-        <form
-          className="flex items-center gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void run(
-              () => api.renameFinanceCategory(category.id, renaming),
-              "Categoria renomeada.",
-            );
-            setRenaming(null);
-          }}
-        >
-          <label className="sr-only" htmlFor={`rename-${category.id}`}>
-            Novo nome de {category.name}
-          </label>
-          <input
-            id={`rename-${category.id}`}
-            value={renaming}
-            maxLength={40}
-            autoFocus
-            onChange={(e) => setRenaming(e.target.value)}
-            className="border-line bg-bg flex-1 rounded-xl border px-2 py-1"
-          />
-          <button type="submit" className={ROW_LINK}>
-            Salvar
-          </button>
-          <button type="button" onClick={() => setRenaming(null)} className={ROW_QUIET}>
-            Cancelar
-          </button>
-        </form>
-      </li>
+      <form
+        className="flex items-center gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void run(() => api.renameFinanceCategory(category.id, renaming), "Categoria renomeada.");
+          setRenaming(null);
+        }}
+      >
+        <label className="sr-only" htmlFor={`rename-${category.id}`}>
+          Novo nome de {category.name}
+        </label>
+        <input
+          id={`rename-${category.id}`}
+          value={renaming}
+          maxLength={40}
+          autoFocus
+          onChange={(e) => setRenaming(e.target.value)}
+          className="border-line bg-bg flex-1 rounded-xl border px-2 py-1"
+        />
+        <button type="submit" className={ROW_LINK}>
+          Salvar
+        </button>
+        <button type="button" onClick={() => setRenaming(null)} className={ROW_QUIET}>
+          Cancelar
+        </button>
+      </form>
     );
   }
   return (
-    <li className="flex items-center justify-between gap-2 px-3 py-2">
-      <span>
-        {category.name}
-        {category.neutral && <span className="text-muted text-xs"> · fora dos totais</span>}
-      </span>
+    <div className="flex items-center justify-between gap-2">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={onOpen}
+        className="focus-visible:outline-brand flex min-h-11 min-w-0 flex-col justify-center text-left hover:underline focus-visible:outline-2 sm:min-h-8"
+      >
+        <span className="break-words">
+          <span aria-hidden="true">{open ? "▾" : "▸"} </span>
+          {category.name}
+        </span>
+        {(category.neutral || subcategories > 0) && (
+          <span className="text-muted text-xs">
+            {[
+              category.neutral && "fora dos totais",
+              subcategories > 0 && count(subcategories, "subcategoria", "subcategorias"),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </span>
+        )}
+      </button>
       {!category.fallback && (
         <span className="flex flex-wrap justify-end gap-1">
           <button
@@ -676,6 +733,6 @@ function CategoryRow({
           </button>
         </span>
       )}
-    </li>
+    </div>
   );
 }

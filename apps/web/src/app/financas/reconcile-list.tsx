@@ -33,8 +33,8 @@ import {
   whatIs,
 } from "@/lib/reconcile";
 
+import { EntryEditor } from "./entry-editor";
 import { ResolvePanel, type Run, SignedMoney } from "./resolve-panel";
-import { TransactionForm } from "./transaction-form";
 
 /** A janela aberta: uma transação só, ou a fila das que faltam. */
 type Open = { id: string; queue: boolean } | "new" | null;
@@ -288,14 +288,14 @@ export function AllTransactions({
         }
       >
         {open === "new" && (
-          <TransactionForm
-            saved={null}
+          <EntryEditor
+            id={null}
             accounts={active}
             categories={categories}
-            onSaved={async () => {
-              setOpen(null);
+            onChanged={async () => {
               await run(async () => undefined);
             }}
+            onClose={() => setOpen(null)}
           />
         )}
         {current && (
