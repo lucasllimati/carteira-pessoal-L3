@@ -2,7 +2,15 @@ import { expect, it } from "vitest";
 
 import { buildAgenda, isIncoming, toIcs } from "./agenda";
 import type { FinanceTransaction, Receivable } from "./api";
-import { chargeMessage, LATER, remindText, repeatedPeople, totalsByCurrency } from "./receivables";
+import {
+  chargeMessage,
+  LATER,
+  byPerson,
+  owedSince,
+  remindText,
+  totalsByCurrency,
+  waitText,
+} from "./receivables";
 
 const TODAY = "2026-12-26";
 const owed = (over: Partial<Receivable>): Receivable => ({
@@ -15,6 +23,9 @@ const owed = (over: Partial<Receivable>): Receivable => ({
   monthly: false,
   settled_on: null,
   expense: null,
+  since: "2026-12-01",
+  given_up_on: null,
+  payment: null,
   ...over,
 });
 
@@ -45,9 +56,19 @@ it("soma por moeda e por pessoa, juntando maiúscula e minúscula", () => {
     { currency: "BRL", total: "120.10" },
     { currency: "USD", total: "5.00" },
   ]);
-  expect(repeatedPeople(items)).toEqual([
-    { who: "Bia", count: 2, totals: [{ currency: "BRL", total: "70.10" }] },
-  ]);
+  expect(byPerson(items)[0]).toEqual({
+    who: "Bia",
+    totals: [{ currency: "BRL", total: "70.10" }],
+    brl: "70.10",
+  });
+});
+
+it("diz há quanto tempo falta o mais antigo", () => {
+  expect(owedSince([])).toBeNull();
+  expect(owedSince([owed({}), owed({ since: "2026-08-20" })])).toBe("2026-08-20");
+  expect(waitText(TODAY, TODAY)).toBe("menos de 1 dia");
+  expect(waitText("2026-12-25", TODAY)).toBe("1 dia");
+  expect(waitText("2026-08-20", TODAY)).toBe("4 meses");
 });
 
 it("escreve a mensagem com o motivo ou o nome do gasto", () => {

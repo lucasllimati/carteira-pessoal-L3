@@ -110,6 +110,7 @@ Uma conta (você ou um familiar). Todos os demais dados pertencem a um usuário.
 | email | VARCHAR(254) | não | P1 | E-mail normalizado (minúsculo); único; nunca logado |
 | password_hash | VARCHAR(255) | não | P0 | Hash Argon2id; a senha nunca é gravada |
 | data_key | BYTEA | sim | P0 | Chave de dados (DEK) da pessoa, embrulhada (AES-GCM) pela `APP_MASTER_KEY`; criada no primeiro campo cifrado (desde a 0009) |
+| notice_details | BOOLEAN | não | P3 | O aviso no celular pode dizer quem deve e quanto (desde a 0090; padrão: não) |
 | created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
 
 - **Únicos:** `uq_users__email`
@@ -689,6 +690,7 @@ Dinheiro a receber de alguém e o dia de cobrar (ADR 0040, desde a 0088). Com `e
 | remind_on | DATE | não | P3 | O dia de cobrar |
 | monthly | BOOLEAN | não | P3 | Avulso que repete: ao receber, vai para o mês seguinte |
 | settled_on | DATE | sim | P3 | Quando recebeu o avulso |
+| given_up_on | DATE | sim | P3 | Quando desistiu de receber (desde a 0090). No gasto dividido, `amount` guarda a parte que voltou a ser gasto da pessoa |
 | created_at, updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
 
 ### `finance_box_uses`
@@ -904,6 +906,7 @@ Avisos já mandados: não repetem, e o aparelho lê o texto daqui (desde a 0084)
 | key | VARCHAR(80) | não | P3 | O que e em que momento (`darf:2026-11:soon`); PK |
 | title | VARCHAR(160) | não | P2 | Texto do aviso, sem valores |
 | url | VARCHAR(60) | não | P3 | Tela que o toque abre |
+| detail | BYTEA | sim | P1 | O texto com nomes e valores, cifrado; só com a opção ligada (desde a 0090) |
 | sent_at | TIMESTAMPTZ | não | P3 | Quando; apagado depois de 180 dias |
 
 ## `watchlist_items`

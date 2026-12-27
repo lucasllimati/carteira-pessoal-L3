@@ -7,9 +7,10 @@ import { LoadError } from "@/components/load-error";
 import { Modal } from "@/components/modal";
 import {
   BTN_PRIMARY,
+  BTN_SECONDARY,
   CARD,
   CARD_TITLE,
-  KPI_1,
+  NOTICE,
   ROW_ACTION,
   ROW_LINK,
   ROW_QUIET,
@@ -21,16 +22,10 @@ import type { FinanceCategory } from "@/lib/finance";
 import { formatDate, formatMoney } from "@/lib/format";
 import { todayIso } from "@/lib/forms";
 import { count } from "@/lib/plural";
-import {
-  chargeMessage,
-  LATER,
-  reasonOf,
-  remindText,
-  repeatedPeople,
-  totalsByCurrency,
-} from "@/lib/receivables";
+import { chargeMessage, LATER, reasonOf, remindText } from "@/lib/receivables";
 
 import { MatchPicker } from "./match-picker";
+import { PayingCard } from "./paying-card";
 import { ReceivableForm } from "./receivable-form";
 import type { Run } from "./resolve-panel";
 
@@ -108,7 +103,6 @@ export function ReceivableList({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
   const today = todayIso();
-  const people = repeatedPeople(data.open);
 
   const run: Run = async (action) => {
     setBusy(true);
@@ -146,6 +140,17 @@ export function ReceivableList({
     if (sure && item.id) await run(() => api.deleteReceivable(item.id ?? ""));
   };
 
+  const quit = async (item: api.Receivable) => {
+    const value = formatMoney(item.amount, item.currency, hidden);
+    const sure = await ask(
+      item.expense
+        ? `${value} passam a contar como gasto seu, no mês da compra. Dá para desfazer.`
+        : `${value} saem da lista e os lembretes param. Dá para desfazer.`,
+      { title: "Desistir de receber?", confirmLabel: "Desistir" },
+    );
+    if (sure) await run(() => api.giveUp(item.id ?? "", true));
+  };
+
   const later = (item: api.Receivable, day: string) =>
     run(() =>
       api.updateReceivable(item.id ?? "", {
@@ -159,28 +164,18 @@ export function ReceivableList({
 
   return (
     <div className="flex flex-col gap-6">
-      <section aria-labelledby="a-receber" className={CARD}>
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0 flex-1 basis-64">
-            <h2 id="a-receber" className={CARD_TITLE}>
-              A receber
-            </h2>
-            <p className={SUBTITLE}>
-              Quem te deve e quando cobrar. O lembrete aparece aqui, na Visão geral, na Agenda e no
-              celular, se você ligou os avisos.
-            </p>
-          </div>
-          {editing !== "new" && (
+      <PayingCard
+        data={data}
+        today={today}
+        hidden={hidden}
+        action={
+          editing !== "new" && (
             <button type="button" onClick={() => setEditing("new")} className={BTN_PRIMARY}>
               Adicionar
             </button>
-          )}
-        </div>
-        {totalsByCurrency(data.open).map((t) => (
-          <p key={t.currency} className={KPI_1}>
-            {formatMoney(t.total, t.currency, hidden)}
-          </p>
-        ))}
+          )
+        }
+      >
         <p role="alert" className="text-loss text-sm empty:hidden">
           {error ?? ""}
         </p>
@@ -201,19 +196,6 @@ export function ReceivableList({
             Ninguém te deve nada por aqui. Emprestou dinheiro? Adicione. Pagou uma conta dividida?
             Em Conciliar, abra o gasto e escolha “Paguei por outra pessoa”.
           </p>
-        )}
-        {people.length > 0 && (
-          <ul aria-label="Total por pessoa" className="flex flex-wrap gap-2 text-sm">
-            {people.map((person) => (
-              <li key={person.who} className="bg-mist rounded-full px-3 py-1.5">
-                {person.who}:{" "}
-                <strong className="font-semibold tabular-nums">
-                  {person.totals.map((t) => formatMoney(t.total, t.currency, hidden)).join(" + ")}
-                </strong>{" "}
-                <span className="text-muted">em {person.count}</span>
-              </li>
-            ))}
-          </ul>
         )}
         {data.open.length > 0 && (
           <ul className="divide-line divide-y">
@@ -247,6 +229,30 @@ export function ReceivableList({
                       {formatMoney(item.amount, item.currency, hidden)}
                     </p>
                   </div>
+                  {item.payment && item.id && editing !== keyOf(item) && (
+                    <div
+                      className={`${NOTICE} flex flex-wrap items-center justify-between gap-3 text-sm`}
+                    >
+                      <p className="min-w-0 flex-1 basis-56 break-words">
+                        Parece que {item.who} pagou: entrou{" "}
+                        <strong className="font-semibold">
+                          {formatMoney(item.payment.amount, item.payment.currency, hidden)}
+                        </strong>{" "}
+                        em {formatDate(item.payment.posted_on)}.
+                        {item.payment.amount !== item.amount && " É uma parte do que falta."}
+                      </p>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() =>
+                          void run(() => api.receiveWith(item.id ?? "", item.payment?.id ?? ""))
+                        }
+                        className={BTN_SECONDARY}
+                      >
+                        Sim, foi isso
+                      </button>
+                    </div>
+                  )}
                   {editing === keyOf(item) ? (
                     <ReceivableForm
                       current={item}
@@ -320,6 +326,14 @@ export function ReceivableList({
                           <button
                             type="button"
                             disabled={busy}
+                            onClick={() => void quit(item)}
+                            className={ROW_QUIET}
+                          >
+                            Desistir<span className="sr-only"> de receber de {label}</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busy}
                             onClick={() => void remove(item)}
                             className={ROW_QUIET}
                           >
@@ -334,7 +348,7 @@ export function ReceivableList({
             })}
           </ul>
         )}
-      </section>
+      </PayingCard>
 
       {data.received.length > 0 && (
         <section aria-labelledby="ja-recebidos" className={CARD}>
@@ -365,6 +379,35 @@ export function ReceivableList({
                   className={ROW_ACTION}
                 >
                   Desfazer<span className="sr-only"> o recebido de {item.who}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {data.given_up.length > 0 && (
+        <section aria-labelledby="desistiu" className={CARD}>
+          <h2 id="desistiu" className={CARD_TITLE}>
+            Você desistiu de receber neste ano
+          </h2>
+          <ul className="divide-line divide-y text-sm">
+            {data.given_up.map((item) => (
+              <li key={keyOf(item)} className="flex items-center justify-between gap-3 py-2.5">
+                <span className="min-w-0 break-words">
+                  <strong className="font-medium">{item.who}</strong>
+                  <span className="text-muted">
+                    , {formatMoney(item.amount, item.currency, hidden)} em{" "}
+                    {formatDate(item.given_up_on ?? today)}
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void run(() => api.giveUp(item.id ?? "", false))}
+                  className={ROW_ACTION}
+                >
+                  Desfazer<span className="sr-only"> a desistência de {item.who}</span>
                 </button>
               </li>
             ))}

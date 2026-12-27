@@ -3,7 +3,7 @@ transação, idempotente; os HMACs ficam com a chave dos HMACs. Dados sintético
 
 import base64
 import uuid
-from datetime import date
+from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
@@ -23,6 +23,7 @@ from carteira.adapters.persistence.models import (
     FinanceRuleRow,
     FinanceTransactionRow,
     FinanceWarrantyRow,
+    PhoneNoticeRow,
     UserRow,
     UserTotpRow,
 )
@@ -35,6 +36,7 @@ from carteira.application.finance.recurring import DESCRIPTION as RECURRING
 from carteira.application.finance.warranties import CONTENT as WARRANTY_FILE
 from carteira.application.finance.warranties import NAME as WARRANTY_NAME
 from carteira.application.key_rotation import KeyRotationError
+from carteira.application.phone_notices import DETAIL
 from carteira.core.config import Settings
 from carteira.core.crypto import DecryptionError, FieldCipher, Keys, new_wrapped_data_key
 
@@ -154,6 +156,17 @@ def _person(factory: sessionmaker[Session], email: str) -> uuid.UUID:
                 content=fin.seal_bytes(WARRANTY_FILE, RECEIPT),
             )
         )
+        # Chave primária composta (pessoa e aviso): cada linha é da sua pessoa.
+        session.add(
+            PhoneNoticeRow(
+                user_id=user.id,
+                key="aviso",
+                title="Hora de cobrar",
+                url="/financas",
+                sent_at=datetime(2026, 12, 1, tzinfo=UTC),
+                detail=fin.seal(DETAIL, "Bia te deve"),
+            )
+        )
         return user.id
 
 
@@ -191,7 +204,12 @@ def _plain(factory: sessionmaker[Session], user_id: uuid.UUID, master: str) -> d
             select(FinanceWarrantyRow).where(FinanceWarrantyRow.user_id == user_id)
         ).one()
         assert warranty.content is not None
+        notice = session.scalar(
+            select(PhoneNoticeRow.detail).where(PhoneNoticeRow.user_id == user_id)
+        )
+        assert notice is not None
         return {
+            "notice": fin.open(DETAIL, notice),
             "warranty": fin.open(WARRANTY_NAME, warranty.name),
             "warranty_file": fin.open_bytes(WARRANTY_FILE, warranty.content),
             "receipt": fin.open_bytes(CONTENT, receipt),
@@ -206,6 +224,7 @@ def _plain(factory: sessionmaker[Session], user_id: uuid.UUID, master: str) -> d
 
 
 EXPECTED = {
+    "notice": "Bia te deve",
     "warranty": "Geladeira",
     "warranty_file": RECEIPT,
     "receipt": b"\x89PNG\r\n\x1a\n\xff\x00",
@@ -255,8 +274,8 @@ def test_rotation_reencrypts_everything_and_is_idempotent(
 
     assert (result.rotated, result.already) == (2, 0)
     assert result.values == 2 * (
-        1 + 1 + 3 + 1 + 1 + 1 + 1 + 1 + 2
-    )  # totp, last4, 3 desc, nota, previsão, regra, comprovante, recorrente, garantia (2)
+        1 + 1 + 3 + 1 + 1 + 1 + 1 + 1 + 2 + 1
+    )  # totp, last4, 3 desc, nota, previsão, regra, comprovante, recorrente, garantia (2), aviso
     for person in (ana, bia):
         assert _plain(session_factory, person, NEW) == EXPECTED
         with pytest.raises(DecryptionError):

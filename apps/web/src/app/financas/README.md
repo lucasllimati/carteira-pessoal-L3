@@ -50,6 +50,8 @@ Por pessoa (não pela carteira de investimentos em uso). Contas e categorias sã
 | `balance-chart.tsx` | Saldo no fim de cada dia e, embaixo, quanto entrou e saiu, com o menor saldo do mês. |
 | `balance-check-card.tsx` | "Bate com o banco?": informa o saldo (ou usa o do extrato), mostra a diferença, as causas com a ação de cada uma e o ajuste. |
 | `balance-tab.test.tsx` | Testes de marcação: gráfico, diferença, causas, mês fechado e valores ocultos. |
+| `cash-ahead-card.tsx` | Próximos dias, na aba Saldo: o dia em que falta dinheiro, o que resolveria e as contas marcadas. |
+| `paying-card.tsx` | "Você está pagando pelos outros", no topo de A receber: total, há quanto tempo, por pessoa e o que já desistiu no ano. |
 | `receivable-form.tsx` | Formulário do lembrete: quem, quanto (só no avulso), quando, motivo e todo mês. |
 | `entry-title.tsx` | "Dar um nome" a um lançamento, em Lançamentos e no Conciliar. |
 | `payee-ranking.tsx` | "Para quem foi o dinheiro" em Lançamentos: gastos por loja ou pessoa. |

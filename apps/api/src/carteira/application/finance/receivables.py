@@ -8,26 +8,40 @@ Duas origens:
   valor é o que a pessoa digita, em reais, e ela diz quando recebeu. Pode repetir todo mês: ao
   receber, o lembrete vai para o mês seguinte.
 
-Nada aqui muda saldo, renda ou gasto. Quem deve e o motivo ficam cifrados. O app não cobra
-ninguém: só lembra a pessoa.
+- **Lembrete:** repete toda semana a partir do dia, até a pessoa receber, adiar ou desistir.
+- **Desistir:** no gasto dividido, a parte que não voltou passa a ser gasto da pessoa
+  (`own_share`), e desfazer devolve. O avulso só sai da lista: não era gasto.
+- **Parece que pagou:** uma entrada com o nome de quem deve vira sugestão
+  (`domain/finance/payers.py`); a ligação só acontece com o OK da pessoa.
+
+Fora a desistência, nada aqui muda saldo, renda ou gasto. Quem deve e o motivo ficam cifrados.
+O app não cobra ninguém: só lembra a pessoa.
 """
 
 import uuid
 from collections.abc import Sequence
-from dataclasses import dataclass
-from datetime import date
+from dataclasses import dataclass, replace
+from datetime import date, timedelta
 from decimal import Decimal
 
 from carteira.adapters.persistence.models import FinanceReceivableRow
 from carteira.application.finance.accounts import InvalidFinanceInputError
 from carteira.application.finance.context import (
+    DESCRIPTION,
     Finance,
     FinanceConflictError,
     FinanceNotFoundError,
 )
+from carteira.application.finance.reconciliation import (
+    link_reimbursement,
+    mark_own_money,
+    undecided_categories,
+)
 from carteira.application.finance.transactions import TransactionView, currencies, view
 from carteira.application.limits import require_room
+from carteira.core.backup import LOCAL_ZONE
 from carteira.domain.calendar import YearMonth
+from carteira.domain.finance.payers import Credit, Owed, payments
 from carteira.domain.money import Currency
 
 WHO = "finance_receivables.who"
@@ -58,12 +72,16 @@ class ReceivableView:
     monthly: bool
     settled_on: date | None
     expense: TransactionView | None
+    since: date  # desde quando a pessoa está sem esse dinheiro
+    given_up_on: date | None = None
+    payment: TransactionView | None = None  # a entrada que parece ser o pagamento
 
 
 @dataclass(frozen=True, slots=True)
 class Receivables:
     open: list[ReceivableView]  # a cobrar antes em cima; sem lembrete no fim
     received: list[ReceivableView]  # os últimos avulsos recebidos
+    given_up: list[ReceivableView]  # os do ano, do mais novo
 
 
 def _missing(fin: Finance) -> dict[uuid.UUID, tuple[TransactionView, Decimal]]:
@@ -90,13 +108,79 @@ def _view(
         monthly=row.monthly,
         settled_on=row.settled_on,
         expense=expense,
+        # Avulso: quando foi cadastrado, ou o dia de cobrar, se já tinha passado.
+        since=expense.posted_on
+        if expense
+        else min(row.created_at.astimezone(LOCAL_ZONE).date(), row.remind_on),
+        given_up_on=row.given_up_on,
     )
 
 
-def list_receivables(fin: Finance) -> Receivables:
+def _given_up(
+    fin: Finance, rows: Sequence[FinanceReceivableRow], today: date
+) -> list[ReceivableView]:
+    mine = [row for row in rows if row.given_up_on and row.given_up_on.year == today.year]
+    mine.sort(key=lambda row: row.given_up_on or date.min, reverse=True)
+    money = currencies(fin)
+    expenses = {
+        row.id: view(fin, row, money[row.account_id])
+        for row in fin.repo.transactions_by_ids(
+            fin.user_id, [row.expense_id for row in mine if row.expense_id]
+        )
+    }
+    return [
+        _view(
+            fin,
+            row,
+            expenses.get(row.expense_id) if row.expense_id else None,
+            row.amount or Decimal(0),
+        )
+        for row in mine
+    ]
+
+
+def _with_payments(fin: Finance, waiting: list[ReceivableView]) -> list[ReceivableView]:
+    """Liga cada devedor à entrada, ainda sem resposta, que tem o nome dele."""
+    owed = [
+        Owed(v.id, v.who, v.amount, v.since, partial=not v.monthly)
+        for v in waiting
+        if v.id is not None and v.who
+    ]
+    if not owed:
+        return waiting
+    undecided = [key for key, _ in fin.repo.undecided(fin.user_id, undecided_categories(fin))]
+    money = currencies(fin)
+    linked = fin.repo.linked_amounts(fin.user_id)
+    rows = {
+        row.id: row
+        for row in fin.repo.transactions_by_ids(fin.user_id, undecided)
+        if row.amount > 0
+        and row.id not in linked
+        and money[row.account_id] is Currency.BRL
+        and row.posted_on >= min(o.since for o in owed)
+    }
+    found = payments(
+        owed,
+        [
+            Credit(row.id, fin.open(DESCRIPTION, row.description), row.amount, row.posted_on)
+            for row in rows.values()
+        ],
+    )
+    return [
+        replace(v, payment=view(fin, rows[found[v.id]], Currency.BRL))
+        if v.id in found and v.currency is Currency.BRL
+        else v
+        for v in waiting
+    ]
+
+
+def list_receivables(fin: Finance, today: date) -> Receivables:
     missing = _missing(fin)
     waiting, received = [], []
-    for row in fin.repo.receivables(fin.user_id):
+    rows = fin.repo.receivables(fin.user_id)
+    for row in rows:
+        if row.given_up_on is not None:
+            continue
         if row.expense_id is not None:
             # Já voltou, ou a divisão foi desfeita: não há o que cobrar.
             if (owed := missing.pop(row.expense_id, None)) is not None:
@@ -116,13 +200,16 @@ def list_receivables(fin: Finance) -> Receivables:
             monthly=False,
             settled_on=None,
             expense=item,
+            since=item.posted_on,
         )
         for item, left in missing.values()
     ]
     waiting.sort(key=lambda v: (v.remind_on is None, v.remind_on or date.max))
     received.sort(key=lambda row: row.settled_on or date.min, reverse=True)
     return Receivables(
-        waiting, [_view(fin, row, None, row.amount or Decimal(0)) for row in received[:_RECENT]]
+        _with_payments(fin, waiting),
+        [_view(fin, row, None, row.amount or Decimal(0)) for row in received[:_RECENT]],
+        _given_up(fin, rows, today),
     )
 
 
@@ -144,24 +231,38 @@ def total_owed(fin: Finance) -> Decimal:
     loose = (
         row.amount or Decimal(0)
         for row in fin.repo.receivables(fin.user_id)
-        if row.expense_id is None and row.settled_on is None
+        if row.expense_id is None and row.settled_on is None and row.given_up_on is None
     )
     return sum(loose, split)
 
 
-def reminder_days(fin: Finance, start: date, end: date) -> list[date]:
-    """Os dias de lembrete em aberto no período (para o aviso no celular, que não diz quem)."""
-    rows: Sequence[FinanceReceivableRow] = [
+@dataclass(frozen=True, slots=True)
+class Reminder:
+    day: date  # o desta semana: 7 em 7 dias a partir do marcado
+    items: tuple[tuple[str, Decimal, Currency, date], ...]  # quem, quanto, desde quando
+
+
+def reminders(fin: Finance, today: date) -> list[Reminder]:
+    """O que lembrar de cobrar nesta semana. Quem não recebeu, não adiou e não desistiu é
+    lembrado de novo a cada 7 dias."""
+    rows = [
         row
         for row in fin.repo.receivables(fin.user_id)
-        if row.settled_on is None and start <= row.remind_on <= end
+        if row.settled_on is None and row.given_up_on is None and row.remind_on <= today
     ]
     if not rows:
         return []
     missing = _missing(fin) if any(row.expense_id for row in rows) else {}
-    return sorted(
-        {row.remind_on for row in rows if row.expense_id is None or row.expense_id in missing}
-    )
+    days: dict[date, list[tuple[str, Decimal, Currency, date]]] = {}
+    for row in rows:
+        amount, currency = row.amount or Decimal(0), Currency.BRL
+        if row.expense_id is not None:
+            if (owed := missing.get(row.expense_id)) is None:
+                continue
+            amount, currency = owed[1], owed[0].amount.currency
+        day = today - timedelta(days=(today - row.remind_on).days % 7)
+        days.setdefault(day, []).append((fin.open(WHO, row.who), amount, currency, row.remind_on))
+    return [Reminder(day, tuple(items)) for day, items in sorted(days.items())]
 
 
 def _text(raw: str | None, limit: int, label: str) -> str:
@@ -203,10 +304,14 @@ def create_receivable(
     if expense_id is not None:
         if fin.repo.transaction(fin.user_id, expense_id) is None:
             raise FinanceNotFoundError("Lançamento não encontrado.")
-        if any(row.expense_id == expense_id for row in rows):
+        same = next((row for row in rows if row.expense_id == expense_id), None)
+        if same is not None and same.given_up_on is None:
             raise FinanceConflictError("Este gasto já tem um lembrete.")
         if expense_id not in _missing(fin):
             raise FinanceConflictError("Não falta receber nada deste gasto.")
+        if same is not None:
+            # Dividiu de novo um gasto de que tinha desistido: vale o lembrete novo.
+            fin.repo.delete_receivable(same)
     row = FinanceReceivableRow(user_id=fin.user_id, expense_id=expense_id)
     _fill(fin, row, data)
     fin.repo.add_receivable(row)
@@ -216,25 +321,99 @@ def create_receivable(
 
 def update_receivable(fin: Finance, receivable_id: uuid.UUID, data: ReceivableInput) -> None:
     fin.repo.lock_user(fin.user_id)
-    _fill(fin, _row(fin, receivable_id), data)
+    row = _row(fin, receivable_id)
+    if row.given_up_on is not None:
+        raise FinanceConflictError("Você desistiu deste. Desfaça antes.")
+    _fill(fin, row, data)
     fin.audit.record(fin.user_id, "finance.receivable_updated", "dinheiro a receber")
 
 
-def receive(fin: Finance, receivable_id: uuid.UUID, today: date) -> None:
-    """Recebeu o avulso: quita, ou passa o de todo mês para o mês seguinte."""
-    fin.repo.lock_user(fin.user_id)
+def _open_row(fin: Finance, receivable_id: uuid.UUID) -> FinanceReceivableRow:
     row = _row(fin, receivable_id)
-    if row.expense_id is not None:
-        raise FinanceConflictError("Este vem de um gasto dividido: ligue a entrada em Conciliar.")
     if row.settled_on is not None:
         raise FinanceConflictError("Este já foi recebido.")
+    if row.given_up_on is not None:
+        raise FinanceConflictError("Você desistiu deste. Desfaça antes.")
+    return row
+
+
+def receive(
+    fin: Finance, receivable_id: uuid.UUID, today: date, income_id: uuid.UUID | None = None
+) -> None:
+    """Recebeu. Com `income_id`, liga a entrada: no gasto dividido, vira reembolso; no avulso, a
+    entrada fica fora da renda, e uma parte só diminui o que falta. O de todo mês passa para o
+    mês seguinte."""
+    fin.repo.lock_user(fin.user_id)
+    row = _open_row(fin, receivable_id)
+    if row.expense_id is not None:
+        if income_id is None:
+            raise FinanceConflictError(
+                "Este vem de um gasto dividido: ligue a entrada em Conciliar."
+            )
+        link_reimbursement(fin, row.expense_id, income_id, None)
+        fin.audit.record(fin.user_id, "finance.receivable_received", "dinheiro recebido")
+        return
+    on = today
+    if income_id is not None:
+        income = fin.repo.transaction(fin.user_id, income_id)
+        if income is None:
+            raise FinanceNotFoundError("Lançamento não encontrado.")
+        amount = row.amount or Decimal(0)
+        if currencies(fin)[income.account_id] is not Currency.BRL or income.amount <= 0:
+            raise FinanceConflictError("O pagamento precisa ser uma entrada em reais.")
+        if income.id in fin.repo.linked_amounts(fin.user_id) or income.id not in {
+            key for key, _ in fin.repo.undecided(fin.user_id, undecided_categories(fin))
+        }:
+            raise FinanceConflictError("Essa entrada já foi resolvida. Atualize a tela.")
+        if income.amount > amount or (row.monthly and income.amount != amount):
+            raise FinanceConflictError("O valor da entrada não bate com o que falta receber.")
+        mark_own_money(fin, income.id)
+        on = income.posted_on
+        if income.amount < amount:
+            row.amount = amount - income.amount
+            fin.audit.record(fin.user_id, "finance.receivable_received", "parte recebida")
+            return
     if row.monthly:
         following = YearMonth.from_date(row.remind_on).next()
         day = min(row.remind_on.day, following.last_day().day)
         row.remind_on = following.first_day().replace(day=day)
     else:
-        row.settled_on = today
+        row.settled_on = on
     fin.audit.record(fin.user_id, "finance.receivable_received", "dinheiro recebido")
+
+
+def give_up(fin: Finance, receivable_id: uuid.UUID, today: date) -> None:
+    """Não vai voltar: sai da lista e dos lembretes. A parte de um gasto passa a ser da pessoa."""
+    fin.repo.lock_user(fin.user_id)
+    row = _open_row(fin, receivable_id)
+    if row.expense_id is not None:
+        owed = _missing(fin).get(row.expense_id)
+        expense = fin.repo.transaction(fin.user_id, row.expense_id)
+        if owed is None or expense is None:
+            raise FinanceConflictError("Não falta receber nada deste gasto.")
+        row.amount = owed[1]
+        share = (expense.own_share or Decimal(0)) + owed[1]
+        # A parte inteira é o gasto comum: sem divisão.
+        expense.own_share = None if share >= -expense.amount else share
+    row.given_up_on, row.monthly = today, False
+    fin.audit.record(fin.user_id, "finance.receivable_given_up", "desistiu de receber")
+
+
+def resume(fin: Finance, receivable_id: uuid.UUID) -> None:
+    """Desfaz a desistência."""
+    fin.repo.lock_user(fin.user_id)
+    row = _row(fin, receivable_id)
+    if row.given_up_on is None:
+        raise FinanceConflictError("Este não está entre os que você desistiu.")
+    if row.expense_id is not None:
+        expense = fin.repo.transaction(fin.user_id, row.expense_id)
+        amount = row.amount or Decimal(0)
+        share = Decimal(0) if expense is None else (expense.own_share or -expense.amount) - amount
+        if expense is None or share < 0:
+            raise FinanceConflictError("A divisão deste gasto mudou: refaça em Conciliar.")
+        expense.own_share, row.amount = share, None
+    row.given_up_on = None
+    fin.audit.record(fin.user_id, "finance.receivable_updated", "dinheiro a receber")
 
 
 def reopen(fin: Finance, receivable_id: uuid.UUID) -> None:

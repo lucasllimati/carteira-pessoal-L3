@@ -116,11 +116,14 @@ describe("A receber", () => {
     monthly: true,
     settled_on: null,
     expense: null,
+    since: "2026-01-01",
+    given_up_on: null,
+    payment: null,
   };
-  const list = (open: Receivable[], hidden = false) =>
+  const list = (open: Receivable[], hidden = false, given_up: Receivable[] = []) =>
     text(
       <ReceivableList
-        data={{ open, received: [] }}
+        data={{ open, received: [], given_up }}
         accounts={[]}
         categories={[]}
         hidden={hidden}
@@ -136,6 +139,14 @@ describe("A receber", () => {
     expect(shown).toContain("Criar lembrete");
     expect(list([item], true)).not.toContain("50,00");
     expect(list([])).toContain("Ninguém te deve nada");
+  });
+
+  it("mostra o pagamento reconhecido e o que a pessoa desistiu de receber", () => {
+    const paid = { ...item, payment: tx("p", "Pix Bia", "20.00") };
+    expect(list([paid])).toMatch(/Parece que Bia pagou: entrou R\$\s20,00 .*uma parte/);
+    expect(list([paid], true)).not.toContain("20,00");
+    const gone = { ...item, given_up_on: "2026-12-10" };
+    expect(list([], false, [gone])).toMatch(/Desistiu neste ano R\$\s50,00/);
   });
 
   it("soma no Resumo com a categoria de terceiros", () => {

@@ -23,6 +23,7 @@ import { count } from "@/lib/plural";
 
 import { BalanceChart } from "./balance-chart";
 import { BalanceCheckCard } from "./balance-check-card";
+import { CashAheadCard } from "./cash-ahead-card";
 import type { TabName } from "./finance-view";
 import type { Run } from "./resolve-panel";
 
@@ -110,6 +111,7 @@ function Loaded({ month, hidden, onChanged, onOpen }: Props) {
         run={run}
         onOpen={onOpen}
       />
+      {month === currentMonth() && <CashAheadCard hidden={hidden} onOpen={onOpen} />}
       <CloseMonthCard
         data={data}
         hidden={hidden}

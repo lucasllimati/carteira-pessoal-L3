@@ -130,7 +130,10 @@ EXPORT_FORMAT: Final = "carteira-export"
 # v65: + a parte da pessoa no gasto dividido (`finance.transactions[].own_share`).
 # v66: + a receber (`finance.receivables`) pago com a caixinha
 # (`finance.box_uses`) e o nome dado a um lançamento (`finance.transactions[].title`).
-EXPORT_VERSION: Final = 67
+# v67: + saldo conferido (`finance.balance_checks`) e meses fechados (`finance.closed_months`).
+# v68: + quando desistiu de receber (`finance.receivables[].given_up_on`) e se o aviso no celular
+# pode dizer quem deve (`phone_notice_details`).
+EXPORT_VERSION: Final = 68
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
@@ -647,6 +650,8 @@ def _holdings_export(data: AccountData, user_id: uuid.UUID) -> dict[str, JsonVal
             for row in data.passkeys.list_for(user_id)
         ],
         # O endereço do aparelho fica de fora: quem o tem pode tentar mandar avisos a ele.
+        "phone_notice_details": (user := data.users.get(user_id)) is not None
+        and user.notice_details,
         "phone_devices": [
             {"label": row.label, "prices": row.prices, "created_at": row.created_at.isoformat()}
             for row in data.phones.list_for(user_id)

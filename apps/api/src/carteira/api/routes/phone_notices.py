@@ -4,6 +4,7 @@
 - `PUT /phone-notices/device`: liga este aparelho (ou muda a escolha dos preços) e manda um
   aviso de teste; `delivered` diz se o servidor de push aceitou.
 - `DELETE /phone-notices/device/{id}`: desliga; 404 se o aparelho não é desta pessoa.
+- `PUT /phone-notices/details`: deixa (ou não) o aviso dizer quem deve e quanto.
 - `GET /phone-notices/latest`: os últimos avisos, para o aparelho escrever o texto.
 """
 
@@ -28,8 +29,9 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session, sessionmaker
 
 from carteira.adapters.persistence.db import transaction
+from carteira.adapters.persistence.models import PhoneNoticeRow
 from carteira.adapters.persistence.phones import PhoneRepository
-from carteira.adapters.persistence.repositories import AuditRepository
+from carteira.adapters.persistence.repositories import AuditRepository, UserRepository
 from carteira.adapters.push import WebPushSender
 from carteira.api.deps import (
     CurrentUserId,
@@ -39,10 +41,11 @@ from carteira.api.deps import (
     local_now,
     require_web_client,
 )
+from carteira.api.routes.finance import Fin
 from carteira.application import phone_notices as cases
 from carteira.core import web_push
 from carteira.core.config import Settings
-from carteira.core.crypto import master_key_ready
+from carteira.core.crypto import DecryptionError, master_key_ready
 from carteira.core.devices import describe
 
 router = APIRouter(
@@ -107,7 +110,12 @@ class DeviceOut(BaseModel):
 
 class PhoneNoticesOut(BaseModel):
     public_key: str
+    details: bool  # o aviso pode dizer quem deve e quanto, em todos os aparelhos
     devices: list[DeviceOut]
+
+
+class DetailsIn(BaseModel):
+    details: bool
 
 
 class DeviceIn(BaseModel):
@@ -124,10 +132,16 @@ class NoticeOut(BaseModel):
     url: str
 
 
+def _wants_details(db: Session, user_id: uuid.UUID) -> bool:
+    user = UserRepository(db).get(user_id)
+    return user is not None and user.notice_details
+
+
 @router.get("")
 def phone_notices(user_id: CurrentUserId, db: DbSession, hash_key: HashKey) -> PhoneNoticesOut:
     return PhoneNoticesOut(
         public_key=web_push.public_key(hash_key),
+        details=_wants_details(db, user_id),
         devices=[
             DeviceOut(
                 id=row.id,
@@ -181,10 +195,32 @@ def remove_device(device_id: uuid.UUID, user_id: CurrentUserId, db: DbSession) -
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
+@router.put("/details", status_code=status.HTTP_204_NO_CONTENT)
+def set_details(body: DetailsIn, user_id: CurrentUserId, db: DbSession) -> Response:
+    user = UserRepository(db).get(user_id)
+    if user is None:  # pragma: no cover - a sessão é de alguém
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Conta não encontrada.")
+    user.notice_details = body.details
+    if not body.details:
+        PhoneRepository(db).forget_details(user_id)
+    AuditRepository(db).record(user_id, "phone.details", "ligado" if body.details else "desligado")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
 @router.get("/latest")
-def latest(user_id: CurrentUserId, db: DbSession) -> list[NoticeOut]:
+def latest(user_id: CurrentUserId, db: DbSession, fin: Fin) -> list[NoticeOut]:
     since = datetime.now(UTC) - cases.RECENT
+    details = _wants_details(db, user_id)
+
+    def text(row: PhoneNoticeRow) -> str:
+        if not details or row.detail is None:
+            return row.title
+        try:
+            return fin.open(cases.DETAIL, row.detail)
+        except DecryptionError:
+            return row.title
+
     return [
-        NoticeOut(title=row.title, url=row.url)
+        NoticeOut(title=text(row), url=row.url)
         for row in PhoneRepository(db).latest(user_id, since)
     ]

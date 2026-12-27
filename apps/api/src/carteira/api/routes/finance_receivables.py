@@ -3,7 +3,9 @@
 - `GET /finance/receivables`: o que falta receber (gastos divididos e avulsos) e o que já veio.
 - `POST /finance/receivables`, `PUT`/`DELETE /finance/receivables/{id}`: quem, quanto e quando
   lembrar.
-- `PUT`/`DELETE /finance/receivables/{id}/received`: já recebi, e desfazer.
+- `PUT`/`DELETE /finance/receivables/{id}/received`: já recebi (com a entrada, se houver), e
+  desfazer.
+- `PUT`/`DELETE /finance/receivables/{id}/given-up`: desisti de receber, e desfazer.
 
 De outra pessoa = 404. Anti-CSRF no roteador inteiro.
 """
@@ -60,9 +62,17 @@ class ReceivableItemOut(BaseModel):
     monthly: bool
     settled_on: date | None
     expense: TransactionOut | None
+    since: date  # desde quando a pessoa está sem o dinheiro
+    given_up_on: date | None
+    payment: TransactionOut | None  # a entrada que parece ser o pagamento
+
+
+class ReceivedIn(BaseModel):
+    income_id: uuid.UUID | None = None
 
 
 class ReceivablesOut(BaseModel):
+    given_up: list[ReceivableItemOut]  # os deste ano
     open: list[ReceivableItemOut]
     received: list[ReceivableItemOut]
 
@@ -78,15 +88,20 @@ def _out(item: cases.ReceivableView) -> ReceivableItemOut:
         monthly=item.monthly,
         settled_on=item.settled_on,
         expense=transaction_out(item.expense) if item.expense else None,
+        since=item.since,
+        given_up_on=item.given_up_on,
+        payment=transaction_out(item.payment) if item.payment else None,
     )
 
 
 @router.get("")
-def list_receivables(fin: Fin) -> ReceivablesOut:
+def list_receivables(fin: Fin, today: Today) -> ReceivablesOut:
     with finance_errors():
-        found = cases.list_receivables(fin)
+        found = cases.list_receivables(fin, today)
     return ReceivablesOut(
-        open=[_out(item) for item in found.open], received=[_out(item) for item in found.received]
+        given_up=[_out(item) for item in found.given_up],
+        open=[_out(item) for item in found.open],
+        received=[_out(item) for item in found.received],
     )
 
 
@@ -111,9 +126,11 @@ def delete_receivable(receivable_id: uuid.UUID, fin: Fin) -> Response:
 
 
 @router.put("/{receivable_id}/received", status_code=status.HTTP_204_NO_CONTENT)
-def receive(receivable_id: uuid.UUID, fin: Fin, today: Today) -> Response:
+def receive(
+    receivable_id: uuid.UUID, fin: Fin, today: Today, body: ReceivedIn | None = None
+) -> Response:
     with finance_errors():
-        cases.receive(fin, receivable_id, today)
+        cases.receive(fin, receivable_id, today, body.income_id if body else None)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -121,4 +138,18 @@ def receive(receivable_id: uuid.UUID, fin: Fin, today: Today) -> Response:
 def reopen(receivable_id: uuid.UUID, fin: Fin) -> Response:
     with finance_errors():
         cases.reopen(fin, receivable_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.put("/{receivable_id}/given-up", status_code=status.HTTP_204_NO_CONTENT)
+def give_up(receivable_id: uuid.UUID, fin: Fin, today: Today) -> Response:
+    with finance_errors():
+        cases.give_up(fin, receivable_id, today)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.delete("/{receivable_id}/given-up", status_code=status.HTTP_204_NO_CONTENT)
+def resume(receivable_id: uuid.UUID, fin: Fin) -> Response:
+    with finance_errors():
+        cases.resume(fin, receivable_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

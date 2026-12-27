@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session, sessionmaker
 
-from carteira.adapters.persistence.models import PurchaseReasonRow, SessionRow
+from carteira.adapters.persistence.models import PhoneNoticeRow, PurchaseReasonRow, SessionRow
 from carteira.adapters.persistence.phones import PhoneRepository
 from carteira.adapters.persistence.repositories import UserRepository
 from carteira.adapters.push import Delivery
@@ -347,6 +347,7 @@ def test_the_export_tells_the_device_but_not_its_address(api: TestClient, push: 
     exported = api.post("/account/export", json=body, headers=WEB)
     assert exported.status_code == 200, exported.text
     assert exported.json()["phone_devices"][0]["prices"] is True
+    assert exported.json()["phone_notice_details"] is False
     assert PHONE not in exported.text
 
 
@@ -455,3 +456,113 @@ def test_the_day_to_collect_never_says_who(
 
     assert titles(session_factory).count("Lembrete: você tem dinheiro a receber para cobrar") == 1
     assert not any("Bia" in title for title in titles(session_factory))
+
+
+def test_the_reminder_comes_back_every_week_until_it_is_solved(
+    api: TestClient, session_factory: sessionmaker[Session], push: FakePush
+) -> None:
+    sign_up(api)
+    turn_on(api)
+    first = MORNING.date() - timedelta(days=8)
+    loan = {"who": "Bia", "amount": "50.00", "remind_on": first.isoformat()}
+    created = api.post("/finance/receivables", json=loan, headers=WEB).json()["id"]
+    sent = len(push.sent)
+    check(session_factory, push)
+    assert len(push.sent) == sent + 1
+    with session_factory() as session:
+        user = UserRepository(session).get_by_email("ana@example.com")
+        assert user is not None
+        keys = PhoneRepository(session).sent_keys(user.id)
+    assert f"receivable:{first + timedelta(days=7)}" in keys
+
+    fin = api.put(f"/finance/receivables/{created}/given-up", headers=WEB)
+    assert fin.status_code == 204
+
+
+def test_names_and_amounts_only_with_the_option_and_never_in_the_clear(
+    api: TestClient, session_factory: sessionmaker[Session], push: FakePush
+) -> None:
+    sign_up(api)
+    turn_on(api)
+    assert api.get("/phone-notices", headers=WEB).json()["details"] is False
+    on = api.put("/phone-notices/details", json={"details": True}, headers=WEB)
+    assert on.status_code == 204
+    loan = {"who": "Bia", "amount": "1050.00", "remind_on": MORNING.date().isoformat()}
+    assert api.post("/finance/receivables", json=loan, headers=WEB).status_code == 201
+
+    check(session_factory, push)
+
+    assert not any("Bia" in title for title in titles(session_factory))
+    with session_factory() as session:
+        rows = session.execute(select(PhoneNoticeRow.key, PhoneNoticeRow.detail)).all()
+    [sealed] = [row.detail for row in rows if row.key.startswith("receivable:")]
+    assert sealed is not None
+    assert b"Bia" not in sealed
+    # Desligar apaga o que já estava escrito.
+    off = api.put("/phone-notices/details", json={"details": False}, headers=WEB)
+    assert off.status_code == 204
+    with session_factory() as session:
+        assert not any(session.scalars(select(PhoneNoticeRow.detail)).all())
+
+
+def test_what_the_detail_says(api: TestClient, session_factory: sessionmaker[Session]) -> None:
+    sign_up(api)
+    api.put("/phone-notices/details", json={"details": True}, headers=WEB)
+    day = MORNING.date()
+    for who in ("Ana", "Bia", "Caio", "Davi"):
+        loan = {"who": who, "amount": "1050.00", "remind_on": day.isoformat()}
+        api.post("/finance/receivables", json=loan, headers=WEB)
+    with session_factory() as session:
+        user = UserRepository(session).get_by_email("ana@example.com")
+        assert user is not None
+        [notice] = [
+            n
+            for n in cases.due_notices(session, KEYS, user.id, day)
+            if n.key.startswith("receivable:")
+        ]
+        assert notice.detail is not None
+        fin = cases._finance(session, KEYS, user.id)
+        text = fin.open(cases.DETAIL, notice.detail)
+    assert text.startswith("Cobrar ")
+    assert "R$ 1.050,00 (desde 28/12)" in text
+    assert text.endswith(" e mais 1")
+
+
+def test_it_warns_before_the_money_runs_out(
+    api: TestClient, session_factory: sessionmaker[Session]
+) -> None:
+    sign_up(api)
+    account = api.post(
+        "/finance/accounts",
+        json={
+            "name": "Conta",
+            "institution": "inter",
+            "kind": "checking",
+            "opening_balance": "100.00",
+            "opening_date": "2026-12-01",
+        },
+        headers=WEB,
+    ).json()["id"]
+    day = MORNING.date() + timedelta(days=2)
+    bill = {
+        "account_id": account,
+        "description": "Aluguel",
+        "amount": "-150.00",
+        "day": day.day,
+        "every_months": 1,
+        "start": f"{day:%Y-%m}",
+        "end": None,
+        "category_id": None,
+    }
+    created = api.post("/finance/recurring", json=bill, headers=WEB)
+    assert created.status_code == 201, created.text
+
+    def warned(today: date) -> list[str]:
+        with session_factory() as session:
+            user = UserRepository(session).get_by_email("ana@example.com")
+            assert user is not None
+            found = cases.due_notices(session, KEYS, user.id, today)
+        return [n.title for n in found if n.key.startswith("cash:")]
+
+    assert warned(MORNING.date()) == [f"Pode faltar dinheiro na conta em {day:%d/%m}"]
+    assert warned(MORNING.date() - timedelta(days=10)) == []

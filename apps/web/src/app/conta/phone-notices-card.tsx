@@ -43,9 +43,9 @@ export function PhoneNoticesCard() {
           Avisos neste aparelho
         </h2>
         <p className={SUBTITLE}>
-          Um aviso por dia, depois das 9h, só quando há DARF ou fatura vencendo (3 dias antes, no
-          dia e se passar). Chega com a Carteira fechada e nunca mostra valores. O computador onde
-          ela roda precisa estar ligado.
+          Um aviso por dia, depois das 9h, só quando há o que fazer: conta vencendo, alguém para
+          cobrar ou dinheiro que pode faltar. Chega com a Carteira fechada. O computador onde ela
+          roda precisa estar ligado.
         </p>
       </div>
       {able === "ok" ? (
@@ -76,6 +76,7 @@ function Devices() {
 
 export function NoticesForm({
   public_key,
+  details,
   devices,
   here,
   reload,
@@ -139,6 +140,31 @@ export function NoticesForm({
           <span id={`${id}-prices`} className="text-muted block text-xs">
             Quando um ativo da lista Acompanhar chegar ao preço teto ou ao P/VP que você definiu,
             uma vez por mês cada. Uma vez por dia, só os códigos desses ativos vão ao Yahoo.
+          </span>
+        </span>
+      </label>
+      <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm">
+        <input
+          type="checkbox"
+          checked={details}
+          disabled={busy}
+          aria-describedby={`${id}-details`}
+          onChange={(event) => {
+            const wanted = event.target.checked;
+            void run(async () => {
+              await api.setNoticeDetails(wanted);
+              return wanted
+                ? "Pronto. O próximo aviso já diz quem e quanto."
+                : "Pronto. Os avisos não dizem mais nomes nem valores.";
+            });
+          }}
+          className="accent-brand mt-0.5 size-4 shrink-0"
+        />
+        <span>
+          <span className="block font-medium">Mostrar quem deve e quanto</span>
+          <span id={`${id}-details`} className="text-muted block text-xs">
+            Quem pegar o seu celular pode ler o nome, o valor e a data, mesmo com a tela bloqueada.
+            Vale para todos os seus aparelhos.
           </span>
         </span>
       </label>

@@ -24,7 +24,7 @@ A conta do dono está zerada no banco e positiva no app. Conciliar não muda o s
 ## Etapas (um PR cada)
 
 - [x] **1. Conferir saldo e fechar o mês.** Aba Saldo: saldo dia a dia com o que entrou e saiu, saldo do banco informado, diferença com as causas prováveis, ajuste e fechamento. [ADR 0041](../adr/0041-conferir-saldo-e-fechar-o-mes.md).
-- [ ] **2. Cobranças e falta de dinheiro.** Quem, quanto e quando já ao dividir; aviso toda semana até receber, adiar ou desistir; valor e nome no aviso só com opção ligada em Conta; sugestão de ligar o Pix de quem deve; quadro "Você está pagando pelos outros"; aviso do dia em que falta dinheiro e o que resolveria.
+- [x] **2. Cobranças e falta de dinheiro.** Quem, quanto e quando já ao dividir; aviso toda semana até receber, adiar ou desistir; valor e nome no aviso só com opção ligada em Conta; sugestão de ligar o Pix de quem deve; quadro "Você está pagando pelos outros"; aviso do dia em que falta dinheiro e o que resolveria.
 - [ ] **3. Tela completa de lançamento.** Criar, editar e conciliar no mesmo lugar; várias ligações com valor em cada; parcelado, todo mês e gasto fixo; uma compra em várias categorias; divisão por pessoa (igual, por % ou por valor). No lançamento do banco, data, valor e conta não mudam.
 - [ ] **4. Lista única.** Conciliar vira o filtro "Para resolver" de Lançamentos, com fila de revisão e edição de vários de uma vez.
 - [ ] **5. Regras e sugestões que aprendem.** Regra também põe nome e etiqueta e marca como conferido; somas sugeridas (dois Pix que fecham uma conta).

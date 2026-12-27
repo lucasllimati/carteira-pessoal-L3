@@ -258,6 +258,7 @@ def export_finance(fin: Finance) -> dict[str, Json]:
                 "remind_on": _plain(row.remind_on),
                 "monthly": row.monthly,
                 "settled_on": _plain(row.settled_on),
+                "given_up_on": _plain(row.given_up_on),
             }
             for row in fin.repo.receivables(fin.user_id)
         ],

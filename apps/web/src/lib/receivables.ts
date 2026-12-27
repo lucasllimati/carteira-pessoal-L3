@@ -4,7 +4,7 @@ import type { Receivable } from "./api";
 import { daysBetween } from "./day-count";
 import { sumMoney } from "./decimal";
 import { entryOf } from "./entry-name";
-import { type CurrencyCode, formatDate, formatMoney } from "./format";
+import { type CurrencyCode, formatDate, formatMoney, toChartNumber } from "./format";
 import { count } from "./plural";
 
 /** Quando cobrar, em palavras; `due` no dia e depois dele. */
@@ -47,23 +47,37 @@ export function totalsByCurrency(items: Receivable[]): { currency: CurrencyCode;
   }));
 }
 
-/** Quem aparece mais de uma vez, com o total: o resto a lista já diz. */
-export function repeatedPeople(items: Receivable[]) {
+/** Quanto cada pessoa deve, de quem deve mais para quem deve menos. */
+export function byPerson(items: Receivable[]) {
   const groups = new Map<string, { who: string; items: Receivable[] }>();
   for (const item of items) {
-    if (item.who === null) continue;
-    const key = item.who.toLocaleLowerCase("pt-BR");
-    const group = groups.get(key) ?? { who: item.who, items: [] };
+    const who = item.who ?? "Falta dizer quem";
+    const key = who.toLocaleLowerCase("pt-BR");
+    const group = groups.get(key) ?? { who, items: [] };
     group.items.push(item);
     groups.set(key, group);
   }
   return [...groups.values()]
-    .filter((group) => group.items.length > 1)
     .map((group) => ({
       who: group.who,
-      count: group.items.length,
       totals: totalsByCurrency(group.items),
-    }));
+      brl: sumMoney(group.items.filter((i) => i.currency === "BRL").map((i) => i.amount)),
+    }))
+    .sort((a, b) => toChartNumber(b.brl) - toChartNumber(a.brl));
+}
+
+/** Desde quando falta o mais antigo; `null` sem nada em aberto. */
+export const owedSince = (items: Receivable[]): string | null =>
+  items
+    .map((item) => item.since)
+    .sort()
+    .at(0) ?? null;
+
+/** "12 dias", "3 meses". */
+export function waitText(since: string, today: string): string {
+  const days = Math.max(daysBetween(since, today), 0);
+  if (days === 0) return "menos de 1 dia";
+  return days < 60 ? count(days, "dia", "dias") : count(Math.floor(days / 30), "mês", "meses");
 }
 
 /** A mensagem para a pessoa copiar e mandar: o app não envia nada. */

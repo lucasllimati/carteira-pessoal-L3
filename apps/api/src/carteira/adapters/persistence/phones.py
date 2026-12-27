@@ -66,8 +66,16 @@ class PhoneRepository:
             )
         )
 
-    def record(self, user_id: uuid.UUID, key: str, title: str, url: str, at: datetime) -> None:
-        values = {"title": title, "url": url, "sent_at": at}
+    def record(  # noqa: PLR0917 - um campo por coluna
+        self,
+        user_id: uuid.UUID,
+        key: str,
+        title: str,
+        url: str,
+        at: datetime,
+        detail: bytes | None = None,
+    ) -> None:
+        values = {"title": title, "url": url, "sent_at": at, "detail": detail}
         self._session.execute(
             insert(PhoneNoticeRow)
             .values(user_id=user_id, key=key, **values)
@@ -79,6 +87,12 @@ class PhoneRepository:
             delete(PhoneNoticeRow).where(
                 PhoneNoticeRow.user_id == user_id, PhoneNoticeRow.key.in_(keys)
             )
+        )
+
+    def forget_details(self, user_id: uuid.UUID) -> None:
+        """Desligou a opção: os textos com nomes e valores somem na hora."""
+        self._session.execute(
+            update(PhoneNoticeRow).where(PhoneNoticeRow.user_id == user_id).values(detail=None)
         )
 
     def forget_before(self, limit: datetime) -> None:
