@@ -1,6 +1,8 @@
 """A categoria que um lançamento parece ter: sugestão para a pessoa confirmar.
 
 - **Costume:** outro lançamento com o mesmo texto (sem os números) já tem categoria.
+- **Sempre:** o costume que nunca mudou, com duas escolhas ou mais. Só esse o app aplica sozinho,
+  com a marca "automático" (`application/finance/automatic.py`).
 - **Palavra:** o nome de quem recebeu ou pagou traz uma palavra conhecida ("farmácia").
 
 Só o nome é olhado: o texto do Pix também traz o banco ("MERCADO PAGO"), que não diz nada da
@@ -20,6 +22,17 @@ type Source = Literal["history", "word"]
 _PREFIX = re.compile(
     r"^(?:TRANSFERENCIA (?:RECEBIDA|ENVIADA)(?: PELO PIX)?|PAGAMENTO DE BOLETO EFETUADO"
     r"|PIX (?:RECEBIDO|ENVIADO)|COMPRA NO (?:DEBITO|CREDITO)) ?- "
+)
+
+MIN_ALWAYS = 2
+# "PIX ENVIADO" sem o nome serve para qualquer um: não prova costume nenhum.
+_GENERIC = frozenset(
+    re.findall(
+        r"\w+",
+        "A AO BANCARIA BOLETO CARTAO COM COMPRA CONTA CREDITO DA DE DEBITO DO DOC EFETUADA EFETUADO"
+        " EM ENVIADA ENVIADO LANCAMENTO NA NO PAGAMENTO PAGO PARCELA PELO PIX POR QR CODE RECEBIDA"
+        " RECEBIDO SAQUE TED TRANSFERENCIA TRANSF VIA",
+    )
 )
 
 _E, _I = CategoryKind.EXPENSE, CategoryKind.INCOME
@@ -97,6 +110,14 @@ class History[T]:
             key = (text, _side(amount))
             self._counts[key][category] += 1
             self._last[key] = category
+
+    def always(self, text: str, amount: Decimal) -> T | None:
+        """A única usada até hoje, pelo menos duas vezes, num texto que diz de quem é."""
+        counts = self._counts.get((text, _side(amount)))
+        if not counts or len(counts) > 1 or set(re.findall(r"[A-Z0-9]+", text)) <= _GENERIC:
+            return None
+        [(category, times)] = counts.items()
+        return category if times >= MIN_ALWAYS else None
 
     def pick(self, text: str, amount: Decimal) -> T | None:
         """A mais usada; no empate, a última escolhida."""

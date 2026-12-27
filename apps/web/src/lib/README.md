@@ -163,6 +163,8 @@
 | `chart-table.test.ts` | Testes de `chart-table.ts`. |
 | `entry-editor.ts` | O formulário do lançamento por inteiro: partes, pessoas, ligações e parcelas em centavos, e o corpo do pedido (ou a frase do que falta). |
 | `entry-editor.test.ts` | Testes de `entry-editor.ts`. |
+| `guess-columns.ts` | As colunas de uma planilha pelo nome do cabeçalho; a pessoa confere na prévia. |
+| `guess-columns.test.ts` | Testes de `guess-columns.ts`. |
 | `entry-name.ts` | Nome curto de um texto de extrato (`entryName`): quem é e como foi pago, sem CPF, banco e conta. |
 | `entry-name.test.ts` | Testes de `entry-name.ts`. |
 | `reconcile.ts` | "Para resolver": renda por origem, o que sobra de um lançamento, a pergunta de cada um (`hintsOf`) e a fila do que falta. |

@@ -27,7 +27,7 @@ from carteira.application.finance.accounts import (
     category_or_raise,
 )
 from carteira.application.finance.categorize import (
-    apply_new_rule,
+    apply_new_rules,
     drop_rule_rows,
     recompute,
     rules,
@@ -37,6 +37,7 @@ from carteira.application.finance.context import (
     DESCRIPTION,
     NOTE,
     PATTERN,
+    RULE_TITLE,
     TITLE,
     Finance,
     FinanceConflictError,
@@ -45,7 +46,7 @@ from carteira.application.finance.context import (
 from carteira.application.limits import require_room
 from carteira.domain.calendar import YearMonth
 from carteira.domain.finance.cards import invoice_of, read_installment
-from carteira.domain.finance.rules import MAX_PATTERN, pick, suggest_pattern
+from carteira.domain.finance.rules import MAX_PATTERN, suggest_pattern
 from carteira.domain.finance.text import normalize
 from carteira.domain.finance.transfers import Movement, suggest_transfers
 from carteira.domain.ledger import require_business_date
@@ -101,16 +102,6 @@ class TransactionInput:
     description: str
     note: str | None = None
     category_id: uuid.UUID | None = None
-
-
-@dataclass(frozen=True, slots=True)
-class RuleView:
-    id: uuid.UUID
-    pattern: str
-    category_id: uuid.UUID
-    account_id: uuid.UUID | None
-    min_amount: Decimal | None
-    max_amount: Decimal | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -255,13 +246,6 @@ def all_transactions(fin: Finance) -> list[TransactionView]:
     ]
 
 
-def list_rules(fin: Finance) -> list[RuleView]:
-    return [
-        RuleView(r.id, r.pattern, r.category_id, r.account_id, r.min_amount, r.max_amount)
-        for r in rules(fin)
-    ]
-
-
 def create_transaction(fin: Finance, data: TransactionInput) -> uuid.UUID:
     require_business_date(data.posted_on, "data")
     _check_amount(data.amount)
@@ -274,12 +258,8 @@ def create_transaction(fin: Finance, data: TransactionInput) -> uuid.UUID:
         raise FinanceNotFoundError("Conta não encontrada.")
     refuse_if_closed(fin, data.posted_on)
     require_room(fin.repo.count_transactions(fin.user_id), 1, MAX_TRANSACTIONS)
-    category, source = data.category_id, "manual" if data.category_id else None
-    if category is not None:
-        category_or_raise(fin, category)
-    else:
-        rule = pick(rules(fin), normalize(description), data.account_id, data.amount)
-        category, source = (rule.category_id, "rule") if rule else (None, None)
+    if data.category_id is not None:
+        category_or_raise(fin, data.category_id)
     [created] = fin.repo.add_transactions(
         fin.user_id,
         None,
@@ -292,11 +272,12 @@ def create_transaction(fin: Finance, data: TransactionInput) -> uuid.UUID:
                 note=fin.seal(NOTE, note) if note else None,
                 dedupe_key=fin.mac("finance-dedupe", f"manual|{uuid.uuid4()}"),
                 origin="manual",
-                category_id=category,
-                category_source=source,
+                category_id=data.category_id,
+                category_source="manual" if data.category_id else None,
             )
         ],
     )
+    recompute(fin, [_row_or_raise(fin, created)])  # a regra que vale nele
     fin.audit.record(fin.user_id, "finance.transaction_created", "lançamento à mão")
     return created
 
@@ -399,29 +380,46 @@ def _choose(fin: Finance, row: FinanceTransactionRow, category_id: uuid.UUID | N
 
 
 def rule_from(
-    fin: Finance, transaction_id: uuid.UUID, category_id: uuid.UUID, pattern: str | None = None
+    fin: Finance,
+    transaction_id: uuid.UUID,
+    category_id: uuid.UUID,
+    pattern: str | None = None,
+    *,
+    details: bool = False,
 ) -> CategorizeResult:
     """ "Aplicar a parecidos": a categoria neste lançamento e a regra "descrição contém X"
-    (X = a descrição sem os números que mudam, ou o texto dado), valendo para os outros."""
+    (X = a descrição sem os números que mudam, ou o texto dado), valendo para os outros. Com
+    `details`, a regra leva também o nome e as etiquetas deste lançamento."""
     fin.repo.lock_user(fin.user_id)
     row = _row_or_raise(fin, transaction_id)
     _choose(fin, row, category_id)
     description = fin.open(DESCRIPTION, row.description)
-    rule_id = _add_rule(fin, pattern or suggest_pattern(description), category_id)
-    new = next(rule for rule in rules(fin) if rule.id == rule_id)
-    changed = apply_new_rule(fin, new)
+    rule_id = _add_rule(
+        fin, pattern or suggest_pattern(description), category_id, row, details=details
+    )
+    changed = apply_new_rules(fin, [rule for rule in rules(fin) if rule.id == rule_id])
     fin.audit.record(fin.user_id, "finance.transaction_categorized", "categoria escolhida")
     return CategorizeResult(rule_id, changed)
 
 
-def _add_rule(fin: Finance, raw: str, category_id: uuid.UUID) -> uuid.UUID:
+def _add_rule(
+    fin: Finance, raw: str, category_id: uuid.UUID, like: FinanceTransactionRow, *, details: bool
+) -> uuid.UUID:
     text = normalize(raw)[:MAX_PATTERN].strip()
     if len(text) < MIN_PATTERN:
         raise InvalidFinanceInputError(f"Texto da regra: pelo menos {MIN_PATTERN} caracteres.")
     require_room(fin.repo.count_rules(fin.user_id), 1, MAX_RULES)
     row = fin.repo.add_rule(
         FinanceRuleRow(
-            user_id=fin.user_id, pattern=fin.seal(PATTERN, text), category_id=category_id
+            user_id=fin.user_id,
+            pattern=fin.seal(PATTERN, text),
+            category_id=category_id,
+            title=fin.seal(RULE_TITLE, fin.open(TITLE, like.title))
+            if details and like.title
+            else None,
+            subcategory_id=like.subcategory_id,
+            tags=list(like.tags) if details else [],
+            reconciled=False,
         )
     )
     fin.audit.record(fin.user_id, "finance.rule_created", "regra de categoria")

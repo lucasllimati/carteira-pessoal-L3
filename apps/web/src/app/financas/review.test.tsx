@@ -93,6 +93,7 @@ describe("Para resolver", () => {
           transactions: [tx({ id: "1" }), tx({ id: "2" }), tx({ id: "3" })],
           pending: ["1", "2"],
           suggestions: [],
+          sums: [],
           guesses: [],
           reimbursements: [],
           receivable: [],

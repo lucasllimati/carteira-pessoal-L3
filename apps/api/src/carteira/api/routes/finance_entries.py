@@ -23,9 +23,11 @@ from carteira.api.routes.finance import (
     Amount,
     CreatedOut,
     Fin,
+    RuleOut,
     TransactionOut,
     calendar_month,
     finance_errors,
+    rule_out,
     transaction_out,
 )
 from carteira.application.finance import editor, receivables, subcategories
@@ -145,6 +147,8 @@ class EntryOut(BaseModel):
     transaction: TransactionOut
     links: list[LinkOut]
     people: list[PersonOut]
+    # A regra que vale nele: a tela mostra quando a escolha da pessoa é outra.
+    rule: RuleOut | None
 
 
 @router.get("/entries/{transaction_id}")
@@ -161,6 +165,7 @@ def get_entry(transaction_id: uuid.UUID, fin: Fin) -> EntryOut:
             PersonOut(who=p.who, amount=f"{p.amount:.2f}", remind_on=p.remind_on, note=p.note)
             for p in found.people
         ],
+        rule=rule_out(found.rule) if found.rule else None,
     )
 
 

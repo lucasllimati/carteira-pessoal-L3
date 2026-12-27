@@ -6,7 +6,8 @@ import { count, pick } from "@/lib/plural";
 
 /**
  * A caixa "Deixar de fora" das importações: as linhas do extrato que parecem um lançamento
- * que já está no app (de um recorrente ou digitado) ficam de fora (marcada, o padrão) ou entram mesmo assim.
+ * que já está no app (de um recorrente, digitado ou
+ * de outro tipo de arquivo) ficam de fora (marcada, o padrão) ou entram mesmo assim.
  * Só aparece quando a prévia achou alguma; desmarcada, avisa que a linha entra em dobro.
  */
 export function SkipRecurringOption({
@@ -32,7 +33,7 @@ export function SkipRecurringOption({
         />
         <span>
           Deixar de fora {count(matched, "linha que parece", "linhas que parecem")} já{" "}
-          {pick(matched, "lançada", "lançadas")} por você ou por um recorrente
+          {pick(matched, "lançada", "lançadas")} por você, por um recorrente ou por outro arquivo
         </span>
       </label>
       {!checked && (

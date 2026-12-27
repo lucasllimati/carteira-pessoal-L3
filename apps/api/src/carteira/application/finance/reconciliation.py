@@ -43,10 +43,12 @@ from carteira.domain.finance.matching import (
     Reason,
     Side,
     Suggestion,
+    SumSuggestion,
     distance,
     is_change,
     reason_for,
     suggest,
+    suggest_sums,
 )
 from carteira.domain.finance.reimbursements import check_share, reimbursed_amount
 from carteira.domain.finance.rules import strip_numbers
@@ -92,6 +94,8 @@ class Reconciliation:
     transactions: list[TransactionView]  # todas as do mês, de todas as contas e cartões
     pending: list[uuid.UUID]  # as do mês que ainda não dizem o que são
     suggestions: list[tuple[Suggestion, TransactionView]]  # com o gasto sugerido
+    # Entradas que juntas fecham um gasto: o gasto e as entradas.
+    sums: list[tuple[TransactionView, list[uuid.UUID]]]
     guesses: list[Guess]  # a categoria que as sem categoria parecem ter
     reimbursements: list[Reimbursement]  # os que tocam o mês
     receivable: list[Receivable]  # de todos os meses, o que falta voltar
@@ -166,8 +170,9 @@ def _suggestions(
     pending: set[uuid.UUID],
     linked: Mapping[uuid.UUID, Decimal],
     links: Sequence[FinanceReimbursementRow],
-) -> list[Suggestion]:
-    """Para as entradas por resolver. Caixinha fica fora: tem o cartão dela."""
+) -> tuple[list[Suggestion], list[SumSuggestion]]:
+    """Para as entradas por resolver: a que fecha um gasto e, das que sobram, as que o fecham
+    juntas. Caixinha fica fora: tem o cartão dela."""
     money = currencies(fin)
     incomes: list[tuple[FinanceTransactionRow, Side]] = []
     expenses: list[tuple[FinanceTransactionRow, Side]] = []
@@ -178,16 +183,22 @@ def _suggestions(
         if find_box(BOX_TEXTS, text, row.amount) is None:
             (incomes if row.amount > 0 else expenses).append((row, _side(row, text, linked)))
     if not incomes:
-        return []
+        return [], []
     habits = _habits(fin, links)
-    found = []
+    found: list[Suggestion] = []
+    sums: list[SumSuggestion] = []
     for currency in {money[row.account_id] for row, _ in incomes}:
-        found += suggest(
-            [side for row, side in incomes if money[row.account_id] is currency],
-            [side for row, side in expenses if money[row.account_id] is currency],
-            habits,
+        ours = [side for row, side in incomes if money[row.account_id] is currency]
+        theirs = [side for row, side in expenses if money[row.account_id] is currency]
+        singles = suggest(ours, theirs, habits)
+        found += singles
+        alone = {s.income_id for s in singles}
+        taken = {s.expense_id for s in singles}
+        sums += suggest_sums(
+            [side for side in ours if side.id not in alone],
+            [side for side in theirs if side.id not in taken],
         )
-    return found
+    return found, sums
 
 
 def _key(name: str) -> str:
@@ -286,13 +297,13 @@ def reconciliation(fin: Finance, month: YearMonth) -> Reconciliation:
         if first <= expense.posted_on <= last or first <= income.posted_on <= last:
             found.append(Reimbursement(link.id, shown(expense), shown(income), link.amount))
     near = _open_side(rows.values(), linked, neutral)
+    suggestions, sums = _suggestions(fin, near, waiting, linked, links)
     return Reconciliation(
         totals=category_totals(fin, month),
         transactions=[shown(row) for row in in_month],
         pending=[row.id for row in in_month if row.id in waiting],
-        suggestions=[
-            (s, shown(rows[s.expense_id])) for s in _suggestions(fin, near, waiting, linked, links)
-        ],
+        suggestions=[(s, shown(rows[s.expense_id])) for s in suggestions],
+        sums=[(shown(rows[s.expense_id]), list(s.income_ids)) for s in sums],
         guesses=_guesses(fin, list(rows.values()), waiting),
         reimbursements=found,
         receivable=[
@@ -401,6 +412,13 @@ def link_reimbursement(
             fin.repo.set_category(fin.user_id, [income.id], home, "manual")
     fin.audit.record(fin.user_id, "finance.reimbursement_linked", "reembolso ligado ao gasto")
     return row.id
+
+
+def link_several(fin: Finance, expense_id: uuid.UUID, income_ids: Collection[uuid.UUID]) -> None:
+    """Várias entradas que devolvem o mesmo gasto: todas ou nenhuma."""
+    fin.repo.lock_user(fin.user_id)
+    for income_id in dict.fromkeys(income_ids):
+        link_reimbursement(fin, expense_id, income_id, None)
 
 
 def unlink_reimbursement(fin: Finance, reimbursement_id: uuid.UUID) -> None:

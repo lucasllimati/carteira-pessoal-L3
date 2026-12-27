@@ -44,7 +44,7 @@ from carteira.application.finance import reconciliation as cases
 from carteira.application.finance import savings as savings_cases
 from carteira.domain.finance.categories import CategoryKind
 from carteira.domain.finance.guess import Source
-from carteira.domain.finance.matching import Reason
+from carteira.domain.finance.matching import MAX_IN_SUM, Reason
 from carteira.domain.finance.reimbursements import InvalidReimbursementError
 from carteira.domain.finance.rules import MAX_PATTERN
 
@@ -78,6 +78,13 @@ class SuggestionOut(BaseModel):
     income_id: uuid.UUID
     expense: TransactionOut
     reason: Reason
+
+
+class SumOut(BaseModel):
+    """Entradas do mês que, juntas, fecham um gasto."""
+
+    expense: TransactionOut
+    income_ids: list[uuid.UUID]
 
 
 class GuessOut(BaseModel):
@@ -156,6 +163,7 @@ class ReconciliationOut(BaseModel):
     # Ids de `transactions` que ainda não dizem o que são.
     pending: list[uuid.UUID]
     suggestions: list[SuggestionOut]
+    sums: list[SumOut]
     guesses: list[GuessOut]
     reimbursements: list[ReimbursementOut]
     # De todos os meses: gastos divididos que ainda não voltaram inteiros.
@@ -221,6 +229,9 @@ def reconciliation(fin: Fin, month: Month) -> ReconciliationOut:
         suggestions=[
             SuggestionOut(income_id=s.income_id, expense=transaction_out(expense), reason=s.reason)
             for s, expense in found.suggestions
+        ],
+        sums=[
+            SumOut(expense=transaction_out(expense), income_ids=ids) for expense, ids in found.sums
         ],
         guesses=[
             GuessOut(
@@ -353,6 +364,19 @@ def link_reimbursement(body: ReimbursementIn, fin: Fin) -> CreatedOut:
         return CreatedOut(
             id=cases.link_reimbursement(fin, body.expense_id, body.income_id, body.amount)
         )
+
+
+class SeveralReimbursementsIn(BaseModel):
+    expense_id: uuid.UUID
+    income_ids: list[uuid.UUID] = Field(min_length=1, max_length=MAX_IN_SUM)
+
+
+@router.post("/reimbursements/several", status_code=status.HTTP_204_NO_CONTENT)
+def link_several(body: SeveralReimbursementsIn, fin: Fin) -> Response:
+    """Todas as entradas ao mesmo gasto, ou nenhuma."""
+    with _errors():
+        cases.link_several(fin, body.expense_id, body.income_ids)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.delete("/reimbursements/{reimbursement_id}", status_code=status.HTTP_204_NO_CONTENT)

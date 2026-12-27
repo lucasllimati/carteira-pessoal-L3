@@ -20,6 +20,7 @@ DESCRIPTION = "finance_transactions.description"
 NOTE = "finance_transactions.note"
 TITLE = "finance_transactions.title"
 PATTERN = "finance_rules.pattern"
+RULE_TITLE = "finance_rules.title"
 LAST4 = "finance_accounts.number_last4"
 
 

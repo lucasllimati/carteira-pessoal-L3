@@ -17,7 +17,7 @@ describe("SkipRecurringOption", () => {
   it("asks in the singular for one line", () => {
     const html = option(1);
     expect(html).toContain(
-      "Deixar de fora 1 linha que parece já lançada por você ou por um recorrente",
+      "Deixar de fora 1 linha que parece já lançada por você, por um recorrente ou por outro arquivo",
     );
     expect(html).toContain('type="checkbox"');
     expect(html).toContain('checked=""');
@@ -25,7 +25,7 @@ describe("SkipRecurringOption", () => {
 
   it("asks in the plural for several lines", () => {
     expect(option(3)).toContain(
-      "Deixar de fora 3 linhas que parecem já lançadas por você ou por um recorrente",
+      "Deixar de fora 3 linhas que parecem já lançadas por você, por um recorrente ou por outro arquivo",
     );
   });
 

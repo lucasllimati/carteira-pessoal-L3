@@ -93,7 +93,10 @@ describe("lançamento por inteiro", () => {
 
   it("do banco: data, valor e conta só aparecem; não dá para excluir", () => {
     const item = tx({ installment: { number: 5, total: 10 }, invoice: "2026-12-01" });
-    const shown = form({ transaction: item, links: [], people: [] }, { onNext: () => undefined });
+    const shown = form(
+      { transaction: item, links: [], people: [], rule: null },
+      { onNext: () => undefined },
+    );
     expect(shown).toContain("SUPERMERCADO EXEMPLO 123");
     expect(shown).toMatch(/Parcela 5 de 10 · fatura que vence em dezembro de 2026/);
     expect(shown).toContain("Salvar e ir para o próximo");
@@ -110,14 +113,29 @@ describe("lançamento por inteiro", () => {
       }),
       links: [{ id: "k", other, amount: "20.00" }],
       people: [{ who: "Caio", amount: "30.00", remind_on: "2026-12-01", note: null }],
+      rule: null,
     });
     expect(shown).toMatch(/R\$\s40,00 em outras categorias; R\$\s60,00 em Mercado/);
     expect(shown).toMatch(/Te devem R\$\s30,00\. São seus R\$\s50,00/);
     expect(shown).toMatch(/Voltaram R\$\s20,00 de R\$\s100,00\. Ficam R\$\s50,00 seus/);
   });
 
+  it("a escolha diferente da regra oferece corrigir a regra", () => {
+    const rule = { pattern: "PADARIA", category_id: "l" } as Entry["rule"];
+    const shown = (category_id: string | null) =>
+      form({ transaction: tx({ category_id }), links: [], people: [], rule });
+    expect(shown("m")).toMatch(/A regra “PADARIA” diz Lazer\. Mudar a regra para Mercado/);
+    expect(shown("l")).not.toContain("A regra");
+    expect(shown(null)).not.toContain("A regra");
+  });
+
   it("transferência não tem categoria nem divisão", () => {
-    const shown = form({ transaction: tx({ transfer_id: "x" }), links: [], people: [] });
+    const shown = form({
+      transaction: tx({ transfer_id: "x" }),
+      links: [],
+      people: [],
+      rule: null,
+    });
     expect(shown).toContain("Não é transferência");
     expect(shown).not.toContain("Dividir com pessoas");
   });
@@ -128,6 +146,7 @@ describe("lançamento por inteiro", () => {
         transaction: tx({ amount: "100.00", category_id: null, ...over }),
         links: [],
         people: [],
+        rule: null,
       });
     expect(entry({})).toMatch(/Salário .*Caixinha ou outra conta minha/);
     const card = entry({ account_id: "c" });

@@ -56,6 +56,7 @@ from carteira.application.finance import suggestions as suggestion_cases
 from carteira.application.finance import summary as summary_cases
 from carteira.application.finance import tags as tag_cases
 from carteira.application.finance import transactions as tx_cases
+from carteira.application.finance.categorize import rules
 from carteira.application.finance.context import (
     Finance,
     FinanceConflictError,
@@ -68,6 +69,7 @@ from carteira.domain.calendar import YearMonth
 from carteira.domain.errors import DomainError
 from carteira.domain.finance.accounts import AccountKind, Institution
 from carteira.domain.finance.categories import CategoryKind
+from carteira.domain.finance.rules import Rule
 from carteira.domain.finance.trends import Comparison, Lifestyle
 from carteira.domain.money import Currency
 
@@ -402,6 +404,7 @@ class RuleFromIn(BaseModel):
     transaction_id: uuid.UUID
     category_id: uuid.UUID
     pattern: str | None = Field(default=None, max_length=60)
+    details: bool = False  # a regra leva também o nome e as etiquetas dele
 
 
 class CategorizeOut(BaseModel):
@@ -617,6 +620,25 @@ class RuleOut(BaseModel):
     account_id: uuid.UUID | None
     min_amount: str | None
     max_amount: str | None
+    title: str | None
+    subcategory_id: uuid.UUID | None
+    tags: list[str]
+    reconciled: bool
+
+
+def rule_out(rule: Rule) -> RuleOut:
+    return RuleOut(
+        id=rule.id,
+        pattern=rule.pattern,
+        category_id=rule.category_id,
+        account_id=rule.account_id,
+        min_amount=str(rule.min_amount) if rule.min_amount is not None else None,
+        max_amount=str(rule.max_amount) if rule.max_amount is not None else None,
+        title=rule.title,
+        subcategory_id=rule.subcategory_id,
+        tags=list(rule.tags),
+        reconciled=rule.reconciled,
+    )
 
 
 class RecategorizedOut(BaseModel):
@@ -626,24 +648,16 @@ class RecategorizedOut(BaseModel):
 @router.get("/rules")
 def list_rules(fin: Fin) -> list[RuleOut]:
     with finance_errors():
-        return [
-            RuleOut(
-                id=r.id,
-                pattern=r.pattern,
-                category_id=r.category_id,
-                account_id=r.account_id,
-                min_amount=str(r.min_amount) if r.min_amount is not None else None,
-                max_amount=str(r.max_amount) if r.max_amount is not None else None,
-            )
-            for r in tx_cases.list_rules(fin)
-        ]
+        return [rule_out(rule) for rule in rules(fin)]
 
 
 @router.post("/rules", status_code=status.HTTP_201_CREATED)
 def rule_from(body: RuleFromIn, fin: Fin) -> CategorizeOut:
     """ "Aplicar a parecidos" (limite de alterações pesadas: percorre os lançamentos)."""
     with finance_errors():
-        result = tx_cases.rule_from(fin, body.transaction_id, body.category_id, body.pattern)
+        result = tx_cases.rule_from(
+            fin, body.transaction_id, body.category_id, body.pattern, details=body.details
+        )
     return CategorizeOut(rule_id=result.rule_id, recategorized=result.recategorized)
 
 
@@ -655,6 +669,10 @@ class RuleIn(BaseModel):
     account_id: uuid.UUID | None = None
     min_amount: Amount | None = Field(default=None, ge=0)
     max_amount: Amount | None = Field(default=None, ge=0)
+    title: str | None = Field(default=None, max_length=tx_cases.MAX_TITLE)
+    subcategory_id: uuid.UUID | None = None
+    tags: list[Annotated[str, Field(max_length=60)]] = Field(default=[], max_length=20)
+    reconciled: bool = False
 
     def to_draft(self) -> rule_cases.RuleDraft:
         return rule_cases.RuleDraft(
@@ -663,6 +681,10 @@ class RuleIn(BaseModel):
             account_id=self.account_id,
             min_amount=self.min_amount,
             max_amount=self.max_amount,
+            title=self.title,
+            subcategory_id=self.subcategory_id,
+            tags=tuple(self.tags),
+            reconciled=self.reconciled,
         )
 
 
@@ -801,6 +823,8 @@ class PreviewRowOut(BaseModel):
     duplicate: bool
     transfer: bool = False  # lote: parece transferência entre contas da pessoa
     recurring: RecurringMatchOut | None = None  # a importação a deixa de fora, se a pessoa quiser
+    automatic: bool = False  # a categoria é a que a pessoa sempre usa ali
+    category_name: str = ""  # a que a planilha traz e a pessoa ainda não tem
 
 
 class MappingIn(BaseModel):
@@ -814,6 +838,12 @@ class MappingIn(BaseModel):
     identifier: str | None = Field(default=None, max_length=80)
     date_format: Literal["dmy", "ymd"] = "dmy"
     invert: bool = False
+    # A planilha da própria pessoa.
+    category: str | None = Field(default=None, max_length=80)
+    subcategory: str | None = Field(default=None, max_length=80)
+    title: str | None = Field(default=None, max_length=80)
+    installment: str | None = Field(default=None, max_length=80)
+    installments: str | None = Field(default=None, max_length=80)
 
     def to_mapping(self) -> TableMapping:
         return TableMapping(**self.model_dump())
@@ -835,6 +865,7 @@ class PreviewOut(BaseModel):
     needs_mapping: bool = False
     headers: list[str] = []
     sample: list[list[str]] = []
+    new_categories: list[str] = []
 
 
 def _mapping(raw: str | None) -> TableMapping | None:
@@ -858,6 +889,8 @@ class ImportOut(BaseModel):
     already_imported: bool
     errors: list[LineErrorOut]
     recurring_skipped: int = 0  # linhas que um recorrente já lançou e ficaram de fora
+    automatic: int = 0  # com a categoria que a pessoa sempre usa ali
+    completed: int = 0  # já estavam no app e ganharam o que a planilha trazia
 
 
 class ImportSummaryOut(BaseModel):
@@ -893,6 +926,8 @@ def _preview_out(result: import_cases.ImportPreview) -> PreviewOut:
                     posted_on=r.recurring.posted_on,
                     amount=str(r.recurring.amount),
                 ),
+                automatic=r.automatic,
+                category_name=r.category_name,
             )
             for r in result.rows
         ],
@@ -908,6 +943,7 @@ def _preview_out(result: import_cases.ImportPreview) -> PreviewOut:
         mapping=MappingIn(**asdict(result.mapping)) if result.mapping else None,
         headers=result.headers,
         sample=result.sample,
+        new_categories=result.new_categories,
     )
 
 
@@ -956,24 +992,34 @@ def _import_out(result: import_cases.ImportResult) -> ImportOut:
         already_imported=result.already_imported,
         errors=[LineErrorOut(line=e.line, message=e.message) for e in result.errors],
         recurring_skipped=result.recurring_skipped,
+        automatic=result.automatic,
+        completed=result.completed,
     )
 
 
 @router.post("/imports", status_code=status.HTTP_201_CREATED)
 def import_statement(
+    *,
     fin: Fin,
     account_id: Annotated[uuid.UUID, Form()],
     file: Annotated[UploadFile, File()],
     mapping: Annotated[str | None, Form(max_length=2000)] = None,
-    skip_recurring: Annotated[bool, Form()] = True,  # noqa: FBT002 - campo do formulário
+    skip_recurring: Annotated[bool, Form()] = True,
+    create_categories: Annotated[bool, Form()] = False,
 ) -> ImportOut:
     """`skip_recurring`: a linha que um recorrente já lançou fica de fora (a prévia avisa);
-    `false` importa tudo."""
+    `false` importa tudo. `create_categories`: cria as que a planilha traz e a pessoa não tem."""
     content = _read(file)
     chosen = _mapping(mapping)
     with finance_errors():
         result = import_cases.import_statement(
-            fin, account_id, file.filename or "", content, chosen, skip_recurring=skip_recurring
+            fin,
+            account_id,
+            file.filename or "",
+            content,
+            chosen,
+            skip_recurring=skip_recurring,
+            create_categories=create_categories,
         )
     return _import_out(result)
 

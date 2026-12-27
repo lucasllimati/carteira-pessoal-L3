@@ -6,6 +6,7 @@
 - `TableMapping`: qual coluna é a data, a descrição, o valor (ou débito e crédito) e,
   se houver, um identificador único da linha; formato da data; se o valor vem positivo
   para gasto (faturas de cartão costumam vir assim) e precisa trocar o sinal.
+- Planilha da própria pessoa: também a categoria, a subcategoria, a loja e a parcela dela.
 - `apply_mapping`: as linhas no mesmo formato do OFX (`OfxTransaction`), com erros por
   linha; o resto do caminho (prévia, chaves, regras) é o mesmo.
 - `guess_mapping`: modelos prontos para formatos conhecidos (Nubank conta e cartão).
@@ -13,6 +14,7 @@
 
 import csv
 import io
+import re
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import date, datetime
@@ -41,12 +43,15 @@ from carteira.adapters.connectors.xlsx import (
     scan_rows,
 )
 from carteira.domain.errors import DomainError
+from carteira.domain.finance.cards import MAX_INSTALLMENTS, MIN_INSTALLMENTS, read_installment
 from carteira.domain.ledger import require_business_date
 
 _ZIP = b"PK\x03\x04"
 # Teto de caracteres somados das linhas lidas (2 MB de arquivo não passa disto).
 MAX_TOTAL_CHARS = 4_000_000
 _FLOAT_NOISE = 1e-9
+MAX_NAME = 40
+MAX_TITLE = 80
 _DATE_FORMATS = {"dmy": ("%d/%m/%Y", "%d-%m-%Y", "%d/%m/%y"), "ymd": ("%Y-%m-%d", "%Y/%m/%d")}
 
 
@@ -71,10 +76,21 @@ class TableMapping:
     date_format: str = "dmy"
     invert: bool = False  # gasto vem positivo (fatura de cartão): troca o sinal (só com a
     # coluna única de valor; com débito e crédito o lado já vem da coluna)
+    # A planilha da própria pessoa: o que ela já anotou de cada compra.
+    category: str | None = None
+    subcategory: str | None = None
+    title: str | None = None  # a loja ou o nome da compra
+    installment: str | None = None  # "5/10", "5 de 10" ou só o número
+    installments: str | None = None  # o total, quando está em outra coluna
+
+    @property
+    def is_history(self) -> bool:
+        return bool(self.category or self.title)
 
     def columns(self) -> list[str]:
         named = [self.date, self.description, self.amount, self.debit, self.credit]
-        return [name for name in [*named, self.identifier] if name]
+        mine = [self.category, self.subcategory, self.title, self.installment, self.installments]
+        return [name for name in [*named, self.identifier, *mine] if name]
 
 
 def _raw(value: object) -> str:
@@ -192,6 +208,40 @@ def _nonzero(value: Decimal) -> Decimal:
     return value
 
 
+def _installment(row: dict[str, str], mapping: TableMapping) -> str:
+    """ " PARCELA 5/10", ou vazio. O Excel vira "5/10" em 5 de outubro: volta a ser parcela."""
+    raw = row.get(mapping.installment or "", "").strip()
+    total = row.get(mapping.installments or "", "").strip()
+    as_date = re.fullmatch(r"\d{4}-(\d{2})-(\d{2})", raw)
+    if as_date:
+        number, count = int(as_date[2]), int(as_date[1])
+    else:
+        found = [int(n) for n in re.findall(r"\d{1,3}", re.sub(r"[.,]0+\b", "", raw))][:2]
+        rest = re.match(r"\d{1,3}", total)
+        if len(found) == 1 and rest:
+            found.append(int(rest[0]))
+        if len(found) != 2:  # noqa: PLR2004 - número e total
+            return ""
+        number, count = found
+    if not (MIN_INSTALLMENTS <= count <= MAX_INSTALLMENTS and 1 <= number <= count):
+        return ""
+    return f" PARCELA {number}/{count}"
+
+
+def _described(row: dict[str, str], mapping: TableMapping) -> str:
+    text = row.get(mapping.description, "").strip()
+    suffix = _installment(row, mapping)
+    if not suffix:
+        return text[:MAX_DESCRIPTION].strip()
+    known = read_installment(text)
+    base = known.base if known else text
+    return base[: MAX_DESCRIPTION - len(suffix)].strip() + suffix
+
+
+def _cell(row: dict[str, str], column: str | None, limit: int) -> str:
+    return row.get(column, "")[:limit].strip() if column else ""
+
+
 def apply_mapping(
     table: Table, mapping: TableMapping
 ) -> tuple[list[OfxTransaction], list[ParseError]]:
@@ -209,8 +259,11 @@ def apply_mapping(
                     fitid=(row.get(mapping.identifier, "") or None) if mapping.identifier else None,
                     posted=_date(row.get(mapping.date, ""), mapping.date_format),
                     amount=amount,
-                    description=row.get(mapping.description, "")[:MAX_DESCRIPTION].strip(),
+                    description=_described(row, mapping),
                     kind="",
+                    category=_cell(row, mapping.category, MAX_NAME),
+                    subcategory=_cell(row, mapping.subcategory, MAX_NAME),
+                    title=_cell(row, mapping.title, MAX_TITLE),
                 )
             )
         except RowError as exc:

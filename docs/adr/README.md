@@ -47,3 +47,4 @@ Use a skill `adr` para criar novos registros.
 | [0041](0041-conferir-saldo-e-fechar-o-mes.md) | Conferir o saldo com o banco (`finance_balance_checks`), causas prováveis, ajuste fora dos totais e mês fechado (`finance_closed_months`, migração 0089) | Aceito |
 | [0042](0042-cobrancas-e-falta-de-dinheiro.md) | Cobrança que repete toda semana, desistência, pagamento reconhecido, nomes e valores no aviso só por opção, e aviso de falta de dinheiro (migração 0090) | Aceito |
 | [0043](0043-lancamento-por-inteiro.md) | Lançamento por inteiro num pedido só: partes, pessoas, várias ligações, parcelas, subcategoria e natureza (migração 0091) | Aceito |
+| [0044](0044-regras-que-aprendem.md) | Regras que aprendem: categoria de sempre aplicada sozinha, regra com nome e etiquetas, tabela colada, planilha própria e soma de devoluções (migração 0092) | Aceito |

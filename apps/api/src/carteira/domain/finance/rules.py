@@ -35,6 +35,15 @@ class Rule:
     max_amount: Decimal | None
     created_at: datetime
     direction: Literal["out", "in"] | None = None  # pelo tipo da categoria
+    # O que mais ela põe no lançamento, sem apagar o que a pessoa já escreveu.
+    title: str | None = None
+    subcategory_id: uuid.UUID | None = None
+    tags: tuple[str, ...] = ()
+    reconciled: bool = False
+
+    @property
+    def has_extras(self) -> bool:
+        return bool(self.title or self.subcategory_id or self.tags or self.reconciled)
 
     def matches(
         self, text: str, account_id: uuid.UUID, amount: Decimal, stripped: str | None = None

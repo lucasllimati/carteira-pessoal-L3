@@ -469,12 +469,12 @@ export function rowStatus(
 }
 
 /**
- * Como trazer de volta as linhas que a importação deixou de fora por já terem sido lançadas
- * por um recorrente: o arquivo fica registrado, então é preciso desfazer a importação (em
+ * Como trazer de volta as linhas que a importação deixou de fora por já estarem no app (de um
+ * recorrente, digitadas ou de outro arquivo): o arquivo fica registrado, então é preciso desfazer a importação (em
  * Extratos importados) e importar de novo sem a opção.
  */
 export function recurringSkippedText(skipped: number): string {
-  return `${count(skipped, "linha ficou", "linhas ficaram")} de fora por já ${pick(skipped, "ter sido lançada", "terem sido lançadas")} por ${pick(skipped, "um recorrente", "recorrentes")}. Para importar ${pick(skipped, "essa linha", "essas linhas")} mesmo assim, desfaça a importação em Extratos importados e importe de novo sem deixar de fora.`;
+  return `${count(skipped, "linha ficou", "linhas ficaram")} de fora por já ${pick(skipped, "estar", "estarem")} no app. Para importar ${pick(skipped, "essa linha", "essas linhas")} mesmo assim, desfaça a importação em Extratos importados e importe de novo sem deixar de fora.`;
 }
 
 export type FirstStep = {

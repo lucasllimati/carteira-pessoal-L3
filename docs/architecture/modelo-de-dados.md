@@ -582,7 +582,7 @@ Segundo nível, opcional, dentro de uma categoria (ADR 0043, desde a 0091). Apag
 | description | BYTEA | não | **P1, cifrado** | Descrição (PIX traz nome de terceiros) |
 | note | BYTEA | sim | **P1, cifrado** | Observação da pessoa |
 | category_id | UUID | sim | P3 | Categoria (FK composta) |
-| category_source | VARCHAR(6) | sim | P3 | `rule` ou `manual` (escolha manual nunca é trocada por regra) |
+| category_source | VARCHAR(6) | sim | P3 | `rule`, `manual` (nunca trocada por regra) ou `auto` (a de sempre, posta ao importar; desde a 0092) |
 | origin | VARCHAR(6) | não | P3 | `manual`, `ofx` ou `table` (planilha, desde a 0021) |
 | dedupe_key | VARCHAR(64) | não | P3 | HMAC (chave da pessoa) de `origem                                | fitid | FITID`(ou o identificador da linha da planilha) ou de`origem | data | valor | descrição | ordem`; `origem`=`ofx`, `table`ou`manual`. Único por conta. OFX e planilha da mesma operação não se reconhecem |
 | own_share | NUMERIC(20,2) | sim | P2 | Gasto dividido: a parte da pessoa, sem sinal, menor que o valor (ADR 0039) |
@@ -602,6 +602,10 @@ Segundo nível, opcional, dentro de uma categoria (ADR 0043, desde a 0091). Apag
 | category_id | UUID | não | P3 | Categoria (FK composta) |
 | account_id | UUID | sim | P3 | Só nesta conta (FK composta, cascade) |
 | min_amount / max_amount | NUMERIC(20,2) | sim | P3 | Faixa de valor absoluto (check: mín ≤ máx) |
+| title | BYTEA | sim | **P1, cifrado** | Nome que a regra põe (desde a 0092) |
+| subcategory_id | UUID | sim | P3 | Subcategoria que a regra põe (FK composta; desde a 0092) |
+| tags | VARCHAR[] | não | P3 | Etiquetas que a regra põe (desde a 0092) |
+| reconciled | BOOLEAN | não | P3 | A regra marca como conferido (desde a 0092) |
 
 ### `finance_budgets`
 

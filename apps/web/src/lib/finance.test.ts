@@ -438,12 +438,10 @@ describe("rowStatus", () => {
 describe("recurringSkippedText", () => {
   it("agrees with the number and says how to bring the lines back", () => {
     expect(recurringSkippedText(1)).toBe(
-      "1 linha ficou de fora por já ter sido lançada por um recorrente. Para importar essa linha mesmo assim, desfaça a importação em Extratos importados e importe de novo sem deixar de fora.",
+      "1 linha ficou de fora por já estar no app. Para importar essa linha mesmo assim, desfaça a importação em Extratos importados e importe de novo sem deixar de fora.",
     );
-    expect(recurringSkippedText(3)).toContain(
-      "3 linhas ficaram de fora por já terem sido lançadas",
-    );
-    expect(recurringSkippedText(3)).toContain("por recorrentes");
+    expect(recurringSkippedText(3)).toContain("3 linhas ficaram de fora por já estarem no app");
+    expect(recurringSkippedText(3)).toContain("por já estarem no app");
   });
 });
 

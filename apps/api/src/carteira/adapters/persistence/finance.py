@@ -76,6 +76,9 @@ class NewTransaction:
     category_source: str | None = None
     note: bytes | None = None
     subcategory_id: uuid.UUID | None = None
+    title: bytes | None = None
+    tags: tuple[str, ...] = ()
+    reconciled: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -204,6 +207,7 @@ class PostedEntry(NamedTuple):
     posted_on: date
     amount: Decimal
     description: bytes
+    origin: str = "manual"
 
 
 class CategorizedSpending(NamedTuple):
@@ -344,17 +348,13 @@ class FinanceRepository:
     ) -> None:
         """Lançamentos, regras, previsões e recorrentes de uma categoria passam para outra
         (antes de apagá-la)."""
-        for owner in (FinanceTransactionRow, FinanceTransactionPartRow):
+        for owner in (FinanceTransactionRow, FinanceTransactionPartRow, FinanceRuleRow):
             self._session.execute(
                 update(owner)
                 .where(owner.user_id == user_id, owner.category_id == category_id)
                 .values(category_id=target_id, subcategory_id=None)
             )
-        for table in (
-            FinanceRuleRow,
-            FinanceForecastRow,
-            FinanceRecurringRow,
-        ):
+        for table in (FinanceForecastRow, FinanceRecurringRow):
             self._session.execute(
                 update(table)
                 .where(table.user_id == user_id, table.category_id == category_id)
@@ -381,8 +381,8 @@ class FinanceRepository:
         self._session.flush()
 
     def delete_subcategory(self, row: FinanceSubcategoryRow) -> None:
-        """Os lançamentos ficam só com a categoria."""
-        for owner in (FinanceTransactionRow, FinanceTransactionPartRow):
+        """Os lançamentos e as regras ficam só com a categoria."""
+        for owner in (FinanceTransactionRow, FinanceTransactionPartRow, FinanceRuleRow):
             self._session.execute(
                 update(owner)
                 .where(owner.user_id == row.user_id, owner.subcategory_id == row.id)
@@ -770,25 +770,40 @@ class FinanceRepository:
         return [PostedEntry(r.id, r.posted_on, r.amount, r.description) for r in found]
 
     def typed_entries(
-        self, user_id: uuid.UUID, account_id: uuid.UUID, *, start: date, end: date
+        self,
+        user_id: uuid.UUID,
+        account_id: uuid.UUID,
+        *,
+        start: date,
+        end: date,
+        origins: Collection[str] = (),
+        not_keys: Collection[str] = (),
     ) -> list[PostedEntry]:
         """Os lançamentos à mão da conta no intervalo que não vieram de um recorrente (esses
-        têm o casamento próprio, com valor até 10% diferente)."""
+        têm o casamento próprio, com valor até 10% diferente). `origins`: também os que vieram
+        assim, menos os das chaves `not_keys` (já são linhas do arquivo)."""
         tx, mark = FinanceTransactionRow, FinanceRecurringMonthRow
         found = self._session.execute(
-            select(tx.id, tx.posted_on, tx.amount, tx.description)
+            select(tx.id, tx.posted_on, tx.amount, tx.description, tx.origin, tx.dedupe_key)
             .where(
                 tx.user_id == user_id,
                 tx.account_id == account_id,
                 tx.posted_on >= start,
                 tx.posted_on <= end,
-                tx.origin == "manual",
-                tx.transfer_id.is_(None),
+                or_(
+                    and_(tx.origin == "manual", tx.transfer_id.is_(None)),
+                    tx.origin.in_(list(origins)),
+                ),
                 ~exists().where(mark.user_id == tx.user_id, mark.transaction_id == tx.id),
             )
             .order_by(tx.posted_on, tx.id)
         ).all()
-        return [PostedEntry(r.id, r.posted_on, r.amount, r.description) for r in found]
+        taken = set(not_keys)
+        return [
+            PostedEntry(r.id, r.posted_on, r.amount, r.description, r.origin)
+            for r in found
+            if r.dedupe_key not in taken
+        ]
 
     def statement_lines(
         self, user_id: uuid.UUID, account_id: uuid.UUID, *, start: date, end: date
@@ -1096,6 +1111,9 @@ class FinanceRepository:
                 "amount": item.amount,
                 "description": item.description,
                 "note": item.note,
+                "title": item.title,
+                "tags": list(item.tags),
+                "reconciled": item.reconciled,
                 "category_id": item.category_id,
                 "subcategory_id": item.subcategory_id,
                 "category_source": item.category_source,

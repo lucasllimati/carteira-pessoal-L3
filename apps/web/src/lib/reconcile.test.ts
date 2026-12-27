@@ -79,6 +79,7 @@ describe("conciliar", () => {
       ],
       pending: ["p", "r", "g", "e"],
       suggestions: [],
+      sums: [],
       guesses: [],
       reimbursements: [],
       receivable: [],
@@ -141,6 +142,7 @@ describe("conciliar", () => {
         { income_id: "got", expense: shop, reason: "amount" },
         { income_id: "pix", expense: shop, reason: "habit" },
       ],
+      sums: [],
       guesses: [guess("pix"), guess("shop"), guess("done")],
       reimbursements: [],
       receivable: [],
@@ -185,4 +187,22 @@ describe("conciliar", () => {
       { currency: "USD", total: "-2.00" },
     ]);
   });
+});
+
+it("duas entradas que juntas fecham um gasto: cada uma aponta a outra", () => {
+  const dinner = tx({ id: "jantar", amount: "-100.00" });
+  const ana = tx({ id: "ana", amount: "37.00" });
+  const bia = tx({ id: "bia", amount: "63.00" });
+  const hints = hintsOf({
+    transactions: [dinner, ana, bia],
+    pending: ["ana", "bia"],
+    suggestions: [],
+    sums: [{ expense: dinner, income_ids: ["ana", "bia"] }],
+    guesses: [{ transaction_id: "ana", name: "Salário" }],
+  } as unknown as Reconciliation);
+  const others = (id: string) => {
+    const hint = hints.get(id);
+    return hint?.kind === "sum" ? hint.others.map((o) => o.id) : null;
+  };
+  expect([others("ana"), others("bia")]).toEqual([["bia"], ["ana"]]);
 });
