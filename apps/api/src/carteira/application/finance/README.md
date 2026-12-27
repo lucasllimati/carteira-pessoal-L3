@@ -14,13 +14,13 @@ Sempre da pessoa da sessão; recurso de outra pessoa = `FinanceNotFoundError` (4
 | `planning.py` | `piggy_banks` e `save_piggy_bank` (cofrinho das previsões que não são mensais; pago neste mês, vale a próxima vez) e `personal_inflation` (24 meses fechados até o último IPCA; `None` se faltar gasto em algum). |
 | `loans.py` | Dívidas (ADR 0034): cadastro (nome cifrado, teto `MAX_LOANS`, trava por pessoa, auditoria sem valores), `list_loans` com a situação de hoje, `installments` e `simulate` (só calcula). |
 | `rewards.py` | Cashback, pontos e milhas: cadastro digitado (nome cifrado, teto `MAX_REWARDS`, trava por pessoa, auditoria sem valores); pontos e milhas inteiros. |
-| `reconciliation.py` | Conciliar: transações do mês e o que falta em cada mês, sugestões e busca do outro lado de uma devolução, reembolso ligado ao gasto (os totais descontam dos dois lados) e dinheiro que voltou. |
+| `reconciliation.py` | Para resolver: transações do mês e o que falta em cada mês, sugestões e busca do outro lado de uma devolução, reembolso ligado ao gasto (os totais descontam dos dois lados) e dinheiro que voltou. |
 | `savings.py` | Caixinhas: acha pelo texto do extrato o que foi guardado e o que voltou e, confirmado, deixa fora dos totais com regra para os próximos. |
 | `box_uses.py` | Pago com a caixinha: que compras cada resgate pagou, a sugestão pelo valor e a escolha à mão. Não muda totais (ADR 0040). |
 | `moved.py` | Guardado e investido: o que saiu e voltou nas categorias fora dos totais, mês a mês, somado no banco. |
 | `receivables.py` | A receber: gasto dividido (valor derivado) e avulso, com quem deve, motivo e dia do lembrete; quem e motivo cifrados; teto `MAX_RECEIVABLES`. |
 | `closing.py` | Saldo dia a dia, conferência com o banco (causas da diferença depois da última que bate), ajuste e mês fechado (ADR 0041). A trava do mês é `refuse_if_closed`, em `transactions.py`. |
-| `editor.py` | Cria e edita um lançamento por inteiro, tudo ou nada: nome, categoria e partes, pessoas, ligações, parcelas e repetição. |
+| `editor.py` | Cria e edita um lançamento por inteiro, tudo ou nada: nome, categoria e partes, pessoas, ligações, parcelas e repetição; `update_several` muda vários de uma vez. |
 | `subcategories.py` | Subcategorias (opcionais, de uma categoria) e a natureza da categoria; teto `MAX_SUBCATEGORIES`. |
 | `cash.py` | O dinheiro da conta nos próximos dias (recorrentes, faturas e lançamentos futuros) e o dia em que falta. Nunca conta com o que os outros devem. |
 | `warranties.py` | Garantias e notas (ideia H12): prazo digitado, nome e nota cifrados, com as regras de arquivo dos comprovantes; teto `MAX_WARRANTIES`. |

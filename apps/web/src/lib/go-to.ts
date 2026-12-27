@@ -3,7 +3,10 @@ export type Destination = { href: string; label: string };
 
 /** As abas de Finanças que a busca também acha, pelo nome que a pessoa procura. */
 export const FINANCE_SHORTCUTS: Destination[] = [
-  { href: "/financas?aba=conciliar", label: "Conciliar transações, reembolsos e caixinhas" },
+  {
+    href: "/financas?aba=conciliar",
+    label: "Para resolver: conciliar, reembolsos e caixinhas",
+  },
   { href: "/financas?aba=lancamentos", label: "Lançamentos do dia a dia" },
   { href: "/financas?aba=receber", label: "A receber: quem te deve e quando cobrar" },
   { href: "/financas?aba=orcamento", label: "Orçamento" },

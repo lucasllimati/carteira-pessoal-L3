@@ -373,7 +373,7 @@ def receive(
     if row.expense_id is not None:
         if income_id is None:
             raise FinanceConflictError(
-                "Este vem de um gasto dividido: ligue a entrada em Conciliar."
+                "Este vem de um gasto dividido: abra o gasto e ligue a entrada."
             )
         _receive_share(fin, row, row.expense_id, income_id)
         fin.audit.record(fin.user_id, "finance.receivable_received", "dinheiro recebido")
@@ -525,7 +525,7 @@ def resume(fin: Finance, receivable_id: uuid.UUID) -> None:
         amount = row.amount or Decimal(0)
         share = Decimal(0) if expense is None else (expense.own_share or -expense.amount) - amount
         if expense is None or share < 0:
-            raise FinanceConflictError("A divisão deste gasto mudou: refaça em Conciliar.")
+            raise FinanceConflictError("A divisão deste gasto mudou: refaça em Lançamentos.")
         expense.own_share, row.amount = share, None
     row.given_up_on = None
     fin.audit.record(fin.user_id, "finance.receivable_updated", "dinheiro a receber")

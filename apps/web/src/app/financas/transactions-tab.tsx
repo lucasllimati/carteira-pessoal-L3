@@ -1,19 +1,26 @@
 "use client";
 
-import { useCallback, useId, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { LoadError } from "@/components/load-error";
 import { Modal } from "@/components/modal";
 import { RevealGate } from "@/components/reveal-gate";
+import { Segmented } from "@/components/segmented";
 import { ShowMore } from "@/components/show-more";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
-import { entryOf } from "@/lib/entry-name";
 import type { FinanceCategory } from "@/lib/finance";
-import { formatDate, formatDay, formatMoney } from "@/lib/format";
+import { formatDay, formatMoney } from "@/lib/format";
 import { firstPage, limitFor, remaining, showMore } from "@/lib/paging";
 import { count } from "@/lib/plural";
-import { leftOf, missingOf, ownOf } from "@/lib/reconcile";
+import {
+  byCategory,
+  hintsOf,
+  looseIncome,
+  monthMoney,
+  nextPending,
+  NO_CATEGORY,
+} from "@/lib/reconcile";
 import { saveFile } from "@/lib/save-file";
 import {
   byDay,
@@ -24,31 +31,58 @@ import {
   totals,
   transactionsCsv,
 } from "@/lib/transaction-filters";
+import { whenFree } from "@/lib/when-free";
 
-import type { TabName } from "./finance-view";
+import { BoxUsesCard } from "./box-uses-card";
+import { BulkEdit } from "./bulk-edit";
+import { CategoryOptions } from "./category-options";
 import { EntryEditor } from "./entry-editor";
+import type { TabName } from "./finance-view";
+import { acceptHint, HintNote } from "./hint-note";
 import { PayeeRanking } from "./payee-ranking";
 import { RecurringEntries } from "./recurring-entries";
 import { SavedFilters } from "./saved-filters";
-import { SignedMoney } from "./resolve-panel";
+import { LinkedReimbursements, MonthIncome, Receivables } from "./review-cards";
+import { ReviewHead } from "./review-head";
+import type { Run } from "./run";
+import { SavingsCard } from "./savings-card";
 import { TagTotals } from "./tag-totals";
-import { CategoryOptions } from "./transaction-form";
+import { TransactionRow } from "./transaction-row";
 import { BTN_PRIMARY, BTN_SECONDARY, CARD, FIELD, FIELD_BASE, ROW_LINK } from "@/components/ui";
 
-const SMALL =
-  "border-line bg-bg focus-visible:outline-brand rounded-xl border px-2 py-1 text-sm focus-visible:outline-2";
+/** O teto da API para mudar de uma vez. */
+const MAX_BULK = 500;
 
 const PICK = `${FIELD_BASE} min-w-0 max-sm:flex-1 max-sm:basis-36 sm:max-w-52`;
 
+/** A janela aberta: um novo, um da lista, ou a fila dos que faltam. */
+type Open =
+  | { kind: "new" }
+  | { kind: "one"; id: string }
+  // `id` nulo: o próximo que falta, já com a lista relida.
+  | { kind: "queue"; id: string | null; done: ReadonlySet<string> };
+
+const NONE: ReadonlySet<string> = new Set();
+
+/**
+ * Todos os lançamentos, de qualquer conta ou cartão, numa lista só. "Para resolver" mostra os do
+ * mês que ainda não dizem o que são, com a pergunta do app em cada um e a fila um por um.
+ */
 export function TransactionsTab({
+  review,
+  onReview,
   month,
   accounts,
   categories,
   hidden,
   onChanged,
   onRecurringChanged,
+  onMonth,
   onOpen,
 }: {
+  /** "Para resolver" em vez de "Todos". */
+  review: boolean;
+  onReview: (review: boolean) => void;
   month: string;
   accounts: api.FinanceAccount[];
   categories: FinanceCategory[];
@@ -56,9 +90,13 @@ export function TransactionsTab({
   onChanged: () => Promise<void>;
   /** Um recorrente foi criado, editado ou apagado (as sugestões do histórico ficam velhas). */
   onRecurringChanged: () => void;
+  onMonth: (month: string) => void;
   onOpen: (tab: TabName) => void;
 }) {
-  const [filters, setFilters] = useState<Filters>(NO_FILTERS);
+  const [chosen, setFilters] = useState<Filters>(NO_FILTERS);
+  // "Para resolver" é sempre do mês e quase sempre sem categoria: esses filtros não aparecem lá.
+  const filters = review ? { ...chosen, category: "", pending: false, year: false } : chosen;
+  const [order, setOrder] = useState<"day" | "category">("day");
   // Muda a cada gravação: os cartões que leem por conta própria releem.
   const [version, setVersion] = useState(0);
   // Mês e filtros valem como "escopo": ao mudar, a lista volta à primeira página.
@@ -69,6 +107,9 @@ export function TransactionsTab({
     filters.q,
     filters.pending,
     filters.year,
+    filters.way,
+    review,
+    order,
   ].join("|");
   const [paging, setPaging] = useState(() => firstPage(scope));
   const limit = limitFor(paging, scope);
@@ -76,33 +117,156 @@ export function TransactionsTab({
     () =>
       api.listFinanceTransactions({
         month,
-        account_id: filters.account || undefined,
-        category_id: filters.category && filters.category !== "none" ? filters.category : undefined,
-        uncategorized: filters.category === "none",
-        whole_year: filters.year,
+        account_id: chosen.account || undefined,
+        category_id: chosen.category && chosen.category !== "none" ? chosen.category : undefined,
+        uncategorized: chosen.category === "none",
+        whole_year: chosen.year,
       }),
-    [month, filters.account, filters.category, filters.year],
+    [month, chosen.account, chosen.category, chosen.year],
   );
   const list = useResource(load);
-  const [editing, setEditing] = useState<string | null>(null);
+  const loadPending = useCallback(() => whenFree(() => api.getReconciliation(month)), [month]);
+  const waiting = useResource(loadPending);
+  const loadBox = useCallback(() => whenFree(() => api.getBoxUses(month)), [month]);
+  // Um extra: se falhar, a lista segue sem ele.
+  const box = useResource(loadBox);
+  const [open, setOpen] = useState<Open | null>(null);
+  // Resolvidos na própria linha: ficam até a pessoa sair daqui, para "aplicar a parecidos".
+  const [kept, setKept] = useState<ReadonlySet<string>>(NONE);
+  const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
+  const [bulk, setBulk] = useState(false);
+  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
   const names = new Map(accounts.map((a) => [a.id, a.name]));
   const active = accounts.filter((a) => !a.archived);
 
   const refresh = async () => {
-    await Promise.all([list.reload(), onChanged()]);
+    await Promise.all([list.reload(), waiting.reload(), box.reload(), onChanged()]);
     setVersion((n) => n + 1);
   };
-  const shown =
-    list.state.kind === "ready" ? list.state.data.filter((i) => matches(i, filters)) : [];
+  const run: Run = async (action) => {
+    setBusy(true);
+    setNotice(null);
+    try {
+      await action();
+      await refresh();
+      return true;
+    } catch (err) {
+      setNotice({ ok: false, text: err instanceof Error ? err.message : "Não deu certo." });
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
 
+  const data = waiting.state.kind === "ready" ? waiting.state.data : null;
+  const pending = new Set(data?.pending);
+  const hints = data ? hintsOf(data) : new Map<string, never>();
+  const guesses = [...hints.values()].flatMap((h) => (h.kind === "category" ? [h.guess] : []));
+  const cards = new Set(accounts.filter((a) => a.kind === "credit_card").map((a) => a.id));
+  const boxed = new Set(
+    box.state.kind === "ready"
+      ? box.state.data.items
+          .filter((item) => !item.suggested)
+          .flatMap((item) => item.expenses.map((e) => e.id))
+      : [],
+  );
+  const state = review ? waiting.state : list.state;
+  const all = review
+    ? (data?.transactions ?? []).filter(
+        (item) =>
+          (pending.has(item.id) || kept.has(item.id)) &&
+          (filters.account === "" || filters.account === item.account_id),
+      )
+    : list.state.kind === "ready"
+      ? list.state.data
+      : [];
+  const shown = all.filter((item) => matches(item, filters));
+  const marked = picked ? shown.filter((item) => picked.has(item.id)) : [];
+
+  // A fila anda depois de reler: o que uma regra resolveu junto não aparece de novo.
+  if (open?.kind === "queue" && open.id === null && data) {
+    const next = nextPending(data.transactions, pending, open.done);
+    setOpen(next ? { ...open, id: next.id, done: new Set([...open.done, next.id]) } : null);
+  }
+  const editing = open?.kind === "new" ? null : (open?.id ?? null);
+  const current = data?.transactions.find((item) => item.id === editing) ?? null;
+  const hint = editing === null ? undefined : hints.get(editing);
   const place = shown.findIndex((item) => item.id === editing);
-  const next = place === -1 ? undefined : shown[place + 1]?.id;
+  const after = shown[place + 1]?.id;
+  const next =
+    open?.kind === "queue"
+      ? () => setOpen({ ...open, id: null })
+      : open?.kind === "one" && place !== -1 && after !== undefined
+        ? () => setOpen({ kind: "one", id: after })
+        : undefined;
+  const accountName = (id: string) => names.get(id) ?? "outra conta";
+
+  const show = (next: boolean) => {
+    setKept(NONE);
+    setPicked(null);
+    setNotice(null);
+    onReview(next);
+  };
+  const toggle = (id: string) =>
+    setPicked((old) => {
+      const now = new Set(old);
+      if (!now.delete(id)) now.add(id);
+      return now;
+    });
+  const row = (item: api.FinanceTransaction) => (
+    <TransactionRow
+      key={item.id}
+      item={item}
+      account={names.get(item.account_id) ?? "Conta"}
+      categories={categories}
+      hidden={hidden}
+      hint={review ? hints.get(item.id) : null}
+      fromBox={boxed.has(item.id)}
+      accountName={accountName}
+      picked={picked && picked.has(item.id)}
+      onPick={() => toggle(item.id)}
+      onEdit={() => setOpen({ kind: "one", id: item.id })}
+      onChoose={() => setKept((old) => new Set([...old, item.id]))}
+      onReload={async () => {
+        await Promise.all([list.reload(), waiting.reload()]);
+      }}
+      onChanged={refresh}
+    />
+  );
+
+  // O total é da categoria inteira, também quando a lista mostra só o começo dela.
+  const kinds = new Map(categories.map((c) => [c.id, c]));
+  const sorted = byCategory(!review && order === "category" ? shown : [], kinds);
+  const infos = new Map(
+    sorted.map(({ name, items, totals: sums }) => [
+      name,
+      [
+        count(items.length, "lançamento", "lançamentos"),
+        // Sem categoria, a soma misturaria entradas e saídas que não têm relação.
+        ...(name === NO_CATEGORY ? [] : sums.map((t) => formatMoney(t.total, t.currency, hidden))),
+      ].join(" · "),
+    ]),
+  );
+  const groups =
+    !review && order === "category"
+      ? byCategory(sorted.flatMap((g) => g.items).slice(0, limit), kinds).map((g) => ({
+          key: g.name,
+          title: g.name,
+          info: infos.get(g.name) ?? null,
+          items: g.items,
+        }))
+      : byDay(shown.slice(0, limit)).map(({ day, items }) => ({
+          key: day,
+          title: formatDay(day),
+          info: null,
+          items,
+        }));
 
   function download() {
-    const kinds = new Map(categories.map((c) => [c.id, c.name]));
     const csv = transactionsCsv(shown, {
       account: (id) => names.get(id) ?? "Conta",
-      category: (id) => (id === null ? "" : (kinds.get(id) ?? "")),
+      category: (id) => (id === null ? "" : (kinds.get(id)?.name ?? "")),
     });
     saveFile({
       blob: new Blob([csv], { type: "text/csv;charset=utf-8" }),
@@ -112,39 +276,94 @@ export function TransactionsTab({
 
   return (
     <div className="flex flex-col gap-4">
-      <RecurringEntries
-        key={version}
-        month={month}
-        accounts={accounts}
-        categories={categories}
-        hidden={hidden}
-        onPosted={refresh}
-        onModelsChanged={onRecurringChanged}
-      />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Segmented
+          label="Quais lançamentos mostrar"
+          value={review ? "review" : "all"}
+          onChange={(value) => show(value === "review")}
+          options={[
+            { value: "all", label: "Todos" },
+            { value: "review", label: "Para resolver", count: pending.size },
+          ]}
+        />
+        <button
+          type="button"
+          onClick={() => setOpen({ kind: "new" })}
+          disabled={active.length === 0}
+          className={`${review ? BTN_SECONDARY : BTN_PRIMARY} max-sm:w-full`}
+        >
+          Novo lançamento
+        </button>
+      </div>
+      <p
+        role="status"
+        className={`text-sm empty:hidden ${notice?.ok === false ? "text-loss" : "text-gain"}`}
+      >
+        {notice?.text ?? ""}
+      </p>
+      {review && data && (
+        <>
+          <ReviewHead
+            data={data}
+            guesses={guesses}
+            busy={busy}
+            onStart={() => setOpen({ kind: "queue", id: null, done: NONE })}
+            onAccept={(found) => void run(() => api.acceptGuesses(found))}
+            onMonth={onMonth}
+          />
+          <SavingsCard month={month} hidden={hidden} busy={busy} run={run} />
+        </>
+      )}
+      {!review && (
+        <RecurringEntries
+          key={version}
+          month={month}
+          accounts={accounts}
+          categories={categories}
+          hidden={hidden}
+          onPosted={refresh}
+          onModelsChanged={onRecurringChanged}
+        />
+      )}
       <div className="flex flex-wrap items-center gap-2">
         <input
           type="search"
-          aria-label="Buscar na descrição ou etiqueta"
+          aria-label="Buscar nome, etiqueta ou valor"
           value={filters.q}
           maxLength={60}
-          onChange={(e) => setFilters({ ...filters, q: e.target.value })}
+          onChange={(e) => setFilters({ ...chosen, q: e.target.value })}
           className={`${FIELD} sm:w-56`}
-          placeholder="Buscar nome ou etiqueta"
+          placeholder="Nome, etiqueta ou valor"
         />
+        {!review && (
+          <select
+            aria-label="Período"
+            value={filters.year ? "year" : "month"}
+            onChange={(e) => setFilters({ ...chosen, year: e.target.value === "year" })}
+            className={PICK}
+          >
+            <option value="month">Só o mês</option>
+            <option value="year">{month.slice(0, 4)} inteiro</option>
+          </select>
+        )}
         <select
-          aria-label="Período"
-          value={filters.year ? "year" : "month"}
-          onChange={(e) => setFilters({ ...filters, year: e.target.value === "year" })}
+          aria-label="Entradas ou saídas"
+          value={filters.way ?? ""}
+          onChange={(e) => {
+            const way = e.target.value;
+            setFilters({ ...chosen, way: way === "in" || way === "out" ? way : undefined });
+          }}
           className={PICK}
         >
-          <option value="month">Só o mês</option>
-          <option value="year">{month.slice(0, 4)} inteiro</option>
+          <option value="">Entradas e saídas</option>
+          <option value="in">Só entradas</option>
+          <option value="out">Só saídas</option>
         </select>
         {accounts.length > 1 && (
           <select
             aria-label="Conta"
             value={filters.account}
-            onChange={(e) => setFilters({ ...filters, account: e.target.value })}
+            onChange={(e) => setFilters({ ...chosen, account: e.target.value })}
             className={PICK}
           >
             <option value="">Todas as contas</option>
@@ -155,75 +374,79 @@ export function TransactionsTab({
             ))}
           </select>
         )}
-        <select
-          aria-label="Categoria"
-          value={filters.category}
-          onChange={(e) => setFilters({ ...filters, category: e.target.value })}
-          className={PICK}
-        >
-          <option value="">Todas as categorias</option>
-          <option value="none">Sem categoria</option>
-          <CategoryOptions categories={categories} />
-        </select>
-        <label className="flex min-h-11 items-center gap-2 px-1 text-sm">
-          <input
-            type="checkbox"
-            checked={filters.pending}
-            onChange={(e) => setFilters({ ...filters, pending: e.target.checked })}
-            className="accent-brand size-4"
-          />
-          Só os não conferidos
-        </label>
-        <div className="flex w-full gap-2 sm:ml-auto sm:w-auto">
-          <button
-            type="button"
-            onClick={() => onOpen("reconcile")}
-            className={`${BTN_SECONDARY} max-sm:flex-1`}
-          >
-            Conciliar
-          </button>
-          <button
-            type="button"
-            onClick={() => setEditing("new")}
-            disabled={active.length === 0}
-            className={`${BTN_PRIMARY} max-sm:flex-1`}
-          >
-            Novo lançamento
-          </button>
-        </div>
+        {!review && (
+          <>
+            <select
+              aria-label="Categoria"
+              value={filters.category}
+              onChange={(e) => setFilters({ ...chosen, category: e.target.value })}
+              className={PICK}
+            >
+              <option value="">Todas as categorias</option>
+              <option value="none">Sem categoria</option>
+              <CategoryOptions categories={categories} />
+            </select>
+            <label className="flex min-h-11 items-center gap-2 px-1 text-sm">
+              <input
+                type="checkbox"
+                checked={chosen.pending}
+                onChange={(e) => setFilters({ ...chosen, pending: e.target.checked })}
+                className="accent-brand size-4"
+              />
+              Só os não conferidos
+            </label>
+            <select
+              aria-label="Separar por"
+              value={order}
+              onChange={(e) => setOrder(e.target.value === "category" ? "category" : "day")}
+              className={PICK}
+            >
+              <option value="day">Por dia</option>
+              <option value="category">Por categoria</option>
+            </select>
+          </>
+        )}
       </div>
 
-      <SavedFilters
-        current={filters}
-        onApply={(next) => {
-          // A conta ou a categoria guardada pode ter sido apagada depois.
-          const category =
-            next.category === "none" || categories.some((c) => c.id === next.category);
-          setFilters({
-            ...next,
-            account: names.has(next.account) ? next.account : "",
-            category: category ? next.category : "",
-          });
-        }}
-      />
+      {!review && (
+        <SavedFilters
+          current={filters}
+          onApply={(next) => {
+            // A conta ou a categoria guardada pode ter sido apagada depois.
+            const category =
+              next.category === "none" || categories.some((c) => c.id === next.category);
+            setFilters({
+              ...next,
+              account: names.has(next.account) ? next.account : "",
+              category: category ? next.category : "",
+            });
+          }}
+        />
+      )}
 
-      {list.state.kind === "loading" && (
+      {state.kind === "loading" && (
         <div role="status" className="bg-surface h-40 animate-pulse rounded-2xl">
           <span className="sr-only">Carregando os lançamentos…</span>
         </div>
       )}
-      {list.state.kind === "error" && (
-        <LoadError message={list.state.message} onRetry={list.reload} />
+      {state.kind === "error" && (
+        <LoadError message={state.message} onRetry={review ? waiting.reload : list.reload} />
       )}
-      {list.state.kind === "ready" &&
+      {state.kind === "ready" &&
         (shown.length === 0 ? (
-          <EmptyList
-            noAccount={active.length === 0}
-            filtered={hasFilter(filters)}
-            onClear={() => setFilters({ ...NO_FILTERS, year: filters.year })}
-            onNew={() => setEditing("new")}
-            onOpen={onOpen}
-          />
+          review ? (
+            hasFilter(filters) && (
+              <p className="text-muted text-sm">Nada para resolver com esses filtros.</p>
+            )
+          ) : (
+            <EmptyList
+              noAccount={active.length === 0}
+              filtered={hasFilter(filters)}
+              onClear={() => setFilters({ ...NO_FILTERS, year: filters.year })}
+              onNew={() => setOpen({ kind: "new" })}
+              onOpen={onOpen}
+            />
+          )
         ) : (
           <>
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm">
@@ -237,34 +460,73 @@ export function TransactionsTab({
                   </span>
                 ))}
               </p>
-              <button type="button" disabled={hidden} onClick={download} className={ROW_LINK}>
-                Baixar CSV
-              </button>
+              <div className="flex flex-wrap gap-x-4">
+                <button
+                  type="button"
+                  onClick={() => setPicked(picked ? null : new Set())}
+                  className={ROW_LINK}
+                >
+                  {picked ? "Cancelar" : "Mudar vários"}
+                </button>
+                {!review && (
+                  <button type="button" disabled={hidden} onClick={download} className={ROW_LINK}>
+                    Baixar CSV
+                  </button>
+                )}
+              </div>
             </div>
-            <p className="text-muted -mt-3 text-xs">
-              É o movimento da conta: inclui caixinha, transferências e devoluções. O que é renda e
-              gasto de verdade está no Resumo.
-            </p>
-            <PayeeRanking items={shown} categories={categories} hidden={hidden} />
+            {!review && (
+              <>
+                <p className="text-muted -mt-3 text-xs">
+                  É o movimento da conta: inclui caixinha, transferências e devoluções. O que é
+                  renda e gasto de verdade está no Resumo.
+                </p>
+                <PayeeRanking items={shown} categories={categories} hidden={hidden} />
+              </>
+            )}
+            {picked && (
+              <div
+                role="group"
+                aria-label="Mudar vários"
+                className="bg-surface border-line sticky top-20 z-10 flex flex-wrap items-center gap-3 rounded-2xl border p-3 text-sm shadow-sm"
+              >
+                <p role="status" className="min-w-0 flex-1 basis-20 font-medium">
+                  {marked.length === 0
+                    ? "Marque os que quer mudar"
+                    : count(marked.length, "marcado", "marcados")}
+                </p>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPicked(
+                      marked.length === shown.length ? new Set() : new Set(shown.map((i) => i.id)),
+                    )
+                  }
+                  className={ROW_LINK}
+                >
+                  {marked.length === shown.length ? "Desmarcar todos" : `Marcar os ${shown.length}`}
+                </button>
+                <button
+                  type="button"
+                  disabled={marked.length === 0 || marked.length > MAX_BULK}
+                  onClick={() => setBulk(true)}
+                  className={BTN_PRIMARY}
+                >
+                  Mudar
+                </button>
+                {marked.length > MAX_BULK && (
+                  <p className="text-muted w-full">Até {MAX_BULK} de cada vez: filtre antes.</p>
+                )}
+              </div>
+            )}
             <div className="bg-surface rounded-2xl">
-              {byDay(shown.slice(0, limit)).map(({ day, items }) => (
-                <section key={day} aria-label={formatDate(day)}>
-                  <h3 className="border-line text-muted border-b px-4 pt-4 pb-1.5 text-sm font-medium sm:px-5">
-                    {formatDay(day)}
+              {groups.map(({ key, title, info, items }) => (
+                <section key={key} aria-label={title}>
+                  <h3 className="border-line text-muted flex justify-between gap-4 border-b px-4 pt-4 pb-1.5 text-sm font-medium sm:px-5">
+                    <span className="min-w-0 break-words">{title}</span>
+                    {info && <span className="shrink-0 tabular-nums">{info}</span>}
                   </h3>
-                  <ul className="divide-line divide-y">
-                    {items.map((item) => (
-                      <Row
-                        key={item.id}
-                        item={item}
-                        account={names.get(item.account_id) ?? "Conta"}
-                        categories={categories}
-                        hidden={hidden}
-                        onEdit={() => setEditing(item.id)}
-                        onReload={list.reload}
-                      />
-                    ))}
-                  </ul>
+                  <ul className="divide-line divide-y">{items.map(row)}</ul>
                 </section>
               ))}
             </div>
@@ -282,182 +544,107 @@ export function TransactionsTab({
           </>
         ))}
 
-      <TagTotals year={Number(month.slice(0, 4))} version={version} hidden={hidden} />
+      {review && data && (
+        <>
+          {box.state.kind === "ready" && (
+            <BoxUsesCard data={box.state.data} hidden={hidden} busy={busy} run={run} />
+          )}
+          <MonthIncome
+            month={month}
+            rows={monthMoney(data, looseIncome(data, cards), categories)}
+            hidden={hidden}
+          />
+          <Receivables
+            items={data.receivable}
+            hidden={hidden}
+            onOpen={() => onOpen("receivables")}
+          />
+          <LinkedReimbursements items={data.reimbursements} hidden={hidden} busy={busy} run={run} />
+        </>
+      )}
+      {!review && <TagTotals year={Number(month.slice(0, 4))} version={version} hidden={hidden} />}
 
       <Modal
-        open={editing !== null}
-        onClose={() => setEditing(null)}
-        title={editing === "new" ? "Novo lançamento" : "Lançamento"}
+        open={open !== null && (open.kind === "new" || editing !== null)}
+        onClose={() => setOpen(null)}
+        title={open?.kind === "new" ? "Novo lançamento" : "Lançamento"}
       >
-        {editing !== null && (
-          <RevealGate hidden={hidden && editing !== "new"}>
+        {open !== null && (open.kind === "new" || editing !== null) && (
+          <RevealGate hidden={hidden && open.kind !== "new"}>
+            {open.kind === "queue" && (
+              <QueueStep
+                key={`fila-${editing}`} // a do formulário, ao lado, já é o id
+                left={pending.size}
+                onSkip={() => setOpen({ ...open, id: null })}
+              />
+            )}
+            {current && hint && !(hint.kind === "category" && hint.guess.category_id) && (
+              <HintNote
+                item={current}
+                hint={hint}
+                accountName={accountName}
+                hidden={false}
+                busy={busy}
+                onYes={() =>
+                  void run(() => acceptHint(current, hint)).then((ok) => {
+                    if (!ok) return;
+                    if (next) next();
+                    else setOpen(null);
+                  })
+                }
+              />
+            )}
+            {notice?.ok === false && (
+              <p role="alert" className="text-loss text-sm">
+                {notice.text}
+              </p>
+            )}
             <EntryEditor
-              key={editing}
-              id={editing === "new" ? null : editing}
-              accounts={editing === "new" ? active : accounts}
+              key={editing ?? "new"}
+              id={editing}
+              guess={hint?.kind === "category" ? hint.guess.category_id : null}
+              accounts={editing === null ? active : accounts}
               categories={categories}
               onChanged={refresh}
-              onClose={() => setEditing(null)}
-              onNext={next === undefined ? undefined : () => setEditing(next)}
+              onClose={() => setOpen(null)}
+              onNext={next}
             />
           </RevealGate>
+        )}
+      </Modal>
+      <Modal open={bulk} onClose={() => setBulk(false)} title="Mudar vários">
+        {bulk && (
+          <BulkEdit
+            items={marked}
+            accounts={accounts}
+            categories={categories}
+            onSaved={async () => {
+              const text = `${count(marked.length, "lançamento mudado", "lançamentos mudados")}.`;
+              await refresh();
+              setBulk(false);
+              setPicked(null);
+              setNotice({ ok: true, text });
+            }}
+          />
         )}
       </Modal>
     </div>
   );
 }
 
-function Row({
-  item,
-  account,
-  categories,
-  hidden,
-  onEdit,
-  onReload,
-}: {
-  item: api.FinanceTransaction;
-  account: string;
-  categories: FinanceCategory[];
-  hidden: boolean;
-  onEdit: () => void;
-  /** Só a lista (categoria): a linha continua montada para oferecer "aplicar a parecidos". */
-  onReload: () => Promise<void>;
-}) {
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
-  const [similar, setSimilar] = useState<string | null>(null);
-  const selectId = useId();
-
-  async function run(action: () => Promise<string | null>): Promise<boolean> {
-    setBusy(true);
-    setMessage(null);
-    try {
-      const text = await action();
-      if (text) setMessage({ ok: true, text });
-      await onReload();
-      return true;
-    } catch (err) {
-      setMessage({ ok: false, text: err instanceof Error ? err.message : "Não deu certo." });
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const choose = (categoryId: string) =>
-    run(async () => {
-      await api.categorizeFinanceTransaction(item.id, { category_id: categoryId || null });
-      setSimilar(categoryId || null);
-      return null;
-    });
-
-  const applySimilar = (categoryId: string) =>
-    run(async () => {
-      const result = await api.createRuleFrom(item.id, categoryId);
-      setSimilar(null);
-      return `Regra criada: ${count(result.recategorized, "lançamento parecido também mudou", "lançamentos parecidos também mudaram")}.`;
-    });
-
-  const { name, how } = entryOf(item);
-  const sub = [
-    how,
-    account,
-    item.installment && `parcela ${item.installment.number} de ${item.installment.total}`,
-    item.parts.length > 0 && `em ${item.parts.length + 1} categorias`,
-    item.note,
-    ...item.tags.map((tag) => `#${tag}`),
-  ].filter(Boolean);
+/** Onde a pessoa está na fila; a cada um, o foco volta para o começo da janela. */
+function QueueStep({ left, onSkip }: { left: number; onSkip: () => void }) {
+  const start = useRef<HTMLParagraphElement>(null);
+  useEffect(() => start.current?.focus(), []);
   return (
-    <li className="flex flex-col gap-2 px-4 py-3 sm:px-5">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <div className="min-w-0 flex-1 basis-40">
-          <p className="font-medium break-words">
-            {name}
-            {item.reconciled && (
-              <span className="text-gain ml-1.5" title="Conferido">
-                ✓<span className="sr-only"> conferido</span>
-              </span>
-            )}
-          </p>
-          <p className="text-muted text-sm break-words">{sub.join(" · ")}</p>
-          {item.own_share !== null && (
-            <p className="text-sm">
-              Sua parte: {formatMoney(ownOf(item), item.currency, hidden)}
-              {missingOf(item) !== "0.00" &&
-                ` · falta receber ${formatMoney(missingOf(item), item.currency, hidden)}`}
-            </p>
-          )}
-          {item.own_share === null && item.reimbursed !== "0.00" && (
-            <p className="text-sm">
-              {leftOf(item) === "0.00"
-                ? "Devolução: não conta nos totais"
-                : `${formatMoney(item.reimbursed, item.currency, hidden)} de devolução · contam ${formatMoney(leftOf(item), item.currency, hidden)}`}
-            </p>
-          )}
-        </div>
-        <p
-          className={`shrink-0 font-semibold tabular-nums sm:order-last sm:w-32 sm:text-right ${item.amount.startsWith("-") ? "" : "text-gain"}`}
-        >
-          <SignedMoney item={item} hidden={hidden} />
-        </p>
-        <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-end">
-          {item.transfer_id ? (
-            <span className="bg-mist rounded-full px-3 py-1 text-xs font-medium">
-              Transferência
-            </span>
-          ) : (
-            <>
-              <label htmlFor={selectId} className="sr-only">
-                Categoria de {name}
-              </label>
-              <select
-                id={selectId}
-                value={item.category_id ?? ""}
-                disabled={busy}
-                title={item.category_source === "rule" ? "Escolhida por uma regra" : undefined}
-                onChange={(e) => void choose(e.target.value)}
-                className={`${SMALL} w-52 max-w-full min-w-0 max-sm:min-h-11`}
-              >
-                <option value="">Sem categoria</option>
-                <CategoryOptions categories={categories} />
-              </select>
-            </>
-          )}
-          <button type="button" onClick={onEdit} className={ROW_LINK}>
-            Abrir
-            <span className="sr-only"> ({name})</span>
-          </button>
-        </div>
-      </div>
-      {similar && (
-        <p className="flex flex-wrap items-center gap-2 text-sm sm:basis-full">
-          <span className="text-muted">
-            Usar esta categoria nos parecidos, agora e nos próximos?
-          </span>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void applySimilar(similar)}
-            className="text-brand font-medium hover:underline"
-          >
-            Aplicar a parecidos
-          </button>
-          <button
-            type="button"
-            onClick={() => setSimilar(null)}
-            className="text-muted hover:underline"
-          >
-            Só este
-          </button>
-        </p>
-      )}
-      <p
-        role="status"
-        className={`text-sm empty:hidden sm:basis-full ${message?.ok === false ? "text-loss" : "text-muted"}`}
-      >
-        {message?.text ?? ""}
+    <div className="flex items-center justify-between gap-3 text-sm">
+      <p ref={start} tabIndex={-1} className="text-muted outline-none">
+        {left === 1 ? "Falta 1" : `Faltam ${left}`} para resolver
       </p>
-    </li>
+      <button type="button" onClick={onSkip} className={ROW_LINK}>
+        Pular este
+      </button>
+    </div>
   );
 }
 

@@ -1,4 +1,4 @@
-"""Conciliar: dizer o que é cada transação do mês, de qualquer conta ou cartão.
+"""Para resolver: dizer o que é cada transação do mês, de qualquer conta ou cartão.
 
 Uma entrada na conta é uma destas três coisas:
 

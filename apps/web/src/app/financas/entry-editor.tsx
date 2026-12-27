@@ -36,7 +36,7 @@ import { RECEIPT_ACCEPT, receiptError } from "@/lib/receipts";
 
 import { LinksSection } from "./entry-links";
 import { PartsSection, PeopleSection } from "./entry-split";
-import { SignedMoney } from "./resolve-panel";
+import { SignedMoney } from "./signed-money";
 import { SubcategoryField } from "./subcategory-field";
 import { TransactionReceipts } from "./transaction-receipts";
 
@@ -50,6 +50,10 @@ type Common = {
   onClose: () => void;
   /** Com uma fila: "Salvar e ir para o próximo". */
   onNext?: () => void;
+  /** A categoria que parece ser: já vem escolhida, e só vale ao salvar. */
+  guess?: string | null;
+  /** Abre já nas devoluções (vem de A receber). */
+  showLinks?: boolean;
 };
 
 /**
@@ -129,6 +133,8 @@ export function EntryForm({
   onChanged,
   onClose,
   onNext,
+  guess = null,
+  showLinks = false,
 }: Common & {
   entry: api.Entry | null;
   subcategories: api.Subcategory[];
@@ -146,7 +152,8 @@ export function EntryForm({
       ? draftOf(entry)
       : newDraft({ account_id: usable[0]?.id ?? "", posted_on: todayIso(), ...initial }),
   );
-  const [draft, setDraft] = useState(opened);
+  const suggested = opened.category_id === "" ? guess : null;
+  const [draft, setDraft] = useState(suggested ? { ...opened, category_id: suggested } : opened);
   const set = (patch: Partial<Draft>) => setDraft((old) => ({ ...old, ...patch }));
   const [similar, setSimilar] = useState(false);
   const [file, setFile] = useState<File | null>(null);
@@ -399,6 +406,11 @@ export function EntryForm({
           />
         </div>
       )}
+      {suggested !== null && draft.category_id === suggested && (
+        <p className="text-muted -mt-2 text-sm">
+          Categoria sugerida pelo app. Confira antes de salvar.
+        </p>
+      )}
       <div className="flex flex-col text-sm empty:hidden">
         {canTeach && (
           <Check checked={similar} onChange={setSimilar}>
@@ -545,7 +557,7 @@ export function EntryForm({
                 ? "Nada ligado"
                 : `${count(draft.links.length, "ligação", "ligações")}, ${money(sums?.linked ?? "0.00")}`
             }
-            open={draft.links.length > 0 || (item !== null && notice === "")}
+            open={draft.links.length > 0 || showLinks || (item !== null && notice === "")}
           >
             {item ? (
               <LinksSection

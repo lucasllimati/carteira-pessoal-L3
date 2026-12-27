@@ -35,19 +35,21 @@ Por pessoa (não pela carteira de investimentos em uso). Contas e categorias sã
 | `unusual-spending.test.tsx` | Testes de marcação: aviso, oculto e vazio. |
 | `loans-tab.tsx` | Dívidas: os totais, um cartão por dívida (saldo, parcelas, juros) e as ações "Vale adiantar?", "Ver parcelas" e "Editar"; oculto, sem valor, taxa nem ação. |
 | `warranties-tab.tsx` | Aba Garantias (`?aba=garantias`): o que comprou, até quando a garantia vale e a nota (PDF ou foto, até 2 MB, cifrada). |
-| `reconcile-tab.tsx` | Aba Conciliar (`?aba=conciliar`): renda por origem, todas as transações do mês e os reembolsos ligados. |
-| `resolve-panel.tsx` | "O que é este dinheiro?": a janela do Conciliar, com uma pergunta e as respostas de cada lado (renda, gasto, devolução, já era meu). |
-| `match-picker.tsx` | O outro lado de uma devolução, de qualquer período: busca, mostra a conta e cria o lançamento que falta. |
-| `transaction-form.tsx` | Formulário curto do lançamento que falta numa devolução (Conciliar) e as opções de categoria. |
+| `transaction-row.tsx` | A linha de Lançamentos: categoria na hora, "Aplicar a parecidos", a pergunta do app em "Para resolver" e a caixa de marcar. |
+| `hint-note.tsx` | A pergunta do app (transferência, devolução ou categoria) e o que o "Sim" faz. |
+| `review-head.tsx` | "Para resolver" (`?aba=conciliar`): quanto falta, a fila um por um, as categorias reconhecidas e os outros meses. |
+| `review-cards.tsx` | Em "Para resolver": renda por origem, falta receber e devoluções já ligadas. |
+| `review.test.tsx` | Testes de "Para resolver", da linha, da mudança de vários, das caixinhas e do aviso no Resumo. |
+| `bulk-edit.tsx` | "Mudar vários": categoria, subcategoria, etiquetas, gasto fixo e conferido, só o que for preenchido. |
+| `category-options.tsx` | As categorias de um `<select>`. |
+| `signed-money.tsx` | O valor com o sinal, também para o leitor de tela. |
+| `run.ts` | O tipo de "roda a ação e relê a tela". |
 | `entry-editor.tsx` | O lançamento por inteiro, novo ou aberto da lista (ADR 0043): `EntryEditor` lê e `EntryForm` mostra tudo num formulário só, com partes que abrem e fecham. |
 | `entry-editor.test.tsx` | Testes de marcação: novo parcelado, do banco, com partes, pessoas e ligações, transferência e estorno. |
 | `entry-split.tsx` | `PartsSection` (várias categorias) e `PeopleSection` (quem deve, igual, por valor ou por %). |
 | `entry-links.tsx` | Várias devoluções de uma vez, com quanto conta em cada e a soma na hora. |
 | `subcategory-field.tsx` | Escolher ou criar a subcategoria no formulário. |
 | `subcategory-list.tsx` | Em Contas e categorias: para que serve a categoria e as subcategorias. |
-| `reconcile-list.tsx` | "Transações do mês" do Conciliar: uma linha e um botão por transação, sugestões, filtros, a fila "uma por uma" e os outros meses com pendência. |
-| `reconcile-tab.test.tsx` | Testes da aba Conciliar, do cartão de caixinhas e do aviso no Resumo. |
-| `share-form.tsx` | "Dividi com alguém" no Conciliar: a parte da pessoa num gasto, com atalhos para dividir em partes iguais. |
 | `savings-card.tsx` | Caixinhas: o que o app achou no extrato, a confirmação e o texto escrito pela pessoa. |
 | `box-uses-card.tsx` | "O que você pagou com a caixinha": sugestões, aceitar todas, escolher outras compras e desfazer. |
 | `moved-money-card.tsx` | "Guardado e investido" no Resumo: o mês, as categorias, 12 meses e o aviso de categoria de investimento que ainda conta como gasto. |
@@ -59,7 +61,6 @@ Por pessoa (não pela carteira de investimentos em uso). Contas e categorias sã
 | `cash-ahead-card.tsx` | Próximos dias, na aba Saldo: o dia em que falta dinheiro, o que resolveria e as contas marcadas. |
 | `paying-card.tsx` | "Você está pagando pelos outros", no topo de A receber: total, há quanto tempo, por pessoa e o que já desistiu no ano. |
 | `receivable-form.tsx` | Formulário do lembrete: quem, quanto (só no avulso), quando, motivo e todo mês. |
-| `entry-title.tsx` | "Dar um nome" a um lançamento, em Lançamentos e no Conciliar. |
 | `payee-ranking.tsx` | "Para quem foi o dinheiro" em Lançamentos: gastos por loja ou pessoa. |
 | `saved-money.test.tsx` | Testes de marcação: caixinha que paga, guardado e investido, fatura num gasto só e a receber. |
 | `loan-form.tsx` | Cadastro do contrato e, se quiser, o saldo que o banco mostra. |
@@ -87,6 +88,5 @@ Por pessoa (não pela carteira de investimentos em uso). Contas e categorias sã
 | `skip-recurring.tsx` | `SkipRecurringOption`: a caixa "Deixar de fora N linhas que parecem já lançadas por um recorrente" das importações (marcada por padrão; some quando a prévia não achou nenhuma; desmarcada mostra, ligado à caixa por `aria-describedby`, o aviso de que a linha entra em dobro) e `RecurringNote` (qual recorrente, com o valor e a data do lançamento, valor oculto quando os valores estão ocultos). |
 | `skip-recurring.test.tsx` | Testes de marcação: some sem linhas, singular e plural, o aviso só desmarcado e ligado à caixa, e a nota com o valor visível e oculto. |
 | `batch-import.tsx` | Lote de extratos: prévia de todos numa chamada, resumo por arquivo (novos, repetidos, período, entradas e saídas), conta reconhecida pelo número e trocável, linhas fechadas em "Ver linhas", importar de uma vez e o que foi recusado; avisa acima de 20 arquivos ou 2 MB. Marca o que parece transferência. No padrão visual (sem borda). Uma caixa "Deixar de fora" vale para o lote todo; o resumo de cada arquivo conta as linhas que parecem recorrentes e a lista as marca. Um arquivo cujas únicas linhas novas são as deixadas de fora por recorrente não é enviado (não há o que importar). |
-| `transaction-marks.tsx` | Etiquetas e marca de conferido de um lançamento, editadas na linha. No padrão visual (sem borda). |
 | `transaction-receipts.tsx` | Comprovantes de um lançamento (PDF ou imagem, até 2 MB, cifrados na API): lista só ao abrir, baixar (sempre como arquivo), anexar e apagar (com confirmação, porque não dá para recuperar). |
 | `tag-totals.tsx` | Soma por etiqueta no ano do mês escolhido. |

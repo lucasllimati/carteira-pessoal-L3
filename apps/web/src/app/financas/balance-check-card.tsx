@@ -24,7 +24,7 @@ import { formatDate, formatMoney, isNegative } from "@/lib/format";
 import { DECIMAL_HINT } from "@/lib/forms";
 
 import type { TabName } from "./finance-view";
-import type { Run } from "./resolve-panel";
+import type { Run } from "./run";
 
 /** Quanto o banco mostra contra o app e, se não bate, onde pode estar a diferença. */
 export function BalanceCheckCard({

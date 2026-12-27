@@ -3087,13 +3087,6 @@ export const setTransactionMarks = (id: string, tags: string[], reconciled: bool
     body: JSON.stringify({ tags, reconciled }),
     headers: { "Content-Type": "application/json" },
   });
-/** `null` volta ao texto do banco. */
-export const setTransactionTitle = (id: string, title: string | null) =>
-  request<void>(`/finance/transactions/${encodeURIComponent(id)}/title`, {
-    method: "PUT",
-    body: JSON.stringify({ title }),
-    headers: { "Content-Type": "application/json" },
-  });
 export const getTagTotals = (year: number) => request<TagTotal[]>(`/finance/tags?year=${year}`);
 
 export type FinanceTransactionInput = {
@@ -3136,6 +3129,18 @@ export const createEntry = (body: EntryInput & { repeat: EntryRepeat | null }) =
 export const updateEntry = (entryId: string, body: EntryInput) =>
   jsonRequest<void>(`/finance/entries/${id(entryId)}`, "PUT", body);
 
+/** O que muda em vários de uma vez; o que não vem fica como está. */
+export type SeveralChanges = {
+  category_id?: string;
+  subcategory_id?: string;
+  is_fixed?: boolean;
+  reconciled?: boolean;
+  add_tags?: string[];
+};
+/** Todos ou nenhum. */
+export const updateEntries = (ids: string[], changes: SeveralChanges) =>
+  jsonRequest<void>("/finance/entries/several", "PUT", { ids, ...changes });
+
 export type Subcategory = {
   id: string;
   category_id: string;
@@ -3170,7 +3175,7 @@ export type IncompleteMonth = { month: string; accounts: string[] };
 export type FinanceSummary = {
   /** Saldo de "Para terceiros (a receber)" em todo o histórico, em reais. */
   owed: string;
-  /** Lançamentos do mês que ainda não dizem o que são (aba Conciliar). */
+  /** Lançamentos do mês que ainda não dizem o que são (Lançamentos, "Para resolver"). */
   to_reconcile: number;
   /** Tudo o que falta receber de alguém em reais (aba A receber), fora `owed`. */
   receivable: string;
@@ -3288,8 +3293,6 @@ export function listFinanceTransactions(filters: {
   if (filters.whole_year) query.set("whole_year", "true");
   return request<FinanceTransaction[]>(`/finance/transactions?${query.toString()}`);
 }
-export const createFinanceTransaction = (input: FinanceTransactionInput) =>
-  postJson<{ id: string }>("/finance/transactions", input);
 export const updateFinanceTransaction = (transactionId: string, input: FinanceTransactionInput) =>
   jsonRequest<void>(`/finance/transactions/${id(transactionId)}`, "PUT", input);
 export const categorizeFinanceTransaction = (
@@ -4297,7 +4300,7 @@ export async function downloadWarrantyFile(item: Warranty): Promise<ExportedFile
   return { blob: await response.blob(), fileName: item.file_name ?? "garantia" };
 }
 
-// --- Conciliar (Finanças) ------------------------------------------------------------
+// --- Para resolver (Finanças) ------------------------------------------------------------
 
 export type Reimbursement = {
   id: string;
@@ -4352,9 +4355,6 @@ export const getMatches = (transactionId: string, search: string) =>
   request<Matches>(
     `/finance/reconciliation/${id(transactionId)}/matches?search=${encodeURIComponent(search)}`,
   );
-/** Gasto dividido: quanto é da pessoa (`null` desfaz). */
-export const shareExpense = (transactionId: string, own_share: string | null) =>
-  jsonRequest<void>(`/finance/reconciliation/${id(transactionId)}/share`, "PUT", { own_share });
 /** É dinheiro da pessoa que mudou de lugar (caixinha): fora dos totais. */
 export const markOwnMoney = (transactionId: string) =>
   jsonRequest<void>(`/finance/reconciliation/${id(transactionId)}/own-money`, "PUT");

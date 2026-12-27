@@ -4,16 +4,14 @@ import type { FinanceTransaction, Reconciliation } from "./api";
 import type { FinanceCategory } from "./finance";
 import {
   byCategory,
-  filterTransactions,
+  hintsOf,
   leftOf,
-  linkMath,
   looseIncome,
   missingOf,
   monthMoney,
   nextPending,
   ownOf,
   transferPair,
-  whatIs,
 } from "./reconcile";
 
 const tx = (over: Partial<FinanceTransaction>): FinanceTransaction => ({
@@ -119,40 +117,6 @@ describe("conciliar", () => {
     expect(transferPair(out, [{ ...pair, transfer_id: "t" }])).toBeNull();
   });
 
-  it("diz o que cada transação é, ou que falta dizer", () => {
-    const names = new Map(categories.map((c) => [c.id, c]));
-    names.set("cx", { ...category("cx", "income", "Retirado da caixinha"), neutral: true });
-    const what = (over: Partial<FinanceTransaction>) => whatIs(tx(over), new Set(["p"]), names);
-    expect(what({ id: "p" })).toBeNull();
-    expect(what({ category_id: "mer" })).toBe("Mercado");
-    expect(what({ category_id: "cx", amount: "5.00" })).toContain("fora dos totais");
-    expect(what({ amount: "5.00", reimbursed: "5.00" })).toBe("Devolução de um gasto");
-    expect(what({ reimbursed: "1500.00" })).toBe("Devolvido por inteiro");
-    expect(what({ own_share: "0.00" })).toBe("De outra pessoa");
-    expect(what({ transfer_id: "t" })).toBe("Transferência entre contas");
-  });
-
-  it("filtra por situação, sentido, conta e busca", () => {
-    const items = [
-      tx({ id: "p" }),
-      tx({ id: "in", amount: "80.00", account_id: "b" }),
-      tx({ id: "x", description: "Padaria São João", amount: "-37.90" }),
-    ];
-    const ids = (over: object) =>
-      filterTransactions(items, new Set(["p"]), {
-        show: "all",
-        account: "",
-        search: "",
-        ...over,
-      }).map((t) => t.id);
-    expect(ids({ show: "pending" })).toEqual(["p"]);
-    expect(ids({ show: "in" })).toEqual(["in"]);
-    expect(ids({ show: "out" })).toEqual(["p", "x"]);
-    expect(ids({ account: "b" })).toEqual(["in"]);
-    expect(ids({ search: "sao" })).toEqual(["x"]);
-    expect(ids({ search: "37,9" })).toEqual(["x"]);
-  });
-
   it("no gasto dividido, diz a parte da pessoa e o que falta voltar", () => {
     const split = (reimbursed: string) => tx({ own_share: "500.00", reimbursed });
     expect([missingOf(split("0.00")), ownOf(split("0.00"))]).toEqual(["1000.00", "500.00"]);
@@ -161,18 +125,33 @@ describe("conciliar", () => {
     expect([missingOf(tx({})), ownOf(tx({}))]).toEqual(["0.00", "1500.00"]);
   });
 
-  it("diz quanto liga e o que sobra de cada lado", () => {
-    const pix = tx({ amount: "80.00" });
-    const bill = tx({ amount: "-79.90" });
-    expect(linkMath(pix, bill)).toEqual({
-      linked: "79.90",
-      tooMuch: false,
-      incomeLeft: "0.10",
-      expenseLeft: "0.00",
+  it("faz uma pergunta por lançamento: transferência, devolução e só então a categoria", () => {
+    const sent = tx({ id: "sent", account_id: "a", amount: "-90.00" });
+    const got = tx({ id: "got", account_id: "b", amount: "90.00" });
+    const pix = tx({ id: "pix", account_id: "a", amount: "7.00" });
+    const shop = tx({ id: "shop", account_id: "a", amount: "-3.00" });
+    const done = tx({ id: "done", account_id: "a", amount: "-4.00" });
+    const guess = (transaction_id: string) =>
+      ({ transaction_id, name: "Compras" }) as Reconciliation["guesses"][number];
+    const hints = hintsOf({
+      totals: [],
+      transactions: [sent, got, pix, shop, done],
+      pending: ["sent", "got", "pix", "shop"],
+      suggestions: [
+        { income_id: "got", expense: shop, reason: "amount" },
+        { income_id: "pix", expense: shop, reason: "habit" },
+      ],
+      guesses: [guess("pix"), guess("shop"), guess("done")],
+      reimbursements: [],
+      receivable: [],
+      other_months: [],
     });
-    expect(linkMath(pix, bill, "30.00").expenseLeft).toBe("49.90");
-    expect(linkMath(pix, bill, "80.00").tooMuch).toBe(true);
-    expect(linkMath(pix, bill, "0.00").tooMuch).toBe(true);
+    expect([...hints].map(([id, hint]) => [id, hint.kind])).toEqual([
+      ["sent", "transfer"],
+      ["got", "transfer"],
+      ["pix", "refund"],
+      ["shop", "category"],
+    ]);
   });
 
   it("na fila, vai para a próxima que falta e respeita as puladas", () => {

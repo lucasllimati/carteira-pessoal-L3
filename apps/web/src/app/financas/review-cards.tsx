@@ -1,8 +1,5 @@
 "use client";
 
-import { useCallback, useState } from "react";
-
-import { LoadError } from "@/components/load-error";
 import {
   BTN_SECONDARY,
   CARD,
@@ -13,116 +10,17 @@ import {
   ROW_ACTION,
   SUBTITLE,
 } from "@/components/ui";
-import { useResource } from "@/components/use-resource";
-import * as api from "@/lib/api";
+import type * as api from "@/lib/api";
+import { unlinkReimbursement } from "@/lib/api";
 import { sumMoney } from "@/lib/decimal";
 import { entryOf } from "@/lib/entry-name";
-import type { FinanceCategory } from "@/lib/finance";
 import { formatDate, formatMoney, formatMonthLong } from "@/lib/format";
 import { count } from "@/lib/plural";
-import { looseIncome, type MonthMoney, monthMoney, ownOf } from "@/lib/reconcile";
-import { whenFree } from "@/lib/when-free";
+import { type MonthMoney, ownOf } from "@/lib/reconcile";
 
-import { BoxUsesCard } from "./box-uses-card";
-import type { TabName } from "./finance-view";
-import { AllTransactions } from "./reconcile-list";
-import type { Run } from "./resolve-panel";
-import { SavingsCard } from "./savings-card";
+import type { Run } from "./run";
 
-/**
- * Conciliar: todas as transações do mês, de qualquer conta ou cartão, e o que cada uma é:
- * renda (com a origem), gasto (com a categoria), reembolso, transferência ou dinheiro da
- * própria pessoa que mudou de lugar (caixinha). Assim a renda do mês é só a renda, e o gasto
- * dividido conta só a parte de quem usa.
- */
-export function ReconcileTab({
-  month,
-  accounts,
-  categories,
-  hidden,
-  onChanged,
-  onMonth,
-  onOpen,
-}: {
-  month: string;
-  accounts: api.FinanceAccount[];
-  categories: FinanceCategory[];
-  hidden: boolean;
-  onChanged: () => Promise<void>;
-  onMonth: (month: string) => void;
-  onOpen: (tab: TabName) => void;
-}) {
-  const load = useCallback(() => api.getReconciliation(month), [month]);
-  const { state, reload } = useResource(load);
-  const loadBox = useCallback(() => whenFree(() => api.getBoxUses(month)), [month]);
-  // Um extra: se falhar, a conciliação segue sem ele.
-  const box = useResource(loadBox);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  if (state.kind === "loading") {
-    return (
-      <div role="status" className="bg-surface h-64 animate-pulse rounded-2xl">
-        <span className="sr-only">Carregando a conciliação…</span>
-      </div>
-    );
-  }
-  if (state.kind === "error") return <LoadError message={state.message} onRetry={reload} />;
-  const data = state.data;
-  const cards = new Set(accounts.filter((a) => a.kind === "credit_card").map((a) => a.id));
-  const loose = looseIncome(data, cards);
-
-  const run: Run = async (action) => {
-    setBusy(true);
-    setError(null);
-    try {
-      await action();
-      // Relê aqui e avisa as outras abas; a lista fica onde está, com os filtros.
-      await Promise.all([reload(), box.reload(), onChanged()]);
-      return true;
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Não deu certo.");
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <div className="flex flex-col gap-6">
-      <MonthIncome month={month} rows={monthMoney(data, loose, categories)} hidden={hidden} />
-      <p role="alert" className="text-loss text-sm empty:hidden">
-        {error ?? ""}
-      </p>
-      <SavingsCard month={month} hidden={hidden} busy={busy} run={run} />
-      {box.state.kind === "ready" && (
-        <BoxUsesCard data={box.state.data} hidden={hidden} busy={busy} run={run} />
-      )}
-      <AllTransactions
-        data={data}
-        fromBox={
-          new Set(
-            box.state.kind === "ready"
-              ? box.state.data.items
-                  .filter((item) => !item.suggested)
-                  .flatMap((item) => item.expenses.map((e) => e.id))
-              : [],
-          )
-        }
-        accounts={accounts}
-        categories={categories}
-        hidden={hidden}
-        busy={busy}
-        error={error}
-        run={run}
-        onMonth={onMonth}
-      />
-      <Receivables items={data.receivable} hidden={hidden} onOpen={() => onOpen("receivables")} />
-      <LinkedReimbursements items={data.reimbursements} hidden={hidden} busy={busy} run={run} />
-    </div>
-  );
-}
-
+/** "Para resolver": a renda por origem do mês, sem as devoluções. */
 export function MonthIncome({
   month,
   rows,
@@ -271,7 +169,7 @@ export function LinkedReimbursements({
             <button
               type="button"
               disabled={busy}
-              onClick={() => void run(() => api.unlinkReimbursement(id))}
+              onClick={() => void run(() => unlinkReimbursement(id))}
               className={ROW_ACTION}
             >
               Desfazer

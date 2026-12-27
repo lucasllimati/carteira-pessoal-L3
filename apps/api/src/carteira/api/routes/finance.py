@@ -1133,7 +1133,7 @@ class SummaryOut(BaseModel):
     card_credits: list[CardCreditOut]
     # Meses fechados (até `month`) em que pode faltar extrato de alguma conta.
     incomplete: list[IncompleteMonthOut]
-    # Lançamentos do mês que ainda não dizem o que são (aba Conciliar).
+    # Lançamentos do mês que ainda não dizem o que são ("Para resolver").
     to_reconcile: int
     # Tudo o que falta receber de alguém em reais (aba A receber), fora `owed`.
     receivable: str
