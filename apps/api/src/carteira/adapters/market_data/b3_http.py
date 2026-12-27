@@ -19,6 +19,8 @@ from http.cookiejar import CookieJar, DefaultCookiePolicy
 
 import httpx
 
+from carteira.adapters.watched_http import WatchedTransport
+
 BASE_URL = "https://sistemaswebb3-listados.b3.com.br"
 MAX_RESPONSE_BYTES = 2_000_000
 CALL_TIMEOUT_SECONDS = 10.0
@@ -39,6 +41,7 @@ def no_cookie_client(client: httpx.Client | None = None) -> httpx.Client:
         timeout=httpx.Timeout(CALL_TIMEOUT_SECONDS, pool=2.0),
         follow_redirects=False,
         trust_env=False,
+        transport=WatchedTransport(),
     )
     client.cookies = CookieJar(policy=DefaultCookiePolicy(allowed_domains=[]))
     return client

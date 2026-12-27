@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from carteira import admin as server
 from carteira.adapters.persistence.models import SessionRow
+from carteira.api import maintenance
 from carteira.api.deps import SESSION_COOKIE, app_settings
 from carteira.application.administration import ACCESS_ACTIONS, AdminError
 from carteira.core.backup import BackupError
@@ -25,7 +26,15 @@ WEB = {"x-carteira-client": "web"}
 PASSWORD = "cavalo bateria grampo correto"
 ANA = "ana@example.com"  # administra
 BIA = "bia@example.com"
-GETS = ["/admin/access", "/admin/people", "/admin/invites", "/admin/health", "/admin/audit"]
+GETS = [
+    "/admin/access",
+    "/admin/people",
+    "/admin/invites",
+    "/admin/health",
+    "/admin/monitor",
+    "/admin/audit",
+]
+ACTIONS = ["/admin/backup", "/admin/sources/check", "/admin/jobs/cleanup/run"]
 CSV = b"data;ticker;operacao;quantidade;preco;custos\n12/01/2026;ITSA4;compra;100;10,00;0"
 
 _CLOCK: list[datetime] = [datetime.now(UTC)]
@@ -89,7 +98,7 @@ def test_whoever_is_not_an_administrator_gets_404_everywhere(api: TestClient) ->
     for path in ("reset-link", "disable-2fa", "end-sessions"):
         assert api.post(f"/admin/people/{some_id}/{path}", headers=WEB).status_code == 404
     assert api.post("/admin/invites", headers=WEB).status_code == 404
-    assert api.post("/admin/backup", headers=WEB).status_code == 404
+    assert {api.post(path, headers=WEB).status_code for path in ACTIONS} == {404}
     assert api.get("/auth/me").json()["admin"] is False
 
 
@@ -116,7 +125,8 @@ def test_the_screen_stays_locked_until_password_and_code(
 
     assert (locked.status_code, locked.json()["code"]) == (403, "admin_locked")
     assert api.get("/admin/access", headers=WEB).json() == {"unlocked_until": None}
-    assert api.post("/admin/backup", headers=WEB).status_code == 403
+    assert api.get("/admin/monitor", headers=WEB).status_code == 403
+    assert {api.post(path, headers=WEB).status_code for path in ACTIONS} == {403}
     assert unlock(api, ana[1], password="senha errada demais") == 403
     assert api.get("/admin/people", headers=WEB).status_code == 403
 
@@ -315,3 +325,43 @@ def test_a_failed_backup_explains_and_frees_the_turn(
             409,
             "O comando docker não foi encontrado.",
         )
+
+
+def test_the_monitor_shows_the_server_and_nothing_of_the_people(
+    api: TestClient, ana: tuple[str, str]
+) -> None:
+    use(api, ana[0])
+    unlock(api, ana[1])
+    api.get("/assets/ZZZZ11/history?segredo=1", headers=WEB)
+
+    answer = api.get("/admin/monitor", headers=WEB)
+
+    assert answer.status_code == 200
+    found = answer.json()
+    assert found["database"]["size_bytes"] > 0
+    assert 0 < found["database"]["connections"] <= found["database"]["max_connections"]
+    assert len(found["database"]["tables"]) == 8
+    assert len(found["hours"]) == 24
+    assert any(r["route"] == "/admin/unlock" for r in found["routes"])
+    for private in ("ZZZZ11", "segredo", ANA):
+        assert private not in answer.text
+
+
+def test_a_job_runs_now_and_is_recorded(
+    api: TestClient, ana: tuple[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    use(api, ana[0])
+    unlock(api, ana[1])
+    assert api.post("/admin/jobs/cleanup/run", headers=WEB).status_code == 204
+    assert api.post("/admin/jobs/outra/run", headers=WEB).status_code == 422
+    assert "admin.job_run" in {e["action"] for e in api.get("/admin/audit", headers=WEB).json()}
+
+    def broken(*_args: object, **_kwargs: object) -> None:
+        raise RuntimeError("segredo")
+
+    monkeypatch.setattr(maintenance, "purge_expired_auth", broken)
+    failed = api.post("/admin/jobs/cleanup/run", headers=WEB)
+    assert failed.status_code == 503
+    assert "segredo" not in failed.text
+    jobs = {j["name"]: j for j in api.get("/admin/monitor", headers=WEB).json()["jobs"]}
+    assert jobs["cleanup"]["failed_with"] == "RuntimeError"

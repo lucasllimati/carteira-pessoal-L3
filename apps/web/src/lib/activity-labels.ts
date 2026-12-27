@@ -188,6 +188,7 @@ export const ACTION_LABEL: Record<string, string> = {
   "admin.sessions_ended": "Administração: aparelhos de uma conta desconectados",
   "admin.invite_created": "Administração: convite criado",
   "admin.invite_revoked": "Administração: convite cancelado",
+  "admin.job_run": "Administração: tarefa automática rodada agora",
   "admin.backup": "Administração: backup feito",
   "2fa.recovery_codes": "Novos códigos de recuperação",
   "2fa.recovery_used": "Entrada com código de recuperação",

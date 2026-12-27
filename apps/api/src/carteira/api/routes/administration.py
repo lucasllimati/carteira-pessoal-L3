@@ -4,16 +4,22 @@
 - Quem administra passa por duas travas em todo pedido: verificação em duas etapas ligada e a
   tela liberada **nesta sessão** há menos de 15 minutos (`POST /admin/unlock`, com a senha e o
   código). Vencida, 403 com `code: admin_locked`.
+- `GET /monitor` é a central (ADR 0050): os números da telemetria, do banco e do disco.
 - Nada daqui lê carteira, lançamento ou Finanças de ninguém.
 - Dar ou retirar o acesso e restaurar um backup só pela linha de comando do servidor.
 """
 
 import logging
+import platform
+import shutil
 import uuid
+from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Annotated
+from threading import Lock
+from typing import Annotated, Literal
 
+import httpx
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session, sessionmaker
@@ -21,8 +27,11 @@ from sqlalchemy.orm import Session, sessionmaker
 from carteira import __version__
 from carteira import admin as server
 from carteira.adapters import postgres_backup
+from carteira.adapters.market_data.b3_http import HEADERS
 from carteira.adapters.persistence.db import transaction
 from carteira.adapters.persistence.repositories import AuditRepository, InviteRepository
+from carteira.adapters.watched_http import WatchedTransport
+from carteira.api import maintenance
 from carteira.api.deps import (
     SESSION_COOKIE,
     AdminLockedError,
@@ -34,12 +43,13 @@ from carteira.api.deps import (
     require_web_client,
 )
 from carteira.api.reauth import confirm_code_if_enabled, password_check
-from carteira.application import account, administration, invites
+from carteira.application import account, administration, invites, server_monitor
 from carteira.application.daily_backup import RUNNING
 from carteira.application.key_rotation import KeyRotationError
 from carteira.core.backup import BackupError
 from carteira.core.config import Settings
 from carteira.core.crypto import master_key_ready
+from carteira.core.telemetry import TELEMETRY
 from carteira.domain.errors import DomainError
 
 logger = logging.getLogger(__name__)
@@ -56,6 +66,9 @@ router = APIRouter(
     dependencies=[Depends(require_web_client), Depends(_no_store)],
 )
 _NOT_FOUND = "Não encontrado."
+_LARGEST_TABLES = 8
+_REVISION = server_monitor.revision(Path(__file__).parent)  # ao subir: a versão que está rodando
+_checking = Lock()
 _NEEDS_TWO_FACTOR = "Ligue a verificação em duas etapas em Conta para abrir a Administração."
 
 AppSettings = Annotated[Settings, Depends(app_settings)]
@@ -138,6 +151,80 @@ class HealthOut(BaseModel):
 class BackupOut(BaseModel):
     last_backup_at: datetime | None
     copied: bool | None  # None = sem segunda cópia configurada
+
+
+class RouteOut(BaseModel):
+    method: str
+    route: str
+    count: int
+    refused: int
+    failed: int
+    typical_ms: int
+    slow_ms: int  # 95% dos pedidos foram mais rápidos que isto
+    slowest_ms: int
+    last_at: datetime
+
+
+class ErrorOut(BaseModel):
+    at: datetime
+    method: str
+    route: str
+    status: int
+    kind: str | None
+
+
+class HourOut(BaseModel):
+    start: datetime
+    count: int
+    failed: int
+
+
+class SourceOut(BaseModel):
+    host: str
+    ok: int
+    failed: int
+    average_ms: int
+    last_ok_at: datetime | None
+    last_failure_at: datetime | None
+    last_failure: str | None
+
+
+class JobOut(BaseModel):
+    name: str
+    every_seconds: int
+    running: bool
+    last_started_at: datetime | None
+    last_finished_at: datetime | None
+    failed_with: str | None
+
+
+class TableOut(BaseModel):
+    name: str
+    bytes: int
+
+
+class DatabaseOut(BaseModel):
+    version: str
+    size_bytes: int
+    connections: int
+    max_connections: int
+    tables: list[TableOut]
+
+
+class MonitorOut(BaseModel):
+    now: datetime
+    started_at: datetime
+    python: str
+    commit: str | None
+    updated_at: datetime | None
+    disk_free_bytes: int
+    disk_total_bytes: int
+    routes: list[RouteOut]
+    errors: list[ErrorOut]
+    hours: list[HourOut]
+    sources: list[SourceOut]
+    jobs: list[JobOut]
+    database: DatabaseOut
 
 
 class AuditOut(BaseModel):
@@ -329,6 +416,104 @@ def backup(
     return BackupOut(
         last_backup_at=_last_backup(settings), copied=None if copied is None else not copied.failed
     )
+
+
+@router.get("/monitor")
+def monitor(_admin: AdminId, db: DbSession) -> MonitorOut:
+    """Pedidos, erros, fontes, tarefas, banco e disco, sem nada de quem usa o app (ADR 0050)."""
+    seen = TELEMETRY.snapshot()
+    disk = shutil.disk_usage(Path.cwd())
+    database = server.people_of(db).admin.database(_LARGEST_TABLES)
+    return MonitorOut(
+        now=datetime.now(UTC),
+        started_at=seen.started_at,
+        python=platform.python_version(),
+        commit=_REVISION.commit if _REVISION else None,
+        updated_at=_REVISION.updated_at if _REVISION else None,
+        disk_free_bytes=disk.free,
+        disk_total_bytes=disk.total,
+        routes=[
+            RouteOut(
+                method=r.method,
+                route=r.route,
+                count=r.count,
+                refused=r.refused,
+                failed=r.failed,
+                typical_ms=round(r.percentile(0.5)),
+                slow_ms=round(r.percentile(0.95)),
+                slowest_ms=round(r.slowest_ms),
+                last_at=r.last_at or seen.started_at,
+            )
+            for r in seen.routes
+        ],
+        errors=[ErrorOut(**asdict(e)) for e in seen.errors],
+        hours=[HourOut(**asdict(h)) for h in seen.hours],
+        sources=[
+            SourceOut(
+                host=s.host,
+                ok=s.ok,
+                failed=s.failed,
+                average_ms=round(s.total_ms / max(s.ok + s.failed, 1)),
+                last_ok_at=s.last_ok_at,
+                last_failure_at=s.last_failure_at,
+                last_failure=s.last_failure,
+            )
+            for s in seen.sources
+        ],
+        jobs=[JobOut(**asdict(j)) for j in seen.jobs],
+        database=DatabaseOut(
+            version=database.version,
+            size_bytes=database.size_bytes,
+            connections=database.connections,
+            max_connections=database.max_connections,
+            tables=[TableOut(name=name, bytes=size) for name, size in database.tables],
+        ),
+    )
+
+
+def source_client() -> httpx.Client:
+    return httpx.Client(
+        headers=HEADERS,
+        timeout=5.0,
+        follow_redirects=False,
+        trust_env=False,
+        transport=WatchedTransport(knocking=True),
+    )
+
+
+@router.post("/sources/check", status_code=status.HTTP_204_NO_CONTENT)
+def check_sources(
+    _admin: Annotated[uuid.UUID, Depends(admin_before_long_work)],
+) -> None:
+    """Pergunta a cada fonte pública se está no ar. Não envia nada da pessoa."""
+    if not _checking.acquire(blocking=False):
+        raise HTTPException(status.HTTP_409_CONFLICT, "O teste já está em andamento.")
+    try:
+        server_monitor.check_sources(source_client)
+    finally:
+        _checking.release()
+
+
+@router.post("/jobs/{name}/run", status_code=status.HTTP_204_NO_CONTENT)
+def run_job(
+    name: Literal["cleanup", "notices"],
+    admin_id: Annotated[uuid.UUID, Depends(admin_before_long_work)],
+    factory: Factory,
+    settings: AppSettings,
+) -> None:
+    """Roda agora uma tarefa automática. O backup tem o botão próprio."""
+    jobs = maintenance.jobs_of(
+        lambda: factory, audit_days=settings.audit_retention_days, settings=settings
+    )
+    try:
+        TELEMETRY.run_job(name, jobs[name][0])
+    except Exception as exc:
+        logger.warning("job failed name=%s error=%s", name, type(exc).__name__)
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE, "A tarefa falhou. Veja o motivo na lista."
+        ) from None
+    with transaction(factory) as db:
+        AuditRepository(db).record(admin_id, "admin.job_run", "Tarefa automática rodada agora")
 
 
 @router.get("/audit")

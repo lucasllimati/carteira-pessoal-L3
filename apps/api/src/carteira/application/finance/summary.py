@@ -309,6 +309,19 @@ class SharedMonth:
     categories: list[SharedCategory]
 
 
+def shared_flows(
+    repo: FinanceRepository, owner_id: uuid.UUID, months: list[YearMonth]
+) -> list[MonthFlow]:
+    """Entradas e gastos de cada mês seguido, pelas regras de `shared_month`."""
+    rows = repo.categories(owner_id)
+    owed = next(
+        (r.id for r in rows if r.name == OWED_CATEGORY and r.kind == CategoryKind.EXPENSE.value),
+        None,
+    )
+    sums = repo.month_flows(owner_id, start=months[0].first_day(), end=months[-1].last_day())
+    return _trend(sums, _Book.of(rows, repo.accounts(owner_id)), months, skip=owed)
+
+
 def shared_month(repo: FinanceRepository, owner_id: uuid.UUID, month: YearMonth) -> SharedMonth:
     """Totais do mês do dono, pelas mesmas regras do resumo dele.
 

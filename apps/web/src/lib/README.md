@@ -53,8 +53,10 @@
 | `payees.ts` | `payees`: gastos somados por loja ou pessoa, só a parte de quem usa. |
 | `payees.test.ts` | Junta o mesmo lugar e deixa fora transferência, caixinha e o que foi devolvido. |
 | `returns.test.ts` | Testes Vitest do começo do período (inclusive 29 de fevereiro), do índice em % e da grade ano × mês. |
-| `quarter.ts` | Revisão do trimestre: último trimestre fechado, os % dos meses juntos e o dinheiro do dia a dia dos três meses. |
+| `quarter.ts` | Revisão do trimestre: último trimestre fechado, os % dos meses juntos e o dinheiro do dia a dia dos três meses. E os proventos do trimestre. |
 | `quarter.test.ts` | Testes Vitest do trimestre, da conta composta e das somas em reais. |
+| `month-average.ts` | O mês contra a média dos meses anteriores com movimento, e a diferença em palavras. |
+| `month-average.test.ts` | Testes de `month-average.ts`. |
 | `reference-mix.ts` | Carteira de referência: mistura de índices com os pesos da pessoa (`blend`, base 100, sem rebalancear) e a leitura dos pesos guardados no navegador. |
 | `reference-mix.test.ts` | Testes Vitest da mistura, do dia sem dado, dos pesos recusados e do texto. |
 | `treemap.ts` | `squarify`: mapa de blocos "squarified" (Bruls, Huizing e van Wijk): área proporcional ao valor, retângulos o mais quadrados possível, só para desenhar. |
@@ -133,6 +135,8 @@
 | `api.test.ts` | Testes Vitest do cliente: header anti-CSRF e JSON, 401 → `UnauthorizedError`, mensagem da API nos erros, rede fora e 5xx sem corpo → `ServiceUnavailableError`, 5xx com mensagem da API continua erro comum, `checkHealth`, cotações só com opt-in, carteira inteira em reais só na moeda real. `confirmIssue` manda JSON com o `Content-Type` (sem ele a API recusa com 422). |
 | `account.ts` | `DELETE_CONFIRMATION` (`APAGAR`) e `deleteConfirmationReady(senha, digitado, twoFactor?)`: o botão de apagar a conta só fica ativo com a senha e a palavra exata e, com o 2FA ligado, um código. |
 | `admin.ts` | Administração (ADR 0033): endereços dos links com o segredo depois do `#`, situação do convite, como a pessoa entra e a lista de saúde do servidor com o que resolver (testes em `admin.test.ts`). |
+| `admin-monitor.ts` | Central da Administração (ADR 0050): o que está certo ou a resolver, nomes das fontes e tarefas, ordem das consultas, tamanhos e tempos. |
+| `admin-monitor.test.ts` | Testes de `admin-monitor.ts`. |
 | `account.test.ts` | Testes Vitest da confirmação de exclusão. |
 | `chart-stats.ts` | Os números que acompanham os gráficos: total, média e melhor mês, aportes líquidos, médias de receita e gasto, previsão contra o orçamento, rendimento da reserva, variação no período da evolução (com o dinheiro novo do período: compras − vendas, pela série da API), meses em que o ganho mais subiu e caiu e meses positivos ou acima do CDI; `outlookParts` (lançado, estimado e anunciado da projeção de proventos). Dinheiro só em centavos. `rollingAverages` (média móvel de 12 meses de uma série mensal contínua, com quantos meses entraram; a mesma regra da API). |
 | `chart-stats.test.ts` | Testes de `chart-stats.ts`. |

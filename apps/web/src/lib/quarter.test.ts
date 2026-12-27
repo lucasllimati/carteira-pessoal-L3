@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import type { FinanceMonthFlow } from "./finance";
-import { closedQuarter, compound, quarterMoney, quarterReturn, shiftQuarter } from "./quarter";
+import {
+  closedQuarter,
+  compound,
+  quarterMoney,
+  quarterReturn,
+  shiftQuarter,
+  quarterIncome,
+} from "./quarter";
 
 const flow = (month: string, income: string, expense: string, currency = "BRL") =>
   ({ month, income, expense, currency }) as FinanceMonthFlow;
@@ -54,4 +61,21 @@ describe("revisão do trimestre", () => {
     });
     expect(quarterMoney([flow("2026-07", "0.00", "0.00")], quarter)).toBeNull();
   });
+});
+
+it("soma só os proventos em reais já recebidos no trimestre", () => {
+  const quarter = closedQuarter("2026-12");
+  const paid = (pay_date: string, amount: string, currency = "BRL") => ({
+    pay_date,
+    amount,
+    currency,
+  });
+  const events = [
+    paid("2026-07-01", "10.00"),
+    paid("2026-09-30", "5.50"),
+    paid("2026-10-01", "99.00"),
+    paid("2026-08-10", "99.00", "USD"),
+  ];
+  expect(quarterIncome(events, quarter, "2026-12-01")).toBe("15.50");
+  expect(quarterIncome(events, quarter, "2026-09-01")).toBe("10.00");
 });

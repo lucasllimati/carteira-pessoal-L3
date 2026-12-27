@@ -10,11 +10,21 @@ import { usePortfolio } from "@/components/portfolio-provider";
 import { BTN_PRIMARY, BTN_SECONDARY, CARD, FIELD, LABEL } from "@/components/ui";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
+import { moveTab } from "@/lib/tabs";
 
 import { AuditCard } from "./audit-card";
 import { HealthCard } from "./health-card";
 import { InvitesCard } from "./invites-card";
+import {
+  DatabaseCard,
+  ErrorsCard,
+  JobsCard,
+  RequestsCard,
+  SourcesCard,
+  StatusCard,
+} from "./monitor-cards";
 import { PeopleCard } from "./people-card";
+import { useAdminResource } from "./use-admin-action";
 
 const clock = new Intl.DateTimeFormat("pt-BR", { timeStyle: "short" });
 
@@ -139,7 +149,53 @@ export function UnlockForm({ onUnlocked }: { onUnlocked: (until: string | null) 
   );
 }
 
+const TABS = [
+  { value: "saude", label: "Saúde" },
+  { value: "requisicoes", label: "Requisições" },
+  { value: "fontes", label: "Fontes e tarefas" },
+  { value: "pessoas", label: "Pessoas" },
+  { value: "acessos", label: "Acessos" },
+] as const;
+type Tab = (typeof TABS)[number]["value"];
+const REFRESH_MS = 30_000;
+
+/** Os números da central, lidos de novo a cada 30 s com a página à vista. */
+function Monitor({ tab, onLocked }: { tab: Tab; onLocked: () => void }) {
+  const { state, reload } = useAdminResource(api.adminMonitor, onLocked);
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (!document.hidden) void reload();
+    }, REFRESH_MS);
+    return () => window.clearInterval(timer);
+  }, [reload]);
+  if (state.kind === "loading") return <Skeleton label="Lendo o servidor" className="h-72" />;
+  if (state.kind === "error") return <LoadError message={state.message} onRetry={reload} />;
+  const monitor = state.data;
+  if (tab === "requisicoes")
+    return (
+      <>
+        <RequestsCard monitor={monitor} />
+        <ErrorsCard monitor={monitor} />
+      </>
+    );
+  if (tab === "fontes")
+    return (
+      <>
+        <SourcesCard monitor={monitor} onLocked={onLocked} onChanged={reload} />
+        <JobsCard monitor={monitor} onLocked={onLocked} onChanged={reload} />
+      </>
+    );
+  return (
+    <div className="grid items-start gap-6 lg:grid-cols-2">
+      <StatusCard monitor={monitor} />
+      <HealthCard onLocked={onLocked} />
+      <DatabaseCard monitor={monitor} />
+    </div>
+  );
+}
+
 function Panels({ until, onLocked }: { until: string; onLocked: () => void }) {
+  const [tab, setTab] = useState<Tab>("saude");
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -158,12 +214,57 @@ function Panels({ until, onLocked }: { until: string; onLocked: () => void }) {
           Trancar agora
         </button>
       </div>
-      <PeopleCard onLocked={onLocked} />
-      <div className="grid items-start gap-6 lg:grid-cols-2">
-        <HealthCard onLocked={onLocked} />
-        <InvitesCard onLocked={onLocked} />
+      <div
+        role="tablist"
+        aria-label="Partes da Administração"
+        className="bg-mist flex max-w-full gap-1 self-start overflow-x-auto rounded-full p-1 text-sm font-medium"
+      >
+        {TABS.map((option) => (
+          <button
+            key={option.value}
+            type="button"
+            role="tab"
+            id={`aba-${option.value}`}
+            aria-controls="painel-administracao"
+            aria-selected={tab === option.value}
+            tabIndex={tab === option.value ? 0 : -1}
+            onKeyDown={(event) => {
+              const next = moveTab(
+                TABS.map((t) => t.value),
+                tab,
+                event.key,
+              );
+              if (next === null) return;
+              event.preventDefault();
+              setTab(next);
+              document.getElementById(`aba-${next}`)?.focus();
+            }}
+            onClick={() => setTab(option.value)}
+            className={`focus-visible:outline-brand shrink-0 rounded-full px-4 py-1.5 focus-visible:outline-2 focus-visible:-outline-offset-2 ${
+              tab === option.value ? "bg-accent text-on-accent" : "text-muted hover:text-ink"
+            }`}
+          >
+            {option.label}
+          </button>
+        ))}
       </div>
-      <AuditCard onLocked={onLocked} />
+      <div
+        role="tabpanel"
+        id="painel-administracao"
+        aria-labelledby={`aba-${tab}`}
+        className="flex flex-col gap-6"
+      >
+        {tab === "pessoas" ? (
+          <>
+            <PeopleCard onLocked={onLocked} />
+            <InvitesCard onLocked={onLocked} />
+          </>
+        ) : tab === "acessos" ? (
+          <AuditCard onLocked={onLocked} />
+        ) : (
+          <Monitor tab={tab} onLocked={onLocked} />
+        )}
+      </div>
     </div>
   );
 }

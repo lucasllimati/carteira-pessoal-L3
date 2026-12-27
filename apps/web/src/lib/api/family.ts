@@ -134,12 +134,24 @@ export const getSharedFinance = (id: string, month: string) =>
 // Relatório do mês para a família (ADR 0047): só somas, em reais.
 export type ReportWorth = {
   month: string;
-  /** Bolsa pelo custo, renda fixa e outros pelo último saldo. */
+  /** `stocks` + `holdings`. */
   investments: string;
+  /** Bolsa, pelo custo. */
+  stocks: string;
+  /** Renda fixa e outros, pelo último saldo. */
+  holdings: string;
   /** Nulos sem a permissão de Finanças. */
   accounts: string | null;
   cards: string | null;
   total: string;
+};
+/** Um mês da evolução; `earned` e `spent` nulos sem a permissão de Finanças. */
+export type ReportMonth = {
+  month: string;
+  worth: string | null;
+  income: string;
+  earned: string | null;
+  spent: string | null;
 };
 export type FamilyReport = {
   month: string;
@@ -155,6 +167,8 @@ export type FamilyReport = {
   monthly_income: string;
   goals: { kind: GoalKind; target: string; target_month: string | null }[];
   finance: SharedFinance | null;
+  /** Até o mês pedido, só dentro dos últimos 12 meses. */
+  history: ReportMonth[];
 };
 /** `shareId` nulo = o da própria pessoa; o de outra fica registrado na conta dela. */
 export const getFamilyReport = (shareId: string | null, month: string) =>

@@ -35,6 +35,61 @@ export type AdminHealth = {
 };
 export type AdminAuditEvent = { email: string; action: string; created_at: string };
 
+export type AdminRoute = {
+  method: string;
+  route: string;
+  count: number;
+  /** Respostas 4xx: o pedido foi recusado, sem defeito do servidor. */
+  refused: number;
+  failed: number;
+  typical_ms: number;
+  slow_ms: number;
+  slowest_ms: number;
+  last_at: string;
+};
+export type AdminSource = {
+  host: string;
+  ok: number;
+  failed: number;
+  average_ms: number;
+  last_ok_at: string | null;
+  last_failure_at: string | null;
+  last_failure: string | null;
+};
+export type AdminJob = {
+  name: string;
+  every_seconds: number;
+  running: boolean;
+  last_started_at: string | null;
+  last_finished_at: string | null;
+  failed_with: string | null;
+};
+export type AdminMonitor = {
+  now: string;
+  started_at: string;
+  python: string;
+  commit: string | null;
+  updated_at: string | null;
+  disk_free_bytes: number;
+  disk_total_bytes: number;
+  routes: AdminRoute[];
+  errors: { at: string; method: string; route: string; status: number; kind: string | null }[];
+  hours: { start: string; count: number; failed: number }[];
+  sources: AdminSource[];
+  jobs: AdminJob[];
+  database: {
+    version: string;
+    size_bytes: number;
+    connections: number;
+    max_connections: number;
+    tables: { name: string; bytes: number }[];
+  };
+};
+
+export const adminMonitor = () => request<AdminMonitor>("/admin/monitor");
+export const adminCheckSources = () => request<void>("/admin/sources/check", { method: "POST" });
+export const adminRunJob = (name: string) =>
+  request<void>(`/admin/jobs/${encodeURIComponent(name)}/run`, { method: "POST" });
 export const adminAccess = () => request<AdminAccess>("/admin/access");
 export const adminUnlock = (password: string, code: string) =>
   postJson<AdminAccess>("/admin/unlock", { password, code });

@@ -7,7 +7,7 @@
  * proventos recebidos por ativo (`/income`) e o DARF do ano (`/tax/monthly`). Dinheiro
  * em centavos (`decimal.ts`).
  */
-import { subtractMoney, sumMoney } from "./decimal";
+import { divideMoney, subtractMoney, sumMoney } from "./decimal";
 
 type Point = { date: string; market_value: string; invested: string; contributed: string };
 type Flow = { month: string; currency: string; bought: string; sold: string };
@@ -43,6 +43,10 @@ export type AnnualReport = {
   sold: string;
   returns: { pct: string; cdi: string | null } | null;
   income: string;
+  /** Os do ano anterior, até o mesmo dia; `null` sem nenhum. */
+  incomeBefore: string | null;
+  /** Média por mês fechado do ano; `null` em janeiro. */
+  incomeByMonth: string | null;
   incomeByTicker: { ticker: string; amount: string }[];
   darf: string;
   darfPaid: string;
@@ -105,6 +109,19 @@ export function annualReport(input: {
         )
       : null;
   const income = sumMoney(received.map((e) => e.amount));
+  // O ano em curso contra o mesmo pedaço do ano anterior: contra o ano cheio, sempre perderia.
+  const untilBefore = `${year - 1}${lastDay.slice(4)}`;
+  const incomeBefore = sumMoney(
+    input.income
+      .filter(
+        (e) =>
+          e.currency === "BRL" &&
+          e.pay_date.startsWith(String(year - 1)) &&
+          e.pay_date <= untilBefore,
+      )
+      .map((e) => e.amount),
+  );
+  const closedMonths = partial ? Number(today.slice(5, 7)) - 1 : 12;
   const start = startPoint
     ? { date: startPoint.date, market: startPoint.market_value, invested: startPoint.invested }
     : null;
@@ -122,6 +139,18 @@ export function annualReport(input: {
     sold: sumMoney(flows.map((f) => f.sold)),
     returns: yearReturn ? { pct: yearReturn.portfolio, cdi: yearReturn.cdi } : null,
     income,
+    incomeBefore: /^0(\.0+)?$/.test(incomeBefore) ? null : incomeBefore,
+    incomeByMonth:
+      closedMonths === 0
+        ? null
+        : divideMoney(
+            sumMoney(
+              received
+                .filter((e) => Number(e.pay_date.slice(5, 7)) <= closedMonths)
+                .map((e) => e.amount),
+            ),
+            closedMonths,
+          ),
     incomeByTicker: [...byTicker.entries()]
       .map(([ticker, amounts]) => ({ ticker, amount: sumMoney(amounts) }))
       .sort((a, b) => {

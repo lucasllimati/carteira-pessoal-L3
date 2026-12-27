@@ -23,7 +23,11 @@ from carteira.api.deps import (
     SecondStepRequiredError,
     client_ip,
 )
-from carteira.api.middleware import BodySizeLimitMiddleware, HostCookieMiddleware
+from carteira.api.middleware import (
+    BodySizeLimitMiddleware,
+    HostCookieMiddleware,
+    TelemetryMiddleware,
+)
 from carteira.api.rate_limit import MUTATING_METHODS, MutationLimiter
 from carteira.api.routes import (
     account,
@@ -152,6 +156,7 @@ def _add_outer_middlewares(app: FastAPI, settings: Settings) -> None:
     """Adicionados por último, envolvem tudo: o 413 e o 429 também saem sem cache."""
     _limit_bodies(app)
     _private_responses(app)
+    app.add_middleware(TelemetryMiddleware)
     if settings.is_protected_env:
         # O último é o primeiro a ver o pedido: os limitadores já leem o nome curto.
         app.add_middleware(HostCookieMiddleware)
@@ -212,7 +217,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return await call_next(request)
 
     @app.exception_handler(OperationalError)
-    def database_unavailable(_request: Request, exc: OperationalError) -> JSONResponse:
+    def database_unavailable(request: Request, exc: OperationalError) -> JSONResponse:
+        request.state.failure = type(exc.orig).__name__
         if isinstance(exc.orig, QueryCanceled):
             # Passou do statement_timeout (15 s), inclusive esperando outra importação.
             logger.warning("query canceled by statement_timeout")
@@ -233,7 +239,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
 
     @app.exception_handler(PoolTimeoutError)
-    def no_free_connection(_request: Request, _exc: PoolTimeoutError) -> JSONResponse:
+    def no_free_connection(request: Request, exc: PoolTimeoutError) -> JSONResponse:
+        request.state.failure = type(exc).__name__
         logger.warning("no free database connection")
         return JSONResponse(
             status_code=503,

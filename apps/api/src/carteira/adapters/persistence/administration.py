@@ -25,6 +25,15 @@ class Device:
 
 
 @dataclass(frozen=True, slots=True)
+class DatabaseState:
+    version: str
+    size_bytes: int
+    connections: int
+    max_connections: int
+    tables: tuple[tuple[str, int], ...]  # (nome, bytes), das maiores para as menores
+
+
+@dataclass(frozen=True, slots=True)
 class PersonRow:
     id: uuid.UUID
     email: str
@@ -127,3 +136,28 @@ class AdminRepository:
         """A última migração aplicada no banco."""
         found = self._session.scalar(text("SELECT version_num FROM alembic_version"))
         return None if found is None else str(found)
+
+    def database(self, tables: int) -> DatabaseState:
+        """Tamanho e conexões do banco; das tabelas, só nome e tamanho."""
+        version, size, used, most = self._session.execute(
+            text(
+                "SELECT current_setting('server_version'), "
+                "pg_database_size(current_database()), "
+                "(SELECT count(*) FROM pg_stat_activity WHERE datname = current_database()), "
+                "current_setting('max_connections')::int"
+            )
+        ).one()
+        largest = self._session.execute(
+            text(
+                "SELECT relname, pg_total_relation_size(relid) AS bytes "
+                "FROM pg_stat_user_tables ORDER BY bytes DESC, relname LIMIT :tables"
+            ),
+            {"tables": tables},
+        )
+        return DatabaseState(
+            version=str(version).split(" ")[0],
+            size_bytes=int(size),
+            connections=int(used),
+            max_connections=int(most),
+            tables=tuple((str(name), int(size)) for name, size in largest),
+        )

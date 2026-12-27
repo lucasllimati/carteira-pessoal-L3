@@ -16,6 +16,7 @@ import logging
 from collections.abc import AsyncIterator, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from datetime import UTC, datetime, timedelta
+from functools import partial
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -39,6 +40,7 @@ from carteira.application.event_search import Feeds
 from carteira.application.maintenance import PurgeResult
 from carteira.core.config import Settings
 from carteira.core.crypto import master_key_ready
+from carteira.core.telemetry import TELEMETRY
 
 logger = logging.getLogger(__name__)
 _NOTICES_SECONDS = 15 * 60
@@ -111,6 +113,20 @@ def back_up_today(factory: sessionmaker[Session], settings: Settings) -> bool:
     return daily_backup.run_if_due(last, now, backup)
 
 
+def jobs_of(
+    factory: Callable[[], sessionmaker[Session]], *, audit_days: int, settings: Settings
+) -> dict[str, tuple[Callable[[], object], float]]:
+    """As tarefas automáticas pelo nome que a Administração usa, com o intervalo em segundos."""
+    return {
+        "cleanup": (
+            lambda: purge_expired_auth(factory(), audit_days=audit_days),
+            settings.auth_cleanup_interval_minutes * 60,
+        ),
+        "notices": (lambda: send_phone_notices(factory(), settings), _NOTICES_SECONDS),
+        "backup": (lambda: back_up_today(factory(), settings), _BACKUP_SECONDS),
+    }
+
+
 async def run_every(
     job: Callable[[], object], *, interval_seconds: float, stop: asyncio.Event
 ) -> None:
@@ -142,17 +158,14 @@ def lifespan_for(
             return
         provider = app.dependency_overrides.get(get_session_factory, get_session_factory)
         stop = asyncio.Event()
-        tasks = [
-            asyncio.create_task(run_every(job, interval_seconds=seconds, stop=stop))
-            for job, seconds in (
-                (
-                    lambda: purge_expired_auth(provider(), audit_days=audit_days),
-                    interval_minutes * 60,
-                ),
-                (lambda: send_phone_notices(provider(), settings), _NOTICES_SECONDS),
-                (lambda: back_up_today(provider(), settings), _BACKUP_SECONDS),
+        jobs = jobs_of(provider, audit_days=audit_days, settings=settings)
+        tasks = []
+        for name, (job, seconds) in jobs.items():
+            TELEMETRY.job_known(name, seconds)
+            watched = partial(TELEMETRY.run_job, name, job)
+            tasks.append(
+                asyncio.create_task(run_every(watched, interval_seconds=seconds, stop=stop))
             )
-        ]
         try:
             yield
         finally:

@@ -73,3 +73,20 @@ export function quarterMoney(trend: FinanceMonthFlow[], quarter: Quarter): Quart
   if (income === "0.00" && expense === "0.00") return null;
   return { income, expense, leftover: subtractMoney(income, expense) };
 }
+
+/** Proventos em reais já recebidos nos três meses. */
+export const quarterIncome = (
+  events: { pay_date: string; amount: string; currency: string }[],
+  quarter: Quarter,
+  today: string,
+): string =>
+  sumMoney(
+    events
+      .filter(
+        (e) =>
+          e.currency === "BRL" &&
+          e.pay_date <= today &&
+          quarter.months.includes(e.pay_date.slice(0, 7)),
+      )
+      .map((e) => e.amount),
+  );
