@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.168.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.167.0...v1.168.0) (2026-12-27)
+
+
+### Features
+
+* **finance:** a receber com lembrete, caixinha que paga e nome próprio ([1614780](https://github.com/lucasllimati/carteira-pessoal-L3/commit/16147802695f8a222ee00db44406375d3c98a243))
+* **finance:** a receber com lembrete, caixinha que paga e nome próprio ([577325d](https://github.com/lucasllimati/carteira-pessoal-L3/commit/577325da383ad12baca1089a46e6c548869164dd))
+
 ## [1.167.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.166.0...v1.167.0) (2026-12-26)
 
 
