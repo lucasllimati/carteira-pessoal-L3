@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.173.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.172.0...v1.173.0) (2026-12-27)
+
+
+### Features
+
+* **finance:** regras que aprendem com o que você já fez ([98dca92](https://github.com/lucasllimati/carteira-pessoal-L3/commit/98dca92628cf19329bc473a7fc5f848d1e535485))
+
 ## [1.172.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.171.0...v1.172.0) (2026-12-27)
 
 
