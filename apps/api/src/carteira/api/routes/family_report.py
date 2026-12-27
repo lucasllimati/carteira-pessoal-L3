@@ -6,7 +6,8 @@
   acesso (sem ela = 404). Contas, cartões, entradas e gastos só com `allow_finance` também.
 
 Mostra o patrimônio no fim do mês e do mês anterior, os proventos do mês, as metas de
-patrimônio e de renda passiva e, com a permissão, os totais de Finanças. Nada de códigos de
+patrimônio e de renda passiva e, com a permissão, os totais de Finanças. `history` traz as
+mesmas somas mês a mês, só dos meses que já dá para abrir um a um. Nada de códigos de
 ativos, quantidades, nomes de contas, lançamentos ou descrições. O patrimônio é em reais: o que
 está em dólar fica fora, e `has_dollars` manda a tela avisar.
 
@@ -50,13 +51,14 @@ from carteira.api.routes.shares import (
     shared_slot,
 )
 from carteira.application import shares as cases
-from carteira.application.finance.summary import shared_month
+from carteira.application.finance.summary import shared_flows, shared_month
 from carteira.application.holdings import list_holdings
 from carteira.application.net_worth import load_net_worth
 from carteira.domain.calendar import YearMonth
 from carteira.domain.errors import DomainError
 from carteira.domain.money import Currency
 from carteira.domain.net_worth import NetWorthPoint
+from carteira.domain.sharing import MAX_FINANCE_MONTHS
 
 router = APIRouter(
     tags=["visão da família"],
@@ -67,7 +69,9 @@ Month = Annotated[str, Query(pattern=r"^\d{4}-\d{2}$")]
 
 class ReportWorthOut(BaseModel):
     month: str
-    investments: str  # bolsa pelo custo + renda fixa e outros pelo último saldo
+    investments: str  # `stocks` + `holdings`
+    stocks: str  # bolsa, pelo custo
+    holdings: str  # renda fixa e outros, pelo último saldo
     accounts: str | None  # nulos sem a permissão de Finanças
     cards: str | None
     total: str
@@ -84,6 +88,16 @@ class ReportGoalOut(BaseModel):
     target_month: str | None
 
 
+class ReportMonthOut(BaseModel):
+    """Um ponto da evolução: as mesmas somas que abrir aquele mês mostraria."""
+
+    month: str
+    worth: str | None
+    income: str
+    earned: str | None  # nulos sem a permissão de Finanças
+    spent: str | None
+
+
 class ReportOut(BaseModel):
     month: str
     portfolio_name: str | None  # nulos no relatório da própria pessoa
@@ -95,6 +109,7 @@ class ReportOut(BaseModel):
     monthly_income: str  # média mensal de proventos em reais, hoje: a meta de renda se mede por ela
     goals: list[ReportGoalOut]
     finance: SharedFinanceOut | None
+    history: list[ReportMonthOut]  # até o mês pedido, só dentro dos últimos 12 meses
 
 
 @router.get("/family/report")
@@ -193,7 +208,49 @@ def _build(
             for row in ReserveRepository(db).financial_goals(owner)
         ],
         finance=finance_out(shared_month(money, owner, month)) if finance else None,
+        history=_history(
+            window(month, today),
+            points,
+            {m.month: m.amount for m in overview.months if m.currency == Currency.BRL.value},
+            (money, owner) if finance else None,
+        ),
     )
+
+
+def window(month: YearMonth, today: date) -> list[YearMonth]:
+    """Do mês mais antigo que dá para abrir (`recent_month`) até o pedido."""
+    first = YearMonth.from_date(today).shift(1 - MAX_FINANCE_MONTHS)
+    months = [first]
+    while months[-1] < month:
+        months.append(months[-1].shift(1))
+    return months
+
+
+def _history(
+    months: list[YearMonth],
+    points: dict[YearMonth, NetWorthPoint],
+    income: dict[str, str],
+    money: tuple[FinanceRepository, uuid.UUID] | None,
+) -> list[ReportMonthOut]:
+    flows = (
+        {f.month: f for f in shared_flows(*money, months) if f.currency is Currency.BRL}
+        if money
+        else {}
+    )
+    found = []
+    for month in months:
+        worth = _worth(points.get(month), finance=money is not None)
+        flow = flows.get(month)
+        found.append(
+            ReportMonthOut(
+                month=str(month),
+                worth=worth.total if worth else None,
+                income=income.get(str(month), "0.00"),
+                earned=f"{flow.income:.2f}" if flow else None,
+                spent=f"{flow.expense:.2f}" if flow else None,
+            )
+        )
+    return found
 
 
 def _worth(point: NetWorthPoint | None, *, finance: bool) -> ReportWorthOut | None:
@@ -203,6 +260,8 @@ def _worth(point: NetWorthPoint | None, *, finance: bool) -> ReportWorthOut | No
     return ReportWorthOut(
         month=str(point.month),
         investments=f"{investments:.2f}",
+        stocks=f"{point.invested:.2f}",
+        holdings=f"{point.holdings:.2f}",
         accounts=f"{point.accounts:.2f}" if finance else None,
         cards=f"{point.cards:.2f}" if finance else None,
         total=f"{point.total if finance else investments:.2f}",

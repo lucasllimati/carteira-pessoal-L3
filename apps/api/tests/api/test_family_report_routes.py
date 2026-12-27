@@ -68,6 +68,8 @@ def test_the_month_without_finance_shows_only_investments(api: TestClient) -> No
     assert body["worth"] == {
         "month": "2026-11",
         "investments": "100.00",
+        "stocks": "100.00",
+        "holdings": "0.00",
         "accounts": None,
         "cards": None,
         "total": "100.00",
@@ -139,3 +141,33 @@ def test_only_the_last_12_months_a_session_and_the_app(api: TestClient) -> None:
     api.cookies.clear()
     assert own(api).status_code == 401
     assert see(api, share_id).status_code == 401
+
+
+def test_the_history_only_has_months_that_can_be_opened(api: TestClient) -> None:
+    share_id = share(api, allow_report=True, allow_finance=True)
+    mine = own(api).json()["history"]
+    assert [p["month"] for p in mine] == [f"2026-{m:02d}" for m in range(1, 12)]
+    assert mine[0]["worth"] is None
+    assert (mine[-1]["worth"], mine[-1]["income"], mine[-1]["spent"]) == (
+        "1470.00",
+        "7.50",
+        "80.00",
+    )
+    assert mine[-2]["worth"] == own(api, "2026-10").json()["worth"]["total"]
+    assert [p["month"] for p in own(api, "2026-01").json()["history"]] == ["2026-01"]
+
+    sign_in(api, VIEWER)
+    assert see(api, share_id).json()["history"] == mine
+
+
+def test_without_the_finance_permission_the_history_has_no_money_flow(api: TestClient) -> None:
+    share_id = share(api, allow_report=True)
+    sign_in(api, VIEWER)
+    last = see(api, share_id).json()["history"][-1]
+    assert last == {
+        "month": "2026-11",
+        "worth": "100.00",
+        "income": "7.50",
+        "earned": None,
+        "spent": None,
+    }

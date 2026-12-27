@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useState } from "react";
 
+import { ColumnChart } from "@/components/charts/column-chart";
 import { StatRow } from "@/components/charts/stat-row";
 import { SignedMoney } from "@/components/finance";
 import { LoadError } from "@/components/load-error";
@@ -19,9 +20,16 @@ import {
 } from "@/components/ui";
 import { useScopedResource } from "@/components/use-scoped-resource";
 import * as api from "@/lib/api";
-import { goalCurrent, worthChange } from "@/lib/family-report";
+import { goalCurrent, reportSentences, worthChange } from "@/lib/family-report";
 import { currentMonth, monthResult, shiftMonth } from "@/lib/finance";
-import { formatMoney, formatMonthLong, formatShare } from "@/lib/format";
+import {
+  formatCompactMoney,
+  formatMoney,
+  formatMonth,
+  formatMonthLong,
+  formatShare,
+  toChartNumber,
+} from "@/lib/format";
 import { goalProgress } from "@/lib/goals";
 import { whenFree } from "@/lib/when-free";
 
@@ -109,6 +117,7 @@ export function ReportContent({ report }: { report: api.FamilyReport }) {
           Carteira “{report.portfolio_name}”, de {report.owner_email} · só para ver
         </p>
       )}
+      <Words sentences={reportSentences(report, running, (v) => formatMoney(v, "BRL", hidden))} />
       <Worth report={report} running={running} hidden={hidden} />
       <Income report={report} running={running} hidden={hidden} />
       <Goals report={report} hidden={hidden} />
@@ -120,6 +129,57 @@ export function ReportContent({ report }: { report: api.FamilyReport }) {
         </p>
       )}
     </>
+  );
+}
+
+function Words({ sentences }: { sentences: string[] }) {
+  if (sentences.length === 0) return null;
+  return (
+    <section aria-labelledby="relatorio-resumo" className={CARD}>
+      <h2 id="relatorio-resumo" className={CARD_TITLE}>
+        O mês em poucas palavras
+      </h2>
+      <ul className="flex flex-col gap-1.5 text-sm">
+        {sentences.map((sentence) => (
+          <li key={sentence}>{sentence}</li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+const compact = (value: number) => formatCompactMoney(value, "BRL", false);
+
+/** Os últimos meses em colunas; com menos de três, uma coluna sozinha não diz nada. */
+function Evolution({
+  points,
+  name,
+  hidden,
+  footer,
+}: {
+  points: { month: string; value: string }[];
+  name: string;
+  hidden: boolean;
+  footer?: { total: number[]; mean: number[] };
+}) {
+  if (points.length < 3) return null;
+  return (
+    <ColumnChart
+      hidden={hidden}
+      heightClass="h-40"
+      compare
+      footer={footer}
+      ariaLabel={`${name} por mês, em reais`}
+      series={[{ name, colorClass: "bg-series-1" }]}
+      formatTick={compact}
+      columns={points.map((point) => ({
+        key: point.month,
+        label: formatMonth(point.month),
+        title: formatMonthLong(point.month),
+        values: [toChartNumber(point.value)],
+        texts: [formatMoney(point.value, "BRL", hidden)],
+      }))}
+    />
   );
 }
 
@@ -158,15 +218,25 @@ function Worth({ report, running, hidden }: Part) {
               />
             </p>
           )}
-          {worth.accounts !== null && (
-            <StatRow
-              stats={[
-                { label: "Investimentos", value: money(worth.investments) },
-                { label: "Contas", value: money(worth.accounts) },
-                { label: "Cartões", value: money(worth.cards) },
-              ]}
-            />
-          )}
+          <StatRow
+            stats={[
+              { label: "Bolsa, pelo que foi pago", value: money(worth.stocks) },
+              { label: "Renda fixa e outros", value: money(worth.holdings) },
+              ...(worth.accounts === null
+                ? []
+                : [
+                    { label: "Contas", value: money(worth.accounts) },
+                    { label: "Cartões", value: money(worth.cards) },
+                  ]),
+            ]}
+          />
+          <Evolution
+            name="Patrimônio"
+            hidden={hidden}
+            points={report.history.flatMap((p) =>
+              p.worth === null ? [] : [{ month: p.month, value: p.worth }],
+            )}
+          />
         </>
       )}
     </section>
@@ -188,6 +258,14 @@ function Income({ report, running, hidden }: Part) {
           </p>
           {running && <p className={SUBTITLE}>Inclui o que ainda vai cair até o fim do mês.</p>}
         </>
+      )}
+      {report.history.some((p) => toChartNumber(p.income) > 0) && (
+        <Evolution
+          name="Proventos"
+          hidden={hidden}
+          footer={{ total: [0], mean: [0] }}
+          points={report.history.map((p) => ({ month: p.month, value: p.income }))}
+        />
       )}
     </section>
   );

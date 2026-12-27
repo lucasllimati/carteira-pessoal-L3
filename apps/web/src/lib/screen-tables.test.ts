@@ -17,6 +17,8 @@ const REPORT = {
   sold: "0.00",
   returns: null,
   income: "10.00",
+  incomeBefore: null,
+  incomeByMonth: null,
   incomeByTicker: [{ ticker: "ITSA4", amount: "10.00" }],
   darf: "45.00",
   darfPaid: "0.00",

@@ -10,12 +10,19 @@ import { BTN_SECONDARY, CARD, CARD_TITLE } from "@/components/ui";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import { type ClassInCurrency, classKey, classNameOf, heldClasses } from "@/lib/class-key";
-import { percentOf, toCents } from "@/lib/decimal";
+import { percentOf, subtractMoney, toCents } from "@/lib/decimal";
 import { currentMonth } from "@/lib/finance";
 import { formatMoney, formatPercent, formatShare } from "@/lib/format";
 import { objectiveView } from "@/lib/objectives";
 import { readOwn, writeOwn } from "@/lib/person-store";
-import { closedQuarter, quarterMoney, quarterReturn, shiftQuarter } from "@/lib/quarter";
+import {
+  closedQuarter,
+  quarterIncome,
+  quarterMoney,
+  quarterReturn,
+  shiftQuarter,
+} from "@/lib/quarter";
+import { moreOrLess } from "@/lib/month-average";
 import { offTarget } from "@/lib/rebalance-reminder";
 import { todayIso } from "@/lib/forms";
 import { whenFree } from "@/lib/when-free";
@@ -23,9 +30,9 @@ import { whenFree } from "@/lib/when-free";
 const DONE_KEY = "carteira:quarter-review";
 /** Sem lembrete de rebalancear, uma classe a mais de 5 pontos da meta já merece um olhar. */
 const DEFAULT_POINTS = "5.00";
-const STEPS = 5;
+const STEPS = 6;
 
-/** Revisão do trimestre (ideia D4): cinco passos, cada um com os números e onde agir. */
+/** Revisão do trimestre (ideia D4): seis passos, cada um com os números e onde agir. */
 export function QuarterView() {
   const { data, session } = usePortfolio();
   const [chosen, setChosen] = useState<string | null>(null);
@@ -39,7 +46,7 @@ export function QuarterView() {
       <h1 className="sr-only">Revisão do trimestre</h1>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-muted max-w-prose text-sm">
-          Cinco passos para olhar o trimestre com calma e decidir o que mudar. Leva uns minutos.
+          Seis passos para olhar o trimestre com calma e decidir o que mudar. Leva uns minutos.
         </p>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <ClassFilter
@@ -112,9 +119,10 @@ function Steps({
       <ol className="flex flex-col gap-4">
         <ReturnStep quarter={quarter} assetClass={assetClass} {...step("retorno")} />
         <MoneyStep quarter={quarter} {...step("dinheiro")} />
+        <IncomeStep quarter={quarter} {...step("proventos")} />
         <TargetsStep assetClass={assetClass} {...step("metas")} />
         <ObjectivesStep {...step("objetivos")} />
-        <Step number={5} title="Decida o que mudar" {...step("mudar")}>
+        <Step number={6} title="Decida o que mudar" {...step("mudar")}>
           <p>Uma ou duas mudanças pequenas já bastam. Alguns lugares para agir:</p>
           <ul className="flex flex-col gap-1">
             <Go href="/metas">Ajustar o aporte de cada mês</Go>
@@ -297,6 +305,38 @@ function MoneyStep({
   );
 }
 
+function IncomeStep({
+  quarter,
+  ...state
+}: StepState & { quarter: Parameters<typeof quarterIncome>[1] }) {
+  const { hidden } = usePortfolio();
+  const income = useResource(api.getIncome);
+  const money = (value: string) => formatMoney(value, "BRL", hidden);
+  const events = income.state.kind === "ready" ? income.state.data.events : [];
+  const now = quarterIncome(events, quarter, todayIso());
+  const before = quarterIncome(events, shiftQuarter(quarter, -1), todayIso());
+  return (
+    <Step number={3} title="Quanto os proventos pagaram" {...state}>
+      {income.state.kind === "loading" ? (
+        <Loading />
+      ) : income.state.kind === "error" ? (
+        <LoadError message={income.state.message} onRetry={income.reload} />
+      ) : now === "0.00" && before === "0.00" ? (
+        <p>Nenhum provento em reais neste trimestre nem no anterior.</p>
+      ) : (
+        <p>
+          <strong className="text-lg tabular-nums">{money(now)}</strong> no trimestre:{" "}
+          {moreOrLess(subtractMoney(now, before), money) ?? "igual ao"}
+          {now !== before && " do que no"} trimestre anterior ({money(before)}).
+        </p>
+      )}
+      <ul>
+        <Go href="/proventos">Ver quem pagou</Go>
+      </ul>
+    </Step>
+  );
+}
+
 function TargetsStep({ assetClass, ...state }: StepState & { assetClass: ClassInCurrency | null }) {
   const { data, hidden } = usePortfolio();
   const reminder = useResource(api.getRebalanceReminder);
@@ -311,7 +351,7 @@ function TargetsStep({ assetClass, ...state }: StepState & { assetClass: ClassIn
     offTarget(classes, currency, points).map((item) => ({ ...item, currency })),
   );
   return (
-    <Step number={3} title="Perto das metas?" {...state}>
+    <Step number={4} title="Perto das metas?" {...state}>
       {!data ? (
         <p>Sem carteira para comparar.</p>
       ) : !withTarget ? (
@@ -354,7 +394,7 @@ function ObjectivesStep(state: StepState) {
   const list = objectives.state.kind === "ready" ? objectives.state.data : [];
   const known = accounts.state.kind === "ready" ? accounts.state.data : [];
   return (
-    <Step number={4} title="Os objetivos andaram?" {...state}>
+    <Step number={5} title="Os objetivos andaram?" {...state}>
       {failed && failed.state.kind === "error" ? (
         <LoadError message={failed.state.message} onRetry={failed.reload} />
       ) : objectives.state.kind === "loading" || accounts.state.kind === "loading" ? (

@@ -53,8 +53,10 @@
 | `payees.ts` | `payees`: gastos somados por loja ou pessoa, só a parte de quem usa. |
 | `payees.test.ts` | Junta o mesmo lugar e deixa fora transferência, caixinha e o que foi devolvido. |
 | `returns.test.ts` | Testes Vitest do começo do período (inclusive 29 de fevereiro), do índice em % e da grade ano × mês. |
-| `quarter.ts` | Revisão do trimestre: último trimestre fechado, os % dos meses juntos e o dinheiro do dia a dia dos três meses. |
+| `quarter.ts` | Revisão do trimestre: último trimestre fechado, os % dos meses juntos e o dinheiro do dia a dia dos três meses. E os proventos do trimestre. |
 | `quarter.test.ts` | Testes Vitest do trimestre, da conta composta e das somas em reais. |
+| `month-average.ts` | O mês contra a média dos meses anteriores com movimento, e a diferença em palavras. |
+| `month-average.test.ts` | Testes de `month-average.ts`. |
 | `reference-mix.ts` | Carteira de referência: mistura de índices com os pesos da pessoa (`blend`, base 100, sem rebalancear) e a leitura dos pesos guardados no navegador. |
 | `reference-mix.test.ts` | Testes Vitest da mistura, do dia sem dado, dos pesos recusados e do texto. |
 | `treemap.ts` | `squarify`: mapa de blocos "squarified" (Bruls, Huizing e van Wijk): área proporcional ao valor, retângulos o mais quadrados possível, só para desenhar. |

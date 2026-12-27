@@ -13,6 +13,8 @@ import { ANNUAL_COLUMNS, annualLines } from "@/lib/screen-tables";
 import * as api from "@/lib/api";
 import { whenFree } from "@/lib/when-free";
 import { annualReport, reportYears, type AnnualReport } from "@/lib/annual-report";
+import { subtractMoney } from "@/lib/decimal";
+import { moreOrLess } from "@/lib/month-average";
 import { classKey, classNameOf, heldClasses } from "@/lib/class-key";
 import { formatDate, formatMoney, formatPercent } from "@/lib/format";
 import { todayIso } from "@/lib/forms";
@@ -187,6 +189,10 @@ function Report({
   hidden: boolean;
 }) {
   const money = (value: string) => formatMoney(value, "BRL", hidden);
+  const incomeChange =
+    report.incomeBefore === null
+      ? null
+      : moreOrLess(subtractMoney(report.income, report.incomeBefore), money);
   const { start, end, returns } = report;
   return (
     <>
@@ -334,6 +340,15 @@ function Report({
         <h2 id="ano-proventos" className="font-display text-lg font-semibold">
           Proventos recebidos: {money(report.income)}
         </h2>
+        {(report.incomeBefore !== null || (report.incomeByMonth && report.income !== "0.00")) && (
+          <p className="text-muted text-sm">
+            {report.incomeByMonth !== null && `Média de ${money(report.incomeByMonth)} por mês. `}
+            {report.incomeBefore !== null &&
+              `Em ${report.year - 1}${report.partial ? ", até o mesmo dia" : ""}: ${money(report.incomeBefore)}${
+                incomeChange ? ` (${incomeChange} agora)` : ""
+              }.`}
+          </p>
+        )}
         {report.incomeByTicker.length === 0 ? (
           <p className="text-muted text-sm">Nenhum provento recebido em {report.year}.</p>
         ) : (

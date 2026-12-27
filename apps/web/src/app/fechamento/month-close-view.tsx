@@ -13,15 +13,17 @@ import { LoadError } from "@/components/load-error";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
-import { subtractMoney, toCents } from "@/lib/decimal";
+import { subtractMoney, sumMoney, toCents } from "@/lib/decimal";
 import { categoryBars, currentMonth, shiftMonth } from "@/lib/finance";
 import { formatMoney, formatMonthLong, formatShare } from "@/lib/format";
 import { todayIso } from "@/lib/forms";
 import { categoryChanges, monthClose, monthSentences, uncategorizedShare } from "@/lib/month-close";
+import { monthAverages } from "@/lib/month-average";
 import { whenFree } from "@/lib/when-free";
 
 import { MonthNav } from "../financas/finance-view";
 import { ChallengeResults } from "../financas/month-challenges";
+import { AverageCard } from "./average-card";
 import { FlowCard } from "./flow-card";
 import { LeftoverCard } from "./leftover-card";
 import { MonthPerformance } from "./month-performance";
@@ -84,6 +86,17 @@ export function MonthCloseView() {
     : finance.state.kind === "error"
       ? { kind: "error", message: finance.state.message, retry: finance.reload }
       : { kind: "loading" };
+  const events = income.state.kind === "ready" ? income.state.data.events : [];
+  const averages = monthAverages({
+    month,
+    trend: financeData?.trend ?? [],
+    incomeOf: (of) =>
+      sumMoney(
+        events
+          .filter((e) => e.currency === "BRL" && e.pay_date.startsWith(`${of}-`))
+          .map((e) => e.amount),
+      ),
+  });
   const failed = [history, income].find((r) => r.state.kind === "error");
 
   return (
@@ -135,6 +148,7 @@ export function MonthCloseView() {
           categories={categories.state.kind === "ready" ? categories.state.data : null}
           hidden={hidden}
           before={beforeData}
+          averages={averages}
           // A sobra é da pessoa; o aporte, da carteira em uso: só comparáveis na principal.
           isMain={activePortfolio?.is_main ?? false}
         />
@@ -158,8 +172,10 @@ function Report({
   hidden,
   isMain,
   before,
+  averages,
 }: {
   before: api.FinanceSummary | null;
+  averages: ReturnType<typeof monthAverages>;
   isMain: boolean;
   month: string;
   close: ReturnType<typeof monthClose>;
@@ -235,6 +251,7 @@ function Report({
           hidden={hidden}
         />
       )}
+      {averages && !partial && <AverageCard averages={averages} money={money} />}
       <section aria-labelledby="fech-invest" className="flex flex-col gap-3">
         <h2 id="fech-invest" className="font-display text-lg font-semibold">
           Investimentos
