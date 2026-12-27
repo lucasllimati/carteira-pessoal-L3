@@ -285,6 +285,19 @@ def update_account(account_id: str, body: AccountIn, fin: Fin) -> Response:
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
+class AccountNameIn(BaseModel):
+    name: str = Field(min_length=1, max_length=60)
+
+
+@router.put("/accounts/{account_id}/name", status_code=status.HTTP_204_NO_CONTENT)
+def rename_account(account_id: str, body: AccountNameIn, fin: Fin) -> Response:
+    with finance_errors():
+        account_cases.rename_account(
+            fin, finance_id(account_id, "Conta não encontrada."), body.name
+        )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
 @router.delete("/accounts/{account_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_account(account_id: str, fin: Fin, body: DeleteAccountIn | None = None) -> Response:
     with finance_errors():

@@ -111,3 +111,5 @@ Por pessoa (não pela carteira de investimentos em uso). Contas e categorias sã
 | `tag-limits.test.tsx` | Testes de marcação: sobra, passou do teto, prazos e valores ocultos. |
 | `investments-check.tsx` | Em Bancos: compara as quantidades do banco com as do app e lista só o que difere. |
 | `investments-check.test.tsx` | Testes de marcação: diferenças, tudo igual e valores ocultos. |
+| `linked-account.tsx` | Em Bancos, uma conta ligada: tipo, final do número, banco, última leitura, "Mudar nome" e "Desligar". |
+| `kind-filter.tsx` | `KindChips`: filtro das contas por tipo, em Bancos e em Contas; some com um tipo só. |

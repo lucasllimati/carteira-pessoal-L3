@@ -16,6 +16,7 @@ import {
   SUBTITLE,
 } from "@/components/ui";
 import { useResource } from "@/components/use-resource";
+import { byKindAndName, type KindFilter } from "@/lib/account-kinds";
 import * as api from "@/lib/api";
 import {
   accountsFor,
@@ -25,17 +26,17 @@ import {
   NOT_A_CODE,
   offerLabel,
   oldestDay,
-  problemText,
   syncedText,
 } from "@/lib/banks";
-import { type CurrencyCode, formatDate, formatMoney } from "@/lib/format";
+import { type CurrencyCode, formatMoney } from "@/lib/format";
 import { todayIso } from "@/lib/forms";
 
 import { InvestmentsCheck } from "./investments-check";
+import { KindChips } from "./kind-filter";
 import { LinkPreview } from "./link-preview";
+import { LinkedAccount } from "./linked-account";
 import type { Run } from "./run";
 
-const dateTime = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });
 const SKIP = "skip";
 const NEW = "new";
 
@@ -85,7 +86,14 @@ export function Banks({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
+  const [kind, setKind] = useState<KindFilter>("all");
   const names = new Map(accounts.map((account) => [account.id, account.name]));
+  const linked = data.links
+    .map((link) => ({ link, account: accounts.find((a) => a.id === link.account_id) }))
+    .sort((a, b) => (a.account && b.account ? byKindAndName(a.account, b.account) : 0));
+  // Desligou a última do tipo escolhido: volta para todas.
+  const chosen = linked.some(({ account }) => account?.kind === kind) ? kind : "all";
+  const shown = linked.filter(({ account }) => chosen === "all" || account?.kind === chosen);
 
   const run: Run = async (action) => {
     setBusy(true);
@@ -170,36 +178,23 @@ export function Banks({
                   {busy ? "Aguarde…" : "Atualizar agora"}
                 </button>
               </div>
+              <KindChips
+                accounts={linked.flatMap(({ account }) => account ?? [])}
+                value={chosen}
+                onChange={setKind}
+              />
               <ul className="divide-line divide-y">
-                {data.links.map((link) => {
-                  const problem = problemText(link.status);
-                  return (
-                    <li
-                      key={link.id}
-                      className="flex flex-wrap items-center justify-between gap-3 py-3"
-                    >
-                      <div className="min-w-0 flex-1 basis-56">
-                        <h3 className="font-semibold break-words">
-                          {names.get(link.account_id) ?? "Conta"}
-                        </h3>
-                        <p className="text-muted text-sm break-words">
-                          {link.bank} · desde {formatDate(link.since)} · lido em{" "}
-                          {dateTime.format(new Date(link.synced_at))}
-                        </p>
-                        {problem && <p className="text-warn-ink text-sm font-medium">{problem}</p>}
-                      </div>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => void unlink(link)}
-                        className={ROW_QUIET}
-                      >
-                        Desligar
-                        <span className="sr-only"> {names.get(link.account_id) ?? "a conta"}</span>
-                      </button>
-                    </li>
-                  );
-                })}
+                {shown.map(({ link, account }) => (
+                  <LinkedAccount
+                    key={link.id}
+                    link={link}
+                    account={account}
+                    busy={busy}
+                    run={run}
+                    onUnlink={() => void unlink(link)}
+                    onChanged={onChanged}
+                  />
+                ))}
               </ul>
               <p className={SUBTITLE}>
                 Ao abrir Finanças, o app busca o que é novo se a última leitura tem mais de 12
@@ -341,6 +336,7 @@ function LinkBank({
   const [offers, setOffers] = useState<api.BankOffer[] | null>(null);
   const [since, setSince] = useState(() => defaultSince(links, today));
   const [targets, setTargets] = useState<Record<string, string>>({});
+  const [newNames, setNewNames] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
 
   function look(event: React.FormEvent) {
@@ -370,7 +366,12 @@ function LinkBank({
     setError(null);
     const picked = chosen.map((offer) => {
       const target = targets[offer.external_id];
-      return { external_id: offer.external_id, account_id: target === NEW ? null : target };
+      const name = newNames[offer.external_id]?.trim();
+      return {
+        external_id: offer.external_id,
+        account_id: target === NEW ? null : target,
+        ...(target === NEW && name ? { name } : {}),
+      };
     });
     if (found === null) {
       void run(async () => setFound(await api.previewBank(item.trim(), since, picked)));
@@ -461,6 +462,22 @@ function LinkBank({
                   ))}
                   <option value={SKIP}>Não trazer</option>
                 </select>
+                {targets[offer.external_id] === NEW && (
+                  <label className={`${LABEL} w-full sm:max-w-md`}>
+                    Nome da conta nova (opcional)
+                    <input
+                      value={newNames[offer.external_id] ?? ""}
+                      onChange={(e) => {
+                        setNewNames((old) => ({ ...old, [offer.external_id]: e.target.value }));
+                        setFound(null);
+                      }}
+                      maxLength={60}
+                      autoComplete="off"
+                      placeholder="Ex.: Conta do dia a dia"
+                      className={FIELD}
+                    />
+                  </label>
+                )}
               </li>
             ))}
           </ul>

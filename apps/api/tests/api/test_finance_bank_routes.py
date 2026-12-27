@@ -515,3 +515,29 @@ def test_connection_without_investments_says_so(api: TestClient, bank: FakeBank)
 
     assert refused.status_code == 409
     assert "não liberou os investimentos" in refused.json()["detail"]
+
+
+def test_the_new_account_takes_the_chosen_name_and_can_be_renamed(
+    api: TestClient, bank: FakeBank
+) -> None:
+    sign_up(api)
+    connect(api)
+    chosen = [{"external_id": BANK, "name": "Conta do dia a dia"}, {"external_id": CARD}]
+    body = {"item_id": ITEM, "since": "2026-12-01", "accounts": chosen}
+    ok(api.post("/finance/bank/links", json=body, headers=WEB), 201)
+    accounts = {a["kind"]: a for a in ok(api.get("/finance/accounts", headers=WEB))}
+    assert accounts["checking"]["name"] == "Conta do dia a dia"
+    assert accounts["credit_card"]["name"] == "Nubank cartão"
+
+    path = f"/finance/accounts/{accounts['credit_card']['id']}/name"
+    ok(api.put(path, json={"name": "  Cartão da casa "}, headers=WEB), 204)
+    after = {a["kind"]: a for a in ok(api.get("/finance/accounts", headers=WEB))}
+    assert after["credit_card"] == accounts["credit_card"] | {"name": "Cartão da casa"}
+
+    taken = api.put(path, json={"name": "conta do DIA a dia"}, headers=WEB)
+    assert (taken.status_code, taken.json()["detail"]) == (
+        409,
+        "Já existe uma conta com esse nome.",
+    )
+    sign_up(api, "bia@example.com")
+    ok(api.put(path, json={"name": "Minha"}, headers=WEB), 404)

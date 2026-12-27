@@ -90,6 +90,7 @@ class Offer:
 class Choice:
     external_id: uuid.UUID
     account_id: uuid.UUID | None  # None = criar uma conta nova
+    name: str | None = None  # o da conta nova; sem ele, banco e tipo
 
 
 @dataclass(frozen=True, slots=True)
@@ -341,7 +342,7 @@ def _target(  # noqa: PLR0917
     if _mac(fin, choice.external_id) in {row.external_mac for row in links}:
         raise FinanceConflictError("Essa conta do banco já está ligada.")
     if choice.account_id is None:
-        return _new_account(fin, account, statement, since)
+        return _new_account(fin, account, statement, since, choice.name)
     row = fin.repo.account(fin.user_id, choice.account_id)
     if row is None:
         raise FinanceNotFoundError("Conta não encontrada.")
@@ -356,7 +357,11 @@ def _target(  # noqa: PLR0917
 
 
 def _new_account(
-    fin: Finance, account: BankAccount, statement: OfxStatement, since: date
+    fin: Finance,
+    account: BankAccount,
+    statement: OfxStatement,
+    since: date,
+    name: str | None,
 ) -> uuid.UUID:
     card = account.kind is AccountKind.CREDIT_CARD
     due = account.due_day or _DUE_DAY
@@ -365,7 +370,7 @@ def _new_account(
     return create_account(
         fin,
         AccountInput(
-            name=_free_name(fin, account),
+            name=name or _free_name(fin, account),
             institution=account.institution,
             kind=account.kind,
             currency=Currency(account.currency),

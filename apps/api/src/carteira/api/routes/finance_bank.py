@@ -81,6 +81,7 @@ class OfferOut(BaseModel):
 class ChoiceIn(BaseModel):
     external_id: uuid.UUID
     account_id: uuid.UUID | None = None
+    name: str | None = Field(default=None, max_length=60)  # o da conta nova
 
 
 class LinkIn(ConnectionIn):
@@ -174,7 +175,7 @@ def link(body: LinkIn, fin: Fin, gate: Gate, source: Source, today: Today) -> li
             fin,
             source,
             body.item_id,
-            [bank.Choice(item.external_id, item.account_id) for item in body.accounts],
+            [bank.Choice(item.external_id, item.account_id, item.name) for item in body.accounts],
             since=body.since,
             now=datetime.now(UTC),
             today=today,
@@ -209,7 +210,7 @@ def preview(body: LinkIn, fin: Fin, gate: Gate, source: Source, today: Today) ->
             fin,
             source,
             body.item_id,
-            [bank.Choice(item.external_id, item.account_id) for item in body.accounts],
+            [bank.Choice(item.external_id, item.account_id, item.name) for item in body.accounts],
             since=body.since,
             now=datetime.now(UTC),
             today=today,

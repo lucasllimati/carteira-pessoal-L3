@@ -279,6 +279,17 @@ def update_account(
     fin.audit.record(fin.user_id, "finance.account_updated", f"conta {row.institution}")
 
 
+def rename_account(fin: Finance, account_id: uuid.UUID, name: str) -> None:
+    """Só o nome: o resto da conta fica como está."""
+    clean = clean_name(name, _MAX_NAME)
+    fin.repo.lock_user(fin.user_id)
+    row = _account_or_raise(fin, account_id)
+    _unique_name(fin, clean, account_id)
+    if row.name != clean:
+        row.name = clean
+        fin.audit.record(fin.user_id, "finance.account_updated", f"conta {row.institution}")
+
+
 def delete_account(fin: Finance, account_id: uuid.UUID, confirmation: str | None) -> None:
     fin.repo.lock_user(fin.user_id)
     row = _account_or_raise(fin, account_id)

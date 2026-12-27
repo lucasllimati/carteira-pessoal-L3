@@ -56,3 +56,5 @@ Cada lançamento aceita até 5 **etiquetas** curtas e a marca **conferido** (com
 **Teto por etiqueta** (Lançamentos, `/finance/tag-limits`): um valor máximo e, se quiser, começo e fim. Soma os gastos em reais com a etiqueta, e o estorno abate.
 
 **Conferir os investimentos** (Configurar → Bancos): compara as quantidades que o banco mostra pelo Open Finance com as posições do app e lista só a diferença. Nada é mudado.
+
+**Nome e tipo das contas ligadas** (Bancos): cada conta mostra o tipo, o final do número e o banco, e muda de nome ali mesmo (`PUT /finance/accounts/{id}/name`, só o nome). Ao ligar, a conta nova já pode receber um nome. Com mais de um tipo, há o filtro Contas, Poupança e Cartões.
