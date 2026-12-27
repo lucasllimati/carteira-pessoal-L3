@@ -34,6 +34,7 @@ from carteira.application.finance.transactions import (
     view,
 )
 from carteira.application.limits import require_room
+from carteira.domain.calendar import YearMonth
 from carteira.domain.finance.accounts import AccountKind
 from carteira.domain.finance.cards import (
     CardEntry,
@@ -147,6 +148,51 @@ def invoice(fin: Finance, card_id: uuid.UUID, year: int, month: int, today: date
         pending_transfers=_pending(fin, card, previous.closing, following.closing),
         limit=_limit(fin, card, today),
     )
+
+
+UPCOMING = 6
+
+
+@dataclass(frozen=True, slots=True)
+class UpcomingInvoice:
+    month: YearMonth  # o do vencimento
+    due: date
+    purchases: Decimal  # o que já foi lançado (compras menos estornos)
+    installments: Decimal  # as parcelas que ainda vão chegar
+
+
+def upcoming_invoices(fin: Finance, card_id: uuid.UUID, month: YearMonth) -> list[UpcomingInvoice]:
+    """O que já está comprometido nas `UPCOMING` faturas a partir da que vence em `month`,
+    com uma leitura só dos lançamentos do cartão."""
+    if not (_MIN_YEAR <= month.year < _MAX_YEAR):
+        raise InvalidFinanceInputError("Mês fora do intervalo aceito.")
+    card = _card_or_raise(fin, card_id)
+    days = {"closing_day": card.closing_day or 1, "due_day": card.due_day or 1}
+    months = [month.shift(offset) for offset in range(-1, UPCOMING)]
+    cycles = [invoice_closing_on(m.year, m.month, **days) for m in months]
+    rows = [
+        CardEntry(row.posted_on, row.amount, fin.open(DESCRIPTION, row.description))
+        for row in fin.repo.transactions(
+            fin.user_id,
+            account_id=card.id,
+            start=add_months(cycles[0].closing, -_HISTORY_MONTHS),
+            end=cycles[-1].closing,
+        )
+        if row.transfer_id is None
+    ]
+    found = []
+    for index, cycle in enumerate(cycles[1:]):
+        start, end = cycles[index].closing, cycle.closing
+        history = [e for e in rows if e.amount < 0 and e.posted_on < end]
+        found.append(
+            UpcomingInvoice(
+                months[index + 1],
+                cycle.due,
+                -sum((e.amount for e in rows if start <= e.posted_on < end), Decimal(0)),
+                -sum((p.amount for p in project_installments(history, start, end)), Decimal(0)),
+            )
+        )
+    return found
 
 
 def _limit(fin: Finance, card: FinanceAccountRow, today: date) -> LimitUsage | None:

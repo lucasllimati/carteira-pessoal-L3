@@ -11,6 +11,7 @@ import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import { currentMonth, shiftMonth, tabFromQuery, TAB_SLUGS } from "@/lib/finance";
 import { formatMonthLong } from "@/lib/format";
+import type { Filters } from "@/lib/transaction-filters";
 import { whenFree } from "@/lib/when-free";
 
 import { AccountsTab } from "./accounts-tab";
@@ -45,6 +46,9 @@ type Tab =
   | "rules"
   | "accounts"
   | "import";
+/** Abre os lançamentos com estes filtros, no mês dado ou no escolhido. */
+export type OpenEntries = (filters: Partial<Filters> & { month?: string }) => void;
+const NO_FOCUS = { filters: {}, count: 0 };
 type Group = "daily" | "setup";
 /** O que se usa sempre e o que se arruma de vez em quando (T5). */
 const TABS: Record<Group, { value: Tab; label: string }[]> = {
@@ -107,6 +111,26 @@ export function FinanceView() {
   const tabs = TABS[group];
   const [month, setMonth] = useState(() => currentMonth());
   const [version, setVersion] = useState(0);
+  // Tocar num gráfico abre os lançamentos já filtrados; trocar de aba esquece o filtro.
+  const [focus, setFocus] = useState<{ filters: Partial<Filters>; count: number }>(NO_FOCUS);
+  const openTab = useCallback(
+    (next: Tab) => {
+      setFocus((old) => (old.count === 0 ? old : NO_FOCUS));
+      setTab(next);
+    },
+    [setTab],
+  );
+  const openEntries: OpenEntries = ({ month: wantedMonth, ...filters }) => {
+    if (wantedMonth) setMonth(wantedMonth);
+    setFocus((old) => ({ filters, count: old.count + 1 }));
+    setTab("transactions");
+    window.scrollTo({ top: 0 });
+  };
+  /** Em outro mês, o dia escolhido no calendário não existe mais. */
+  const changeMonth = (next: string) => {
+    setFocus(NO_FOCUS);
+    setMonth(next);
+  };
   // Sugestões pelo histórico: lidas uma vez, ao abrir Resumo, Previsão ou Regras (não a cada mês),
   // e de novo depois de aceitar uma. Falhou (servidor ocupado): as abas abrem sem elas.
   const [suggested, setSuggested] = useState<api.FinanceSuggestions | null>(null);
@@ -171,7 +195,7 @@ export function FinanceView() {
         <Segmented
           label="Tipo de tela"
           value={group}
-          onChange={(next) => setTab(TABS[next][0].value)}
+          onChange={(next) => openTab(TABS[next][0].value)}
           options={[
             { value: "daily", label: "Dia a dia" },
             { value: "setup", label: "Configurar" },
@@ -203,13 +227,13 @@ export function FinanceView() {
                 );
                 if (next === null) return;
                 event.preventDefault();
-                setTab(next);
+                openTab(next);
                 event.currentTarget.parentElement
                   ?.querySelector<HTMLButtonElement>(`[data-tab="${next}"]`)
                   ?.focus();
               }}
               ref={strip === option.value ? showInStrip : undefined}
-              onClick={() => setTab(option.value)}
+              onClick={() => openTab(option.value)}
               className={`focus-visible:outline-brand min-h-11 shrink-0 rounded-full px-4 py-1.5 focus-visible:outline-2 focus-visible:-outline-offset-2 sm:min-h-0 ${
                 strip === option.value ? "bg-accent text-on-accent" : "text-muted hover:text-ink"
               }`}
@@ -228,7 +252,7 @@ export function FinanceView() {
         className="flex flex-col gap-6"
       >
         {group === "daily" && !NO_MONTH.includes(tab) && (
-          <MonthNav month={month} onChange={setMonth} />
+          <MonthNav month={month} onChange={changeMonth} />
         )}
 
         {failed && (
@@ -263,7 +287,8 @@ export function FinanceView() {
                 categories={categories.state.data}
                 hidden={hidden}
                 onChanged={changed}
-                onOpen={setTab}
+                onOpen={openTab}
+                onEntries={openEntries}
               />
             )}
             {tab === "summary" && suggested && month === currentMonth() && (
@@ -286,13 +311,16 @@ export function FinanceView() {
                 month={month}
                 categories={categories.state.data}
                 hidden={hidden}
-                onOpen={setTab}
+                onChanged={changed}
+                onOpen={openTab}
+                onEntries={openEntries}
               />
             )}
             {strip === "transactions" && (
               // Sem a versão na chave: salvar não fecha a janela nem os filtros.
               <TransactionsTab
-                key={month}
+                key={`${month}-${focus.count}`}
+                start={focus.filters}
                 review={tab === "reconcile"}
                 onReview={(review) => setTab(review ? "reconcile" : "transactions")}
                 month={month}
@@ -301,7 +329,7 @@ export function FinanceView() {
                 hidden={hidden}
                 onChanged={changed}
                 onRecurringChanged={staleSuggestions}
-                onMonth={setMonth}
+                onMonth={changeMonth}
                 onOpen={setTab}
               />
             )}

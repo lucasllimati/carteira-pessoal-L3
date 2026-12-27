@@ -48,3 +48,4 @@ Use a skill `adr` para criar novos registros.
 | [0042](0042-cobrancas-e-falta-de-dinheiro.md) | Cobrança que repete toda semana, desistência, pagamento reconhecido, nomes e valores no aviso só por opção, e aviso de falta de dinheiro (migração 0090) | Aceito |
 | [0043](0043-lancamento-por-inteiro.md) | Lançamento por inteiro num pedido só: partes, pessoas, várias ligações, parcelas, subcategoria e natureza (migração 0091) | Aceito |
 | [0044](0044-regras-que-aprendem.md) | Regras que aprendem: categoria de sempre aplicada sozinha, regra com nome e etiquetas, tabela colada, planilha própria e soma de devoluções (migração 0092) | Aceito |
+| [0045](0045-orcamento-que-passa-a-sobra.md) | Orçamento que passa a sobra para o mês seguinte, remanejar entre categorias no mês e o gasto normal (migração 0093) | Aceito |

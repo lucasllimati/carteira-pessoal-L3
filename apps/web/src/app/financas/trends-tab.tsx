@@ -11,9 +11,10 @@ import { currentMonth, type FinanceCategory } from "@/lib/finance";
 import { fixedCosts } from "@/lib/fixed-costs";
 import { formatDate, formatMoney, formatMonthLong, isNegative, toChartNumber } from "@/lib/format";
 
-import type { TabName } from "./finance-view";
+import type { OpenEntries, TabName } from "./finance-view";
 import { FixedCostsCard } from "./fixed-costs-card";
-import { dayAmount, heat } from "./history";
+import { dayAmount, heat, MonthCalendar, SpendingHistory } from "./history";
+import { MovedMoneyCard } from "./moved-money-card";
 import { PersonalInflationCard } from "./personal-inflation";
 import { Segmented } from "@/components/segmented";
 
@@ -28,12 +29,16 @@ export function TrendsTab({
   month,
   categories,
   hidden,
+  onChanged,
   onOpen,
+  onEntries,
 }: {
   month: string;
   categories: FinanceCategory[];
   hidden: boolean;
+  onChanged: () => Promise<void>;
   onOpen: (tab: TabName) => void;
+  onEntries: OpenEntries;
 }) {
   const load = useCallback(async () => {
     const [data, summary, recurring, inflation] = await Promise.all([
@@ -47,7 +52,7 @@ export function TrendsTab({
       summary && recurring && recurring.length > 0
         ? fixedCosts({ ...summary, recurring, month, current: currentMonth() })
         : null;
-    return { ...data, inflation, costs };
+    return { ...data, inflation, costs, summary };
   }, [month]);
   const trends = useResource(load);
   if (trends.state.kind === "loading") {
@@ -61,7 +66,33 @@ export function TrendsTab({
     return <LoadError message={trends.state.message} onRetry={trends.reload} />;
   }
   const data = trends.state.data;
-  if (!data.costs && nothingToCompare(data, data.inflation)) return <NoTrends onOpen={onOpen} />;
+  // O que vale com qualquer histórico: vinha no Resumo e deixava ele comprido.
+  const always = (
+    <>
+      <MonthCalendar month={month} hidden={hidden} onEntries={onEntries} />
+      <SpendingHistory
+        month={month}
+        categories={categories}
+        incomplete={data.summary?.incomplete ?? []}
+        hidden={hidden}
+        onEntries={onEntries}
+      />
+      <MovedMoneyCard
+        month={month}
+        categories={categories}
+        totals={data.summary?.totals ?? []}
+        hidden={hidden}
+        onChanged={onChanged}
+      />
+    </>
+  );
+  if (!data.costs && nothingToCompare(data, data.inflation))
+    return (
+      <div className="flex flex-col gap-6">
+        <NoTrends onOpen={onOpen} />
+        {always}
+      </div>
+    );
   return (
     <div className="flex flex-col gap-6">
       {data.costs && <FixedCostsCard costs={data.costs} month={month} hidden={hidden} />}
@@ -71,6 +102,7 @@ export function TrendsTab({
       )}
       <YearOverYear month={data.month} year={data.year} categories={categories} hidden={hidden} />
       <RhythmCard rhythm={data.rhythm} hidden={hidden} />
+      {always}
     </div>
   );
 }

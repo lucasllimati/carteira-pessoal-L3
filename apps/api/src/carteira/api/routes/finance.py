@@ -1370,6 +1370,8 @@ class BudgetIn(BaseModel):
     amount: Decimal = Field(gt=0, max_digits=15, decimal_places=2)
     # AAAA-MM: só aquele mês (exceção); sem mês, o padrão de todo mês.
     month: str | None = Field(default=None, pattern=_MONTH)
+    # A sobra passa para o mês seguinte (só no padrão; nulo = como estava).
+    carry: bool | None = None
 
 
 class BudgetLineOut(BaseModel):
@@ -1381,6 +1383,10 @@ class BudgetLineOut(BaseModel):
     status: Literal["ok", "warn", "over", "none"]
     # O orçamento do mês é a exceção (não o padrão).
     month_only: bool
+    # A sobra dos meses anteriores, já contada em `remaining`, `pct_used` e `status`.
+    carried: str
+    # A sobra desta categoria passa para o mês seguinte.
+    carries: bool
 
 
 class MonthBudgetOut(BaseModel):
@@ -1395,10 +1401,12 @@ def _month(raw: str | None) -> YearMonth | None:
 
 
 @router.get("/budgets")
-def month_budget(fin: Fin, month: Annotated[str, Query(pattern=_MONTH)]) -> MonthBudgetOut:
+def month_budget(
+    fin: Fin, today: Today, month: Annotated[str, Query(pattern=_MONTH)]
+) -> MonthBudgetOut:
     """Orçado, gasto, quanto falta e situação de cada categoria no mês (em reais)."""
     with finance_errors():
-        result = budget_cases.month_budget(fin, calendar_month(month))
+        result = budget_cases.month_budget(fin, calendar_month(month), today)
     return MonthBudgetOut(
         month=str(result.month),
         lines=[
@@ -1410,6 +1418,8 @@ def month_budget(fin: Fin, month: Annotated[str, Query(pattern=_MONTH)]) -> Mont
                 pct_used=None if line.pct_used is None else f"{line.pct_used:.1f}",
                 status=line.status.value,
                 month_only=line.category_id in result.overridden,
+                carried=f"{line.carried:.2f}",
+                carries=line.category_id in result.carrying,
             )
             for line in result.lines
         ],
@@ -1419,13 +1429,15 @@ def month_budget(fin: Fin, month: Annotated[str, Query(pattern=_MONTH)]) -> Mont
 
 
 @router.put("/budgets/{category_id}", status_code=status.HTTP_204_NO_CONTENT)
-def set_budget(category_id: str, body: BudgetIn, fin: Fin) -> Response:
+def set_budget(category_id: str, body: BudgetIn, fin: Fin, today: Today) -> Response:
     with finance_errors():
         budget_cases.set_budget(
             fin,
             finance_id(category_id, "Categoria não encontrada."),
             body.amount,
             _month(body.month),
+            today=today,
+            carry=body.carry,
         )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 

@@ -132,6 +132,7 @@ export const ACTION_LABEL: Record<string, string> = {
   "finance.rule_updated": "Regra de categoria editada",
   "finance.rule_deleted": "Regra de categoria excluída",
   "finance.budget_set": "Orçamento definido",
+  "finance.budget_moved": "Orçamento remanejado no mês",
   "finance.budget_deleted": "Orçamento removido",
   "finance.budget_group_created": "Grupo de orçamento criado",
   "finance.budget_group_changed": "Grupo de orçamento alterado",

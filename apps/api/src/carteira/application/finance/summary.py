@@ -483,6 +483,32 @@ def _brl_days(fin: Finance, start: date, end: date) -> list[DayTotal]:
     return totals
 
 
+def brl_expense_days(fin: Finance, start: date, end: date) -> list[tuple[date, Decimal]]:
+    """O gasto de cada dia e categoria, em reais (estorno negativo)."""
+    return [
+        (item.day, item.amount)
+        for item in _brl_days(fin, start, end)
+        if item.kind is CategoryKind.EXPENSE
+    ]
+
+
+def brl_details(
+    fin: Finance, month: YearMonth
+) -> list[tuple[uuid.UUID | None, uuid.UUID | None, Decimal]]:
+    """O gasto do mês por categoria e subcategoria, em reais, sem "Para terceiros"."""
+    book = _book(fin)
+    owed = _owed_category(fin)
+    return [
+        (category, subcategory, -total)
+        for account, category, subcategory, total in fin.repo.expense_details(
+            fin.user_id, start=month.first_day(), end=month.last_day()
+        )
+        if book.money.get(account) is Currency.BRL
+        and not (owed is not None and category == owed)
+        and book.kind(account, category, total) is CategoryKind.EXPENSE
+    ]
+
+
 def month_days(fin: Finance, month: YearMonth) -> list[DayFlow]:
     """Receitas e gastos de cada dia do mês com movimento, em reais (o calendário), sem
     "Para terceiros"."""

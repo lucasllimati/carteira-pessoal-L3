@@ -7,7 +7,7 @@ import { LoadError } from "@/components/load-error";
 import { FIELD, LABEL, PRIMARY } from "@/components/trade-form";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
-import { progressPercent } from "@/lib/decimal";
+import { progressPercent, sumMoney } from "@/lib/decimal";
 import { spentInMonth } from "@/lib/budget-month";
 import { usualSpending } from "@/lib/challenges";
 import { budgetText, currentMonth, type FinanceCategory } from "@/lib/finance";
@@ -16,6 +16,7 @@ import { DECIMAL_HINT, parseDecimalInput } from "@/lib/forms";
 import { whenFree } from "@/lib/when-free";
 
 import { BudgetGroups } from "./budget-groups";
+import { BudgetMoves } from "./budget-moves";
 import { MonthCards } from "./budget-month-cards";
 import { MonthChallenges } from "./month-challenges";
 
@@ -130,6 +131,8 @@ export function BudgetTab({
         </dl>
       )}
 
+      <BudgetMoves month={month} lines={data.lines} names={names} hidden={hidden} onSaved={saved} />
+
       <MonthChallenges
         month={month}
         lines={data.lines}
@@ -167,6 +170,12 @@ export function BudgetTab({
                     <span className="text-sm tabular-nums">
                       {formatMoney(line.spent, "BRL", hidden)} de{" "}
                       {formatMoney(line.budget ?? "0.00", "BRL", hidden)}
+                      {line.carried !== "0.00" && (
+                        <span className="text-muted">
+                          {" "}
+                          + {formatMoney(line.carried, "BRL", hidden)} que sobrou antes
+                        </span>
+                      )}
                     </span>
                   </div>
                   <div
@@ -184,7 +193,7 @@ export function BudgetTab({
                       <span
                         className="block h-full rounded-full"
                         style={{
-                          width: `${line.budget ? progressPercent(line.spent, line.budget) : 0}%`,
+                          width: `${line.budget ? progressPercent(line.spent, sumMoney([line.budget, line.carried])) : 0}%`,
                           background: BAR[line.status],
                         }}
                       />
@@ -324,6 +333,7 @@ function BudgetForm({
 }) {
   const [amount, setAmount] = useState((current?.budget ?? suggested ?? "").replace(".", ","));
   const [onlyThisMonth, setOnlyThisMonth] = useState(current?.month_only ?? false);
+  const [carry, setCarry] = useState(current?.carries ?? false);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -347,7 +357,11 @@ function BudgetForm({
       setMessage(`Informe quanto pode gastar (${DECIMAL_HINT}).`);
       return;
     }
-    void run(() => api.setBudget(categoryId, value, onlyThisMonth ? month : null));
+    void run(() =>
+      onlyThisMonth
+        ? api.setBudget(categoryId, value, month)
+        : api.setBudget(categoryId, value, null, carry),
+    );
   }
 
   return (
@@ -375,6 +389,12 @@ function BudgetForm({
         />
         Só em {formatMonthLong(month)}
       </label>
+      {!onlyThisMonth && (
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={carry} onChange={(e) => setCarry(e.target.checked)} />A
+          sobra passa para o mês seguinte
+        </label>
+      )}
       <button type="submit" disabled={busy} className={PRIMARY}>
         Salvar
       </button>

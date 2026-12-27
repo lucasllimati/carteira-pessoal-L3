@@ -3560,6 +3560,10 @@ export type BudgetLine = {
   status: BudgetStatus;
   /** O valor do mês é a exceção (não o padrão de todo mês). */
   month_only: boolean;
+  /** A sobra dos meses anteriores, já contada em `remaining`, `pct_used` e `status`. */
+  carried: string;
+  /** A sobra passa para o mês seguinte. */
+  carries: boolean;
 };
 
 export type MonthBudget = {
@@ -3580,12 +3584,54 @@ export const getMonthBudget = (month: string) =>
   request<MonthBudget>(`/finance/budgets?month=${encodeURIComponent(month)}`);
 
 /** `month` (AAAA-MM) grava só aquele mês; `null`, o padrão de todo mês. */
-export const setBudget = (categoryId: string, amount: string, month: string | null) =>
+/** `carry`: a sobra passa para o mês seguinte (só no padrão; sem dizer, fica como estava). */
+export const setBudget = (
+  categoryId: string,
+  amount: string,
+  month: string | null,
+  carry?: boolean,
+) =>
   request<void>(`/finance/budgets/${encodeURIComponent(categoryId)}`, {
     method: "PUT",
-    body: JSON.stringify({ amount, month }),
+    body: JSON.stringify({ amount, month, carry }),
     headers: { "Content-Type": "application/json" },
   });
+
+/** Passa parte do orçamento de uma categoria para outra, só no mês. */
+export const moveBudget = (month: string, from: string, to: string, amount: string) =>
+  postJson<void>("/finance/budgets/move", {
+    month,
+    from_category_id: from,
+    to_category_id: to,
+    amount,
+  });
+
+/** Para que serve cada gasto do mês e o acumulado contra o normal, em reais. */
+export type FinanceInsights = {
+  natures: { nature: import("./finance").Nature | null; total: string }[];
+  subcategories: { category_id: string; subcategory_id: string; total: string }[];
+  pace: {
+    /** Quantos meses fechados formam o normal (0 = ainda não há). */
+    months: number;
+    /** `spent` nulo depois de hoje. */
+    days: { day: string; spent: string | null; normal: string | null }[];
+  };
+};
+export const getFinanceInsights = (month: string) =>
+  request<FinanceInsights>(`/finance/insights?month=${encodeURIComponent(month)}`);
+
+/** O que já está comprometido em cada fatura a partir do mês. */
+export type UpcomingInvoice = {
+  month: string;
+  due: string;
+  purchases: string;
+  installments: string;
+  total: string;
+};
+export const getUpcomingInvoices = (cardId: string, month: string) =>
+  request<UpcomingInvoice[]>(
+    `/finance/cards/${encodeURIComponent(cardId)}/upcoming?month=${encodeURIComponent(month)}`,
+  );
 
 export const deleteBudget = (categoryId: string, month: string | null) =>
   request<void>(

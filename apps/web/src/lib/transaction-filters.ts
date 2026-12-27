@@ -20,6 +20,8 @@ export type Filters = {
   year: boolean;
   /** Só o que entrou ou só o que saiu; sem isto, os dois. */
   way?: "in" | "out";
+  /** Um dia só (AAAA-MM-DD), quando se vem do calendário. */
+  day?: string;
 };
 export type SavedFilter = { name: string; filters: Filters };
 
@@ -35,7 +37,7 @@ export const MAX_SAVED = 12;
 export const MAX_NAME = 40;
 
 export const hasFilter = (f: Filters) =>
-  Boolean(f.account || f.category || f.q || f.pending || f.way);
+  Boolean(f.account || f.category || f.q || f.pending || f.way || f.day);
 
 /** Sem acento e sem maiúscula: "saude" acha "Saúde". */
 function plain(text: string): string {
@@ -44,6 +46,7 @@ function plain(text: string): string {
 
 export function matches(item: FinanceTransaction, filters: Filters): boolean {
   if (filters.pending && item.reconciled) return false;
+  if (filters.day && item.posted_on !== filters.day) return false;
   if (filters.way && filters.way !== (item.amount.startsWith("-") ? "out" : "in")) return false;
   const wanted = plain(filters.q.trim());
   const text = plain([item.description, item.title ?? "", ...item.tags].join(" "));
@@ -73,7 +76,10 @@ export function readSaved(text: string | null): SavedFilter[] {
 
 /** Guarda com o nome; o mesmo nome troca o anterior. */
 export function withSaved(saved: SavedFilter[], next: SavedFilter): SavedFilter[] {
-  return [...saved.filter((item) => item.name !== next.name), next]
+  // O dia é de uma vez só: guardado, a lista viria vazia no mês seguinte.
+  const filters = { ...next.filters };
+  delete filters.day;
+  return [...saved.filter((item) => item.name !== next.name), { ...next, filters }]
     .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"))
     .slice(0, MAX_SAVED);
 }

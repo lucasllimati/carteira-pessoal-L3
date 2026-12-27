@@ -24,16 +24,20 @@ import { sumMoney } from "@/lib/decimal";
 import { entryOf } from "@/lib/entry-name";
 import { formatDate, formatMoney, type CurrencyCode } from "@/lib/format";
 import { activeMonths, averageIncome, closedMonths } from "@/lib/insights";
+import type { SubSpending } from "@/lib/insights-month";
+import { moneyPath } from "@/lib/money-path";
+import { count } from "@/lib/plural";
 import { workTime } from "@/lib/work-hours";
 
 import { financeStory } from "@/lib/screen-stories";
 
 import { DailyAllowanceCard } from "./daily-allowance";
-import type { TabName } from "./finance-view";
+import type { OpenEntries, TabName } from "./finance-view";
 import { FirstSteps } from "./first-steps";
-import { MonthCalendar, SpendingHistory } from "./history";
 import { IncompleteMonths } from "./incomplete-months";
-import { MovedMoneyCard } from "./moved-money-card";
+import { MoneyPathCard } from "./money-path-card";
+import { MonthInsights } from "./month-insights";
+import { countedAsSpending, MovedMoneyCard } from "./moved-money-card";
 import { UnusualSpending } from "./unusual-spending";
 import { useWorkHours, WorkHoursOption } from "./work-hours";
 import { BTN_LINK, BTN_PRIMARY, BTN_SECONDARY, CARD } from "@/components/ui";
@@ -44,12 +48,14 @@ export function SummaryTab({
   hidden,
   onChanged,
   onOpen,
+  onEntries,
 }: {
   month: string;
   categories: FinanceCategory[];
   hidden: boolean;
   onChanged: () => Promise<void>;
   onOpen: (tab: TabName) => void;
+  onEntries: OpenEntries;
 }) {
   const load = useCallback(() => api.getFinanceSummary(month), [month]);
   const summary = useResource(load);
@@ -84,6 +90,10 @@ export function SummaryTab({
   const currencies = [...new Set(active.map((a) => a.currency))] as CurrencyCode[];
   const closed = closedMonths(data.closed, "BRL", month);
   const income = averageIncome(closed);
+  const path = moneyPath(
+    categoryBars(data.totals, categories, "income", "BRL"),
+    categoryBars(data.totals, categories, "expense", "BRL"),
+  );
 
   return (
     <div className="flex flex-col gap-6">
@@ -111,6 +121,76 @@ export function SummaryTab({
         />
       )}
 
+      {/* O cartão inteiro fica em Tendências; aqui, só quando ele muda os números do mês. */}
+      {countedAsSpending(categories, data.totals).length > 0 && (
+        <MovedMoneyCard
+          month={month}
+          categories={categories}
+          totals={data.totals}
+          hidden={hidden}
+          onChanged={onChanged}
+        />
+      )}
+
+      <MonthInsights
+        month={month}
+        hidden={hidden}
+        onOpen={onOpen}
+        path={path && <MoneyPathCard path={path} hidden={hidden} onEntries={onEntries} />}
+      >
+        {(parts) =>
+          currencies.map((currency) => (
+            <div key={currency} className="flex flex-col gap-6">
+              <Bars
+                title={currencies.length > 1 ? `Gastos do mês (${currency})` : "Gastos do mês"}
+                bars={categoryBars(data.totals, categories, "expense", currency)}
+                currency={currency}
+                hidden={hidden}
+                onEntries={onEntries}
+                way="out"
+                parts={currency === "BRL" ? parts : undefined}
+                empty="Nenhum gasto neste mês."
+                owed={owedSpending(data.totals, categories, currency)}
+                uncategorized={uncategorizedShare(
+                  categoryBars(data.totals, categories, "expense", currency),
+                )}
+                time={
+                  currency === "BRL" && income !== null && hours !== null
+                    ? (value) => workTime(value, income, hours)
+                    : undefined
+                }
+                footer={
+                  currency === "BRL" &&
+                  income !== null && (
+                    <WorkHoursOption
+                      hours={hours}
+                      income={income}
+                      months={activeMonths(closed)}
+                      hidden={hidden}
+                      onChange={setHours}
+                    />
+                  )
+                }
+              />
+              {/* O caminho do dinheiro já mostra de onde veio cada real. */}
+              {(currency !== "BRL" || path === null) && (
+                <Bars
+                  title={
+                    currencies.length > 1 ? `Receitas do mês (${currency})` : "Receitas do mês"
+                  }
+                  bars={categoryBars(data.totals, categories, "income", currency)}
+                  currency={currency}
+                  hidden={hidden}
+                  onEntries={onEntries}
+                  way="in"
+                  empty="Nenhuma receita neste mês."
+                />
+              )}
+            </div>
+          ))
+        }
+      </MonthInsights>
+
       <UnusualSpending month={month} categories={categories} hidden={hidden} />
 
       <InvoiceNote
@@ -127,14 +207,6 @@ export function SummaryTab({
         owed={data.owed}
         hidden={hidden}
         onOpen={() => onOpen("receivables")}
-      />
-
-      <MovedMoneyCard
-        month={month}
-        categories={categories}
-        totals={data.totals}
-        hidden={hidden}
-        onChanged={onChanged}
       />
 
       {/* Uma conta só, sem diferença do banco: o saldo já está nos números do topo. */}
@@ -192,54 +264,6 @@ export function SummaryTab({
           hidden={hidden}
         />
       ))}
-
-      {currencies.map((currency) => (
-        <div key={currency} className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <Bars
-            title={currencies.length > 1 ? `Gastos do mês (${currency})` : "Gastos do mês"}
-            bars={categoryBars(data.totals, categories, "expense", currency)}
-            currency={currency}
-            hidden={hidden}
-            empty="Nenhum gasto neste mês."
-            owed={owedSpending(data.totals, categories, currency)}
-            uncategorized={uncategorizedShare(
-              categoryBars(data.totals, categories, "expense", currency),
-            )}
-            time={
-              currency === "BRL" && income !== null && hours !== null
-                ? (value) => workTime(value, income, hours)
-                : undefined
-            }
-            footer={
-              currency === "BRL" &&
-              income !== null && (
-                <WorkHoursOption
-                  hours={hours}
-                  income={income}
-                  months={activeMonths(closed)}
-                  hidden={hidden}
-                  onChange={setHours}
-                />
-              )
-            }
-          />
-          <Bars
-            title={currencies.length > 1 ? `Receitas do mês (${currency})` : "Receitas do mês"}
-            bars={categoryBars(data.totals, categories, "income", currency)}
-            currency={currency}
-            hidden={hidden}
-            empty="Nenhuma receita neste mês."
-          />
-        </div>
-      ))}
-
-      <MonthCalendar month={month} hidden={hidden} />
-      <SpendingHistory
-        month={month}
-        categories={categories}
-        incomplete={data.incomplete}
-        hidden={hidden}
-      />
     </div>
   );
 }
@@ -254,6 +278,9 @@ function Bars({
   uncategorized = null,
   time,
   footer,
+  way,
+  parts,
+  onEntries,
 }: {
   title: string;
   bars: CategoryBar[];
@@ -267,6 +294,10 @@ function Bars({
   /** O valor em horas de trabalho (ideia B8), quando a pessoa liga. */
   time?: (value: string) => string | null;
   footer?: React.ReactNode;
+  way: "in" | "out";
+  /** As subcategorias de cada categoria no mês. */
+  parts?: ReadonlyMap<string, SubSpending[]>;
+  onEntries: OpenEntries;
 }) {
   return (
     <section className={CARD}>
@@ -285,13 +316,16 @@ function Bars({
           {bars.map((bar) => (
             <li key={bar.key} className="flex flex-col gap-1">
               <div className="flex items-baseline justify-between gap-3 text-sm">
-                <span className="min-w-0 truncate">
+                <button
+                  type="button"
+                  onClick={() =>
+                    onEntries({ category: bar.key, way: bar.key === "none" ? way : undefined })
+                  }
+                  className="focus-visible:outline-brand min-w-0 truncate rounded text-left hover:underline focus-visible:outline-2"
+                >
                   {bar.label}
-                  <span className="text-muted">
-                    {" "}
-                    · {bar.count} lançamento{bar.count === 1 ? "" : "s"}
-                  </span>
-                </span>
+                  <span className="text-muted"> · {count(bar.count, "lançamento")}</span>
+                </button>
                 <span className="shrink-0 text-right tabular-nums">
                   {formatMoney(bar.total, currency, hidden)}
                   {!hidden && time?.(bar.total) && (
@@ -308,6 +342,23 @@ function Bars({
                   }}
                 />
               </div>
+              {parts?.has(bar.key) && (
+                <details className="text-sm">
+                  <summary className="text-muted cursor-pointer py-1 text-xs">
+                    {count(parts.get(bar.key)?.length ?? 0, "subcategoria")}
+                  </summary>
+                  <ul className="border-line flex flex-col gap-1 border-l pl-3">
+                    {parts.get(bar.key)?.map((part) => (
+                      <li key={part.id} className="flex justify-between gap-3">
+                        <span className="min-w-0 truncate">{part.name}</span>
+                        <span className="shrink-0 tabular-nums">
+                          {formatMoney(part.total, currency, hidden)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
             </li>
           ))}
         </ol>
