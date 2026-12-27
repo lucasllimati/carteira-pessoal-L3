@@ -20,7 +20,7 @@ flowchart TD
   CI -->|falhou| TDD
   CI --> MG[squash merge na main]
   MG --> DEL[GitHub apaga a branch do PR automaticamente]
-  MG --> RL[release-please: changelog + versão]
+  MG --> RL[release-please, uma vez por semana: changelog + versão]
   CM --> CC[hook check_conflicts: conflito com a main e PRs abertos?]
   MG --> CC
   CC -->|sim| TDD

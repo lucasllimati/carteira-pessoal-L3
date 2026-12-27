@@ -1,20 +1,25 @@
 name: release
 
+# Uma versão por semana, com tudo o que entrou nela; sem novidade, nenhuma. Antes saía uma a cada
+# merge (33 num dia só). Para fechar uma na hora: Actions → release → Run workflow.
 on:
-  push:
-    branches: [main]
+  schedule:
+    - cron: "0 10 * * 1" # segunda, 07h BRT (depois da CI semanal das 06h)
+  workflow_dispatch:
 
 permissions:
   contents: write
   pull-requests: write
 
-# Um por vez. Com vários merges seguidos, só o último da fila roda e junta tudo numa versão.
+# Um por vez.
 concurrency:
   group: release
   cancel-in-progress: false
 
 jobs:
   release-please:
+    # Rodada à mão a partir de outra branch não gera versão.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -56,8 +61,8 @@ jobs:
             exit 0
           fi
 
-          # Outro merge entrou no meio: ele ficaria antes da tag e fora do changelog. A execução
-          # dele, que já está na fila, atualiza o PR e mescla.
+          # Outro merge entrou no meio: ele ficaria antes da tag e fora do changelog. O PR fica
+          # aberto e a próxima execução (na outra segunda ou à mão) o atualiza e mescla.
           if [ "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" != "$GITHUB_SHA" ]; then
             echo "A main andou; a próxima execução cuida do PR #$number."
             exit 0
