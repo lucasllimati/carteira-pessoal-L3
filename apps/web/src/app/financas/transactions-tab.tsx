@@ -5,7 +5,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { LoadError } from "@/components/load-error";
 import { Modal } from "@/components/modal";
 import { RevealGate } from "@/components/reveal-gate";
-import { Segmented } from "@/components/segmented";
 import { ShowMore } from "@/components/show-more";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
@@ -40,6 +39,7 @@ import { BoxUsesCard } from "./box-uses-card";
 import { BulkEdit } from "./bulk-edit";
 import { SettlePanel, type SettleSource } from "./settle-panel";
 import { CategoryOptions } from "./category-options";
+import { EntriesSwitch } from "./entries-switch";
 import { EntryEditor } from "./entry-editor";
 import type { TabName } from "./finance-view";
 import { acceptHint, HintNote } from "./hint-note";
@@ -91,6 +91,7 @@ export function TransactionsTab({
   review,
   start,
   onReview,
+  onIncomes,
   month,
   accounts,
   categories,
@@ -105,6 +106,8 @@ export function TransactionsTab({
   /** Os filtros de quem veio de um gráfico. */
   start?: Partial<Filters>;
   onReview: (review: boolean) => void;
+  /** A visão por renda, que é outra tela. */
+  onIncomes: () => void;
   month: string;
   accounts: api.FinanceAccount[];
   categories: FinanceCategory[];
@@ -319,14 +322,10 @@ export function TransactionsTab({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Segmented
-          label="Quais lançamentos mostrar"
-          value={review ? "review" : "all"}
-          onChange={(value) => show(value === "review")}
-          options={[
-            { value: "all", label: "Todos" },
-            { value: "review", label: "Para resolver", count: pending.size },
-          ]}
+        <EntriesSwitch
+          view={review ? "review" : "all"}
+          onView={(view) => (view === "incomes" ? onIncomes() : show(view === "review"))}
+          pending={pending.size}
         />
         <button
           type="button"

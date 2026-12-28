@@ -58,12 +58,36 @@ def test_the_choice_wins_and_what_is_missing_follows_the_order() -> None:
     )
     assert told(flows) == [
         ("lucros", "aluguel", "50"),
-        ("salário", "aluguel", "10"),
-        ("salário", "mercado", "90"),
-        ("resgate", "mercado", "20"),
+        ("resgate", "aluguel", "10"),
+        ("resgate", "mercado", "10"),
+        ("salário", "mercado", "100"),
         ("before", "mercado", "20"),
     ]
     assert [f.chosen for f in flows] == [True, False, False, False, False]
+
+
+def test_the_withdrawal_pays_its_match_unless_the_person_said_otherwise() -> None:
+    salary, back = piece("salário", "100"), piece("resgate", "40")
+    market, hair = piece("mercado", "70", day=1), piece("cabeleireiro", "40", day=9)
+    pieces = [salary, back, market, hair]
+    month, hint = {p.id for p in pieces}, {hair.id: back.id}
+
+    def run(chosen: dict[uuid.UUID, uuid.UUID]) -> list[tuple[str, str, str]]:
+        return told(
+            allocate(month, [salary], [back], [market, hair], stored=[], chosen=chosen, hinted=hint)
+        )
+
+    assert run({}) == [
+        ("resgate", "cabeleireiro", "40"),
+        ("salário", "mercado", "70"),
+        ("salário", "left", "30"),
+    ]
+    assert run({hair.id: salary.id}) == [
+        ("salário", "cabeleireiro", "40"),
+        ("resgate", "mercado", "40"),
+        ("salário", "mercado", "30"),
+        ("salário", "left", "30"),
+    ]
 
 
 def test_neighbour_months_only_count_when_chosen_and_both_sides_agree() -> None:

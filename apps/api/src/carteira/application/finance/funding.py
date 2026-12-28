@@ -4,16 +4,25 @@ A regra é `domain/finance/funding.py`; aqui ficam a leitura e as duas coisas qu
 muda: a ordem das rendas e a entrada de um gasto. Os valores são os do Resumo (a parte da
 pessoa, sem o que devolveram, sem "Para terceiros" e sem crédito de cartão sem categoria).
 Nada aqui muda saldo, gasto ou renda.
+
+A compra no cartão sai do dinheiro do mês em que a fatura dela vence, não do mês da compra. O
+resgate paga primeiro, e pode ser escolhido como qualquer renda: na mesma conta a escolha é a
+ligação da caixinha (`finance_box_uses`); fora dela (compra no cartão), `paid_by_id`.
 """
 
 import uuid
-from collections.abc import Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import date
+from decimal import Decimal
 
 from carteira.adapters.persistence.finance import FlowLine
-from carteira.adapters.persistence.models import FinanceCategoryRow, FinanceTransactionRow
+from carteira.adapters.persistence.models import (
+    FinanceAccountRow,
+    FinanceCategoryRow,
+    FinanceTransactionRow,
+)
 from carteira.application.finance.accounts import InvalidFinanceInputError
+from carteira.application.finance.box_uses import MAX_USES, BoxBook, guessed
 from carteira.application.finance.context import (
     Finance,
     FinanceConflictError,
@@ -22,6 +31,7 @@ from carteira.application.finance.context import (
 from carteira.application.finance.transactions import TransactionView, currencies, view
 from carteira.domain.calendar import YearMonth
 from carteira.domain.finance.accounts import AccountKind
+from carteira.domain.finance.cards import billed_on, invoice_of
 from carteira.domain.finance.categories import ADJUSTMENT_CATEGORY, OWED_CATEGORY, CategoryKind
 from carteira.domain.finance.funding import Flow, Piece, allocate, default_rank, net
 from carteira.domain.money import Currency
@@ -34,13 +44,16 @@ class Funding:
     flows: list[Flow]
     order: list[uuid.UUID]  # as categorias de renda, na ordem de gastar
     transactions: list[TransactionView]  # os que aparecem nas ligações
+    later: Decimal  # compras deste mês no cartão que só se pagam numa fatura depois dele
 
 
 @dataclass(frozen=True, slots=True)
 class PaidBy:
     chosen_id: uuid.UUID | None
     flows: list[Flow]  # só os deste gasto
-    options: list[TransactionView]  # as entradas que a pessoa pode escolher
+    options: list[TransactionView]  # as entradas e os resgates que a pessoa pode escolher
+    withdrawal_ids: list[uuid.UUID]  # dos `options`, os que são resgate
+    invoice: YearMonth | None  # compra no cartão: o mês em que a fatura vence
 
 
 class _Book:
@@ -48,8 +61,24 @@ class _Book:
         self.fin = fin
         accounts = [a for a in fin.repo.accounts(fin.user_id) if a.currency == Currency.BRL.value]
         self.accounts = {a.id for a in accounts}
-        self.cards = {a.id for a in accounts if a.kind == AccountKind.CREDIT_CARD.value}
+        self._cards: dict[uuid.UUID, FinanceAccountRow] = {
+            a.id: a for a in accounts if a.kind == AccountKind.CREDIT_CARD.value
+        }
+        self.cards = set(self._cards)
+        self._moved = fin.repo.chosen_invoices(fin.user_id)
         self.categories = {c.id: c for c in fin.repo.categories(fin.user_id)}
+
+    def pay_month(self, row: FlowLine | FinanceTransactionRow) -> YearMonth:
+        """Quando o dinheiro sai: no cartão, no vencimento da fatura (a que a pessoa escolheu
+        vale); sem as datas, no mês seguinte."""
+        account_id, day = row.account_id, row.posted_on
+        card = self._cards.get(account_id)
+        if card is None:
+            return YearMonth.from_date(day)
+        if not card.closing_day or not card.due_day:
+            return YearMonth.from_date(day).next()
+        days = {"closing_day": card.closing_day, "due_day": card.due_day}
+        return YearMonth(*invoice_of(billed_on(day, self._moved.get(row.id), **days), **days).month)
 
     def rank(self, category_id: uuid.UUID | None) -> tuple[int, int, str]:
         row = self.categories.get(category_id) if category_id else None
@@ -91,35 +120,64 @@ class _Book:
         return ranked, net(taken), net(expenses), net(stored)
 
 
-def _read(fin: Finance, month: YearMonth) -> tuple[_Book, list[Flow]]:
+def _invoice_hints(
+    fin: Finance,
+    book: _Book,
+    links: Mapping[uuid.UUID, uuid.UUID],
+    lines: Sequence[FlowLine],
+    month: YearMonth,
+) -> dict[uuid.UUID, uuid.UUID]:
+    """O resgate que pagou a fatura (uma transferência para o cartão) pagou as compras dela."""
+    near = fin.repo.transactions(fin.user_id, start=month.first_day(), end=month.last_day())
+    into = {r.transfer_id: r.account_id for r in near if r.transfer_id and r.amount > 0}
+    paid = {
+        into[r.transfer_id]: links[r.id]
+        for r in near
+        if r.id in links and r.transfer_id in into and into[r.transfer_id] in book.cards
+    }
+    return {
+        line.id: paid[line.account_id]
+        for line in lines
+        if line.account_id in paid and book.pay_month(line) == month
+    }
+
+
+def _read(fin: Finance, month: YearMonth) -> tuple[_Book, list[Flow], Decimal]:
+    """As ligações do mês e as compras dele no cartão que ficam para depois."""
     book = _Book(fin)
     if not book.accounts:
-        return book, []
+        return book, [], Decimal(0)
+    # A fatura vence até dois meses depois da compra.
     lines = fin.repo.flow_lines(
         fin.user_id,
         book.accounts,
-        start=month.shift(-1).first_day(),
+        start=month.shift(-3).first_day(),
         end=month.shift(1).last_day(),
     )
+    months = {line.id: book.pay_month(line) for line in lines}
     sides: tuple[list[Piece], list[Piece], list[Piece], list[Piece]] = ([], [], [], [])
-    # Mês a mês: o estorno só abate o gasto do próprio mês, como no Resumo.
+    # Mês a mês: o estorno só abate o gasto do próprio mês (no cartão, da própria fatura).
     for each in (month.shift(-1), month, month.shift(1)):
-        for side, found in zip(
-            sides,
-            book.split([x for x in lines if YearMonth.from_date(x.posted_on) == each]),
-            strict=True,
-        ):
-            side.extend(found)
-    days = {line.id: YearMonth.from_date(line.posted_on) for line in lines}
+        found = book.split([x for x in lines if months[x.id] == each])
+        for side, pieces in zip(sides, found, strict=True):
+            side.extend(pieces)
     chosen = {
         expense: income
         for expense, income in fin.repo.paid_by(fin.user_id)
-        if expense in days and income in days and _near(days[income], days[expense])
+        if expense in months and income in months and _near(months[income], months[expense])
     }
-    chosen |= {u.expense_id: u.withdrawal_id for u in fin.repo.box_uses(fin.user_id)}
-    here = {key for key, when in days.items() if when == month}
+    uses = {u.expense_id: u.withdrawal_id for u in fin.repo.box_uses(fin.user_id)}
+    chosen |= uses
+    guesses = guessed(fin, month)
+    hinted = _invoice_hints(fin, book, guesses | uses, lines, month) | guesses
+    here = {key for key, when in months.items() if when == month}
     incomes, taken, expenses, stored = sides
-    return book, allocate(here, incomes, taken, expenses, stored=stored, chosen=chosen)
+    flows = allocate(here, incomes, taken, expenses, stored=stored, chosen=chosen, hinted=hinted)
+    postponed = [
+        x for x in lines if YearMonth.from_date(x.posted_on) == month and months[x.id] > month
+    ]
+    later = sum((p.amount for p in book.split(postponed)[2]), Decimal(0))
+    return book, flows, later
 
 
 def _near(income: YearMonth, expense: YearMonth) -> bool:
@@ -138,9 +196,9 @@ def _views(fin: Finance, ids: set[uuid.UUID]) -> list[TransactionView]:
 
 
 def month_funding(fin: Finance, month: YearMonth) -> Funding:
-    book, flows = _read(fin, month)
+    book, flows, later = _read(fin, month)
     ids = {key for f in flows for key in (f.source_id, f.target_id) if key is not None}
-    return Funding(flows, book.order(), _views(fin, ids))
+    return Funding(flows, book.order(), _views(fin, ids), later)
 
 
 def set_order(fin: Finance, category_ids: Sequence[uuid.UUID]) -> None:
@@ -162,6 +220,7 @@ def set_order(fin: Finance, category_ids: Sequence[uuid.UUID]) -> None:
 
 
 def _expense(fin: Finance, book: _Book, expense_id: uuid.UUID) -> FinanceTransactionRow:
+    """Um gasto ou o que foi guardado: os dois saem de uma renda."""
     row = fin.repo.transaction(fin.user_id, expense_id)
     if row is None:
         raise FinanceNotFoundError("Lançamento não encontrado.")
@@ -170,9 +229,9 @@ def _expense(fin: Finance, book: _Book, expense_id: uuid.UUID) -> FinanceTransac
         row.amount >= 0
         or row.transfer_id is not None
         or row.account_id not in book.accounts
-        or (category is not None and category.is_neutral)
+        or (category is not None and category.name == ADJUSTMENT_CATEGORY)
     ):
-        raise FinanceConflictError("Só um gasto em reais tem de onde saiu o dinheiro.")
+        raise FinanceConflictError("Só uma saída em reais tem de onde saiu o dinheiro.")
     return row
 
 
@@ -189,43 +248,124 @@ def _is_income(book: _Book, row: FinanceTransactionRow) -> bool:
     )
 
 
-def _window(day: date) -> tuple[date, date]:
-    month = YearMonth.from_date(day)
-    return month.shift(-1).first_day(), month.last_day()
+def _can_pay(book: _Book, boxes: BoxBook, row: FinanceTransactionRow) -> bool:
+    return _is_income(book, row) or boxes.is_withdrawal(row)
+
+
+def _source(
+    fin: Finance, book: _Book, boxes: BoxBook, source_id: uuid.UUID
+) -> FinanceTransactionRow:
+    row = fin.repo.transaction(fin.user_id, source_id)
+    if row is None:
+        raise FinanceNotFoundError("Lançamento não encontrado.")
+    if not _can_pay(book, boxes, row):
+        raise FinanceConflictError("Escolha uma renda ou um resgate em reais.")
+    return row
 
 
 def paid_by(fin: Finance, expense_id: uuid.UUID) -> PaidBy:
-    book = _Book(fin)
+    book, boxes = _Book(fin), BoxBook(fin)
     row = _expense(fin, book, expense_id)
-    _, flows = _read(fin, YearMonth.from_date(row.posted_on))
-    start, end = _window(row.posted_on)
+    month = book.pay_month(row)
+    _, flows, _ = _read(fin, month)
     linked = fin.repo.linked_amounts(fin.user_id)
-    options = {
-        r.id
-        for r in fin.repo.transactions(
-            fin.user_id, start=start, end=end, account_ids=book.accounts - book.cards
-        )
+    uses = {u.expense_id: u.withdrawal_id for u in fin.repo.box_uses(fin.user_id)}
+    chosen = uses.get(row.id, row.paid_by_id)
+    options: set[uuid.UUID] = set()
+    withdrawals: list[uuid.UUID] = []
+    for r in fin.repo.transactions(
+        fin.user_id,
+        start=month.shift(-1).first_day(),
+        end=month.last_day(),
+        account_ids=book.accounts - book.cards,
+    ):
+        if boxes.is_withdrawal(r):
+            withdrawals.append(r.id)
+            options.add(r.id)
         # O Pix que só devolveu gastos já foi usado: não paga outro.
-        if _is_income(book, r) and r.amount + linked.get(r.id, 0) > 0
-    }
-    if row.paid_by_id is not None:
-        options.add(row.paid_by_id)
-    return PaidBy(row.paid_by_id, [f for f in flows if f.target_id == row.id], _views(fin, options))
+        elif _is_income(book, r) and r.amount + linked.get(r.id, 0) > 0:
+            options.add(r.id)
+    if chosen is not None and chosen not in options:
+        options.add(chosen)
+        if row.id in uses:
+            withdrawals.append(chosen)
+    return PaidBy(
+        chosen,
+        [f for f in flows if f.target_id == row.id],
+        _views(fin, options),
+        withdrawals,
+        month if row.account_id in book.cards else None,
+    )
+
+
+def _relink(
+    fin: Finance,
+    boxes: BoxBook,
+    source: FinanceTransactionRow | None,
+    *,
+    add: Collection[FinanceTransactionRow],
+    drop: Collection[FinanceTransactionRow],
+) -> None:
+    """Um gasto tem uma origem só: a escolha nova desfaz a de antes, seja qual for a tabela."""
+    uses: dict[uuid.UUID, set[uuid.UUID]] = {}
+    for use in fin.repo.box_uses(fin.user_id):
+        uses.setdefault(use.withdrawal_id, set()).add(use.expense_id)
+    moved = {row.id for row in (*add, *drop)}
+    touched = {key for key, expenses in uses.items() if expenses & moved}
+    for key in touched:
+        uses[key] -= moved
+    for row in (*add, *drop):
+        row.paid_by_id = None
+    if source is not None:
+        mine = uses.setdefault(source.id, set())
+        box = boxes.is_withdrawal(source)
+        for row in add:
+            same = row.account_id == source.account_id and boxes.is_spend(row)
+            if box and same and len(mine) < MAX_USES:
+                mine.add(row.id)
+                touched.add(source.id)
+            else:
+                row.paid_by_id = source.id
+    # A origem nova por último: a compra só entra nela depois de sair da outra.
+    last = source.id if source is not None else None
+    for key in sorted(touched, key=lambda k: k == last):
+        fin.repo.set_box_uses(fin.user_id, key, uses[key])
 
 
 def choose(fin: Finance, expense_id: uuid.UUID, income_id: uuid.UUID | None) -> None:
-    """`income_id` nulo volta para a ordem."""
+    """`income_id`: uma renda ou um resgate; nulo volta para o automático."""
     fin.repo.lock_user(fin.user_id)
-    book = _Book(fin)
+    book, boxes = _Book(fin), BoxBook(fin)
     row = _expense(fin, book, expense_id)
-    if income_id is not None:
-        income = fin.repo.transaction(fin.user_id, income_id)
-        if income is None:
-            raise FinanceNotFoundError("Lançamento não encontrado.")
-        start, end = _window(row.posted_on)
-        if not _is_income(book, income) or not start <= income.posted_on <= end:
-            raise FinanceConflictError(
-                "Escolha uma renda em reais do mês do gasto ou do mês anterior."
-            )
-    row.paid_by_id = income_id
+    source = _source(fin, book, boxes, income_id) if income_id is not None else None
+    if source is not None and not _near(YearMonth.from_date(source.posted_on), book.pay_month(row)):
+        raise FinanceConflictError(
+            "Escolha uma entrada do mês em que este gasto é pago ou do mês anterior."
+        )
+    _relink(fin, boxes, source, add=[row] if source else [], drop=[] if source else [row])
     fin.audit.record(fin.user_id, "finance.paid_by", "de onde saiu o dinheiro")
+
+
+def attach(
+    fin: Finance,
+    income_id: uuid.UUID,
+    *,
+    add: Collection[uuid.UUID],
+    remove: Collection[uuid.UUID],
+) -> None:
+    """Vários gastos de uma renda ou de um resgate de uma vez. Tudo ou nada. `remove` só
+    desfaz o que é dele."""
+    fin.repo.lock_user(fin.user_id)
+    if set(add) & set(remove):
+        raise InvalidFinanceInputError("O mesmo gasto está para entrar e para sair.")
+    book, boxes = _Book(fin), BoxBook(fin)
+    source = _source(fin, book, boxes, income_id)
+    wanted = [_expense(fin, book, key) for key in set(add)]
+    dropped = [_expense(fin, book, key) for key in set(remove)]
+    month = YearMonth.from_date(source.posted_on)
+    if any(not _near(month, book.pay_month(r)) for r in wanted):
+        raise FinanceConflictError("Uma entrada paga gastos do mês dela e do seguinte.")
+    boxed = {u.expense_id for u in fin.repo.box_uses(fin.user_id) if u.withdrawal_id == source.id}
+    mine = [r for r in dropped if r.paid_by_id == source.id or r.id in boxed]
+    _relink(fin, boxes, source, add=wanted, drop=mine)
+    fin.audit.record(fin.user_id, "finance.paid_by", "gastos de uma renda")

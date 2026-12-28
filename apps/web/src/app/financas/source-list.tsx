@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { ROW_LINK } from "@/components/ui";
 import { toCents } from "@/lib/decimal";
 import { formatDate, formatMoney } from "@/lib/format";
@@ -32,8 +34,15 @@ export function SourceList({
         )}
       </div>
       <p className="text-muted text-sm">
-        O app segue a ordem das rendas. Para um gasto que foi diferente, abra-o em Lançamentos e use
-        “De onde saiu o dinheiro”.
+        O app usa primeiro os resgates e depois a ordem das rendas; a compra no cartão entra no mês
+        em que a fatura vence. Para conferir ou trocar os gastos de cada uma, abra{" "}
+        <Link
+          href="/financas?aba=rendas"
+          className="text-brand font-medium underline-offset-2 hover:underline"
+        >
+          Lançamentos por renda
+        </Link>
+        .
       </p>
       <ul className="divide-line mt-2 divide-y">
         {uses.map((use) => {

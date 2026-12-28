@@ -110,6 +110,10 @@ export const setTransactionMarks = (id: string, tags: string[], reconciled: bool
   });
 export const getTagTotals = (year: number) => request<TagTotal[]>(`/finance/tags?year=${year}`);
 
+/** A fatura (AAAA-MM) em que a compra no cartão caiu; `null` volta à do dia do fechamento. */
+export const setTransactionInvoice = (id: string, month: string | null) =>
+  jsonRequest<void>(`/finance/transactions/${encodeURIComponent(id)}/invoice`, "PUT", { month });
+
 export type FinanceTransactionInput = {
   account_id: string;
   posted_on: string;

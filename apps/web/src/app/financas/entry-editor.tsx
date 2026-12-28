@@ -17,6 +17,7 @@ import {
 } from "@/components/ui";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
+import { daysOf, invoiceMonth, type InvoiceShift, shiftOf } from "@/lib/card-invoice";
 import {
   type Draft,
   draftName,
@@ -28,14 +29,15 @@ import {
   sumsOf,
 } from "@/lib/entry-editor";
 import { entryName } from "@/lib/entry-name";
-import type { FinanceCategory } from "@/lib/finance";
-import { formatDate, formatMoney, formatMonthLong } from "@/lib/format";
+import { type FinanceCategory, shiftMonth } from "@/lib/finance";
+import { formatDate, formatMoney } from "@/lib/format";
 import { todayIso } from "@/lib/forms";
 import { count } from "@/lib/plural";
 import { RECEIPT_ACCEPT, receiptError } from "@/lib/receipts";
 
 import { LinksSection } from "./entry-links";
 import { PartsSection, PeopleSection } from "./entry-split";
+import { InvoiceField } from "./invoice-field";
 import { PaidBySection } from "./paid-by-section";
 import { SignedMoney } from "./signed-money";
 import { SubcategoryField } from "./subcategory-field";
@@ -180,6 +182,15 @@ export function EntryForm({
   const currency = item?.currency ?? account?.currency ?? "BRL";
   const money = (value: string) => formatMoney(value, currency);
   const isCard = account?.kind === "credit_card";
+  const days = isCard && account ? daysOf(account) : null;
+  const [savedShift] = useState<InvoiceShift>(() => {
+    const card = accounts.find((a) => a.id === item?.account_id);
+    const own = card && daysOf(card);
+    return item && own ? shiftOf(item.posted_on, item.invoice, own) : "0";
+  });
+  const [shift, setShift] = useState(savedShift);
+  // Uma compra parcelada nova cria vários lançamentos: cada um cai na fatura do seu dia.
+  const billed = isCard && transfer === null && (item !== null || draft.repeat === "once");
   const out = draft.direction === "out";
   const sums = sumsOf(draft);
 
@@ -242,6 +253,11 @@ export function EntryForm({
       if (item) await api.updateEntry(item.id, ready.body);
       else ({ id } = await api.createEntry({ ...ready.body, repeat: ready.repeat }));
       try {
+        if (billed && days && (shift !== "0" || savedShift !== "0"))
+          await api.setTransactionInvoice(
+            id,
+            shift === "0" ? null : shiftMonth(invoiceMonth(draft.posted_on, days), Number(shift)),
+          );
         if (draft.category_id === OWN_MONEY) await api.markOwnMoney(id);
         if (similar && canTeach) await api.createRuleFrom(id, draft.category_id, details);
         if (fixRule && differs)
@@ -300,14 +316,9 @@ export function EntryForm({
           </p>
         </div>
       )}
-      {item && (item.installment || item.invoice) && (
+      {item?.installment && (
         <p className={NOTICE}>
-          {[
-            item.installment && `Parcela ${item.installment.number} de ${item.installment.total}`,
-            item.invoice && `fatura que vence em ${formatMonthLong(item.invoice.slice(0, 7))}`,
-          ]
-            .filter(Boolean)
-            .join(" · ")}
+          Parcela {item.installment.number} de {item.installment.total}
         </p>
       )}
       {transfer && (
@@ -377,6 +388,10 @@ export function EntryForm({
             </label>
           </div>
         </>
+      )}
+
+      {billed && days && (
+        <InvoiceField posted={draft.posted_on} days={days} value={shift} onChange={setShift} />
       )}
 
       <label className={LABEL}>

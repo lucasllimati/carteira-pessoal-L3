@@ -28,7 +28,7 @@ export function sourceName(
   return flow.source === "before" ? `${name}, do mês anterior` : name;
 }
 
-/** Na ordem em que o dinheiro foi usado; o que já tinha, por último. */
+/** Na ordem em que o dinheiro foi usado: resgates, rendas e, por último, o que já tinha. */
 export function sourceUses(funding: Pick<Funding, "flows" | "transactions">): SourceUse[] {
   const byId = new Map(funding.transactions.map((t) => [t.id, t]));
   const groups = new Map<string, FundingFlow[]>();
@@ -42,8 +42,8 @@ export function sourceUses(funding: Pick<Funding, "flows" | "transactions">): So
     groups.get(use.key)?.[0].source === "before"
       ? 2
       : groups.get(use.key)?.[0].source === "taken"
-        ? 1
-        : 0;
+        ? 0
+        : 1;
   return [...groups]
     .map(([key, flows]) => ({
       key,

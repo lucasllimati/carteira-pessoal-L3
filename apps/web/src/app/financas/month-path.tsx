@@ -67,7 +67,7 @@ export function MonthPath({
   );
 }
 
-function OrderForm({
+export function OrderForm({
   order,
   shown,
   names,
@@ -97,8 +97,8 @@ function OrderForm({
   return (
     <div className="flex flex-col gap-4">
       <p className="text-muted text-sm">
-        Os gastos saem da primeira até ela acabar, depois da segunda, e assim por diante. Vale para
-        todos os meses e não muda nenhum total.
+        Os resgates do mês pagam antes de todas. Depois, os gastos saem da primeira até ela acabar,
+        depois da segunda, e assim por diante. Vale para todos os meses e não muda nenhum total.
       </p>
       <ol className="divide-line divide-y">
         {rows.map((id, index) => {

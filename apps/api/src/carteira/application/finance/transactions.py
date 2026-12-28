@@ -45,7 +45,7 @@ from carteira.application.finance.context import (
 )
 from carteira.application.limits import require_room
 from carteira.domain.calendar import YearMonth
-from carteira.domain.finance.cards import invoice_of, read_installment
+from carteira.domain.finance.cards import billed_on, invoice_of, read_installment
 from carteira.domain.finance.rules import MAX_PATTERN, suggest_pattern
 from carteira.domain.finance.text import normalize
 from carteira.domain.finance.transfers import Movement, suggest_transfers
@@ -145,6 +145,36 @@ def _check_amount(amount: Decimal) -> None:
         raise InvalidFinanceInputError("Valor diferente de zero, até 2 casas.")
 
 
+def _invoice_month(
+    row: FinanceTransactionRow, card: FinanceAccountRow, chosen: date | None
+) -> date | None:
+    """O mês em que vence a fatura desta linha; nulo fora de cartão com as duas datas."""
+    if not card.closing_day or not card.due_day:
+        return None
+    days = {"closing_day": card.closing_day, "due_day": card.due_day}
+    return date(*invoice_of(billed_on(row.posted_on, chosen, **days), **days).month, 1)
+
+
+def set_invoice(fin: Finance, transaction_id: uuid.UUID, month: YearMonth | None) -> None:
+    """A fatura em que a compra caiu de verdade; nulo volta à do fechamento. Só a vizinha: perto
+    do fechamento, o banco pode pôr a compra numa ou na outra."""
+    fin.repo.lock_user(fin.user_id)
+    row = fin.repo.transaction(fin.user_id, transaction_id)
+    if row is None:
+        raise FinanceNotFoundError("Lançamento não encontrado.")
+    card = fin.repo.account(fin.user_id, row.account_id)
+    own = _invoice_month(row, card, None) if card is not None else None
+    if own is None or row.transfer_id is not None:
+        raise FinanceConflictError(
+            "Só uma compra em cartão com fechamento e vencimento tem fatura."
+        )
+    auto = YearMonth.from_date(own)
+    if month is not None and month not in {auto.previous(), auto, auto.next()}:
+        raise FinanceConflictError("Escolha a fatura do fechamento, a anterior ou a seguinte.")
+    row.invoice_month = None if month in {None, auto} else month.first_day() if month else None
+    fin.audit.record(fin.user_id, "finance.invoice_chosen", "fatura de uma compra")
+
+
 def view(
     fin: Finance,
     row: FinanceTransactionRow,
@@ -156,11 +186,7 @@ def view(
 ) -> TransactionView:
     description = fin.open(DESCRIPTION, row.description)
     installment = read_installment(description) if row.amount < 0 else None
-    invoice = (
-        invoice_of(row.posted_on, closing_day=card.closing_day, due_day=card.due_day).month
-        if card is not None and card.closing_day and card.due_day
-        else None
-    )
+    invoice = _invoice_month(row, card, row.invoice_month) if card is not None else None
     return TransactionView(
         id=row.id,
         account_id=row.account_id,
@@ -185,7 +211,7 @@ def view(
         installment=(installment.number, installment.total)
         if installment and installment.explicit
         else None,
-        invoice=date(*invoice, 1) if invoice else None,
+        invoice=invoice,
     )
 
 

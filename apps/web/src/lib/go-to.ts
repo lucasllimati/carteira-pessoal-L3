@@ -7,6 +7,7 @@ export const FINANCE_SHORTCUTS: Destination[] = [
     href: "/financas?aba=conciliar",
     label: "Para resolver: conciliar, reembolsos e caixinhas",
   },
+  { href: "/financas?aba=rendas", label: "Por renda: o que cada entrada pagou" },
   { href: "/financas?aba=lancamentos", label: "Lançamentos do dia a dia" },
   { href: "/financas?aba=receber", label: "A receber: quem te deve e quando cobrar" },
   { href: "/financas?aba=orcamento", label: "Orçamento" },

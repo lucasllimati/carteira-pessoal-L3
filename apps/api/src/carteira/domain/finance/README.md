@@ -12,7 +12,7 @@ Contas, cartões e gastos (plano [2026-11-23-finance-hub](../../../../../../docs
 | `reimbursements.py` | Reembolso ligado ao gasto: `reimbursed_amount` diz quanto ligar, sem passar do que sobra de cada lado. |
 | `savings.py` | Caixinhas: os textos que os bancos usam para guardar e resgatar e de que lado cada um aparece. |
 | `box_uses.py` | Que compras um resgate pagou: soma exata primeiro, depois a parecida, perto da data. |
-| `funding.py` | De onde saiu o dinheiro: a ordem das rendas, as escolhas, o guardado e o que ficou. |
+| `funding.py` | De onde saiu o dinheiro: as escolhas, os palpites, os resgates, a ordem das rendas, o guardado e o que ficou. |
 | `balance_check.py` | Por que o saldo não bate: repetido, tipo trocado, só à mão, só na outra conta, dias vazios e saldo inicial. |
 | `cash.py` | Saldo dia a dia pelo que já está marcado, o primeiro dia abaixo de zero e quanto falta. |
 | `payers.py` | Qual entrada parece ser o pagamento de quem deve: nome no texto do banco e valor. |

@@ -540,6 +540,23 @@ def set_title(transaction_id: str, body: TitleIn, fin: Fin) -> Response:
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
+class InvoiceIn(BaseModel):
+    # Nulo volta à fatura do dia do fechamento.
+    month: Annotated[str, Field(pattern=r"^\d{4}-\d{2}$")] | None
+
+
+@router.put("/transactions/{transaction_id}/invoice", status_code=status.HTTP_204_NO_CONTENT)
+def set_invoice(transaction_id: str, body: InvoiceIn, fin: Fin) -> Response:
+    """Em que fatura a compra no cartão caiu: a do fechamento ou uma vizinha."""
+    with finance_errors():
+        tx_cases.set_invoice(
+            fin,
+            finance_id(transaction_id, "Lançamento não encontrado."),
+            None if body.month is None else calendar_month(body.month),
+        )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
 @router.get("/tags")
 def tag_totals(
     fin: Fin, year: Annotated[int, Query(ge=_FIRST_YEAR, le=_LAST_YEAR)]

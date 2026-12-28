@@ -20,7 +20,7 @@ As telas importam de `@/lib/api`, que junta tudo. Tipo ou chamada nova entra no 
 | `planning.ts` | Metas, classes, objetivos, aportes, limites, patrimônio e FGTS. |
 | `portfolio.ts` | Carteiras, posições, vendas e classes. |
 | `review.ts` | Para resolver: conciliação, a receber, caixinhas e fechamento. |
-| `funding.ts` | De onde saiu o dinheiro: as ligações do mês, a ordem das rendas e a origem de um gasto. |
+| `funding.ts` | De onde saiu o dinheiro: as ligações do mês, a ordem das rendas, a origem de um gasto e vários gastos de uma renda. |
 | `tax.ts` | Apuração mensal, declaração anual e datas do ano. |
 | `trades.ts` | Compras e vendas, conferências, direitos, eventos da B3 e motivos de compra. |
 | `schema.json` | Formatos da API, gravados por `scripts/api_schema.py`. Não edite à mão. |

@@ -98,7 +98,7 @@ describe("lançamento por inteiro", () => {
       { onNext: () => undefined },
     );
     expect(shown).toContain("SUPERMERCADO EXEMPLO 123");
-    expect(shown).toMatch(/Parcela 5 de 10 · fatura que vence em dezembro de 2026/);
+    expect(shown).toMatch(/Parcela 5 de 10/);
     expect(shown).toContain("Salvar e ir para o próximo");
     for (const part of ["Valor total", "Conta ou cartão", "Parcelas e repetição", "Excluir"])
       expect(shown).not.toContain(part);

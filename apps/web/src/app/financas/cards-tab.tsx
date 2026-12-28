@@ -7,10 +7,11 @@ import { LoadError } from "@/components/load-error";
 import { FIELD, LABEL, PRIMARY } from "@/components/trade-form";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
+import { daysOf, mayShift, shiftOf } from "@/lib/card-invoice";
 import { entryOf } from "@/lib/entry-name";
-import { INVOICE_STATUS, invoiceRemaining } from "@/lib/finance";
+import { INVOICE_STATUS, invoiceRemaining, shiftMonth } from "@/lib/finance";
 import { progressPercent } from "@/lib/decimal";
-import { formatDate, formatMoney, formatShare } from "@/lib/format";
+import { formatDate, formatMoney, formatMonthLong, formatShare } from "@/lib/format";
 import { DECIMAL_HINT, parseDecimalInput, todayIso } from "@/lib/forms";
 import { count, pick } from "@/lib/plural";
 import { whenFree } from "@/lib/when-free";
@@ -19,7 +20,7 @@ import type { TabName } from "./finance-view";
 import { CashOrInstallments } from "./cash-or-installments";
 import { RewardsCard } from "./rewards-card";
 import { UpcomingInvoices } from "./upcoming-invoices";
-import { CARD } from "@/components/ui";
+import { CARD, ROW_LINK } from "@/components/ui";
 
 /**
  * Cartões (Finanças F2): a fatura que vence no mês escolhido, com as compras, o pago,
@@ -42,6 +43,8 @@ export function CardsTab({
   const cards = accounts.filter((a) => a.kind === "credit_card" && !a.archived);
   const [cardId, setCardId] = useState(cards[0]?.id ?? "");
   const card = cards.find((c) => c.id === cardId) ?? cards[0];
+  // Trocar uma compra de fatura muda também as próximas.
+  const [moves, setMoves] = useState(0);
 
   if (!card) {
     return (
@@ -83,10 +86,11 @@ export function CardsTab({
         accounts={accounts}
         hidden={hidden}
         onChanged={onChanged}
+        onMoved={() => setMoves((n) => n + 1)}
         onOpen={onOpen}
       />
       <UpcomingInvoices
-        key={`proximas-${card.id}-${month}`}
+        key={`proximas-${card.id}-${month}-${moves}`}
         cardId={card.id}
         month={month}
         currency={card.currency}
@@ -104,6 +108,7 @@ function Invoice({
   accounts,
   hidden,
   onChanged,
+  onMoved,
   onOpen,
 }: {
   card: api.FinanceAccount;
@@ -111,6 +116,7 @@ function Invoice({
   accounts: api.FinanceAccount[];
   hidden: boolean;
   onChanged: () => Promise<void>;
+  onMoved: () => void;
   onOpen: (tab: TabName) => void;
 }) {
   const load = useCallback(
@@ -118,6 +124,48 @@ function Invoice({
     [card.id, month],
   );
   const invoice = useResource(load);
+  const [moving, setMoving] = useState(false);
+  const [moved, setMoved] = useState<{ ok: boolean; text: string } | null>(null);
+  const days = daysOf(card);
+
+  async function move(item: api.FinanceTransaction, to: string | null, text: string) {
+    setMoving(true);
+    setMoved(null);
+    try {
+      await api.setTransactionInvoice(item.id, to);
+      await invoice.reload();
+      onMoved();
+      setMoved({ ok: true, text });
+    } catch (err) {
+      setMoved({ ok: false, text: err instanceof Error ? err.message : "Não deu certo." });
+    } finally {
+      setMoving(false);
+    }
+  }
+  /** Perto do fechamento, a compra pode ter caído na fatura vizinha. */
+  function moveButton(item: api.FinanceTransaction) {
+    if (days === null) return null;
+    const { name } = entryOf(item);
+    const back = shiftOf(item.posted_on, item.invoice, days) !== "0";
+    const side = mayShift(item.posted_on, days);
+    if (!back && side === null) return null;
+    const to = shiftMonth(month, Number(side));
+    return (
+      <button
+        type="button"
+        disabled={moving}
+        onClick={() =>
+          void (back
+            ? move(item, null, `${name} voltou para a fatura do fechamento.`)
+            : move(item, to, `${name} foi para a fatura de ${formatMonthLong(to)}.`))
+        }
+        className={`${ROW_LINK} -ml-3`}
+      >
+        {back ? "Voltar à fatura do fechamento" : `Caiu na de ${formatMonthLong(to)}`}
+        <span className="sr-only">: {name}</span>
+      </button>
+    );
+  }
 
   if (invoice.state.kind === "loading") {
     return (
@@ -202,6 +250,12 @@ function Invoice({
         <h2 id="card-entries" className="font-display text-lg font-semibold">
           Compras e estornos
         </h2>
+        <p
+          role={moved?.ok === false ? "alert" : "status"}
+          className={`text-sm empty:hidden ${moved?.ok === false ? "text-loss" : "text-gain"}`}
+        >
+          {moved?.text ?? ""}
+        </p>
         {data.entries.length === 0 ? (
           <p className="text-muted text-sm">Nenhuma compra nesta fatura.</p>
         ) : (
@@ -210,7 +264,8 @@ function Invoice({
               <li key={item.id} className="flex items-center justify-between gap-3 px-4 py-3">
                 <span className="min-w-0">
                   <span className="block truncate font-medium">{entryOf(item).name}</span>
-                  <span className="text-muted">{formatDate(item.posted_on)}</span>
+                  <span className="text-muted block">{formatDate(item.posted_on)}</span>
+                  {moveButton(item)}
                 </span>
                 {/* Mesmo sinal do extrato: compra sai (−), estorno entra (+, em verde). */}
                 <span

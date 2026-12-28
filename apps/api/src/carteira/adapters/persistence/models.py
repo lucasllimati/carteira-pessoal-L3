@@ -1237,6 +1237,10 @@ class FinanceTransactionRow(_Timestamps, Base):
             name="fk_finance_transactions__paid_by",
             ondelete="SET NULL (paid_by_id)",
         ),
+        CheckConstraint(
+            "invoice_month IS NULL OR EXTRACT(DAY FROM invoice_month) = 1",
+            name="invoice_month_first_day",
+        ),
         CheckConstraint("origin IN ('manual', 'ofx', 'table', 'bank')", name="origin_valid"),
         CheckConstraint(
             "own_share IS NULL OR (amount < 0 AND own_share >= 0 AND own_share < -amount)",
@@ -1294,6 +1298,9 @@ class FinanceTransactionRow(_Timestamps, Base):
     own_share: Mapped[Decimal | None] = mapped_column(Numeric(20, 2))
     # A entrada que a pessoa disse que pagou este gasto (nulo = pela ordem). Não muda total.
     paid_by_id: Mapped[uuid.UUID | None] = mapped_column()
+    # Cartão: a pessoa disse que a compra caiu na fatura que vence neste mês (dia 1º). Nulo = a
+    # do dia do fechamento.
+    invoice_month: Mapped[date | None] = mapped_column(Date)
     dedupe_key: Mapped[str] = mapped_column(String(64))
     transfer_id: Mapped[uuid.UUID | None] = mapped_column()
     # Etiquetas escolhidas pela pessoa e a marca de "conferi com o banco".

@@ -1,10 +1,11 @@
 """De onde saiu o dinheiro de cada gasto do mês. Regra pura, sem banco.
 
-Primeiro valem as escolhas da pessoa (a compra paga com a caixinha, a entrada escolhida num
-gasto). O resto vai por ordem: os gastos por data, pagos pela primeira entrada que ainda tem
-dinheiro. Depois das entradas, o que voltou da caixinha; por fim, o que a pessoa já tinha. O
-que foi guardado sai da última entrada da ordem. A ordem das datas dentro do mês não importa:
-o salário do dia 30 paga o mercado do dia 5.
+Primeiro valem as escolhas da pessoa, num gasto ou no que foi guardado. Depois, os palpites: o
+resgate do valor da compra pagou a compra. O resto vai por ordem: os gastos por data, pagos
+pelos resgates do mês (quem tira da caixinha tira para gastar), depois pela primeira entrada
+que ainda tem dinheiro e, por fim, pelo que a pessoa já tinha. O que foi guardado sai da última
+entrada da ordem. A ordem das datas dentro do mês não importa: o salário do dia 30 paga o
+mercado do dia 5.
 """
 
 import re
@@ -117,6 +118,29 @@ class _Purse:
         return taken
 
 
+def _link(
+    month: Collection[uuid.UUID],
+    kind: SourceKind,
+    source: Piece,
+    target: TargetKind,
+    piece: Piece,
+    *,
+    part: Decimal,
+    by: bool,
+) -> Flow | None:
+    """A ligação vista deste mês; nula quando os dois lados são de outro."""
+    if piece.id not in month:
+        if source.id not in month:
+            return None
+        # Paga um gasto de outro mês: neste, o dinheiro ficou na conta.
+        left = TargetKind.LEFT
+        return Flow(kind, source.id, source.category_id, left, piece.id, None, part, by)
+    if source.id not in month:  # a entrada é de outro mês: aqui, já estava na conta
+        before = SourceKind.BEFORE
+        return Flow(before, source.id, None, target, piece.id, piece.category_id, part, by)
+    return Flow(kind, source.id, source.category_id, target, piece.id, piece.category_id, part, by)
+
+
 def allocate(
     month: Collection[uuid.UUID],
     incomes: Sequence[Piece],
@@ -125,95 +149,54 @@ def allocate(
     *,
     stored: Sequence[Piece],
     chosen: Mapping[uuid.UUID, uuid.UUID],
+    hinted: Mapping[uuid.UUID, uuid.UUID] | None = None,
 ) -> list[Flow]:
     """As ligações do mês. `month`: os lançamentos dele; as listas podem trazer os meses
     vizinhos, que só contam quando uma escolha liga os dois. `incomes` já vem na ordem de
-    gastar. A soma por origem e por destino é sempre a do mês."""
-    purses = [_Purse(SourceKind.INCOME, incomes), _Purse(SourceKind.TAKEN, taken)]
+    gastar. `hinted`: o palpite do app, que só vale depois das escolhas. A soma por origem e
+    por destino é sempre a do mês."""
+    income, back = _Purse(SourceKind.INCOME, incomes), _Purse(SourceKind.TAKEN, taken)
     flows: list[Flow] = []
-    open_: list[Piece] = []
 
-    def add(
-        purse: _Purse, source: Piece, target: TargetKind, piece: Piece, part: Decimal, *, by: bool
-    ) -> None:
-        here, there = source.id in month, piece.id in month
-        if here and there:
-            flows.append(
-                Flow(
-                    purse.kind,
-                    source.id,
-                    source.category_id,
-                    target,
-                    piece.id,
-                    piece.category_id,
-                    part,
-                    by,
-                )
-            )
-        elif there:  # a entrada é de outro mês: neste, é dinheiro que já estava na conta
-            flows.append(
-                Flow(
-                    SourceKind.BEFORE,
-                    source.id,
-                    None,
-                    target,
-                    piece.id,
-                    piece.category_id,
-                    part,
-                    by,
-                )
-            )
-        elif here:  # paga um gasto de outro mês: neste, o dinheiro ficou na conta
-            flows.append(
-                Flow(
-                    purse.kind,
-                    source.id,
-                    source.category_id,
-                    TargetKind.LEFT,
-                    piece.id,
-                    None,
-                    part,
-                    by,
-                )
-            )
-
-    for piece in expenses:
-        need, wanted = piece.amount, chosen.get(piece.id)
-        if wanted is not None:
-            for purse in purses:
-                for source, part in purse.take(need, wanted):
-                    add(purse, source, TargetKind.EXPENSE, piece, part, by=True)
-                    need -= part
-        if need > 0 and piece.id in month:
-            open_.append(replace(piece, amount=need))
-
-    for purse in purses:  # daqui em diante, só o dinheiro deste mês
-        purse.left = [slot for slot in purse.left if slot.piece.id in month]
-
-    here_stored = [p for p in stored if p.id in month]
-    for target, pieces, backwards in (
-        (TargetKind.EXPENSE, open_, False),
-        (TargetKind.STORED, here_stored, True),
-    ):
+    def settle(
+        target: TargetKind,
+        pieces: Sequence[Piece],
+        purses: Sequence[_Purse],
+        *,
+        picks: Mapping[uuid.UUID, uuid.UUID] | None = None,
+        by: bool = False,
+        backwards: bool = False,
+    ) -> list[Piece]:
+        """Paga o que der e devolve o que faltou. Com `picks`, só com a origem de cada um."""
+        rest = []
         for piece in pieces:
             need = piece.amount
-            for purse in purses:
-                for source, part in purse.take(need, backwards=backwards):
-                    add(purse, source, target, piece, part, by=False)
+            for purse in purses if picks is None or piece.id in picks else ():
+                only = picks[piece.id] if picks is not None else None
+                for source, part in purse.take(need, only, backwards=backwards):
                     need -= part
+                    flow = _link(month, purse.kind, source, target, piece, part=part, by=by)
+                    if flow is not None:
+                        flows.append(flow)
             if need > 0:
-                flows.append(
-                    Flow(
-                        SourceKind.BEFORE,
-                        None,
-                        None,
-                        target,
-                        piece.id,
-                        piece.category_id,
-                        need,
-                    )
-                )
-    for purse in purses:
+                rest.append(replace(piece, amount=need))
+        return rest
+
+    spend, keep = TargetKind.EXPENSE, TargetKind.STORED
+    for picks, by in ((chosen, True), (hinted or {}, False)):
+        expenses = settle(spend, expenses, (back, income), picks=picks, by=by)
+        stored = settle(keep, stored, (income, back), picks=picks, by=by)
+
+    for purse in (income, back):  # daqui em diante, só o dinheiro deste mês
+        purse.left = [slot for slot in purse.left if slot.piece.id in month]
+    expenses = settle(spend, [p for p in expenses if p.id in month], (back, income))
+    stored = settle(keep, [p for p in stored if p.id in month], (income, back), backwards=True)
+    flows += [
+        Flow(SourceKind.BEFORE, None, None, target, piece.id, piece.category_id, piece.amount)
+        for target, rest in ((spend, expenses), (keep, stored))
+        for piece in rest
+    ]
+    for purse in (income, back):
         flows += [
             Flow(purse.kind, source.id, source.category_id, TargetKind.LEFT, None, None, part)
             for source, part in purse.take(Decimal("Infinity"))

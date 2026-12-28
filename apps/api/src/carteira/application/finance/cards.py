@@ -3,6 +3,8 @@
 - **Fatura de (ano, mês)**: a que vence nesse mês. Entram as compras e estornos do
   cartão entre o fechamento anterior (inclusive) e este fechamento (exclusive), fora as
   transferências (pagamentos). O total é o que se deve (compras menos estornos).
+- **Fatura escolhida** (`invoice_month`): perto do fechamento, a compra pode cair na fatura
+  vizinha; a escolha da pessoa vale no lugar do dia.
 - **Pago**: os créditos de transferência no cartão (pagamento ligado a uma conta) entre
   este fechamento e o seguinte. Situação: aberta (antes do fechamento), paga (pagamentos
   cobrem o total), atrasada (passou do vencimento) ou fechada.
@@ -18,7 +20,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from carteira.adapters.persistence.finance import NewTransaction
-from carteira.adapters.persistence.models import FinanceAccountRow
+from carteira.adapters.persistence.models import FinanceAccountRow, FinanceTransactionRow
 from carteira.application.finance.accounts import InvalidFinanceInputError
 from carteira.application.finance.context import (
     DESCRIPTION,
@@ -41,6 +43,7 @@ from carteira.domain.finance.cards import (
     LimitUsage,
     ProjectedInstallment,
     add_months,
+    billed_on,
     invoice_closing_on,
     limit_usage,
     project_installments,
@@ -78,6 +81,16 @@ def _card_or_raise(fin: Finance, card_id: uuid.UUID) -> FinanceAccountRow:
     return row
 
 
+def _billed(card: FinanceAccountRow, row: FinanceTransactionRow) -> date:
+    """O dia que decide a fatura, com a escolha da pessoa."""
+    return billed_on(
+        row.posted_on,
+        row.invoice_month,
+        closing_day=card.closing_day or 1,
+        due_day=card.due_day or 1,
+    )
+
+
 def invoice(fin: Finance, card_id: uuid.UUID, year: int, month: int, today: date) -> InvoiceView:
     if not (_MIN_YEAR <= year <= _MAX_YEAR):
         raise InvalidFinanceInputError("Mês fora do intervalo aceito.")
@@ -101,9 +114,9 @@ def invoice(fin: Finance, card_id: uuid.UUID, year: int, month: int, today: date
     )
     purchases = [row for row in rows if row.transfer_id is None]
     entries = [
-        view(fin, row, currency)
+        view(fin, row, currency, card=card)
         for row in purchases
-        if previous.closing <= row.posted_on < this.closing
+        if previous.closing <= _billed(card, row) < this.closing
     ]
     total = -sum((item.amount.amount for item in entries), Decimal(0))
     # Pelo saldo do cartão: tudo o que se deve até este fechamento menos tudo o que se
@@ -115,13 +128,18 @@ def invoice(fin: Finance, card_id: uuid.UUID, year: int, month: int, today: date
     bought, payments = fin.repo.card_sums(
         fin.user_id, card.id, bought_before=this.closing, paid_before=following.closing
     )
+    # O banco soma pelo dia da compra: aqui entram e saem as que a pessoa pôs na fatura vizinha.
+    for row in purchases:
+        inside, counted = _billed(card, row) < this.closing, row.posted_on < this.closing
+        if inside != counted:
+            bought += row.amount if inside else -row.amount
     owed = -card.opening_balance - bought
     remaining = min(max(owed - payments, Decimal(0)), max(total, Decimal(0)))
     paid = max(total, Decimal(0)) - remaining
     history = [
-        CardEntry(row.posted_on, row.amount, fin.open(DESCRIPTION, row.description))
+        CardEntry(_billed(card, row), row.amount, fin.open(DESCRIPTION, row.description))
         for row in purchases
-        if row.amount < 0 and oldest <= row.posted_on < this.closing
+        if row.amount < 0 and oldest <= _billed(card, row) < this.closing
     ]
     status = (
         "open"
@@ -171,12 +189,13 @@ def upcoming_invoices(fin: Finance, card_id: uuid.UUID, month: YearMonth) -> lis
     months = [month.shift(offset) for offset in range(-1, UPCOMING)]
     cycles = [invoice_closing_on(m.year, m.month, **days) for m in months]
     rows = [
-        CardEntry(row.posted_on, row.amount, fin.open(DESCRIPTION, row.description))
+        CardEntry(_billed(card, row), row.amount, fin.open(DESCRIPTION, row.description))
         for row in fin.repo.transactions(
             fin.user_id,
             account_id=card.id,
             start=add_months(cycles[0].closing, -_HISTORY_MONTHS),
-            end=cycles[-1].closing,
+            # Um mês a mais: a compra depois do fechamento que a pessoa pôs na última fatura.
+            end=add_months(cycles[-1].closing, 1),
         )
         if row.transfer_id is None
     ]

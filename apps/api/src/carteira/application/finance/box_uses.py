@@ -7,7 +7,7 @@ veio o dinheiro, e quanto do mês saiu do que estava guardado. Um resgate paga v
 """
 
 import uuid
-from collections.abc import Collection, Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import timedelta
 from decimal import Decimal
@@ -46,7 +46,7 @@ class BoxUses:
     covered: Decimal  # do que já foi ligado, quanto dos gastos veio da caixinha
 
 
-class _Book:
+class BoxBook:
     """As contas em reais, menos cartão, e o que nelas é caixinha."""
 
     def __init__(self, fin: Finance) -> None:
@@ -111,23 +111,46 @@ def _suggested(
     return found
 
 
+def _near(fin: Finance, month: YearMonth) -> Sequence[FinanceTransactionRow]:
+    """O mês com a janela dos dois lados: o resgate do mês vizinho também disputa a compra."""
+    reach = timedelta(days=max(abs(DAYS.start), DAYS.stop))
+    first, last = month.first_day(), month.last_day()
+    return fin.repo.transactions(fin.user_id, start=first - reach, end=last + reach)
+
+
+def _guesses(
+    fin: Finance,
+    book: BoxBook,
+    near: Sequence[FinanceTransactionRow],
+    used: Mapping[uuid.UUID, Collection[uuid.UUID]],
+) -> Mapping[uuid.UUID, tuple[uuid.UUID, ...]]:
+    """Só com o que está livre: nem ligado aqui, nem escolhido no caminho do dinheiro."""
+    paid = fin.repo.paid_by(fin.user_id)
+    busy = set(used) | {source for _, source in paid}
+    taken = {key for keys in used.values() for key in keys} | {key for key, _ in paid}
+    return _suggested(
+        [row for row in near if row.id not in busy and book.is_withdrawal(row)],
+        [row for row in near if book.is_spend(row)],
+        taken,
+    )
+
+
+def guessed(fin: Finance, month: YearMonth) -> dict[uuid.UUID, uuid.UUID]:
+    """Compra -> resgate que o app acha que a pagou, sem a pessoa confirmar."""
+    found = _guesses(fin, BoxBook(fin), _near(fin, month), _by_withdrawal(fin))
+    return {key: withdrawal for withdrawal, keys in found.items() for key in keys}
+
+
 def box_uses(fin: Finance, month: YearMonth) -> BoxUses:
     first, last = month.first_day(), month.last_day()
-    # A janela dos dois lados: o resgate do mês vizinho também disputa a compra.
-    reach = timedelta(days=max(abs(DAYS.start), DAYS.stop))
-    book, money = _Book(fin), currencies(fin)
-    near = fin.repo.transactions(fin.user_id, start=first - reach, end=last + reach)
+    book, money = BoxBook(fin), currencies(fin)
+    near = _near(fin, month)
     linked = fin.repo.linked_amounts(fin.user_id)
     withdrawals = [row for row in near if book.is_withdrawal(row)]
     if not withdrawals:
         return BoxUses([], Decimal(0))
     used = _by_withdrawal(fin)
-    taken = {key for keys in used.values() for key in keys}
-    guesses = _suggested(
-        [row for row in withdrawals if row.id not in used],
-        [row for row in near if book.is_spend(row)],
-        taken,
-    )
+    guesses = _guesses(fin, book, near, used)
     rows = {row.id: row for row in near}
     missing = {key for row in withdrawals for key in used.get(row.id, ()) if key not in rows}
     rows |= {row.id: row for row in fin.repo.transactions_by_ids(fin.user_id, missing)}
@@ -150,7 +173,7 @@ def box_uses(fin: Finance, month: YearMonth) -> BoxUses:
     return BoxUses(items, covered)
 
 
-def _withdrawal(fin: Finance, book: _Book, withdrawal_id: uuid.UUID) -> FinanceTransactionRow:
+def _withdrawal(fin: Finance, book: BoxBook, withdrawal_id: uuid.UUID) -> FinanceTransactionRow:
     row = fin.repo.transaction(fin.user_id, withdrawal_id)
     if row is None:
         raise FinanceNotFoundError("Lançamento não encontrado.")
@@ -161,7 +184,7 @@ def _withdrawal(fin: Finance, book: _Book, withdrawal_id: uuid.UUID) -> FinanceT
 
 def options(fin: Finance, withdrawal_id: uuid.UUID) -> list[TransactionView]:
     """As saídas perto do resgate que ele pode ter pago, as já ligadas a ele incluídas."""
-    book, money = _Book(fin), currencies(fin)
+    book, money = BoxBook(fin), currencies(fin)
     taken = _withdrawal(fin, book, withdrawal_id)
     others = {
         row.expense_id
@@ -184,7 +207,7 @@ def options(fin: Finance, withdrawal_id: uuid.UUID) -> list[TransactionView]:
 def set_uses(fin: Finance, withdrawal_id: uuid.UUID, expense_ids: Collection[uuid.UUID]) -> None:
     """Estas compras foram pagas por este resgate, no lugar das de antes; vazio desfaz."""
     fin.repo.lock_user(fin.user_id)
-    book = _Book(fin)
+    book = BoxBook(fin)
     taken = _withdrawal(fin, book, withdrawal_id)
     wanted = set(expense_ids)
     found = {row.id: row for row in fin.repo.transactions_by_ids(fin.user_id, wanted)}
