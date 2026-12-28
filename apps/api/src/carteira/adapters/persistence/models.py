@@ -1066,6 +1066,9 @@ class FinanceCategoryRow(_Timestamps, Base):
         CheckConstraint(
             f"nature IS NULL OR (kind = 'expense' AND nature IN {_NATURES})", name="nature_valid"
         ),
+        CheckConstraint(
+            "pay_order IS NULL OR (kind = 'income' AND pay_order >= 0)", name="pay_order_valid"
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
@@ -1077,6 +1080,8 @@ class FinanceCategoryRow(_Timestamps, Base):
     is_neutral: Mapped[bool] = mapped_column(Boolean, server_default=text("false"), default=False)
     # Para que serve o gasto (essencial, estilo de vida…); nulo = a pessoa não disse.
     nature: Mapped[str | None] = mapped_column(String(9))
+    # Que renda paga os gastos primeiro (0 = a primeira); nulo = a ordem do app.
+    pay_order: Mapped[int | None] = mapped_column(SmallInteger)
 
 
 class FinanceSubcategoryRow(_Timestamps, Base):
@@ -1176,6 +1181,26 @@ class FinanceBankLinkRow(_Timestamps, Base):
     tried_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+class FinanceBankBoxRow(_Timestamps, Base):
+    """O total das caixinhas no banco, por taxa (ADR 0053). O banco não diz o nome delas: só
+    os depósitos e a taxa. Trocado inteiro a cada leitura boa."""
+
+    __tablename__ = "finance_bank_boxes"
+    __table_args__ = (
+        Index(None, "user_id"),
+        CheckConstraint("gross >= 0 AND net >= 0 AND deposits > 0", name="amounts_valid"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    # % do CDI; nulo = o banco não disse ou é outro indexador.
+    cdi_pct: Mapped[Decimal | None] = mapped_column(Numeric(9, 4))
+    gross: Mapped[Decimal] = mapped_column(Numeric(20, 2))
+    net: Mapped[Decimal] = mapped_column(Numeric(20, 2))  # já sem o imposto
+    deposits: Mapped[int] = mapped_column(Integer)
+    seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class FinanceTransactionRow(_Timestamps, Base):
     """Lançamento de Finanças: saída negativa, na moeda da conta. A descrição (PIX traz
     nome de terceiros) e a observação ficam cifradas com a chave da pessoa.
@@ -1199,6 +1224,19 @@ class FinanceTransactionRow(_Timestamps, Base):
             postgresql_where=text("transfer_id IS NOT NULL"),
         ),
         CheckConstraint("amount <> 0", name="amount_not_zero"),
+        CheckConstraint("paid_by_id IS NULL OR amount < 0", name="paid_by_of_expense"),
+        Index(
+            "ix_finance_transactions__user_id_paid_by_id",
+            "user_id",
+            "paid_by_id",
+            postgresql_where=text("paid_by_id IS NOT NULL"),
+        ),
+        ForeignKeyConstraint(
+            ["user_id", "paid_by_id"],
+            ["finance_transactions.user_id", "finance_transactions.id"],
+            name="fk_finance_transactions__paid_by",
+            ondelete="SET NULL (paid_by_id)",
+        ),
         CheckConstraint("origin IN ('manual', 'ofx', 'table', 'bank')", name="origin_valid"),
         CheckConstraint(
             "own_share IS NULL OR (amount < 0 AND own_share >= 0 AND own_share < -amount)",
@@ -1254,6 +1292,8 @@ class FinanceTransactionRow(_Timestamps, Base):
     origin: Mapped[str] = mapped_column(String(6))
     # Gasto dividido: a parte da pessoa, positiva; o resto alguém vai devolver.
     own_share: Mapped[Decimal | None] = mapped_column(Numeric(20, 2))
+    # A entrada que a pessoa disse que pagou este gasto (nulo = pela ordem). Não muda total.
+    paid_by_id: Mapped[uuid.UUID | None] = mapped_column()
     dedupe_key: Mapped[str] = mapped_column(String(64))
     transfer_id: Mapped[uuid.UUID | None] = mapped_column()
     # Etiquetas escolhidas pela pessoa e a marca de "conferi com o banco".
@@ -2004,6 +2044,11 @@ class HoldingRow(_Timestamps, Base):
             "fund_cnpj IS NULL OR (currency = 'BRL' AND asset_class = 'fundos')",
             name="fund_is_fund",
         ),
+        # Caixinha (ADR 0053): renda fixa em reais, com nome e descrição da pessoa.
+        CheckConstraint(
+            "NOT is_box OR (currency = 'BRL' AND asset_class = 'renda_fixa')",
+            name="box_is_fixed_income",
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
@@ -2033,6 +2078,9 @@ class HoldingRow(_Timestamps, Base):
     pension_regime: Mapped[str | None] = mapped_column(String(16))
     fund_cnpj: Mapped[str | None] = mapped_column(String(14))
     fund_quotas: Mapped[Decimal | None] = mapped_column(Numeric(28, 10))
+    is_box: Mapped[bool] = mapped_column(Boolean, server_default=text("false"), default=False)
+    # Para que é o dinheiro ("viagem de julho"); como o nome, recusa número de conta.
+    description: Mapped[str | None] = mapped_column(String(300))
     # Classe criada pela pessoa; `asset_class` guarda a base dela.
     custom_class_id: Mapped[uuid.UUID | None] = mapped_column()
     source_ref: Mapped[str | None] = mapped_column(String(64))

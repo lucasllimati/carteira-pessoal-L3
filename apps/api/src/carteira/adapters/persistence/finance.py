@@ -37,6 +37,7 @@ from carteira.adapters.persistence.models import (
     FinanceAttachmentRow,
     FinanceBalanceCheckRow,
     FinanceBankAccessRow,
+    FinanceBankBoxRow,
     FinanceBankLinkRow,
     FinanceBoxUseRow,
     FinanceBudgetGroupMemberRow,
@@ -215,6 +216,16 @@ class PostedEntry(NamedTuple):
     amount: Decimal
     description: bytes
     origin: str = "manual"
+
+
+class FlowLine(NamedTuple):
+    """Uma parte de um lançamento, com sinal e sem as colunas cifradas."""
+
+    id: uuid.UUID
+    account_id: uuid.UUID
+    category_id: uuid.UUID | None
+    posted_on: date
+    value: Decimal
 
 
 class CategorizedSpending(NamedTuple):
@@ -446,6 +457,31 @@ class FinanceRepository:
             select(flow.account_id, flow.category_id, flow.value).where(flow.value != 0)
         ).all()
         return [(account, category, Decimal(value)) for account, category, value in found]
+
+    def flow_lines(
+        self, user_id: uuid.UUID, accounts: Collection[uuid.UUID], *, start: date, end: date
+    ) -> list[FlowLine]:
+        """Um a um, já separados em partes e com o valor da pessoa; também os fora dos totais."""
+        flow = _flows(user_id, start, end).c
+        found = self._session.execute(
+            select(flow.id, flow.account_id, flow.category_id, flow.posted_on, flow.value).where(
+                flow.value != 0, flow.account_id.in_(list(accounts))
+            )
+        ).all()
+        return [
+            FlowLine(key, account, category, day, Decimal(value))
+            for key, account, category, day, value in found
+        ]
+
+    def paid_by(self, user_id: uuid.UUID) -> list[tuple[uuid.UUID, uuid.UUID]]:
+        """(gasto, entrada que a pessoa escolheu para ele)."""
+        row = FinanceTransactionRow
+        found = self._session.execute(
+            select(row.id, row.paid_by_id)
+            .where(row.user_id == user_id, row.paid_by_id.is_not(None))
+            .order_by(row.posted_on, row.id)
+        ).all()
+        return [(key, income) for key, income in found if income is not None]
 
     def expense_details(
         self, user_id: uuid.UUID, *, start: date, end: date
@@ -931,6 +967,21 @@ class FinanceRepository:
         return self._session.scalars(
             select(row).where(row.user_id == user_id).order_by(row.created_at, row.id)
         ).all()
+
+    def bank_boxes(self, user_id: uuid.UUID) -> Sequence[FinanceBankBoxRow]:
+        """O total das caixinhas no banco, da maior taxa para a menor."""
+        row = FinanceBankBoxRow
+        return self._session.scalars(
+            select(row)
+            .where(row.user_id == user_id)
+            .order_by(row.cdi_pct.desc().nulls_last(), row.id)
+        ).all()
+
+    def set_bank_boxes(self, user_id: uuid.UUID, rows: Iterable[FinanceBankBoxRow]) -> None:
+        """Troca os totais pelos desta leitura."""
+        self._session.execute(delete(FinanceBankBoxRow).where(FinanceBankBoxRow.user_id == user_id))
+        self._session.add_all(rows)
+        self._session.flush()
 
     def add_bank_row(self, row: FinanceBankAccessRow | FinanceBankLinkRow) -> None:
         self._session.add(row)

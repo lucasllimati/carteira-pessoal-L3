@@ -67,6 +67,18 @@ export const syncBanks = (only_due: boolean) =>
 export const unlinkBank = (linkId: string) =>
   jsonRequest<void>(`/finance/bank/links/${id(linkId)}`, "DELETE");
 
+/** O total das caixinhas na última leitura, por taxa: o banco não diz o nome delas. */
+export type BankBoxes = {
+  /** % do CDI; nulo = o banco não disse. */
+  cdi_pct: string | null;
+  gross: string;
+  /** Já sem o imposto. */
+  net: string;
+  deposits: number;
+  seen_at: string;
+};
+export const getBankBoxes = () => request<BankBoxes[]>("/finance/bank/boxes");
+
 // --- Investimentos do banco contra os do app (Open Finance) ----------------------------------
 
 export type BankInvestments = {

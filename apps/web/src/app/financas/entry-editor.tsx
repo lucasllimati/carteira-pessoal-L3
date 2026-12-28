@@ -36,6 +36,7 @@ import { RECEIPT_ACCEPT, receiptError } from "@/lib/receipts";
 
 import { LinksSection } from "./entry-links";
 import { PartsSection, PeopleSection } from "./entry-split";
+import { PaidBySection } from "./paid-by-section";
 import { SignedMoney } from "./signed-money";
 import { SubcategoryField } from "./subcategory-field";
 import { TransactionReceipts } from "./transaction-receipts";
@@ -629,6 +630,11 @@ export function EntryForm({
                 </button>
               </>
             )}
+          </Section>
+        )}
+        {item && out && item.currency === "BRL" && splits && (
+          <Section title="De onde saiu o dinheiro" info={null}>
+            <PaidBySection id={item.id} money={money} />
           </Section>
         )}
         <Section

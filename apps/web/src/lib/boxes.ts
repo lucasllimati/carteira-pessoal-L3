@@ -1,0 +1,129 @@
+/** Caixinhas (ADR 0053): o valor de hoje pela taxa e a conta com o total do banco. */
+import type { BankBoxes, Holding, HoldingInput } from "./api";
+import { subtractMoney, sumMoney, toCents } from "./decimal";
+import { DECIMAL_HINT, parseDecimalInput, todayIso } from "./forms";
+
+export const MAX_BOX_DESCRIPTION = 300;
+
+export const boxesOf = (holdings: Holding[]) => holdings.filter((h) => h.is_box && !h.closed);
+
+/** O que pode virar caixinha: o que a pessoa já acompanha em reais, pelo valor. */
+export const canBeBox = (holdings: Holding[]) =>
+  holdings.filter(
+    (h) =>
+      !h.is_box &&
+      !h.closed &&
+      !h.imported &&
+      h.currency === "BRL" &&
+      (h.asset_class === "renda_fixa" || h.asset_class === "caixa"),
+  );
+
+/** Hoje, pela taxa, desde o último saldo; sem projeção, o saldo informado. */
+export const valueToday = (box: Holding) => box.projection?.value_today ?? box.current_value;
+
+export const cdiOf = (box: Holding) => (box.indexer?.kind === "cdi" ? box.indexer.rate : null);
+export const rateText = (rate: string | null) =>
+  rate === null ? "sem taxa do CDI" : `${rate.replace(".", ",")}% do CDI`;
+
+export type RateCheck = {
+  bank: BankBoxes;
+  boxes: Holding[];
+  mine: string;
+  /** Banco menos app, em valores brutos: positivo = falta no app. */
+  gap: string;
+  matches: boolean;
+};
+
+/** Centavos de diferença são do arredondamento da estimativa. */
+const CLOSE = BigInt(100);
+
+/** Cada taxa do banco contra as caixinhas da mesma taxa. */
+export function checkRates(boxes: Holding[], bank: BankBoxes[]): RateCheck[] {
+  return bank.map((group) => {
+    const same = boxes.filter((box) => cdiOf(box) === group.cdi_pct);
+    const mine = sumMoney(same.map(valueToday));
+    const gap = subtractMoney(group.gross, mine);
+    const cents = toCents(gap);
+    return { bank: group, boxes: same, mine, gap, matches: cents <= CLOSE && cents >= -CLOSE };
+  });
+}
+
+/** O dia da leitura em São Paulo (AAAA-MM-DD). */
+export const seenOn = (bank: Pick<BankBoxes, "seen_at">) =>
+  new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Sao_Paulo" }).format(
+    new Date(bank.seen_at),
+  );
+
+export type BoxDraft = {
+  name: string;
+  description: string;
+  rate: string;
+  balance: string;
+  is_emergency_reserve: boolean;
+};
+
+export function draftOfBox(box: Holding | null): BoxDraft {
+  return {
+    name: box?.name ?? "",
+    description: box?.description ?? "",
+    rate: (box ? cdiOf(box) : "100")?.replace(".", ",") ?? "",
+    balance: "",
+    is_emergency_reserve: box?.is_emergency_reserve ?? false,
+  };
+}
+
+/** O pedido, ou a frase do que falta. O que a caixinha já tinha a mais (vencimento) fica. */
+export function readBox(draft: BoxDraft, box: Holding | null): HoldingInput | string {
+  const name = draft.name.trim();
+  if (!name) return "Dê um nome à caixinha.";
+  const rate = parseDecimalInput(draft.rate, 4);
+  if (rate === null || toCents(rate) <= BigInt(0) || toCents(rate) > BigInt(30000))
+    return "Diga quanto do CDI ela rende, até 300 (100 é o comum).";
+  const input: HoldingInput = {
+    name,
+    asset_class: "renda_fixa",
+    custom_class_id: box?.asset_class === "renda_fixa" ? (box.custom_class?.id ?? null) : null,
+    currency: "BRL",
+    institution: box?.institution ?? "Nubank",
+    is_emergency_reserve: draft.is_emergency_reserve,
+    maturity_date: box?.maturity_date ?? null,
+    rate_label: box?.rate_label ?? null,
+    indexer: { kind: "cdi", rate },
+    tax_regime: box?.tax_regime ?? "regressive",
+    is_box: true,
+    description: draft.description.trim(),
+  };
+  if (box) return input;
+  const amount = parseDecimalInput(draft.balance, 2);
+  if (amount === null || toCents(amount) <= BigInt(0))
+    return `Diga quanto há nela hoje (${DECIMAL_HINT}).`;
+  // Depósito, e não saldo: no mesmo dia ele vem antes de tudo, e atualizar hoje mesmo não vira
+  // rendimento.
+  return { ...input, first_entry: { entry_date: todayIso(), kind: "deposit", amount } };
+}
+
+export type Movement = { kind: "balance" | "deposit" | "withdrawal"; amount: string };
+
+/**
+ * O saldo de hoje e o que a pessoa pôs ou tirou desde o último: sem isso, o depósito viraria
+ * rendimento. O saldo vai primeiro: se o envio parar no meio, repetir não soma duas vezes.
+ */
+export function readBalance(draft: {
+  balance: string;
+  stored: string;
+  taken: string;
+}): Movement[] | string {
+  const balance = parseDecimalInput(draft.balance, 2);
+  if (balance === null) return `Diga quanto há nela hoje (${DECIMAL_HINT}).`;
+  const found: Movement[] = [{ kind: "balance", amount: balance }];
+  for (const [kind, text] of [
+    ["deposit", draft.stored],
+    ["withdrawal", draft.taken],
+  ] as const) {
+    if (!text.trim()) continue;
+    const amount = parseDecimalInput(text, 2);
+    if (amount === null) return `Valor inválido (${DECIMAL_HINT}).`;
+    if (toCents(amount) > BigInt(0)) found.push({ kind, amount });
+  }
+  return found;
+}

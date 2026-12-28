@@ -67,6 +67,7 @@ Estrutura, qualidade, segurança de pipeline, configuração do Claude Code (ADR
 - ✅ Central da Administração: requisições, erros, fontes externas, tarefas, banco e disco ([ADR 0050](adr/0050-central-da-administracao.md)) (2026-12-27).
 - ✅ Relatórios com comparação (2026-12-27): o da família abre em frases e mostra a evolução; o Fechamento diz se o mês foi comum; a revisão do trimestre e o relatório anual comparam os proventos.
 - ✅ Telas e fluxos (2026-12-27): textos na largura toda, saldos da renda fixa preenchidos pelo app, contas fixas criadas de uma vez e Finanças em Pendências ([plano](plans/2026-12-27-telas-e-fluxos.md)).
+- ✅ Acerto com a pessoa, de onde saiu o dinheiro e caixinhas do Nubank (2026-12-28): um Pix paga vários gastos; cada gasto diz que renda o pagou; caixinhas com nome, saldo estimado e o total do banco ([plano](plans/2026-12-28-acerto-origem-caixinhas.md)).
 
 ## Primeiras prioridades, todas entregues
 

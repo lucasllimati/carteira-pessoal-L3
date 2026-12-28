@@ -53,6 +53,9 @@ export type Holding = {
   fund?: HoldingFund | null;
   /** Cota publicada × cotas (só com cotações ligadas), antes do IR. */
   fund_quote?: { value: string; quota: string; base_date: string } | null;
+  /** Caixinha (ADR 0053): renda fixa com nome e descrição da pessoa. */
+  is_box?: boolean;
+  description?: string | null;
 };
 
 export type HoldingFund = { cnpj: string; quotas: string };
@@ -200,6 +203,9 @@ export type HoldingInput = {
   pension_plan?: PensionPlan | null;
   pension_regime?: PensionRegime | null;
   fund?: HoldingFund | null;
+  /** Ausentes, a edição mantém; descrição vazia apaga. */
+  is_box?: boolean;
+  description?: string;
   first_entry?: { entry_date: string; kind: "deposit" | "balance"; amount: string } | null;
 };
 

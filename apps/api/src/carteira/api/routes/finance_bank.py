@@ -7,6 +7,7 @@
 - `POST /finance/bank/preview`: o que ligar traria, sem gravar.
 - `POST /finance/bank/links` e `DELETE /finance/bank/links/{id}`: liga (e já traz) ou desliga.
 - `POST /finance/bank/investments`: compara os investimentos do banco com os do app, sem gravar.
+- `GET /finance/bank/boxes`: o total das caixinhas na última leitura, por taxa.
 - `POST /finance/bank/sync`: traz o que é novo; `only_due` pula o que foi lido há pouco.
 
 Uma consulta por pessoa de cada vez e o limite de alterações pesadas. Anti-CSRF no roteador.
@@ -283,6 +284,30 @@ def investments(fin: Fin, db: DbSession, gate: Gate, source: Source) -> Investme
             for item in found.uncompared
         ],
     )
+
+
+class BoxesOut(BaseModel):
+    """As caixinhas do banco com a mesma taxa; `cdi_pct` nulo = sem taxa conhecida."""
+
+    cdi_pct: str | None
+    gross: str
+    net: str
+    deposits: int
+    seen_at: datetime
+
+
+@router.get("/boxes")
+def boxes(fin: Fin) -> list[BoxesOut]:
+    return [
+        BoxesOut(
+            cdi_pct=None if row.cdi_pct is None else f"{row.cdi_pct.normalize():f}",
+            gross=f"{row.gross:.2f}",
+            net=f"{row.net:.2f}",
+            deposits=row.deposits,
+            seen_at=row.seen_at,
+        )
+        for row in fin.repo.bank_boxes(fin.user_id)
+    ]
 
 
 @router.post("/sync")

@@ -1,0 +1,110 @@
+"""De onde saiu o dinheiro de cada gasto (ADR 0052), sempre da pessoa da sessão.
+
+- `GET /finance/funding?month=`: que entrada pagou cada gasto do mês, o que foi guardado e o
+  que ficou; e a ordem das rendas.
+- `PUT /finance/funding/order`: a ordem das rendas (vazia volta à do app).
+- `GET`/`PUT /finance/entries/{id}/paid-by`: a origem de um gasto e a escolha da pessoa.
+
+De outra pessoa = 404. Anti-CSRF no roteador inteiro.
+"""
+
+import uuid
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Query, Response, status
+from pydantic import BaseModel, Field
+
+from carteira.api.deps import require_web_client
+from carteira.api.routes.finance import (
+    Fin,
+    TransactionOut,
+    calendar_month,
+    finance_errors,
+    transaction_out,
+)
+from carteira.application.finance import funding
+from carteira.domain.finance.funding import Flow, SourceKind, TargetKind
+
+router = APIRouter(prefix="/finance", tags=["finanças"], dependencies=[Depends(require_web_client)])
+
+_NO_CONTENT = status.HTTP_204_NO_CONTENT
+
+
+class FlowOut(BaseModel):
+    source: SourceKind
+    source_id: uuid.UUID | None
+    source_category_id: uuid.UUID | None
+    target: TargetKind
+    target_id: uuid.UUID | None
+    target_category_id: uuid.UUID | None
+    amount: str
+    chosen: bool
+
+
+class FundingOut(BaseModel):
+    flows: list[FlowOut]
+    order: list[uuid.UUID]
+    transactions: list[TransactionOut]
+
+
+class OrderIn(BaseModel):
+    category_ids: list[uuid.UUID] = Field(max_length=200)
+
+
+class PaidByIn(BaseModel):
+    income_id: uuid.UUID | None
+
+
+class PaidByOut(BaseModel):
+    chosen_id: uuid.UUID | None
+    flows: list[FlowOut]
+    options: list[TransactionOut]
+
+
+def _flow_out(flow: Flow) -> FlowOut:
+    return FlowOut(
+        source=flow.source,
+        source_id=flow.source_id,
+        source_category_id=flow.source_category,
+        target=flow.target,
+        target_id=flow.target_id,
+        target_category_id=flow.target_category,
+        amount=f"{flow.amount:.2f}",
+        chosen=flow.chosen,
+    )
+
+
+@router.get("/funding")
+def month_funding(fin: Fin, month: Annotated[str, Query(pattern=r"^\d{4}-\d{2}$")]) -> FundingOut:
+    with finance_errors():
+        found = funding.month_funding(fin, calendar_month(month))
+    return FundingOut(
+        flows=[_flow_out(f) for f in found.flows],
+        order=found.order,
+        transactions=[transaction_out(t) for t in found.transactions],
+    )
+
+
+@router.put("/funding/order", status_code=_NO_CONTENT)
+def set_order(body: OrderIn, fin: Fin) -> Response:
+    with finance_errors():
+        funding.set_order(fin, body.category_ids)
+    return Response(status_code=_NO_CONTENT)
+
+
+@router.get("/entries/{entry_id}/paid-by")
+def paid_by(entry_id: uuid.UUID, fin: Fin) -> PaidByOut:
+    with finance_errors():
+        found = funding.paid_by(fin, entry_id)
+    return PaidByOut(
+        chosen_id=found.chosen_id,
+        flows=[_flow_out(f) for f in found.flows],
+        options=[transaction_out(t) for t in found.options],
+    )
+
+
+@router.put("/entries/{entry_id}/paid-by", status_code=_NO_CONTENT)
+def choose(entry_id: uuid.UUID, body: PaidByIn, fin: Fin) -> Response:
+    with finance_errors():
+        funding.choose(fin, entry_id, body.income_id)
+    return Response(status_code=_NO_CONTENT)

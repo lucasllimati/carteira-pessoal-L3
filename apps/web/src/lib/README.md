@@ -55,6 +55,8 @@
 | `receivables.test.ts` | Dias do lembrete, mês curto, totais, mensagem e a Agenda (o arquivo não diz quem deve). |
 | `settlement.ts` | Acerto com a pessoa: o que cabe num Pix (`payable`), quanto ele paga de cada item, parcelas adiantadas e o que sobra (`settlement`). |
 | `settlement.test.ts` | Testes de `settlement.ts`. |
+| `funding.ts` | De onde saiu o dinheiro por escrito: o que cada entrada pagou (`sourceUses`) e a troca na ordem (`moveInOrder`). |
+| `funding.test.ts` | Testes de `funding.ts`. |
 | `closing.ts` | Aba Saldo: situação da conferência, saldo negativo digitado, somas do mês, dia mais apertado, causas em palavras e o que falta para fechar. |
 | `closing.test.ts` | Testes de `closing.ts`. |
 | `cash-ahead.ts` | O que resolveria a falta de dinheiro, em palavras. |
@@ -287,6 +289,8 @@
 | `agenda.ts` | Agenda: junta DARF, faturas, proventos e recorrentes em aberto (atrasados e próximos dias, sem repetir anunciado já registrado; recorrente que passou sem confirmar não vira atrasado) e gera o arquivo `.ics` (texto escapado, linhas dobradas, valores só se pedidos; o recorrente que sai avisa na véspera, o que entra só marca o dia, e a nota é só "recorrente", que não envelhece depois do lançamento). Vencimento com projeção na curva usa o valor estimado no vencimento ("estimativa bruta, antes do IR"); sem ela, o último saldo informado. `groupAgenda` separa o que vem em hoje, resto da semana (até domingo), resto do mês e depois, com entra/sai por moeda (`isIncoming`: provento e vencimento entram; recorrente vai pelo sinal do modelo) e `estimated` quando algum valor do grupo é estimado. `nextDays` (vencidos primeiro, marcados, e os próximos até um limite, com quantos ficaram de fora). O DARF que depende de um custo que falta sai marcado "a conferir". |
 | `banks.ts` | Open Finance: começo sugerido, contas que podem receber, o que a leitura trouxe e o que renovar. |
 | `banks.test.ts` | Testes de `banks.ts`. |
+| `boxes.ts` | Caixinhas: o valor de hoje, a comparação com o banco por taxa e a leitura dos formulários. |
+| `boxes.test.ts` | Testes de `boxes.ts`. |
 | `agenda.test.ts` | Testes da agenda e do arquivo de calendário, incluindo nome com quebra de linha, virada de ano, 31/12, lista vazia e os recorrentes (sinal, janela, totais por moeda, lembrete só na saída). |
 | `fixed-income.ts` | Indexador e título do Tesouro (ADR 0020): rótulos, `parseIndexer` e `parseTreasury` (mesmas faixas da API; o valor enviado é texto), `describeIndexer` e o rótulo "Estimativa bruta, antes do IR". `TaxRegime`, `TAX_REGIME_LABEL` e `NET_NOTE` (líquido estimado, ADR 0027). |
 | `income-groups.ts` | Proventos agrupados (ADR 0029): `partsText` ("Inclui HGLG13 (R$ 8,40)", só com outro código) e `groupText` (linha do Cadastro). Testes em `income-groups.test.ts`. |

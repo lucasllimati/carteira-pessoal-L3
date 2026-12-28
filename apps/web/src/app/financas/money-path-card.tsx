@@ -2,7 +2,13 @@
 
 import { CARD, CARD_TITLE, SUBTITLE } from "@/components/ui";
 import { formatMoney } from "@/lib/format";
-import { type Band, type MoneyPath, type PathNode, pathLayout } from "@/lib/money-path";
+import {
+  type Band,
+  type MoneyPath,
+  type PathNode,
+  pathLayout,
+  type Ribbon,
+} from "@/lib/money-path";
 
 import type { OpenEntries } from "./finance-view";
 
@@ -14,30 +20,29 @@ const COLOR: Record<PathNode["kind"], string> = {
 const WIDTH = 100;
 const BAR = 3;
 
-/** Uma faixa que sai do nó e chega ao meio (ou o contrário), com a mesma grossura. */
-function ribbon(band: Band, side: "from" | "to"): string {
-  const [x1, x2, start, end] =
-    side === "from"
-      ? [BAR, WIDTH / 2, band.top, band.joint]
-      : [WIDTH / 2, WIDTH - BAR, band.joint, band.top];
-  const mid = (x1 + x2) / 2;
-  const { size } = band;
+/** Uma faixa da entrada até o que ela pagou, com a mesma grossura do começo ao fim. */
+function shape({ start, end, size }: Ribbon): string {
+  const [x1, x2, mid] = [BAR, WIDTH - BAR, WIDTH / 2];
   return `M${x1},${start}C${mid},${start} ${mid},${end} ${x2},${end}V${end + size}C${mid},${end + size} ${mid},${start + size} ${x1},${start + size}Z`;
 }
 
 /**
- * De onde veio e para onde foi o dinheiro do mês (skill dataviz): a grossura da faixa é o valor,
- * com o nome e o valor escritos ao lado. Verde é o que entrou ou ficou; âmbar, o que saiu.
+ * O que cada entrada pagou (skill dataviz): a faixa liga uma à outra e a grossura é o valor, com
+ * o nome e o valor escritos ao lado. Verde é o que entrou ou ficou; âmbar, o que saiu. A lista
+ * logo abaixo diz o mesmo em texto.
  * Oculto, só os nomes: a grossura contaria o valor.
  */
 export function MoneyPathCard({
   path,
   hidden,
   onEntries,
+  children,
 }: {
   path: MoneyPath;
   hidden: boolean;
   onEntries: OpenEntries;
+  /** O mesmo, por escrito. */
+  children?: React.ReactNode;
 }) {
   const layout = pathLayout(path);
   const column = (nodes: PathNode[], bands: Band[], side: "from" | "to") => (
@@ -71,8 +76,8 @@ export function MoneyPathCard({
           O caminho do dinheiro
         </h2>
         <p className={SUBTITLE}>
-          De onde veio e para onde foi, em reais, com o que você guardou e tirou da caixinha. Toque
-          num nome para ver os lançamentos.
+          O que cada entrada pagou, em reais, com o que você guardou e tirou da caixinha. Toque num
+          nome para ver os lançamentos.
         </p>
       </div>
       <div
@@ -87,26 +92,31 @@ export function MoneyPathCard({
             preserveAspectRatio="none"
             className="h-full min-w-0 flex-1"
           >
+            {layout.ribbons.map((ribbon) => (
+              <path
+                key={`${ribbon.from}-${ribbon.to}`}
+                d={shape(ribbon)}
+                fill={COLOR[path.to[ribbon.to].kind]}
+                opacity={0.3}
+              />
+            ))}
             {(["from", "to"] as const).map((side) =>
-              path[side].map((node, index) => {
-                const band = layout[side][index];
-                return (
-                  <g key={`${side}-${node.key}`} fill={COLOR[node.kind]}>
-                    <path d={ribbon(band, side)} opacity={0.3} />
-                    <rect
-                      x={side === "from" ? 0 : WIDTH - BAR}
-                      y={band.top}
-                      width={BAR}
-                      height={band.size}
-                    />
-                  </g>
-                );
-              }),
+              path[side].map((node, index) => (
+                <rect
+                  key={`${side}-${node.key}`}
+                  fill={COLOR[node.kind]}
+                  x={side === "from" ? 0 : WIDTH - BAR}
+                  y={layout[side][index].top}
+                  width={BAR}
+                  height={layout[side][index].size}
+                />
+              )),
             )}
           </svg>
         )}
         {column(path.to, layout.to, "to")}
       </div>
+      {children}
     </section>
   );
 }

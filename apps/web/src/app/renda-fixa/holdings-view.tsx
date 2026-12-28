@@ -28,6 +28,7 @@ import { balanceDates, netToday } from "@/lib/holdings";
 import { fixedIncomeStory } from "@/lib/screen-stories";
 import { formatDate, formatMoney, formatPercent } from "@/lib/format";
 
+import { BoxesCard } from "./boxes-card";
 import { FgcCard } from "./fgc-card";
 import { MaturedCard } from "./matured-card";
 import { MaturityCard } from "./maturity-card";
@@ -97,7 +98,10 @@ export function HoldingsView() {
       )}
       {holdings.state.kind === "ready" &&
         (holdings.state.data.length === 0 ? (
-          <EmptyHoldings onCreate={() => setCreating(true)} />
+          <>
+            <EmptyHoldings onCreate={() => setCreating(true)} />
+            <BoxesCard holdings={[]} hidden={hidden} onChanged={changed} />
+          </>
         ) : (
           <>
             <Story text={fixedIncomeStory(holdings.state.data, todayIso(), hidden)} />
@@ -112,6 +116,7 @@ export function HoldingsView() {
               onOpen={setSelected}
               onFill={hidden ? undefined : () => setFilling(true)}
             />
+            <BoxesCard holdings={holdings.state.data} hidden={hidden} onChanged={changed} />
             <div className="flex justify-end">
               <TableDownload
                 hidden={hidden}
