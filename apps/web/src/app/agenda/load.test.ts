@@ -50,7 +50,12 @@ describe("loadAgenda: recorrentes", () => {
     vi.mocked(api.getIncome).mockResolvedValue({ events: [], announced: [] } as never);
     vi.mocked(api.getForecastProjection).mockResolvedValue({ occurrences: [] } as never);
     vi.mocked(api.listHoldings).mockResolvedValue([]);
-    vi.mocked(api.getReceivables).mockResolvedValue({ open: [], received: [], given_up: [] });
+    vi.mocked(api.getReceivables).mockResolvedValue({
+      credits: [],
+      open: [],
+      received: [],
+      given_up: [],
+    });
     vi.mocked(api.getYearDates).mockResolvedValue(null as never);
     vi.mocked(api.getLending).mockResolvedValue({ open: [] } as never);
     vi.mocked(api.getRecurringDue).mockImplementation(async (month) =>

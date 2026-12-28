@@ -210,7 +210,33 @@ export type Receivable = {
   /** A entrada que quitou o avulso. */
   income: FinanceTransaction | null;
 };
+/** O que alguém adiantou numa entrada e ainda não foi usado. */
+export type IncomeCredit = {
+  id: string;
+  who: string;
+  amount: string;
+  income_id: string;
+  received_on: string;
+  /** A compra parcelada que ele espera; `null` = serve para o próximo gasto. */
+  purchase: string | null;
+};
+/** Um lembrete ou, sem ele, o gasto dividido. `whole`: a compra parcelada inteira. */
+export type SettleItem = {
+  receivable_id: string | null;
+  expense_id: string | null;
+  amount: string | null;
+  whole: boolean;
+};
+export type SettleInput = {
+  income_id?: string;
+  credit_id?: string;
+  items: SettleItem[];
+  /** A sobra fica como crédito desta pessoa; `null` = é renda. */
+  keep_for: string | null;
+};
+export type Settled = { paid: string; advanced: string; left: string; kept: boolean };
 export type Receivables = {
+  credits: IncomeCredit[];
   open: Receivable[];
   received: Receivable[];
   /** Os deste ano. */
@@ -245,6 +271,14 @@ export const getReceivableEntries = (
   request<FinanceTransaction[]>(
     `/finance/receivables/entries?${new URLSearchParams({ side, amount, near, search })}`,
   );
+/** Os gastos passam a ser desta pessoa: todos ou nenhum. */
+export const assignExpenses = (who: string, expense_ids: string[], remind_on: string) =>
+  postJson<void>("/finance/receivables/assign", { who, expense_ids, remind_on });
+/** Uma entrada (ou um crédito) paga vários de uma vez: tudo ou nada. */
+export const settle = (body: SettleInput) => postJson<Settled>("/finance/receivables/settle", body);
+/** Não era adiantamento: volta a ser da entrada. */
+export const releaseCredit = (creditId: string) =>
+  jsonRequest<void>(`/finance/receivables/credits/${id(creditId)}`, "DELETE");
 export const linkReceivable = (receivableId: string, expense_id: string) =>
   jsonRequest<void>(`${receivableUrl(receivableId)}/expense`, "PUT", { expense_id });
 export const unlinkReceivable = (receivableId: string) =>

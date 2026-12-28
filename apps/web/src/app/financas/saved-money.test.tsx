@@ -127,7 +127,7 @@ describe("A receber", () => {
   const list = (open: Receivable[], hidden = false, given_up: Receivable[] = []) =>
     text(
       <ReceivableList
-        data={{ open, received: [], given_up }}
+        data={{ credits: [], open, received: [], given_up }}
         accounts={[]}
         categories={[]}
         hidden={hidden}

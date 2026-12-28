@@ -20,6 +20,7 @@ Sempre da pessoa da sessão; recurso de outra pessoa = `FinanceNotFoundError` (4
 | `box_uses.py` | Pago com a caixinha: que compras cada resgate pagou, a sugestão pelo valor e a escolha à mão. Não muda totais (ADR 0040). |
 | `moved.py` | Guardado e investido: o que saiu e voltou nas categorias fora dos totais, mês a mês, somado no banco. |
 | `receivables.py` | A receber: gasto dividido (valor derivado) e avulso, com quem deve, motivo e dia do lembrete; quem e motivo cifrados; teto `MAX_RECEIVABLES`. |
+| `settlement.py` | Acerto com a pessoa: `assign` (vários gastos de alguém), `settle` (uma entrada ou crédito paga vários), `cover_installments` (parcelas que chegam depois de a compra ser paga inteira) e os créditos; teto `MAX_CREDITS`. |
 | `closing.py` | Saldo dia a dia, conferência com o banco (causas da diferença depois da última que bate), ajuste e mês fechado (ADR 0041). A trava do mês é `refuse_if_closed`, em `transactions.py`. |
 | `editor.py` | Cria e edita um lançamento por inteiro, tudo ou nada: nome, categoria e partes, pessoas, ligações, parcelas e repetição; `update_several` muda vários de uma vez. |
 | `subcategories.py` | Subcategorias (opcionais, de uma categoria) e a natureza da categoria; teto `MAX_SUBCATEGORIES`. |

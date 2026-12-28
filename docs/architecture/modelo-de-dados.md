@@ -96,6 +96,7 @@ erDiagram
     finance_transactions ||--o{ finance_attachments : "comprova"
     finance_transactions ||--o{ finance_reimbursements : "devolve ou é devolvido"
     finance_transactions ||--o{ finance_receivables : "falta receber"
+    finance_transactions ||--o{ finance_income_credits : "adianta"
     finance_transactions ||--o{ finance_transaction_parts : "separa em categorias"
     finance_categories ||--o{ finance_subcategories : "detalha"
     finance_subcategories |o--o{ finance_transactions : "detalha"
@@ -768,6 +769,21 @@ Dinheiro a receber de alguém e o dia de cobrar (ADR 0040, desde a 0088). Com `e
 | lent_on | DATE | sim | P3 | Avulso: quando o dinheiro saiu (desde a 0095) |
 | due_on | DATE | sim | P3 | Até quando combinaram de pagar (desde a 0095) |
 | income_id | UUID | sim | P3 | A entrada que quitou o avulso (FK composta; apagar a entrada só desfaz a ligação; desde a 0095) |
+| created_at, updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
+
+### `finance_income_credits`
+
+A parte de uma entrada que alguém adiantou, ou que pagou um avulso (ADR 0051, desde a 0101). Os totais descontam este valor da entrada.
+
+| Coluna | Tipo | Nulo | Classificação | Descrição |
+| --- | --- | --- | --- | --- |
+| id / user_id | UUID | não | P3 | Identificador e dono (FK, cascade) |
+| income_id | UUID | não | P3 | A entrada (FK composta com `user_id`, cascade) |
+| purchase_id | UUID | sim | P3 | A última parcela paga da compra que o crédito espera (FK composta; apagar só solta o crédito) |
+| receivable_id | UUID | sim | P3 | O avulso que esta parte pagou (FK; apagar só desfaz a ligação) |
+| who | BYTEA | não | **P1, cifrado** | Quem adiantou (nome de terceiro) |
+| amount | NUMERIC(20,2) | não | P2 | Quanto ainda não foi usado, maior que zero, em reais |
+| is_spent | BOOLEAN | não | P3 | Já pagou um avulso: não é crédito a usar |
 | created_at, updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
 
 ### `finance_box_uses`

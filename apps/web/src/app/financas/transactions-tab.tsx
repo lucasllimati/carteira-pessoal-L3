@@ -9,10 +9,12 @@ import { Segmented } from "@/components/segmented";
 import { ShowMore } from "@/components/show-more";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
+import { entryOf } from "@/lib/entry-name";
 import type { FinanceCategory } from "@/lib/finance";
 import { formatDate, formatDay, formatMoney } from "@/lib/format";
 import { firstPage, limitFor, remaining, showMore } from "@/lib/paging";
 import { count } from "@/lib/plural";
+import { leftOf } from "@/lib/reconcile";
 import {
   byCategory,
   hintsOf,
@@ -36,6 +38,7 @@ import { whenFree } from "@/lib/when-free";
 
 import { BoxUsesCard } from "./box-uses-card";
 import { BulkEdit } from "./bulk-edit";
+import { SettlePanel, type SettleSource } from "./settle-panel";
 import { CategoryOptions } from "./category-options";
 import { EntryEditor } from "./entry-editor";
 import type { TabName } from "./finance-view";
@@ -160,6 +163,7 @@ export function TransactionsTab({
   const [kept, setKept] = useState<ReadonlySet<string>>(NONE);
   const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
   const [bulk, setBulk] = useState(false);
+  const [settling, setSettling] = useState<SettleSource | null>(null);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const names = new Map(accounts.map((a) => [a.id, a.name]));
@@ -682,9 +686,34 @@ export function TransactionsTab({
               categories={categories}
               onChanged={refresh}
               onClose={() => setOpen(null)}
+              onSettle={(item) => {
+                setOpen(null);
+                setSettling({
+                  body: { income_id: item.id },
+                  title: `${entryOf(item).name}, em ${formatDate(item.posted_on)}`,
+                  amount: leftOf(item),
+                  who: null,
+                });
+              }}
               onNext={next}
             />
           </RevealGate>
+        )}
+      </Modal>
+      <Modal
+        open={settling !== null}
+        onClose={() => setSettling(null)}
+        title="O que este dinheiro paga?"
+      >
+        {settling && (
+          <SettlePanel
+            source={settling}
+            onDone={async (text) => {
+              await refresh();
+              setSettling(null);
+              setNotice({ ok: true, text });
+            }}
+          />
         )}
       </Modal>
       <Modal open={bulk} onClose={() => setBulk(false)} title="Mudar vários">

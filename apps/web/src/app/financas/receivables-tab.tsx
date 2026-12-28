@@ -24,6 +24,7 @@ import { formatDate, formatMoney } from "@/lib/format";
 import { todayIso } from "@/lib/forms";
 import { count } from "@/lib/plural";
 import { entryOf } from "@/lib/entry-name";
+import { leftOf } from "@/lib/reconcile";
 import { chargeMessage, dueText, inputOf, LATER, reasonOf, remindText } from "@/lib/receivables";
 
 import { EntryEditor } from "./entry-editor";
@@ -31,6 +32,10 @@ import { EntryPicker } from "./entry-picker";
 import { PayingCard } from "./paying-card";
 import { ReceivableForm } from "./receivable-form";
 import type { Run } from "./run";
+import { SettlePanel, type SettleSource } from "./settle-panel";
+
+/** Acima de qualquer valor: a entrada do acerto pode ser maior que cada item. */
+const ANY_AMOUNT = "9999999999999.99";
 
 /** Quem está devendo, quanto e quando cobrar. O app só lembra: não fala com ninguém. */
 export function ReceivablesTab({
@@ -107,6 +112,8 @@ export function ReceivableList({
     item: api.Receivable;
     side: "income" | "expense";
   } | null>(null);
+  /** O acerto: `pick` escolhe a entrada; depois, o dinheiro escolhido. */
+  const [settling, setSettling] = useState<"pick" | SettleSource | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
@@ -196,9 +203,20 @@ export function ReceivableList({
         hidden={hidden}
         action={
           editing !== "new" && (
-            <button type="button" onClick={() => setEditing("new")} className={BTN_PRIMARY}>
-              Adicionar
-            </button>
+            <div className="flex flex-wrap gap-2">
+              {data.open.length > 0 && (
+                <button type="button" onClick={() => setSettling("pick")} className={BTN_PRIMARY}>
+                  Acertar com um Pix
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setEditing("new")}
+                className={data.open.length > 0 ? BTN_SECONDARY : BTN_PRIMARY}
+              >
+                Adicionar
+              </button>
+            </div>
           )
         }
       >
@@ -411,6 +429,65 @@ export function ReceivableList({
         )}
       </PayingCard>
 
+      {data.credits.length > 0 && (
+        <section aria-labelledby="adiantado" className={CARD}>
+          <div>
+            <h2 id="adiantado" className={CARD_TITLE}>
+              Pagaram adiantado
+            </h2>
+            <p className={SUBTITLE}>
+              Não conta como renda. O de uma compra parcelada quita cada parcela sozinho, quando a
+              fatura chega.
+            </p>
+          </div>
+          <ul className="divide-line divide-y text-sm">
+            {data.credits.map((credit) => (
+              <li
+                key={credit.id}
+                className="flex flex-wrap items-center justify-between gap-3 py-2.5"
+              >
+                <span className="min-w-0 flex-1 basis-56 break-words">
+                  <strong className="font-medium">{credit.who}</strong>
+                  <span className="text-muted">
+                    {" "}
+                    · {formatMoney(credit.amount, "BRL", hidden)}, recebido em{" "}
+                    {formatDate(credit.received_on)}
+                    {credit.purchase && `, para as parcelas de ${credit.purchase}`}
+                  </span>
+                </span>
+                <span className="flex flex-wrap gap-2">
+                  {data.open.length > 0 && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        setSettling({
+                          body: { credit_id: credit.id },
+                          title: `Crédito de ${credit.who}`,
+                          amount: credit.amount,
+                          who: credit.who,
+                        })
+                      }
+                      className={ROW_ACTION}
+                    >
+                      Usar<span className="sr-only"> o crédito de {credit.who}</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void run(() => api.releaseCredit(credit.id))}
+                    className={ROW_QUIET}
+                  >
+                    Era renda minha<span className="sr-only">: {credit.who}</span>
+                  </button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {data.received.length > 0 && (
         <section aria-labelledby="ja-recebidos" className={CARD}>
           <div>
@@ -523,6 +600,43 @@ export function ReceivableList({
             )}
           </div>
         )}
+      </Modal>
+
+      <Modal
+        open={settling !== null}
+        onClose={() => setSettling(null)}
+        title={settling === "pick" ? "Qual Pix você recebeu?" : "O que este dinheiro paga?"}
+      >
+        <RevealGate hidden={hidden}>
+          {settling === "pick" ? (
+            <EntryPicker
+              side="income"
+              amount={ANY_AMOUNT}
+              near={today}
+              hidden={hidden}
+              busy={busy}
+              onPick={(entry) =>
+                setSettling({
+                  body: { income_id: entry.id },
+                  title: `${entryOf(entry).name}, em ${formatDate(entry.posted_on)}`,
+                  amount: leftOf(entry),
+                  who: null,
+                })
+              }
+            />
+          ) : (
+            settling && (
+              <SettlePanel
+                source={settling}
+                onDone={async (text) => {
+                  setSettling(null);
+                  await onChanged();
+                  setNotice(text);
+                }}
+              />
+            )
+          )}
+        </RevealGate>
       </Modal>
 
       <Modal

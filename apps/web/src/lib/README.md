@@ -53,6 +53,8 @@
 | `trade-periods.test.ts` | Cortes de período, soma por ano, filtro do extrato e anos. |
 | `receivables.ts` | A receber: quando cobrar em palavras, "lembrar de novo", total por moeda e por pessoa e a mensagem pronta. |
 | `receivables.test.ts` | Dias do lembrete, mês curto, totais, mensagem e a Agenda (o arquivo não diz quem deve). |
+| `settlement.ts` | Acerto com a pessoa: o que cabe num Pix (`payable`), quanto ele paga de cada item, parcelas adiantadas e o que sobra (`settlement`). |
+| `settlement.test.ts` | Testes de `settlement.ts`. |
 | `closing.ts` | Aba Saldo: situação da conferência, saldo negativo digitado, somas do mês, dia mais apertado, causas em palavras e o que falta para fechar. |
 | `closing.test.ts` | Testes de `closing.ts`. |
 | `cash-ahead.ts` | O que resolveria a falta de dinheiro, em palavras. |

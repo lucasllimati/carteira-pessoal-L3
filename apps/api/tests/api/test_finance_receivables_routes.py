@@ -10,7 +10,7 @@ from test_finance_reconciliation_routes import PASSWORD, WEB, flow, link, sign_u
 pytestmark = pytest.mark.integration
 
 URL = "/finance/receivables"
-EMPTY: dict[str, list[object]] = {"given_up": [], "open": [], "received": []}
+EMPTY: dict[str, list[object]] = {"credits": [], "given_up": [], "open": [], "received": []}
 LOAN = {"who": "Bia", "note": "almoço", "amount": "50.00", "remind_on": "2026-12-05"}
 
 

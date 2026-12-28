@@ -48,6 +48,8 @@ type Common = {
   /** Gravou ou mudou algo: relê a tela, sem fechar a janela. */
   onChanged: () => Promise<void>;
   onClose: () => void;
+  /** Um Pix que paga vários gastos: abre o acerto no lugar desta janela. */
+  onSettle?: (item: api.FinanceTransaction) => void;
   /** Com uma fila: "Salvar e ir para o próximo". */
   onNext?: () => void;
   /** A categoria que parece ser: já vem escolhida, e só vale ao salvar. */
@@ -139,6 +141,7 @@ export function EntryForm({
   onCreated,
   onChanged,
   onClose,
+  onSettle,
   onNext,
   guess = null,
   showLinks = false,
@@ -607,6 +610,7 @@ export function EntryForm({
                 saved={opened.links}
                 set={set}
                 money={money}
+                onSettle={item.currency === "BRL" ? onSettle && (() => onSettle(item)) : undefined}
               />
             ) : (
               <>

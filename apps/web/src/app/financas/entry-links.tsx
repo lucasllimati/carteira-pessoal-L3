@@ -37,6 +37,7 @@ export function LinksSection({
   saved,
   set,
   money,
+  onSettle,
 }: {
   id: string;
   draft: Draft;
@@ -44,6 +45,8 @@ export function LinksSection({
   saved: LinkDraft[];
   set: (patch: Partial<Draft>) => void;
   money: (value: string) => string;
+  /** Abre o acerto: vários gastos da mesma pessoa de uma vez. */
+  onSettle?: () => void;
 }) {
   const key = useId();
   const out = draft.direction === "out";
@@ -75,6 +78,14 @@ export function LinksSection({
 
   return (
     <>
+      {!out && onSettle && draft.links.length === 0 && (
+        <p className={`${NOTICE} flex flex-wrap items-center justify-between gap-3 text-sm`}>
+          <span className="min-w-0 flex-1 basis-48">Pagou vários gastos de uma vez?</span>
+          <button type="button" onClick={onSettle} className={ROW_LINK}>
+            Acertar com a pessoa
+          </button>
+        </p>
+      )}
       {draft.links.length > 0 && (
         <ul className="divide-line divide-y">
           {draft.links.map((link, i) => {

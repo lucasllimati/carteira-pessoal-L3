@@ -65,6 +65,8 @@ Por pessoa (não pela carteira de investimentos em uso). Contas e categorias sã
 | `box-uses-card.tsx` | "O que você pagou com a caixinha": sugestões, aceitar todas, escolher outras compras e desfazer. |
 | `moved-money-card.tsx` | "Guardado e investido" no Resumo: o mês, as categorias, 12 meses e o aviso de categoria de investimento que ainda conta como gasto. |
 | `receivables-tab.tsx` | Aba A receber (`?aba=receber`): quem deve, quanto, quando cobrar, já recebi, lembrar de novo e a mensagem para copiar. |
+| `settle-panel.tsx` | Acerto com a pessoa: marcar o que um Pix (ou crédito) paga, parcela ou compra toda, a soma e o que é a sobra. |
+| `settle-panel.test.tsx` | A pessoa do crédito, a lista e o vazio. |
 | `balance-tab.tsx` | Aba Saldo (`?aba=saldo`): escolhe a conta, mostra o gráfico, a conferência e o cartão de fechar ou reabrir o mês. |
 | `balance-chart.tsx` | Saldo no fim de cada dia e, embaixo, quanto entrou e saiu, com o menor saldo do mês. |
 | `balance-check-card.tsx` | "Bate com o banco?": informa o saldo (ou usa o do extrato), mostra a diferença, as causas com a ação de cada uma e o ajuste. |
