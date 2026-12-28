@@ -35,8 +35,9 @@ import { DailyAllowanceCard } from "./daily-allowance";
 import type { OpenEntries, TabName } from "./finance-view";
 import { FirstSteps } from "./first-steps";
 import { IncompleteMonths } from "./incomplete-months";
-import { MoneyPathCard } from "./money-path-card";
 import { MonthInsights } from "./month-insights";
+import { MonthPath } from "./month-path";
+import { SpendingExplorerCard } from "./spending-explorer";
 import { countedAsSpending, MovedMoneyCard } from "./moved-money-card";
 import { UnusualSpending } from "./unusual-spending";
 import { useWorkHours, WorkHoursOption } from "./work-hours";
@@ -90,10 +91,10 @@ export function SummaryTab({
   const currencies = [...new Set(active.map((a) => a.currency))] as CurrencyCode[];
   const closed = closedMonths(data.closed, "BRL", month);
   const income = averageIncome(closed);
-  const path = moneyPath(
-    categoryBars(data.totals, categories, "income", "BRL"),
-    categoryBars(data.totals, categories, "expense", "BRL"),
-  );
+  const cameIn = categoryBars(data.totals, categories, "income", "BRL");
+  const wentOut = categoryBars(data.totals, categories, "expense", "BRL");
+  // Sem renda e gasto, o caminho pode não existir: aí as receitas aparecem em barras.
+  const path = moneyPath(cameIn, wentOut);
 
   return (
     <div className="flex flex-col gap-6">
@@ -136,7 +137,24 @@ export function SummaryTab({
         month={month}
         hidden={hidden}
         onOpen={onOpen}
-        path={path && <MoneyPathCard path={path} hidden={hidden} onEntries={onEntries} />}
+        path={
+          <>
+            <MonthPath
+              month={month}
+              income={cameIn}
+              expense={wentOut}
+              categories={categories}
+              hidden={hidden}
+              onEntries={onEntries}
+            />
+            <SpendingExplorerCard
+              month={month}
+              categories={categories}
+              hidden={hidden}
+              onEntries={onEntries}
+            />
+          </>
+        }
       >
         {(parts) =>
           currencies.map((currency) => (

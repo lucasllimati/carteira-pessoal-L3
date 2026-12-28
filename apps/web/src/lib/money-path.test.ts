@@ -31,6 +31,26 @@ describe("caminho do dinheiro", () => {
     expect(path?.total).toBe("150.00");
   });
 
+  it("a caixinha entra dos dois lados, e o resto é o que ficou na conta", () => {
+    const path = moneyPath(
+      [bar("Salário", "1000.00")],
+      [bar("Lazer", "300.00")],
+      [
+        { key: "g", label: "Guardado na caixinha", stored: "500.00", taken: "0.00" },
+        { key: "r", label: "Retirado da caixinha", stored: "0.00", taken: "50.00" },
+      ],
+    );
+    expect(names(path?.from ?? [])).toEqual([
+      ["Salário", "1000.00"],
+      ["Retirado da caixinha", "50.00"],
+    ]);
+    expect(names(path?.to ?? [])).toEqual([
+      ["Lazer", "300.00"],
+      ["Guardado na caixinha", "500.00"],
+      ["Ficou na conta", "250.00"],
+    ]);
+  });
+
   it("junta os pequenos, ignora estorno maior que o gasto e precisa dos dois lados", () => {
     const many = Array.from({ length: 10 }, (_, i) => bar(`c${i}`, `${10 - i}.00`));
     const path = moneyPath([bar("Salário", "55.00")], [...many, bar("estorno", "-9.00")]);

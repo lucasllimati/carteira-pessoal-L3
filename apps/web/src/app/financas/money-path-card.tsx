@@ -71,7 +71,8 @@ export function MoneyPathCard({
           O caminho do dinheiro
         </h2>
         <p className={SUBTITLE}>
-          De onde veio e para onde foi, em reais. Toque num nome para ver os lançamentos.
+          De onde veio e para onde foi, em reais, com o que você guardou e tirou da caixinha. Toque
+          num nome para ver os lançamentos.
         </p>
       </div>
       <div

@@ -43,6 +43,8 @@
 | `net-worth-year.test.ts` | Testes de `net-worth-year.ts`. |
 | `subcategory-spending.ts` | `topSubcategories` e `subcategoryLine`: as três maiores subcategorias de cada categoria. |
 | `subcategory-spending.test.ts` | Testes de `subcategory-spending.ts`. |
+| `spending-explorer.ts` | As fatias do gasto por categoria e subcategoria: `spendByCategory`, `spendBySubcategory` (fecha a soma com "Sem subcategoria") e `slicesOf` (as menores viram "Outras"). |
+| `spending-explorer.test.ts` | Testes de `spending-explorer.ts`. |
 | `when-free.ts` | `whenFree(read)`: repete uma leitura recusada porque outra da mesma pessoa ainda roda (429) ou o servidor está cheio (503), até quatro vezes. Usada na Agenda e no Resumo da semana. |
 | `when-free.test.ts` | Tenta de novo, desiste depois de quatro e não repete outros erros. |
 | `edit-effect.ts` | O que uma compra ou venda salva mudou: `tradeChange` (ativos e data mais antiga), `incomeAfter`/`incomeText` (proventos por cota refeitos e de total fixo que ficaram) e `tradeTotal` (quantidade × preço, em centavos, no formulário). |

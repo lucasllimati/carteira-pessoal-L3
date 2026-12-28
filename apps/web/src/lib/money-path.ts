@@ -41,10 +41,35 @@ function top(bars: CategoryBar[], kind: "income" | "expense", max: number): Path
   ];
 }
 
-/** Os dois lados somam o mesmo: o que faltou veio do que a pessoa já tinha; o que sobrou, fica. */
-export function moneyPath(income: CategoryBar[], expense: CategoryBar[]): MoneyPath | null {
-  const from = top(income, "income", MAX_FROM);
-  const to = top(expense, "expense", MAX_TO);
+/** O que foi para a caixinha (ou investimentos) e o que voltou, por categoria fora dos totais. */
+export type MovedBar = { key: string; label: string; stored: string; taken: string };
+
+function movedNodes(moved: MovedBar[], side: "stored" | "taken"): PathNode[] {
+  return moved
+    .filter((bar) => toCents(bar[side]) > ZERO)
+    .map((bar) => ({
+      key: bar.key,
+      label: bar.label,
+      total: bar[side],
+      category: bar.key,
+      kind: "left" as const,
+    }));
+}
+
+/**
+ * Os dois lados somam o mesmo: o que faltou veio do que a pessoa já tinha; o que sobrou, fica.
+ * O dinheiro da caixinha entra dos dois lados sem virar renda nem gasto: com ele, o resto é o
+ * que ficou na conta, e não o "Sobrou" do mês.
+ */
+export function moneyPath(
+  income: CategoryBar[],
+  expense: CategoryBar[],
+  moved: MovedBar[] = [],
+): MoneyPath | null {
+  const taken = movedNodes(moved, "taken");
+  const stored = movedNodes(moved, "stored");
+  const from = [...top(income, "income", MAX_FROM), ...taken];
+  const to = [...top(expense, "expense", MAX_TO), ...stored];
   const came = toCents(sumMoney(from.map((n) => n.total)));
   const went = toCents(sumMoney(to.map((n) => n.total)));
   if (came === ZERO || went === ZERO) return null;
@@ -56,7 +81,12 @@ export function moneyPath(income: CategoryBar[], expense: CategoryBar[]): MoneyP
       kind: "left",
     });
   if (came > went)
-    to.push({ key: "left", label: "Sobrou", total: fromCents(came - went), kind: "left" });
+    to.push({
+      key: "left",
+      label: taken.length + stored.length > 0 ? "Ficou na conta" : "Sobrou",
+      total: fromCents(came - went),
+      kind: "left",
+    });
   return { from, to, total: fromCents(came > went ? came : went) };
 }
 

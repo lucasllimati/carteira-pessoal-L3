@@ -11,6 +11,9 @@ Por pessoa (não pela carteira de investimentos em uso). Contas e categorias sã
 | `month-insights.tsx` | Carrega `/finance/insights` e monta o ritmo, o caminho, os gastos e a natureza. |
 | `pace-card.tsx` | Gasto acumulado do mês contra o normal, com a diferença em palavras. |
 | `money-path-card.tsx` | O caminho do dinheiro: de onde veio e para onde foi, com faixas do tamanho do valor. Oculto, só os nomes. |
+| `month-path.tsx` | `MonthPath`: junta ao caminho o que foi guardado e tirado da caixinha no mês (`GET /finance/moved`). |
+| `spending-explorer.tsx` | "Para onde foi cada real": rosca e lista do gasto por categoria, no mês ou em 12 meses; tocar abre as subcategorias e o mês a mês da categoria, e a subcategoria leva aos lançamentos. |
+| `spending-explorer.test.tsx` | Todas as categorias, dentro de uma e valores ocultos. |
 | `nature-card.tsx` | Quanto do gasto é essencial e quanto é escolha. |
 | `insights.test.tsx` | Testes de marcação dos cartões de gráficos, das próximas faturas, do custo por ano e de remanejar. |
 | `daily-allowance.tsx` | "Quanto dá para gastar por dia" no Resumo do mês em curso (ideia B1): `DailyAllowanceCard` lê os recorrentes, a previsão, o plano de aporte e as faturas do mês; `DailyAllowanceView` mostra o valor, até quando vale, o aviso de dinheiro em conta que não cobre o que vence, o que falta cadastrar e "Ver a conta". Sem receita conhecida, não aparece. |

@@ -48,6 +48,7 @@ export function DonutChart({
   totalText,
   active,
   onActive,
+  onChoose,
   ariaLabel,
 }: {
   slices: DonutSlice[];
@@ -55,6 +56,8 @@ export function DonutChart({
   totalText: string;
   active: string | null;
   onActive: (key: string | null) => void;
+  /** Toque na fatia; quem usa o teclado faz o mesmo pela lista ao lado. */
+  onChoose?: (key: string) => void;
   ariaLabel: string;
 }) {
   const sum = slices.reduce((total, slice) => total + slice.percent, 0) || 1;
@@ -83,6 +86,8 @@ export function DonutChart({
             fill="none"
             stroke={slices[0].color}
             strokeWidth={WIDTH}
+            onClick={onChoose && (() => onChoose(slices[0].key))}
+            className={onChoose && "cursor-pointer"}
             onMouseEnter={() => onActive(slices[0].key)}
             onMouseLeave={() => onActive(null)}
           />
@@ -102,6 +107,8 @@ export function DonutChart({
                 stroke={slice.color}
                 strokeWidth={active === slice.key ? WIDTH + 6 : WIDTH}
                 opacity={dimmed ? 0.35 : 1}
+                onClick={onChoose && (() => onChoose(slice.key))}
+                className={onChoose && "cursor-pointer"}
                 onMouseEnter={() => onActive(slice.key)}
                 onMouseLeave={() => onActive(null)}
               >
