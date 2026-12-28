@@ -20,12 +20,11 @@ import {
   type CategoryTotal,
   type FinanceCategory,
 } from "@/lib/finance";
-import { sumMoney } from "@/lib/decimal";
+import { sumMoney, toCents } from "@/lib/decimal";
 import { entryOf } from "@/lib/entry-name";
 import { formatDate, formatMoney, type CurrencyCode } from "@/lib/format";
 import { activeMonths, averageIncome, closedMonths } from "@/lib/insights";
 import type { SubSpending } from "@/lib/insights-month";
-import { moneyPath } from "@/lib/money-path";
 import { count } from "@/lib/plural";
 import { workTime } from "@/lib/work-hours";
 
@@ -94,7 +93,7 @@ export function SummaryTab({
   const cameIn = categoryBars(data.totals, categories, "income", "BRL");
   const wentOut = categoryBars(data.totals, categories, "expense", "BRL");
   // Sem renda e gasto, o caminho pode não existir: aí as receitas aparecem em barras.
-  const path = moneyPath(cameIn, wentOut);
+  const hasPath = [cameIn, wentOut].every((bars) => bars.some((b) => toCents(b.total) > 0));
 
   return (
     <div className="flex flex-col gap-6">
@@ -141,8 +140,6 @@ export function SummaryTab({
           <>
             <MonthPath
               month={month}
-              income={cameIn}
-              expense={wentOut}
               categories={categories}
               hidden={hidden}
               onEntries={onEntries}
@@ -191,7 +188,7 @@ export function SummaryTab({
                 }
               />
               {/* O caminho do dinheiro já mostra de onde veio cada real. */}
-              {(currency !== "BRL" || path === null) && (
+              {(currency !== "BRL" || !hasPath) && (
                 <Bars
                   title={
                     currencies.length > 1 ? `Receitas do mês (${currency})` : "Receitas do mês"

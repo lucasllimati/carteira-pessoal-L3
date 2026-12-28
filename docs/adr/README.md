@@ -55,3 +55,4 @@ Use a skill `adr` para criar novos registros.
 | [0049](0049-rotina-automatica.md) | Rotina automática: proventos e backup diários, tela de Pendências, lembrete do extrato, pasta lida pelo navegador e saídas de empréstimo guardadas para perguntar da volta | Aceito |
 | [0050](0050-central-da-administracao.md) | Central da Administração: requisições, erros, fontes, tarefas e banco, contados em memória e sem dado de ninguém | Aceito |
 | [0051](0051-acerto-com-a-pessoa.md) | Acerto com a pessoa: uma entrada paga vários gastos de uma vez, parcela ou compra toda, e a sobra como crédito (`finance_income_credits`, migração 0101) | Aceito |
+| [0052](0052-de-onde-saiu-o-dinheiro.md) | De onde saiu o dinheiro: ordem das rendas, a renda escolhida num gasto e o guardado (`pay_order`, `paid_by_id`, migração 0102) | Aceito |

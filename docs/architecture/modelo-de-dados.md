@@ -556,6 +556,7 @@ Por pessoa (não por carteira de investimentos). FKs compostas `(user_id, ...)`:
 | name | VARCHAR(40) | não | P3 | Nome (único por pessoa e tipo); as padrão entram no primeiro acesso |
 | is_neutral | BOOLEAN | não | P3 | Fora dos totais de gasto e receita (desde a 0026) |
 | nature | VARCHAR(9) | sim | P3 | Para que serve, só nas de gasto: `essential`, `lifestyle`, `growth`, `giving`, `fees` ou `owed` (check; desde a 0091) |
+| pay_order | SMALLINT | sim | P3 | Só nas de renda: o lugar na ordem de pagar os gastos, 0 = a primeira (ADR 0052, desde a 0102); nulo = a ordem do app |
 
 ### `finance_subcategories`
 
@@ -597,6 +598,7 @@ Segundo nível, opcional, dentro de uma categoria (ADR 0043, desde a 0091). Apag
 | origin | VARCHAR(6) | não | P3 | `manual`, `ofx`, `table` (planilha, desde a 0021) ou `bank` (Open Finance, desde a 0094) |
 | dedupe_key | VARCHAR(64) | não | P3 | HMAC (chave da pessoa) de `origem                                | fitid | FITID`(ou o identificador da linha da planilha) ou de`origem | data | valor | descrição | ordem`; `origem`=`ofx`, `table`ou`manual`. Único por conta. OFX e planilha da mesma operação não se reconhecem |
 | own_share | NUMERIC(20,2) | sim | P2 | Gasto dividido: a parte da pessoa, sem sinal, menor que o valor (ADR 0039) |
+| paid_by_id | UUID | sim | P3 | Só no gasto: a renda que a pessoa disse que o pagou (FK composta; apagar a renda desfaz; ADR 0052, desde a 0102). Não muda total |
 | title | BYTEA | sim | **P1, cifrado** | O nome que a pessoa deu ("Aspirador"); a descrição do banco não muda (ADR 0040) |
 | transfer_id | UUID | sim | P3 | O mesmo nos dois lados de uma transferência |
 | subcategory_id | UUID | sim | P3 | Subcategoria, sempre da mesma categoria (FK composta; desde a 0091) |

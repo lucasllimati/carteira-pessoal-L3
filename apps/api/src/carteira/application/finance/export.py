@@ -109,6 +109,7 @@ def export_finance(fin: Finance) -> dict[str, Json]:
             "reimbursements": [],
             "receivables": [],
             "income_credits": [],
+            "paid_by": [],
             "box_uses": [],
             "balance_checks": [],
             "closed_months": [],
@@ -169,6 +170,7 @@ def export_finance(fin: Finance) -> dict[str, Json]:
                 "name": c.name,
                 "neutral": c.is_neutral,
                 "nature": c.nature,
+                "pay_order": c.pay_order,
             }
             for c in fin.repo.categories(fin.user_id)
         ],
@@ -181,6 +183,10 @@ def export_finance(fin: Finance) -> dict[str, Json]:
                 "is_fixed": s.is_fixed,
             }
             for s in fin.repo.subcategories(fin.user_id)
+        ],
+        "paid_by": [
+            {"expense_id": str(expense), "income_id": str(income)}
+            for expense, income in fin.repo.paid_by(fin.user_id)
         ],
         "transactions": [
             {

@@ -10,8 +10,8 @@ Por pessoa (não pela carteira de investimentos em uso). Contas e categorias sã
 | `summary-tab.tsx` | Resumo do mês: no topo, "Em contas", "Faturas de cartão" e "Sobrou no mês" (`MonthNumbers`) e o gráfico de receitas × gastos dos últimos 6 meses (`FlowChart`); contas com saldo e a diferença para o saldo informado pelo banco, gastos e receitas por categoria em barras (uma cor, "Sem categoria" em cinza, valores em texto), transferências sugeridas com "É transferência"; vazio leva a cadastrar a conta. Termina com o calendário de gastos e o gasto por categoria mês a mês (`history.tsx`). Cartão "Te devem" quando há saldo em "Para terceiros". "Gastos do mês" não soma "Para terceiros": o valor aparece abaixo das barras como "Fora do total". O calendário e o histórico por categoria também ficam sem ela (a API tira). Abaixo dos gastos, "N% dos gastos estão sem categoria" (`uncategorizedShare`) quando há algo sem categoria. No padrão visual (sem borda). Antes dos números, a frase-resumo do mês (`financeStory`). Avisa o que entrou no cartão sem categoria (`CardCreditsNote`). Ordem: história, números, por dia, ritmo, caminho do dinheiro, gastos (com subcategorias) e para que servem. Tocar numa categoria abre os lançamentos dela. |
 | `month-insights.tsx` | Carrega `/finance/insights` e monta o ritmo, o caminho, os gastos e a natureza. |
 | `pace-card.tsx` | Gasto acumulado do mês contra o normal, com a diferença em palavras. |
-| `money-path-card.tsx` | O caminho do dinheiro: de onde veio e para onde foi, com faixas do tamanho do valor. Oculto, só os nomes. |
-| `month-path.tsx` | `MonthPath`: junta ao caminho o que foi guardado e tirado da caixinha no mês (`GET /finance/moved`). |
+| `money-path-card.tsx` | O caminho do dinheiro: cada faixa liga uma entrada ao que ela pagou, do tamanho do valor. Oculto, só os nomes. |
+| `month-path.tsx` | `MonthPath`: lê as ligações do mês (`GET /finance/funding`), mostra o desenho e a lista, e muda a ordem das rendas. |
 | `spending-explorer.tsx` | "Para onde foi cada real": rosca e lista do gasto por categoria, no mês ou em 12 meses; tocar abre as subcategorias e o mês a mês da categoria, e a subcategoria leva aos lançamentos. |
 | `spending-explorer.test.tsx` | Todas as categorias, dentro de uma e valores ocultos. |
 | `nature-card.tsx` | Quanto do gasto é essencial e quanto é escolha. |
@@ -67,6 +67,8 @@ Por pessoa (não pela carteira de investimentos em uso). Contas e categorias sã
 | `receivables-tab.tsx` | Aba A receber (`?aba=receber`): quem deve, quanto, quando cobrar, já recebi, lembrar de novo e a mensagem para copiar. |
 | `settle-panel.tsx` | Acerto com a pessoa: marcar o que um Pix (ou crédito) paga, parcela ou compra toda, a soma e o que é a sobra. |
 | `settle-panel.test.tsx` | A pessoa do crédito, a lista e o vazio. |
+| `source-list.tsx` | O que cada entrada pagou, guardou e deixou na conta, abaixo do desenho do caminho. |
+| `paid-by-section.tsx` | Na janela do gasto: de onde saiu o dinheiro e a escolha da renda, gravada na hora. |
 | `balance-tab.tsx` | Aba Saldo (`?aba=saldo`): escolhe a conta, mostra o gráfico, a conferência e o cartão de fechar ou reabrir o mês. |
 | `balance-chart.tsx` | Saldo no fim de cada dia e, embaixo, quanto entrou e saiu, com o menor saldo do mês. |
 | `balance-check-card.tsx` | "Bate com o banco?": informa o saldo (ou usa o do extrato), mostra a diferença, as causas com a ação de cada uma e o ajuste. |

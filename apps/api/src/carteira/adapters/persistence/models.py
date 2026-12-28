@@ -1066,6 +1066,9 @@ class FinanceCategoryRow(_Timestamps, Base):
         CheckConstraint(
             f"nature IS NULL OR (kind = 'expense' AND nature IN {_NATURES})", name="nature_valid"
         ),
+        CheckConstraint(
+            "pay_order IS NULL OR (kind = 'income' AND pay_order >= 0)", name="pay_order_valid"
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
@@ -1077,6 +1080,8 @@ class FinanceCategoryRow(_Timestamps, Base):
     is_neutral: Mapped[bool] = mapped_column(Boolean, server_default=text("false"), default=False)
     # Para que serve o gasto (essencial, estilo de vida…); nulo = a pessoa não disse.
     nature: Mapped[str | None] = mapped_column(String(9))
+    # Que renda paga os gastos primeiro (0 = a primeira); nulo = a ordem do app.
+    pay_order: Mapped[int | None] = mapped_column(SmallInteger)
 
 
 class FinanceSubcategoryRow(_Timestamps, Base):
@@ -1199,6 +1204,19 @@ class FinanceTransactionRow(_Timestamps, Base):
             postgresql_where=text("transfer_id IS NOT NULL"),
         ),
         CheckConstraint("amount <> 0", name="amount_not_zero"),
+        CheckConstraint("paid_by_id IS NULL OR amount < 0", name="paid_by_of_expense"),
+        Index(
+            "ix_finance_transactions__user_id_paid_by_id",
+            "user_id",
+            "paid_by_id",
+            postgresql_where=text("paid_by_id IS NOT NULL"),
+        ),
+        ForeignKeyConstraint(
+            ["user_id", "paid_by_id"],
+            ["finance_transactions.user_id", "finance_transactions.id"],
+            name="fk_finance_transactions__paid_by",
+            ondelete="SET NULL (paid_by_id)",
+        ),
         CheckConstraint("origin IN ('manual', 'ofx', 'table', 'bank')", name="origin_valid"),
         CheckConstraint(
             "own_share IS NULL OR (amount < 0 AND own_share >= 0 AND own_share < -amount)",
@@ -1254,6 +1272,8 @@ class FinanceTransactionRow(_Timestamps, Base):
     origin: Mapped[str] = mapped_column(String(6))
     # Gasto dividido: a parte da pessoa, positiva; o resto alguém vai devolver.
     own_share: Mapped[Decimal | None] = mapped_column(Numeric(20, 2))
+    # A entrada que a pessoa disse que pagou este gasto (nulo = pela ordem). Não muda total.
+    paid_by_id: Mapped[uuid.UUID | None] = mapped_column()
     dedupe_key: Mapped[str] = mapped_column(String(64))
     transfer_id: Mapped[uuid.UUID | None] = mapped_column()
     # Etiquetas escolhidas pela pessoa e a marca de "conferi com o banco".
