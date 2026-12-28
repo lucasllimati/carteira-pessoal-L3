@@ -64,7 +64,7 @@
 | `payees.ts` | `payees`: gastos somados por loja ou pessoa, só a parte de quem usa. |
 | `payees.test.ts` | Junta o mesmo lugar e deixa fora transferência, caixinha e o que foi devolvido. |
 | `returns.test.ts` | Testes Vitest do começo do período (inclusive 29 de fevereiro), do índice em % e da grade ano × mês. |
-| `quarter.ts` | Revisão do trimestre: último trimestre fechado, os % dos meses juntos e o dinheiro do dia a dia dos três meses. E os proventos do trimestre. |
+| `quarter.ts` | Revisão do trimestre: último trimestre fechado, os % dos meses juntos e o dinheiro do dia a dia dos três meses. E os proventos do trimestre e o dinheiro mês a mês. |
 | `quarter.test.ts` | Testes Vitest do trimestre, da conta composta e das somas em reais. |
 | `month-average.ts` | O mês contra a média dos meses anteriores com movimento, e a diferença em palavras. |
 | `month-average.test.ts` | Testes de `month-average.ts`. |
@@ -174,7 +174,7 @@
 | `profile-csv.test.ts` | Testes Vitest da planilha: exportar, ler de volta, colunas ausentes, erros por linha, sem a coluna do código. |
 | `profile-table.ts` | Tabela do cadastro: `profileRows` (posições da moeda e da classe filtrada com valor, % sobre o filtro, setor, segmento, gestora, administrador, região e o que falta: setor e segmento em todo ativo, gestora e administrador só em fundos; busca, "só o que falta" e ordem por valor, código ou o que mais falta). `missingFields` exportada (o editor e a busca automática usam a mesma regra); `administered` na linha. |
 | `profile-table.test.ts` | Testes Vitest da tabela: ordem e %, gestora só em fundo, filtros, ordens, ativo sem cadastro, % sobre a classe filtrada. O que falta por classe (ETF do exterior sem administrador; ação, BDR, stock e cripto só setor e segmento). |
-| `screen-tables.ts` | As colunas que cada tela leva para a planilha (T2): posições, proventos, compras e vendas, renda fixa, FIIs, rentabilidade, imposto e relatório anual. |
+| `screen-tables.ts` | As colunas que cada tela leva para a planilha (T2): posições, proventos, compras e vendas, renda fixa, FIIs, rentabilidade, imposto, fechamento do mês e relatório anual. |
 | `screen-tables.test.ts` | Testes de `screen-tables.ts`. |
 | `table-csv.ts` | `tableCsv`: linhas e colunas em CSV para o Excel em português (vírgula decimal, data brasileira, BOM; texto nunca vira fórmula). |
 | `table-csv.test.ts` | Testes de `table-csv.ts`. |

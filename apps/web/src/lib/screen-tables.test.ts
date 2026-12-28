@@ -2,7 +2,15 @@ import { describe, expect, it } from "vitest";
 
 import type { AnnualReport } from "./annual-report";
 import type { Holding, TradeItem } from "./api";
-import { ANNUAL_COLUMNS, annualLines, HOLDING_COLUMNS, TRADE_COLUMNS } from "./screen-tables";
+import type { MonthClose } from "./month-close";
+import {
+  ANNUAL_COLUMNS,
+  annualLines,
+  CLOSE_COLUMNS,
+  closeLines,
+  HOLDING_COLUMNS,
+  TRADE_COLUMNS,
+} from "./screen-tables";
 import { tableCsv } from "./table-csv";
 
 const REPORT = {
@@ -26,7 +34,51 @@ const REPORT = {
   darfUncertain: false,
 } satisfies AnnualReport;
 
+const CLOSE = {
+  bought: "500.00",
+  sold: "0.00",
+  contribution: { done: "700.00", stocks: "500.00", holdings: "200.00" },
+  invested: "1000.00",
+  income: "12.50",
+  estimated: "2.50",
+  partial: false,
+  before: null,
+  incomeByTicker: [{ ticker: "ITSA4", amount: "12.50" }],
+  earned: "5000.00",
+  spent: "3000.00",
+  leftover: "2000.00",
+  savingsRate: "40.0",
+  investedOfLeftover: "35.0",
+} satisfies MonthClose;
+
 describe("planilhas das telas", () => {
+  it("fechamento: investimentos, proventos por ativo e todas as categorias", () => {
+    const sheet = tableCsv(
+      CLOSE_COLUMNS,
+      closeLines(CLOSE, [
+        { label: "Mercado", total: "2900.00" },
+        { label: "Sem categoria", total: "100.00" },
+      ]),
+    );
+    expect(sheet).toContain("Investimentos;Aporte do mês;700,00");
+    expect(sheet).toContain("Proventos;Dos quais estimados;2,50");
+    expect(sheet).toContain("Proventos;ITSA4;12,50");
+    expect(sheet).toContain("Dia a dia;Sobrou;2000,00");
+    expect(sheet).toContain("Dia a dia;Taxa de poupança (%);40,0");
+    expect(sheet).toContain("Gastos;Mercado;2900,00");
+    expect(sheet).toContain("Gastos;Sem categoria;100,00");
+  });
+
+  it("fechamento sem Finanças não põe linhas do dia a dia nem gastos", () => {
+    const sheet = tableCsv(
+      CLOSE_COLUMNS,
+      closeLines({ ...CLOSE, earned: null, spent: null, leftover: null, savingsRate: null }, []),
+    );
+    expect(sheet).toContain("Investimentos;Compras na bolsa;500,00");
+    expect(sheet).not.toContain("Dia a dia");
+    expect(sheet).not.toContain("Gastos");
+  });
+
   it("relatório anual: totais, proventos por ativo e o DARF só com a carteira inteira", () => {
     const whole = tableCsv(ANNUAL_COLUMNS, annualLines(REPORT, false));
     expect(whole).toContain("Valor no fim do ano;1100,00");
