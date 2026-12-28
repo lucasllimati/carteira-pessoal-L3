@@ -1,5 +1,59 @@
 # Changelog
 
+## [1.177.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.176.0...v1.177.0) (2026-12-28)
+
+
+### Features
+
+* acerto com a pessoa, um Pix paga vários gastos de uma vez ([e5e92fb](https://github.com/lucasllimati/carteira-pessoal-L3/commit/e5e92fb39360f5521a51c7ca3da7ebf942e7a1b8))
+* acerto com a pessoa, um Pix paga vários gastos de uma vez ([72f35b4](https://github.com/lucasllimati/carteira-pessoal-L3/commit/72f35b4bdcff86b5cb6a9f20a873abbf9544a76e))
+* **analise:** gráfico pequeno de preço em Oportunidades e Acompanhar ([cddea33](https://github.com/lucasllimati/carteira-pessoal-L3/commit/cddea3371d01b7aeedc6b784036d7256b3b4c237))
+* caixinha no caminho do dinheiro e gráfico de categoria e subcategoria ([bf4dd69](https://github.com/lucasllimati/carteira-pessoal-L3/commit/bf4dd694884cc316f4e133a737af6f12ce23113a))
+* caixinhas de qualquer banco, acompanhadas como investimento ([2e6dc04](https://github.com/lucasllimati/carteira-pessoal-L3/commit/2e6dc0431c679b9ca7ba8c4a15ca21bf8a0e0f78))
+* caixinhas de qualquer banco, acompanhadas como investimento ([897bfe4](https://github.com/lucasllimati/carteira-pessoal-L3/commit/897bfe4b1ed48031ac0189bfe861f4027dd19662))
+* caixinhas do Nubank com nome, saldo com projeção e o total do banco ([f27cf5b](https://github.com/lucasllimati/carteira-pessoal-L3/commit/f27cf5b0bc4a14127c48f6a5124cab5212c47480))
+* central completa na Administração ([d4a837f](https://github.com/lucasllimati/carteira-pessoal-L3/commit/d4a837f6b3ee5a7932f747fa841b1cc84a098101))
+* central da Administração e relatórios com comparação ([6580d3a](https://github.com/lucasllimati/carteira-pessoal-L3/commit/6580d3a4c3619ca9cb9b7501aa8c379d3a00d2bc))
+* de onde saiu o dinheiro de cada gasto ([220ae12](https://github.com/lucasllimati/carteira-pessoal-L3/commit/220ae128e0cea3a7b800917fbe943cd96a3c6488))
+* de onde saiu o dinheiro e caixinhas do Nubank ([0ac9cd9](https://github.com/lucasllimati/carteira-pessoal-L3/commit/0ac9cd9aca0828b30a46727fae0ee3fdcfafe014))
+* eventos da B3 com preço oficial e pergunta sobre empréstimo de ações ([158cab2](https://github.com/lucasllimati/carteira-pessoal-L3/commit/158cab2f24086db17a48166fd7d60ee8e16b71ad))
+* eventos da B3 com preço oficial e pergunta sobre empréstimo de ações ([03536ef](https://github.com/lucasllimati/carteira-pessoal-L3/commit/03536eff93d59170dab2358cd2b8a89da04e3342))
+* **familia:** relatório do mês, previdência e datas do ano ([47211dd](https://github.com/lucasllimati/carteira-pessoal-L3/commit/47211dd485113fdf37366de7f4751af0914e5455))
+* **financas:** mudar o nome da conta em Bancos e filtrar por tipo ([564ec61](https://github.com/lucasllimati/carteira-pessoal-L3/commit/564ec61f3a03655f09d30d20ff8b2cdd7a89a1ca))
+* **financas:** mudar o nome da conta em Bancos e filtrar por tipo ([129c930](https://github.com/lucasllimati/carteira-pessoal-L3/commit/129c9307929b28cd944d29ce615fd3b7924408b8))
+* **financas:** prévia ao ligar o banco, aviso para renovar e "Tudo em dia?" ([59c8460](https://github.com/lucasllimati/carteira-pessoal-L3/commit/59c8460b5abed6e2cb126417989655ae46067a3b))
+* gastos por renda, resgate primeiro e compra no cartão pela fatura ([f5a59cf](https://github.com/lucasllimati/carteira-pessoal-L3/commit/f5a59cf28912c11586ab427eb5325e660c2100ef))
+* gastos por renda, resgate primeiro e compra no cartão pela fatura ([591faf9](https://github.com/lucasllimati/carteira-pessoal-L3/commit/591faf90e1427d3a9250a4a91de2f38357937544))
+* **imposto:** previdência privada e datas do ano ([b31c775](https://github.com/lucasllimati/carteira-pessoal-L3/commit/b31c775d85734bb81bca08d17e847591ffb04f4e))
+* lixeira de 30 dias, cota dos fundos, FGTS, teto por etiqueta e de onde resgatar ([64e2615](https://github.com/lucasllimati/carteira-pessoal-L3/commit/64e2615dd5f7c18af21f30a80cb5974915e593ea))
+* lixeira, prévia do banco, cota dos fundos, FGTS, de onde resgatar e telas mais curtas ([626cd32](https://github.com/lucasllimati/carteira-pessoal-L3/commit/626cd3290b07e24141e504790ecb0a33f7de0566))
+* o saldo do banco abre a atualização da caixinha já preenchido ([8214a50](https://github.com/lucasllimati/carteira-pessoal-L3/commit/8214a50d8e450b55e93ac414cf2c496c742b586d))
+* PDF do trimestre e planilha do fechamento do mês ([952b056](https://github.com/lucasllimati/carteira-pessoal-L3/commit/952b056d59c8dc16c9037d870e9a98c617e0ba4a))
+* PDF do trimestre e planilha do fechamento do mês ([3949505](https://github.com/lucasllimati/carteira-pessoal-L3/commit/39495053ce40672344958fa2aca705dfd7a94511))
+* relatórios com comparação e evolução ([6ecd2ad](https://github.com/lucasllimati/carteira-pessoal-L3/commit/6ecd2ad64655b2537a2f4a9ab268af00718b11ce))
+* relatórios mais completos e devolução ligada que dá para editar ([8bb8b8d](https://github.com/lucasllimati/carteira-pessoal-L3/commit/8bb8b8d3bf5c7b1317b1b7f9138ffd077f1161b7))
+* rotina automática com pendências num lugar só ([62f3028](https://github.com/lucasllimati/carteira-pessoal-L3/commit/62f3028a39d4a2bbbdfa3e9514875e338a5e4dc6))
+* rotina automática com pendências num lugar só ([5e996f1](https://github.com/lucasllimati/carteira-pessoal-L3/commit/5e996f1fd9aeef0e4b43aa7fddd1d09177e0afe3))
+* salário, vencimentos, conta que não veio e fechamento avisam sozinhos ([db40360](https://github.com/lucasllimati/carteira-pessoal-L3/commit/db403602f3d670b42988c1459393f263887d2eae))
+* salário, vencimentos, conta que não veio e fechamento avisam sozinhos ([12d77fd](https://github.com/lucasllimati/carteira-pessoal-L3/commit/12d77fdb5af7a430fd8a8c094f2386c0945474ea))
+* subcategorias prontas, filtro por tipo e lançamento mais completo ([aa90689](https://github.com/lucasllimati/carteira-pessoal-L3/commit/aa90689c1bea62f67bf7b40ee61eb66c674acc55))
+* subcategorias prontas, relatórios completos e para onde foi cada real ([873f9f3](https://github.com/lucasllimati/carteira-pessoal-L3/commit/873f9f31aaa16400d43b436fe3d7993967d86467))
+* telas sem quebra à toa e fluxos que se preenchem ([41bd474](https://github.com/lucasllimati/carteira-pessoal-L3/commit/41bd4747f798da684db4844fd923da6daa3ae381))
+* telas sem quebra à toa e fluxos que se preenchem ([c1ca70d](https://github.com/lucasllimati/carteira-pessoal-L3/commit/c1ca70d43ff176ef0c952f80975081706d64b6c1))
+
+
+### Bug Fixes
+
+* conexão da API que fechava entre um clique e outro e salto na tela de FIIs ([178e83b](https://github.com/lucasllimati/carteira-pessoal-L3/commit/178e83bb2666d930b9968ec1f66763d694adec39))
+* **financas:** avisar que a conta da Pluggy é no Passport, não no dashboard ([edd06ba](https://github.com/lucasllimati/carteira-pessoal-L3/commit/edd06ba55832be4b6174223f9eb94b4407d0c056))
+* **financas:** o aviso de nome repetido aparece junto do campo ([752a50e](https://github.com/lucasllimati/carteira-pessoal-L3/commit/752a50ea2a6fdaf642ee372471d319c010a82594))
+* o acerto com a pessoa aparece com nome no histórico de atividade ([676b09b](https://github.com/lucasllimati/carteira-pessoal-L3/commit/676b09b8d242bdd094b038950d4800a262c81db5))
+* porcentagem do gráfico de gastos com duas casas certas ([be2bcfa](https://github.com/lucasllimati/carteira-pessoal-L3/commit/be2bcfae2c0d14a68639bacacfd33ea822884d0d))
+* teste das fontes não chama de fora do ar quem só recusa a visita ([88f89f0](https://github.com/lucasllimati/carteira-pessoal-L3/commit/88f89f0924d4ac70eb9ec345db175bcb389f3634))
+* **web:** busca de eventos incompleta não vale pelo dia todo ([55d8f8c](https://github.com/lucasllimati/carteira-pessoal-L3/commit/55d8f8cb9d42b4209cf38a8b52f509ac8f1181f0))
+* **web:** telas que não pulam ao abrir e ajuda para achar o Item ID ([ccc8f9c](https://github.com/lucasllimati/carteira-pessoal-L3/commit/ccc8f9c8fc8cb64f00e2d8961a95b266cd932e58))
+* **web:** telas que não pulam ao abrir, ajuda do Item ID e revisão geral ([ecb159b](https://github.com/lucasllimati/carteira-pessoal-L3/commit/ecb159b2110f70c71c3105245b413eb87b8a9292))
+
 ## [1.176.0](https://github.com/lucasllimati/carteira-pessoal-L3/compare/v1.175.0...v1.176.0) (2026-12-27)
 
 
