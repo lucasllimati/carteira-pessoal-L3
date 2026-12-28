@@ -55,7 +55,8 @@ from carteira.domain.money import Currency
 WHO = "finance_receivables.who"
 NOTE = "finance_receivables.note"
 DETAILS = "finance_receivables.details"
-MAX_RECEIVABLES = 300
+# O lembrete pago fica guardado (diz de quem era), e a divisão de sempre cria vários por mês.
+MAX_RECEIVABLES = 3000
 MAX_WHO = 60
 MAX_NOTE = 120
 MAX_DETAILS = 500
@@ -595,7 +596,7 @@ def _receive_share(
 ) -> None:
     """Liga a entrada ao gasto. Com várias pessoas, só até o que esta devia."""
     if row.share is None:
-        link_reimbursement(fin, expense_id, income_id, None)
+        link_reimbursement(fin, expense_id, income_id, None, fin.open(WHO, row.who))
         return
     income = fin.repo.transaction(fin.user_id, income_id)
     if income is None:
@@ -603,7 +604,7 @@ def _receive_share(
     amount = _owed_by(fin, row)
     left = abs(income.amount + fin.repo.linked_amounts(fin.user_id).get(income_id, Decimal(0)))
     value = min(amount, left)
-    link_reimbursement(fin, expense_id, income_id, value)
+    link_reimbursement(fin, expense_id, income_id, value, fin.open(WHO, row.who))
     if value < amount:
         row.share = amount - value
     else:

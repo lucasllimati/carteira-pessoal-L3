@@ -18,6 +18,7 @@ import { whenFree } from "@/lib/when-free";
 
 import type { TabName } from "./finance-view";
 import { CashOrInstallments } from "./cash-or-installments";
+import { InvoiceCheckCard } from "./invoice-check";
 import { RewardsCard } from "./rewards-card";
 import { UpcomingInvoices } from "./upcoming-invoices";
 import { CARD, ROW_LINK } from "@/components/ui";
@@ -216,6 +217,13 @@ function Invoice({
       </section>
 
       {data.limit && <CardLimit limit={data.limit} currency={data.currency} hidden={hidden} />}
+
+      <InvoiceCheckCard
+        key={`conferir-${data.check?.bank_total ?? ""}-${hidden}`}
+        invoice={data}
+        hidden={hidden}
+        onChanged={invoice.reload}
+      />
 
       {data.pending_transfers > 0 && (
         <p className="bg-mist rounded-2xl p-4 text-sm">

@@ -200,6 +200,10 @@
 | `yearly-cost.test.ts` | Testes de `yearly-cost.ts`. |
 | `entry-name.ts` | Nome curto de um texto de extrato (`entryName`): quem é e como foi pago, sem CPF, banco e conta. |
 | `entry-name.test.ts` | Testes de `entry-name.ts`. |
+| `invoice-check.ts` | A diferença entre a fatura do banco e a do app, em palavras. |
+| `invoice-check.test.ts` | Testes de `invoice-check.ts`. |
+| `split-rules.ts` | A divisão de sempre em palavras: loja, cartão e quanto é da pessoa. |
+| `split-rules.test.ts` | Testes de `split-rules.ts`. |
 | `reconcile.ts` | "Para resolver": renda por origem, o que sobra de um lançamento, a pergunta de cada um (`hintsOf`) e a fila do que falta. |
 | `reconcile.test.ts` | Testes de `reconcile.ts`. |
 | `tabs.ts` | `moveTab`: teclado das abas (setas em ciclo, Home e End), usado nas abas de Finanças e de Imposto. |

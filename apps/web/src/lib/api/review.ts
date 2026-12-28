@@ -11,8 +11,8 @@ export type Reimbursement = {
   income: FinanceTransaction;
   amount: string;
 };
-/** Por que os dois combinam: o que falta de um gasto dividido, o costume ou o valor. */
-export type MatchReason = "shared" | "habit" | "amount";
+/** Por que os dois combinam: estorno da loja no cartão, o que falta de um gasto dividido, o costume ou o valor. */
+export type MatchReason = "refund" | "shared" | "habit" | "amount";
 export type Matches = {
   items: { transaction: FinanceTransaction; reason: MatchReason | null }[];
   /** Há outros: a busca acha. */
@@ -299,3 +299,50 @@ export const giveUp = (receivableId: string, given: boolean) =>
 
 export const leaveSavingsOut = (patterns: string[]) =>
   postJson<{ changed: number }>("/finance/savings", { patterns });
+
+// --- Pessoas com quem se divide ----------------------------------------------------------
+
+export type PersonLine = {
+  on: string;
+  kind: "spent" | "paid";
+  amount: string;
+  /** `null`: avulso sem lançamento. */
+  entry: FinanceTransaction | null;
+  note: string | null;
+};
+export type Person = {
+  who: string;
+  spent: string;
+  paid: string;
+  /** Gastou menos pagou. */
+  owed: string;
+  /** Adiantou e ainda não foi usado. */
+  credit: string;
+  lines: PersonLine[];
+};
+export type People = { people: Person[]; other_currency: number };
+export const getPeople = () => request<People>("/finance/people");
+
+/** Divisão de sempre: os gastos novos da loja ou do cartão chegam divididos. */
+export type SplitRule = {
+  id: string;
+  who: string;
+  pattern: string | null;
+  account_id: string | null;
+  own_pct: string;
+};
+export type SplitRuleInput = Omit<SplitRule, "id">;
+const splitUrl = (ruleId: string) => `/finance/split-rules/${id(ruleId)}`;
+export const listSplitRules = () => request<SplitRule[]>("/finance/split-rules");
+export const createSplitRule = (body: SplitRuleInput) =>
+  postJson<{ id: string }>("/finance/split-rules", body);
+export const updateSplitRule = (ruleId: string, body: SplitRuleInput) =>
+  jsonRequest<void>(splitUrl(ruleId), "PUT", body);
+export const deleteSplitRule = (ruleId: string) => jsonRequest<void>(splitUrl(ruleId), "DELETE");
+const existingUrl = (ruleId: string, since: string) =>
+  `${splitUrl(ruleId)}/existing?since=${encodeURIComponent(since)}`;
+/** Quantos gastos já lançados a divisão pegaria desde um dia. */
+export const countSplitExisting = (ruleId: string, since: string) =>
+  request<{ count: number }>(existingUrl(ruleId, since));
+export const splitExisting = (ruleId: string, since: string) =>
+  jsonRequest<{ count: number }>(existingUrl(ruleId, since), "POST");

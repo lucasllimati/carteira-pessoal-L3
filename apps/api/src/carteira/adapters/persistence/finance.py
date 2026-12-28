@@ -48,6 +48,7 @@ from carteira.adapters.persistence.models import (
     FinanceForecastRow,
     FinanceImportRow,
     FinanceIncomeCreditRow,
+    FinanceInvoiceCheckRow,
     FinanceLoanRow,
     FinanceReceivableRow,
     FinanceRecurringMonthRow,
@@ -55,6 +56,7 @@ from carteira.adapters.persistence.models import (
     FinanceReimbursementRow,
     FinanceRewardRow,
     FinanceRuleRow,
+    FinanceSplitRuleRow,
     FinanceSubcategoryRow,
     FinanceTagLimitRow,
     FinanceTransactionPartRow,
@@ -1553,6 +1555,34 @@ class FinanceRepository:
 
     def add_balance_check(self, row: FinanceBalanceCheckRow) -> None:
         self._session.add(row)
+        self._session.flush()
+
+    def invoice_checks(self, user_id: uuid.UUID) -> Sequence[FinanceInvoiceCheckRow]:
+        row = FinanceInvoiceCheckRow
+        return self._session.scalars(
+            select(row).where(row.user_id == user_id).order_by(row.month, row.account_id)
+        ).all()
+
+    def add_invoice_check(self, row: FinanceInvoiceCheckRow) -> None:
+        self._session.add(row)
+        self._session.flush()
+
+    def delete_invoice_check(self, row: FinanceInvoiceCheckRow) -> None:
+        self._session.delete(row)
+        self._session.flush()
+
+    def split_rules(self, user_id: uuid.UUID) -> Sequence[FinanceSplitRuleRow]:
+        row = FinanceSplitRuleRow
+        return self._session.scalars(
+            select(row).where(row.user_id == user_id).order_by(row.created_at, row.id)
+        ).all()
+
+    def add_split_rule(self, row: FinanceSplitRuleRow) -> None:
+        self._session.add(row)
+        self._session.flush()
+
+    def delete_split_rule(self, row: FinanceSplitRuleRow) -> None:
+        self._session.delete(row)
         self._session.flush()
 
     def closed_months(self, user_id: uuid.UUID) -> Sequence[FinanceClosedMonthRow]:

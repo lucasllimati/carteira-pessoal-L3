@@ -20,6 +20,7 @@ import { leftOf } from "@/lib/reconcile";
 import { whenFree } from "@/lib/when-free";
 
 const REASONS: Record<api.MatchReason, string> = {
+  refund: "estorno desta compra",
   shared: "falta receber",
   habit: "como da outra vez",
   amount: "o valor combina",

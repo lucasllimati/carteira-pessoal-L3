@@ -1,7 +1,8 @@
 """Qual gasto uma entrada devolve: sugestões para a pessoa confirmar, nunca automático.
 
-Três pistas, nesta ordem:
+Quatro pistas, nesta ordem:
 
+- **estorno:** no mesmo cartão, a loja da compra, até 60 dias depois e sem passar do valor;
 - **dividido:** a entrada é o que falta de um gasto dividido (ou uma parte igual dele);
 - **costume:** a mesma pessoa já devolveu esse mesmo gasto antes (a internet de todo mês);
 - **valor:** é o gasto inteiro, com pequena folga, ou uma parte igual entre 2 e 6 pessoas.
@@ -11,6 +12,7 @@ Várias entradas que juntas fecham um gasto também são sugeridas (`suggest_sum
 E o **troco**: quem deve 79,90 manda 80. A sobra pequena não deixa a entrada por resolver.
 """
 
+import re
 import uuid
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass, replace
@@ -19,6 +21,7 @@ from decimal import Decimal
 from itertools import combinations
 from typing import Literal
 
+_WORD = re.compile(r"[A-Z0-9]{2,}")
 CENT = Decimal("0.01")
 MAX_PEOPLE = 6
 # Troco: até R$ 5 e até 5% da entrada.
@@ -30,8 +33,25 @@ ROUND_SHARE = Decimal("0.02")
 # Dias entre o gasto e a entrada (positivo: o gasto veio antes).
 AMOUNT_DAYS = range(-5, 16)
 HABIT_DAYS = range(-20, 46)
+REFUND_DAYS = range(61)
+# O que o banco põe em volta do nome da loja num estorno.
+_REFUND_NOISE = frozenset(
+    {
+        "ESTORNO",
+        "DEVOLUCAO",
+        "CANCELAMENTO",
+        "CANCELADA",
+        "CREDITO",
+        "REEMBOLSO",
+        "COMPRA",
+        "PARCELA",
+        "DE",
+        "DA",
+        "DO",
+    }
+)
 
-type Reason = Literal["shared", "habit", "amount"]
+type Reason = Literal["refund", "shared", "habit", "amount"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,6 +63,7 @@ class Side:
     on: date
     left: Decimal  # o que ainda não foi ligado
     missing: Decimal = Decimal(0)  # gasto dividido: o que os outros ainda devem
+    card: uuid.UUID | None = None  # o cartão, quando é de um
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,9 +86,18 @@ def _whole(amount: Decimal, total: Decimal) -> bool:
     return abs(amount - total) <= min(ROUND_LIMIT, total * ROUND_SHARE)
 
 
+def _is_refund(income: Side, expense: Side, days: int) -> bool:
+    if income.card is None or income.card != expense.card or days not in REFUND_DAYS:
+        return False
+    store = set(_WORD.findall(income.text)) - _REFUND_NOISE
+    return bool(store) and income.left <= expense.left and store <= set(_WORD.findall(expense.text))
+
+
 def reason_for(income: Side, expense: Side, habits: Collection[tuple[str, str]]) -> Reason | None:
     """`habits`: os pares (texto da entrada, texto do gasto) já ligados antes."""
     days = (income.on - expense.on).days
+    if _is_refund(income, expense, days):
+        return "refund"
     if expense.missing > 0:
         fits = _whole(income.left, expense.missing) or _equal_part(income.left, expense.missing, 2)
         return "shared" if fits else None
@@ -86,7 +116,7 @@ def reason_for(income: Side, expense: Side, habits: Collection[tuple[str, str]])
     return None
 
 
-_ORDER: dict[Reason, int] = {"shared": 0, "habit": 1, "amount": 2}
+_ORDER: dict[Reason, int] = {"refund": 0, "shared": 1, "habit": 2, "amount": 3}
 
 
 def distance(income_on: date, expense_on: date) -> tuple[int, bool]:

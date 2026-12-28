@@ -104,6 +104,8 @@ erDiagram
     finance_subcategories |o--o{ finance_transactions : "detalha"
     finance_transactions ||--o{ finance_box_uses : "paga ou é pago"
     finance_accounts ||--o{ finance_balance_checks : "é conferida"
+    finance_accounts ||--o{ finance_invoice_checks : "tem a fatura conferida"
+    users ||--o{ finance_split_rules : "divide sempre"
     users ||--o{ finance_closed_months : fecha
     invites
     key_checks
@@ -768,6 +770,7 @@ Quanto de uma entrada devolve um gasto (ADR 0039). Apagar um dos lançamentos ap
 | expense_id | UUID | não | P3 | O gasto (`finance_transactions`) |
 | income_id | UUID | não | P3 | A entrada; a dupla gasto e entrada é única |
 | amount | NUMERIC(20,2) | não | P2 | Quanto foi devolvido, maior que zero, na moeda dos dois |
+| who | BYTEA | sim | P1 | Quem pagou, cifrado (desde a 0106); nulo quando a pessoa não disse |
 | created_at, updated_at | TIMESTAMPTZ | não | P3 | Quando ligou |
 
 ### `finance_receivables`
@@ -829,6 +832,31 @@ O saldo que a pessoa viu no banco, para conferir com o do app (ADR 0041, desde a
 | month | DATE | não | P3 | Dia 1º do mês conferido (check) |
 | checked_on | DATE | não | P3 | O dia do saldo, dentro do mês (check) |
 | balance | NUMERIC(20,2) | não | P2 | Quanto o banco mostrava; pode ser negativo |
+| created_at, updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
+
+### `finance_invoice_checks`
+
+O total da fatura que a pessoa viu no banco (ADR 0054, desde a 0106). Um por cartão e mês do vencimento; se bate é derivado na leitura.
+
+| Coluna | Tipo | Nulo | Classificação | Descrição |
+| --- | --- | --- | --- | --- |
+| id / user_id | UUID | não | P3 | Identificador e dono (FK, cascade) |
+| account_id | UUID | não | P3 | O cartão (FK composta com `user_id`, cascade); único com `month` |
+| month | DATE | não | P3 | Dia 1º do mês do vencimento (check) |
+| total | NUMERIC(20,2) | não | P2 | Quanto o banco mostrava |
+| created_at, updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
+
+### `finance_split_rules`
+
+Divisão de sempre: gastos novos de uma loja ou de um cartão chegam divididos (ADR 0054, desde a 0106).
+
+| Coluna | Tipo | Nulo | Classificação | Descrição |
+| --- | --- | --- | --- | --- |
+| id / user_id | UUID | não | P3 | Identificador e dono (FK, cascade) |
+| who | BYTEA | não | P1 | Com quem divide, cifrado |
+| pattern | BYTEA | sim | P1 | O texto da loja, cifrado; nulo vale para o cartão inteiro |
+| account_id | UUID | sim | P3 | A conta ou cartão (FK composta com `user_id`, cascade); loja ou conta é obrigatória (check) |
+| own_pct | NUMERIC(5,2) | não | P2 | Quanto é da pessoa, de 0 a menos de 100 (check) |
 | created_at, updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
 
 ### `finance_closed_months`
