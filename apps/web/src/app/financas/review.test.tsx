@@ -62,8 +62,10 @@ describe("Para resolver", () => {
         hidden={false}
         busy={false}
         run={run}
+        onEdit={run}
       />,
     );
+    expect(shown).toMatch(/Editar a devolução Pix Desfazer a devolução Pix/);
     expect(shown).toMatch(/sua parte agora é R\$\s500,00/);
   });
 

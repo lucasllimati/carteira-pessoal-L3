@@ -91,6 +91,7 @@
 | `balance-update-form.test.tsx` | O que vem marcado, quem fica sem valor e o botão que some |
 | `stale-balances.tsx` | `StaleBalances`: aviso de investimentos sem saldo atualizado (mais de 35 dias ou nunca), com o nome de cada um (abre o detalhe quando há `onOpen`, senão leva a Renda fixa e outros). Com `onFill`, o botão que abre a conferência dos saldos. Usado em Renda fixa e outros, Reserva e Visão geral. |
 | `story.tsx` | `Story`: a frase-resumo no topo da tela (Proventos, Finanças, Patrimônio, Renda fixa e Imposto). Os textos vêm de `lib/income-story.ts` e `lib/screen-stories.ts`. |
+| `spending-changes.tsx` | `SpendingChanges`: quanto cada categoria subiu ou desceu entre dois períodos. Usado no Fechamento e no Relatório anual. |
 | `plan-tickers.test.tsx` | Testes de marcação do 2º nível do plano de aporte: quem ficou de fora pelo limite por ativo, sem ninguém acima do limite, todos acima (o valor fica para a classe) e metas em 0%. |
 | `not-advice.tsx` | `NotAdvice`: aviso curto das listas de "o que comprar" (Visão geral e Análise): elas só repetem as suas metas, o seu preço teto e os seus limites, quem decide é você. |
 | `not-advice.test.tsx` | Testes do aviso e das etiquetas de Oportunidades (preço médio neutro, teto com cor). |

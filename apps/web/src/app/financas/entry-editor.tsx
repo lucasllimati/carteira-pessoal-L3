@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useId, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 import { useConfirm } from "@/components/confirm-dialog";
 import { LoadError } from "@/components/load-error";
@@ -52,7 +52,7 @@ type Common = {
   onNext?: () => void;
   /** A categoria que parece ser: já vem escolhida, e só vale ao salvar. */
   guess?: string | null;
-  /** Abre já nas devoluções (vem de A receber). */
+  /** Abre já nas devoluções (vem de A receber ou de "Devoluções já ligadas"). */
   showLinks?: boolean;
 };
 
@@ -101,17 +101,24 @@ function Section({
   title,
   info,
   open = false,
+  reach = false,
   children,
 }: {
   title: string;
   info: string | null;
   open?: boolean;
+  /** Abre a janela já nesta parte. */
+  reach?: boolean;
   children: React.ReactNode;
 }) {
   // Só o começo: depois, quem abre e fecha é a pessoa.
   const [start] = useState(open);
+  const box = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (reach) box.current?.scrollIntoView({ block: "start" });
+  }, [reach]);
   return (
-    <details open={start} className="border-line border-t">
+    <details ref={box} open={start} className="border-line border-t">
       <summary className="focus-visible:outline-brand flex min-h-12 cursor-pointer items-center gap-2 py-2 text-sm focus-visible:outline-2">
         <span className="font-semibold">{title}</span>
         <span className="text-muted ml-auto min-w-0 text-right break-words">{info}</span>
@@ -590,6 +597,7 @@ export function EntryForm({
                 ? "Nada ligado"
                 : `${count(draft.links.length, "ligação", "ligações")}, ${money(sums?.linked ?? "0.00")}`
             }
+            reach={showLinks}
             open={draft.links.length > 0 || showLinks || (item !== null && notice === "")}
           >
             {item ? (

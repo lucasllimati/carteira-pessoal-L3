@@ -135,10 +135,13 @@ export function LinkedReimbursements({
   hidden,
   busy,
   run,
+  onEdit,
 }: {
   items: api.Reimbursement[];
   hidden: boolean;
   busy: boolean;
+  /** Abre o gasto nas devoluções dele: mudar o valor, tirar ou ligar outra. */
+  onEdit: (expenseId: string) => void;
   run: Run;
 }) {
   if (items.length === 0) return null;
@@ -166,15 +169,26 @@ export function LinkedReimbursements({
                 {formatMoney(ownOf(expense), expense.currency, hidden)}
               </p>
             </div>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void run(() => unlinkReimbursement(id))}
-              className={ROW_ACTION}
-            >
-              Desfazer
-              <span className="sr-only"> o reembolso {entryOf(income).name}</span>
-            </button>
+            <div className="flex items-center gap-4">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => onEdit(expense.id)}
+                className={ROW_ACTION}
+              >
+                Editar
+                <span className="sr-only"> a devolução {entryOf(income).name}</span>
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void run(() => unlinkReimbursement(id))}
+                className={ROW_ACTION}
+              >
+                Desfazer
+                <span className="sr-only"> a devolução {entryOf(income).name}</span>
+              </button>
+            </div>
           </li>
         ))}
       </ul>

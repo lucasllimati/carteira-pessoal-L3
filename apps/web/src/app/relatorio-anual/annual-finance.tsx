@@ -6,6 +6,7 @@ import { useCallback } from "react";
 import { ColumnChart } from "@/components/charts/column-chart";
 import { StatRow } from "@/components/charts/stat-row";
 import { SignedMoney } from "@/components/finance";
+import { SpendingChanges } from "@/components/spending-changes";
 import { LoadError } from "@/components/load-error";
 import { TILE } from "@/components/ui";
 import { useResource } from "@/components/use-resource";
@@ -21,7 +22,9 @@ import {
 } from "@/lib/format";
 import { todayIso } from "@/lib/forms";
 import { formatRate } from "@/lib/insights";
+import { categoryChanges } from "@/lib/month-close";
 import { count } from "@/lib/plural";
+import { subcategoryLine, topSubcategories } from "@/lib/subcategory-spending";
 
 /**
  * Retrospectiva do ano em Finanças, no fim do Relatório anual: quanto entrou, quanto saiu
@@ -40,15 +43,21 @@ export function AnnualFinanceSection({
 }) {
   const ended = year < Number(today.slice(0, 4));
   const load = useCallback(async () => {
-    const [next, previous, history, categories] = await Promise.all([
-      // `closed` do resumo de janeiro do ano seguinte = os 12 meses do ano.
-      api.getFinanceSummary(`${year + 1}-01`),
-      // O ano anterior só serve de comparação em ano encerrado; se falhar, segue sem ele.
-      ended ? api.getFinanceSummary(`${year}-01`).catch(() => null) : Promise.resolve(null),
-      api.getSpendingHistory(`${year}-12`),
-      api.listFinanceCategories(),
-    ]);
-    return { next, previous, history, categories };
+    const [next, previous, history, categories, before, details, subcategories] = await Promise.all(
+      [
+        // `closed` do resumo de janeiro do ano seguinte = os 12 meses do ano.
+        api.getFinanceSummary(`${year + 1}-01`),
+        // O ano anterior só serve de comparação em ano encerrado; se falhar, segue sem ele.
+        ended ? api.getFinanceSummary(`${year}-01`).catch(() => null) : Promise.resolve(null),
+        api.getSpendingHistory(`${year}-12`),
+        api.listFinanceCategories(),
+        // Extras: se falharem, o relatório segue sem eles.
+        ended ? api.getSpendingHistory(`${year - 1}-12`).catch(() => null) : Promise.resolve(null),
+        api.getSubcategorySpending(`${year}-12`, `${year}-01`).catch(() => []),
+        api.listSubcategories().catch(() => []),
+      ],
+    );
+    return { next, previous, history, categories, before, details, subcategories };
   }, [year, ended]);
   const resource = useResource(load);
 
@@ -69,6 +78,9 @@ export function AnnualFinanceSection({
         <AnnualFinanceBody
           year={year}
           hidden={hidden}
+          subs={topSubcategories(resource.state.data.details, resource.state.data.subcategories)}
+          before={resource.state.data.before?.rows ?? []}
+          rows={resource.state.data.history.rows}
           names={new Map(resource.state.data.categories.map((c) => [c.id, c.name]))}
           report={annualFinance({
             year,
@@ -83,14 +95,24 @@ export function AnnualFinanceSection({
   );
 }
 
+type Spent = { category_id: string | null; total: string }[];
+
 export function AnnualFinanceBody({
   year,
   report,
   names,
   hidden,
+  subs = new Map(),
+  rows = [],
+  before: lastYear = [],
 }: {
   year: number;
   report: AnnualFinance | null;
+  /** As maiores subcategorias de cada categoria. */
+  subs?: ReturnType<typeof topSubcategories>;
+  /** O gasto por categoria do ano e do anterior (vazio = não compara). */
+  rows?: Spent;
+  before?: Spent;
   names: Map<string, string>;
   hidden: boolean;
 }) {
@@ -106,6 +128,16 @@ export function AnnualFinanceBody({
   }
   const money = (value: string) => formatMoney(value, "BRL", hidden);
   const { previous } = report;
+  const label = (id: string | null) =>
+    id === null ? "Sem categoria" : (names.get(id) ?? "Categoria");
+  const bars = (list: Spent) =>
+    list.map((r) => ({
+      key: r.category_id ?? "none",
+      label: label(r.category_id),
+      total: r.total,
+    }));
+  const changes =
+    lastYear.length === 0 ? [] : categoryChanges(bars(rows), bars(lastYear)).slice(0, 5);
   const before = (value: string) => (previous ? `em ${previous.year}: ${money(value)}` : undefined);
   return (
     <>
@@ -217,16 +249,15 @@ export function AnnualFinanceBody({
             {report.topCategories.map((item) => (
               <li key={item.categoryId ?? "sem"} className="flex flex-col gap-1.5 px-4 py-2.5">
                 <div className="flex justify-between gap-3">
-                  <span className="font-semibold">
-                    {item.categoryId === null
-                      ? "Sem categoria"
-                      : (names.get(item.categoryId) ?? "Categoria")}
-                  </span>
+                  <span className="font-semibold">{label(item.categoryId)}</span>
                   <span className="tabular-nums">
                     {money(item.total)}{" "}
                     <span className="text-muted">({formatShare(item.share, hidden)})</span>
                   </span>
                 </div>
+                {item.categoryId !== null && subs.has(item.categoryId) && (
+                  <p className="text-muted">{subcategoryLine(subs.get(item.categoryId), money)}</p>
+                )}
                 {!hidden && (
                   <div aria-hidden="true" className="bg-mist h-1.5 overflow-hidden rounded-full">
                     <div
@@ -243,6 +274,13 @@ export function AnnualFinanceBody({
           Fatia sobre o gasto das categorias do ano. Receita não entra aqui.
         </p>
       </div>
+
+      {changes.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <h3 className="font-semibold">O que mudou desde {year - 1}</h3>
+          <SpendingChanges changes={changes} hidden={hidden} />
+        </div>
+      )}
     </>
   );
 }

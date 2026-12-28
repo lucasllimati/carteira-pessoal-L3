@@ -73,7 +73,8 @@ const loadPeople = async () => peopleOf(await whenFree(api.getReceivables));
 /** A janela aberta: um novo, um da lista, ou a fila dos que faltam. */
 type Open =
   | { kind: "new" }
-  | { kind: "one"; id: string }
+  // `links`: já nas devoluções dele.
+  | { kind: "one"; id: string; links?: boolean }
   // `id` nulo: o próximo que falta, já com a lista relida.
   | { kind: "queue"; id: string | null; done: ReadonlySet<string> };
 
@@ -621,7 +622,13 @@ export function TransactionsTab({
             hidden={hidden}
             onOpen={() => onOpen("receivables")}
           />
-          <LinkedReimbursements items={data.reimbursements} hidden={hidden} busy={busy} run={run} />
+          <LinkedReimbursements
+            items={data.reimbursements}
+            hidden={hidden}
+            busy={busy}
+            run={run}
+            onEdit={(id) => setOpen({ kind: "one", id, links: true })}
+          />
         </>
       )}
       {!review && (
@@ -669,6 +676,7 @@ export function TransactionsTab({
             <EntryEditor
               key={editing ?? "new"}
               id={editing}
+              showLinks={open.kind === "one" && open.links}
               guess={hint?.kind === "category" ? hint.guess.category_id : null}
               accounts={editing === null ? active : accounts}
               categories={categories}

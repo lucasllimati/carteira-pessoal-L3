@@ -31,6 +31,7 @@ import { useBelowBook } from "@/components/use-watch-reports";
 import { count } from "@/lib/plural";
 import type { ContributionRow } from "@/lib/result-sources";
 import { whenFree } from "@/lib/when-free";
+import { WeekMoneyCard } from "./week-money-card";
 import { weekIncome, weekStart, weekStory } from "@/lib/weekly";
 
 const NO_WATCH: api.WatchItem[] = [];
@@ -77,6 +78,7 @@ export function WeekView() {
           Quanto a carteira ganhou em 7 dias, os proventos que caíram e o que pede atenção. Comece
           importando o extrato da B3 ou lançando uma compra.
         </EmptyScreen>
+        <WeekMoneyCard hidden={hidden} />
         <NextDaysCard hidden={hidden} />
       </div>
     );
@@ -136,6 +138,7 @@ export function WeekView() {
         assetClass={assetClass}
         belowCeiling={belowCeiling(positions, todayIso()).length}
       />
+      <WeekMoneyCard hidden={hidden} />
       <div className="grid items-stretch gap-6 lg:grid-cols-2">
         <NextDaysCard hidden={hidden} />
         <TopOpportunitiesCard

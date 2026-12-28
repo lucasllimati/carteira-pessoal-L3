@@ -506,20 +506,35 @@ def brl_expense_days(fin: Finance, start: date, end: date) -> list[tuple[date, D
 
 
 def brl_details(
-    fin: Finance, month: YearMonth
+    fin: Finance, month: YearMonth, since: YearMonth | None = None
 ) -> list[tuple[uuid.UUID | None, uuid.UUID | None, Decimal]]:
-    """O gasto do mês por categoria e subcategoria, em reais, sem "Para terceiros"."""
+    """O gasto do mês (ou de `since` até ele) por categoria e subcategoria, em reais, sem
+    "Para terceiros"."""
     book = _book(fin)
     owed = _owed_category(fin)
     return [
         (category, subcategory, -total)
         for account, category, subcategory, total in fin.repo.expense_details(
-            fin.user_id, start=month.first_day(), end=month.last_day()
+            fin.user_id, start=(since or month).first_day(), end=month.last_day()
         )
         if book.money.get(account) is Currency.BRL
         and not (owed is not None and category == owed)
         and book.kind(account, category, total) is CategoryKind.EXPENSE
     ]
+
+
+def subcategory_spending(
+    fin: Finance, month: YearMonth, since: YearMonth
+) -> list[tuple[uuid.UUID, uuid.UUID, Decimal]]:
+    """(categoria, subcategoria, gasto) de `since` até `month`, do maior para o menor."""
+    sums: dict[tuple[uuid.UUID, uuid.UUID], Decimal] = {}
+    for category, subcategory, amount in brl_details(fin, month, since):
+        if category is not None and subcategory is not None:
+            key = (category, subcategory)
+            sums[key] = sums.get(key, Decimal(0)) + amount
+    # O estorno maior que o gasto não é "para onde foi o dinheiro".
+    spent = [(*key, total) for key, total in sums.items() if total > 0]
+    return sorted(spent, key=lambda row: (-row[2], str(row[1])))
 
 
 def month_days(fin: Finance, month: YearMonth) -> list[DayFlow]:

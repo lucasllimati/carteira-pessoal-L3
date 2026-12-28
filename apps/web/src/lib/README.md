@@ -38,6 +38,11 @@
 | `snapshot.test.ts` | Testes de `snapshot.ts`: totais, classes em ordem, grupos, filtro de classe, carteira vazia na data e as datas (29/02 incluído). |
 | `weekly.ts` | Resumo da semana: `weekStart` (7 dias atrás), `weekIncome` (proventos por ativo, com o total) e `weekStory` (a frase do topo: ganho ou perda, proventos e ativos no teto; sem cotações, só proventos; com valores ocultos, sem números). |
 | `weekly.test.ts` | Testes de `weekly.ts`: ganho, perda, semana parada, sem cotações, valores ocultos, ordem dos proventos e virada do ano. |
+| `week-money.test.ts` | Testes de `weekMoney` e `weekMonths` (`weekly.ts`): o dinheiro do dia a dia em 7 dias contra uma semana comum. |
+| `net-worth-year.ts` | `netWorthYear`: o patrimônio por parte no início e no fim do ano. |
+| `net-worth-year.test.ts` | Testes de `net-worth-year.ts`. |
+| `subcategory-spending.ts` | `topSubcategories` e `subcategoryLine`: as três maiores subcategorias de cada categoria. |
+| `subcategory-spending.test.ts` | Testes de `subcategory-spending.ts`. |
 | `when-free.ts` | `whenFree(read)`: repete uma leitura recusada porque outra da mesma pessoa ainda roda (429) ou o servidor está cheio (503), até quatro vezes. Usada na Agenda e no Resumo da semana. |
 | `when-free.test.ts` | Tenta de novo, desiste depois de quatro e não repete outros erros. |
 | `edit-effect.ts` | O que uma compra ou venda salva mudou: `tradeChange` (ativos e data mais antiga), `incomeAfter`/`incomeText` (proventos por cota refeitos e de total fixo que ficaram) e `tradeTotal` (quantidade × preço, em centavos, no formulário). |

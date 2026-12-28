@@ -39,6 +39,17 @@ describe("o mês contra a média", () => {
     expect(meanOf(["1.00"])).toBeNull();
   });
 
+  it("traz o mesmo mês do ano passado, se houve movimento", () => {
+    const trend = ["2026-09", "2026-10", "2026-11"].map((m) => flow(m, "5.00", "3.00"));
+    const past = (closed: ReturnType<typeof flow>[]) =>
+      monthAverages({ month: "2026-11", trend, closed, incomeOf: () => "1.00" })?.yearAgo;
+    expect(past([flow("2025-11", "4.00", "1.00")])).toEqual({
+      month: "2025-11",
+      values: ["4.00", "1.00", "3.00", "1.00"],
+    });
+    expect(past([flow("2025-11", "0.00", "0.00")])).toBeNull();
+  });
+
   it("diz a diferença em palavras", () => {
     expect(moreOrLess("10.00", money)).toBe("R$ 10.00 a mais");
     expect(moreOrLess("-10.00", money)).toBe("R$ 10.00 a menos");

@@ -1277,6 +1277,33 @@ def spending_history(
     )
 
 
+class SubcategorySpendingOut(BaseModel):
+    category_id: uuid.UUID
+    subcategory_id: uuid.UUID
+    total: str
+
+
+@router.get("/subcategory-spending")
+def subcategory_spending(
+    fin: Fin,
+    month: Annotated[str, Query(pattern=_MONTH)],
+    since: Annotated[str | None, Query(pattern=_MONTH)] = None,
+) -> list[SubcategorySpendingOut]:
+    """Gasto por subcategoria no mês, ou de `since` até ele (no máximo 12 meses), em reais."""
+    with finance_errors():
+        last = calendar_month(month)
+        first = last if since is None else calendar_month(since)
+        if not 0 <= (last.year - first.year) * 12 + last.month - first.month < 12:  # noqa: PLR2004
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT, "Escolha um período de até 12 meses."
+            )
+        rows = summary_cases.subcategory_spending(fin, last, first)
+    return [
+        SubcategorySpendingOut(category_id=c, subcategory_id=s, total=f"{total:.2f}")
+        for c, s, total in rows
+    ]
+
+
 class DayFlowOut(BaseModel):
     day: date
     income: str
