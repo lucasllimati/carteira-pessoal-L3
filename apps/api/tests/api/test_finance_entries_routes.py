@@ -397,6 +397,86 @@ def test_several_entries_change_at_once_or_not_at_all(api: TestClient) -> None:
     assert change([one], reconciled=False) == 404
 
 
+BEFORE = ("id", "category_id", "category_source", "subcategory_id", "is_fixed", "reconciled")
+
+
+def before(api: TestClient, *entries: str) -> list[dict[str, object]]:
+    found = [read(api, entry)["transaction"] for entry in entries]
+    return [{key: item[key] for key in (*BEFORE, "tags", "title")} for item in found]
+
+
+def test_the_last_change_can_be_undone(api: TestClient) -> None:
+    account = sign_up(api)
+    one = spend(api, account, "-10.00", "Pão", "Mercado")
+    two = spend(api, account, "-20.00", "Suco")
+    old = before(api, one, two)
+    body = {
+        "ids": [one, two],
+        "category_id": category(api, "Lazer"),
+        "subcategory_id": subcategory(api, "Lazer", "Cinema"),
+        "add_tags": ["Viagem"],
+        "is_fixed": True,
+        "reconciled": True,
+    }
+    assert api.put(f"{URL}/several", json=body, headers=WEB).status_code == 204
+    assert before(api, one, two) != old
+
+    def undo(items: list[dict[str, object]]) -> int:
+        return api.put(f"{URL}/fields", json={"items": items}, headers=WEB).status_code
+
+    changed = before(api, one, two)
+    # Subcategoria de outra categoria: nada muda, nem o que vinha antes na lista.
+    wrong = {**old[1], "category_id": old[0]["category_id"]}
+    assert undo([old[0], {**wrong, "subcategory_id": body["subcategory_id"]}]) == 409
+    assert before(api, one, two) == changed
+    assert undo(old) == 204
+    assert before(api, one, two) == old
+
+    sign_up(api, "bia@example.com")
+    assert undo(old) == 404
+
+
+def test_each_entry_says_what_it_is_linked_to(api: TestClient) -> None:
+    account = sign_up(api)
+    other = {
+        "name": "Outra",
+        "institution": "nubank",
+        "kind": "checking",
+        "opening_balance": "0.00",
+        "opening_date": "2026-01-01",
+    }
+    second = str(api.post("/finance/accounts", json=other, headers=WEB).json()["id"])
+    expense = spend(api, account, "-100.00", "Mercado", "Mercado")
+    income = spend(api, account, "60.00", "Pix", day="2026-12-02")
+    out = spend(api, account, "-30.00", "Envio")
+    into = spend(api, second, "30.00", "Recebido")
+    links = [{"other_id": income, "amount": "40.00"}]
+    home = category(api, "Mercado")
+    assert save(api, expense, category_id=home, links=links).status_code == 204
+    pair = {"outgoing": out, "incoming": into}
+    assert api.post("/finance/transfers", json=pair, headers=WEB).status_code == 201
+
+    def links_of(query: str) -> set[tuple[str, str, str, str]]:
+        found = api.get(f"/finance/entry-links?{query}", headers=WEB)
+        assert found.status_code == 200, found.text
+        return {
+            (i["transaction_id"], i["kind"], i["other"]["id"], i["amount"]) for i in found.json()
+        }
+
+    november = {
+        (expense, "refund", income, "40.00"),
+        (out, "transfer", into, "30.00"),
+        (into, "transfer", out, "30.00"),
+    }
+    assert links_of("month=2026-11") == november
+    december = {(income, "refund", expense, "40.00")}
+    assert links_of("month=2026-12") == december
+    assert links_of("month=2026-11&whole_year=true") == november | december
+
+    sign_up(api, "bia@example.com")
+    assert links_of("month=2026-11&whole_year=true") == set()
+
+
 def test_another_person_sees_and_changes_nothing(api: TestClient) -> None:
     account = sign_up(api)
     entry = spend(api, account, "-100.00", "Mercado", "Mercado")

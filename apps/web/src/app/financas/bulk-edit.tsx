@@ -43,7 +43,8 @@ export function BulkEdit({
   items: api.FinanceTransaction[];
   accounts: api.FinanceAccount[];
   categories: FinanceCategory[];
-  onSaved: () => Promise<void>;
+  /** `canUndo`: só mudou campos do lançamento, e não de quem ele é. */
+  onSaved: (canUndo: boolean) => Promise<void>;
 }) {
   const subcategories = useResource(api.listSubcategories);
   const [category, setCategory] = useState("");
@@ -77,7 +78,7 @@ export function BulkEdit({
         items.map((item) => item.id),
         changes,
       );
-      await onSaved();
+      await onSaved(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Não deu certo.");
     } finally {
@@ -89,7 +90,7 @@ export function BulkEdit({
 
   return (
     <div className="flex flex-col gap-6">
-      {spending && <AssignForm items={items} onSaved={onSaved} />}
+      {spending && <AssignForm items={items} onSaved={() => onSaved(false)} />}
       <form
         noValidate
         className="flex flex-col gap-4"

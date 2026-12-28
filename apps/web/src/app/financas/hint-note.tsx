@@ -14,6 +14,26 @@ export function acceptHint(item: api.FinanceTransaction, hint: Hint): Promise<un
     : api.linkTransfer(hint.other.id, item.id);
 }
 
+/**
+ * O "sim" de vários. As categorias vão juntas; transferência e soma aparecem nos dois lados, e
+ * cada uma só pode ser ligada uma vez.
+ */
+export async function acceptHints(
+  found: { item: api.FinanceTransaction; hint: Hint }[],
+): Promise<void> {
+  const guesses = found.flatMap(({ hint }) => (hint.kind === "category" ? [hint.guess] : []));
+  const done = new Set<string>();
+  for (const { item, hint } of found) {
+    if (hint.kind === "category") continue;
+    const keys =
+      hint.kind === "transfer" ? [item.id, hint.other.id] : hint.kind === "sum" ? hint.ids : [];
+    if (keys.some((key) => done.has(key))) continue;
+    await acceptHint(item, hint);
+    keys.forEach((key) => done.add(key));
+  }
+  if (guesses.length > 0) await api.acceptGuesses(guesses);
+}
+
 /** O que o app acha que o lançamento é, para confirmar num toque. */
 export function HintNote({
   item,

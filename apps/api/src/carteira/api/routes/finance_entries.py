@@ -4,6 +4,8 @@
 - `POST /finance/entries`: novo, com parcelas ou repetição.
 - `PUT /finance/entries/{id}`: tudo de uma vez; do banco, data, valor, conta e texto não mudam.
 - `PUT /finance/entries/several`: a mesma mudança em vários, todos ou nenhum.
+- `PUT /finance/entries/fields`: cada um fica com os campos que vieram (a tabela e o desfazer).
+- `GET /finance/entry-links?month=`: a que cada lançamento do mês (ou do ano) está ligado.
 - `GET`/`POST /finance/subcategories`, `PUT`/`DELETE /finance/subcategories/{id}`.
 - `GET /finance/starter`: as subcategorias prontas e o que a pessoa já tem; `POST` cria as
   escolhidas e, com `fill`, põe a subcategoria no que já está no app (só onde falta).
@@ -17,7 +19,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Depends, Query, Response, status
 from pydantic import BaseModel, Field
 
 from carteira.api.deps import Today, require_web_client
@@ -208,6 +210,58 @@ def update_several(body: SeveralIn, fin: Fin) -> Response:
     with finance_errors():
         editor.update_several(fin, body.ids, changes)
     return Response(status_code=_NO_CONTENT)
+
+
+class FieldsIn(BaseModel):
+    id: uuid.UUID
+    category_id: uuid.UUID | None
+    category_source: Literal["rule", "manual", "auto"] | None
+    subcategory_id: uuid.UUID | None
+    is_fixed: bool | None
+    reconciled: bool
+    tags: list[Annotated[str, Field(max_length=60)]] = Field(max_length=20)
+    title: Annotated[str, Field(max_length=MAX_TITLE)] | None
+
+
+class SeveralFieldsIn(BaseModel):
+    items: list[FieldsIn] = Field(min_length=1, max_length=500)
+
+
+@router.put("/entries/fields", status_code=_NO_CONTENT)
+def set_entry_fields(body: SeveralFieldsIn, fin: Fin) -> Response:
+    with finance_errors():
+        editor.set_fields(fin, [editor.Fields(**item.model_dump()) for item in body.items])
+    return Response(status_code=_NO_CONTENT)
+
+
+class EntryLinkOut(BaseModel):
+    transaction_id: uuid.UUID
+    kind: Literal["transfer", "refund"]
+    other: TransactionOut
+    amount: str
+
+
+@router.get("/entry-links")
+def list_entry_links(
+    *,
+    fin: Fin,
+    month: Annotated[str, Query(pattern=r"^\d{4}-\d{2}$")],
+    whole_year: bool = False,
+) -> list[EntryLinkOut]:
+    period = calendar_month(month)
+    start, end = period.first_day(), period.last_day()
+    if whole_year:
+        start, end = date(period.year, 1, 1), date(period.year, 12, 31)
+    with finance_errors():
+        return [
+            EntryLinkOut(
+                transaction_id=item.transaction_id,
+                kind=item.kind,
+                other=transaction_out(item.other),
+                amount=f"{item.amount:.2f}",
+            )
+            for item in editor.period_links(fin, start, end)
+        ]
 
 
 @router.put("/entries/{transaction_id}", status_code=_NO_CONTENT)

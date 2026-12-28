@@ -5,9 +5,10 @@
  */
 import type { FinanceTransaction } from "./api";
 import { csvCell } from "./csv";
-import { sumMoney } from "./decimal";
+import { sumMoney, toCents } from "./decimal";
 import type { CurrencyCode } from "./format";
 import { formatDate } from "./format";
+import { parseDecimalInput } from "./forms";
 
 export type Filters = {
   account: string;
@@ -22,7 +23,20 @@ export type Filters = {
   way?: "in" | "out";
   /** Um dia só (AAAA-MM-DD), quando se vem do calendário. */
   day?: string;
+  /** O nome de quem deve ou pagou. */
+  person?: string;
+  /** Ligado a outro lançamento ou não. */
+  link?: "with" | "without";
+  /** Valor mínimo e máximo, sem sinal, como a pessoa digitou. */
+  min?: string;
+  max?: string;
+  /** Só compras parceladas. */
+  installments?: boolean;
+  /** Só o que tem parte de outra pessoa. */
+  others?: boolean;
 };
+/** O que a tela sabe do lançamento e não vem nele. */
+export type Extra = { text?: string; people?: readonly string[]; linked?: boolean };
 export type SavedFilter = { name: string; filters: Filters };
 
 export const NO_FILTERS: Filters = {
@@ -37,20 +51,48 @@ export const MAX_SAVED = 12;
 export const MAX_NAME = 40;
 
 export const hasFilter = (f: Filters) =>
-  Boolean(f.account || f.category || f.q || f.pending || f.way || f.day);
+  Boolean(f.account || f.category || f.q || f.pending || f.way || f.day) || countMore(f) > 0;
+
+/** Quantos dos "Mais filtros" estão em uso. */
+export const countMore = (f: Filters) =>
+  [f.person, f.link, f.min, f.max, f.installments, f.others].filter(Boolean).length;
+
+/** Sem os "Mais filtros". */
+export const NO_MORE = {
+  person: undefined,
+  link: undefined,
+  min: undefined,
+  max: undefined,
+  installments: undefined,
+  others: undefined,
+} satisfies Partial<Filters>;
+
+const limit = (text: string | undefined) => {
+  const value = text ? parseDecimalInput(text, 2) : null;
+  return value === null ? null : toCents(value);
+};
 
 /** Sem acento e sem maiúscula: "saude" acha "Saúde". */
 function plain(text: string): string {
   return text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
 }
 
-/** `extra`: o que a linha mostra e não vem no lançamento (subcategoria, quem deve). */
-export function matches(item: FinanceTransaction, filters: Filters, extra = ""): boolean {
+/** `extra`: o que a linha mostra e não vem no lançamento (subcategoria, quem deve, ligação). */
+export function matches(item: FinanceTransaction, filters: Filters, extra: Extra = {}): boolean {
   if (filters.pending && item.reconciled) return false;
   if (filters.day && item.posted_on !== filters.day) return false;
   if (filters.way && filters.way !== (item.amount.startsWith("-") ? "out" : "in")) return false;
+  if (filters.person && !extra.people?.includes(filters.person)) return false;
+  if (filters.link && (filters.link === "with") !== (extra.linked === true)) return false;
+  if (filters.installments && item.installment === null) return false;
+  if (filters.others && item.own_share === null && item.reimbursed === "0.00") return false;
+  const [min, max] = [limit(filters.min), limit(filters.max)];
+  const size = toCents(item.amount.replace("-", ""));
+  if ((min !== null && size < min) || (max !== null && size > max)) return false;
   const wanted = plain(filters.q.trim());
-  const text = plain([item.description, item.title ?? "", ...item.tags, extra].join(" "));
+  const text = plain(
+    [item.description, item.title ?? "", ...item.tags, extra.text ?? ""].join(" "),
+  );
   // "1.500,00" e "1500,00" acham o mesmo valor.
   const value = item.amount.replace(".", ",");
   return text.includes(wanted) || value.includes(wanted.replace(/\./g, ""));
@@ -67,7 +109,11 @@ export function readSaved(text: string | null): SavedFilter[] {
           typeof item?.name === "string" &&
           ["account", "category", "q"].every((key) => typeof item.filters?.[key] === "string") &&
           ["pending", "year"].every((key) => typeof item.filters?.[key] === "boolean") &&
-          [undefined, "in", "out"].includes(item.filters.way),
+          [undefined, "in", "out"].includes(item.filters.way) &&
+          [undefined, "with", "without"].includes(item.filters.link) &&
+          (["person", "min", "max"] as const).every((key) =>
+            ["undefined", "string"].includes(typeof item.filters[key]),
+          ),
       )
       .slice(0, MAX_SAVED);
   } catch {

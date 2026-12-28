@@ -19,6 +19,7 @@ O que falta, em ordem, está no [roadmap](../roadmap.md).
 | `2026-12-26-novas-ideias.md` | Ideias novas de FIIs, comparação com índices, gastos, relatórios e telas, com o que já está em andamento. |
 | `2026-12-27-revisao-geral.md` | Revisão das 38 telas, o que foi corrigido (telas que pulavam, ajuda do Item ID) e as novas melhorias K1 a K12 e Q1 a Q4, com a ordem sugerida. |
 | `2026-12-28-acerto-origem-caixinhas.md` | Acerto com a pessoa, de onde saiu o dinheiro e caixinhas do Nubank: o que o dono aprovou, em três entregas. |
+| `2026-12-28-tabela-e-ligacoes.md` | Lançamentos em tabela e as 17 melhorias aprovadas pelo dono, em quatro entregas. | Em andamento: a primeira está feita |
 
 ## Encerrados
 

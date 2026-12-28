@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { FinanceTransaction } from "./api";
 import {
+  countMore,
   hasFilter,
   matches,
   NO_FILTERS,
@@ -103,4 +104,33 @@ it("o dia vindo do calendário filtra, conta como filtro e não fica guardado", 
     );
   expect([on("2026-12-05"), on("2026-12-06"), hasFilter(one)]).toEqual([true, false, true]);
   expect(withSaved([], { name: "a", filters: one })[0].filters.day).toBeUndefined();
+});
+
+describe("mais filtros", () => {
+  const more = (part: Partial<typeof NO_FILTERS>) => ({ ...NO_FILTERS, ...part });
+
+  it("faixa de valor olha o tamanho, sem o sinal, e ignora o que não dá para ler", () => {
+    const at = (filters: Partial<typeof NO_FILTERS>) => matches(item({}), more(filters)); // -10,00
+    expect([at({ min: "10" }), at({ min: "10,01" })]).toEqual([true, false]);
+    expect([at({ max: "10,00" }), at({ max: "9,99" })]).toEqual([true, false]);
+    expect(at({ min: "abc" })).toBe(true);
+  });
+
+  it("pessoa, vínculo, parcelas e terceiros", () => {
+    const bia = more({ person: "Bia" });
+    expect(matches(item({}), bia, { people: ["Bia"] })).toBe(true);
+    expect(matches(item({}), bia)).toBe(false);
+    expect(matches(item({}), more({ link: "with" }), { linked: true })).toBe(true);
+    expect(matches(item({}), more({ link: "without" }), { linked: true })).toBe(false);
+    expect(matches(item({}), more({ installments: true }))).toBe(false);
+    expect(matches(item({ own_share: "5.00" }), more({ others: true }))).toBe(true);
+  });
+
+  it("contam como filtro, e o guardado com formato errado é descartado", () => {
+    const used = more({ person: "Bia", others: true });
+    expect([countMore(used), hasFilter(used)]).toEqual([2, true]);
+    expect(readSaved(JSON.stringify([{ name: "a", filters: used }]))).toHaveLength(1);
+    const wrong = [{ name: "a", filters: { ...used, min: 5 } }];
+    expect(readSaved(JSON.stringify(wrong))).toEqual([]);
+  });
 });

@@ -168,6 +168,32 @@ export type SeveralChanges = {
 export const updateEntries = (ids: string[], changes: SeveralChanges) =>
   jsonRequest<void>("/finance/entries/several", "PUT", { ids, ...changes });
 
+/** O que a tabela muda num lançamento. Vão sempre todos: é também o desfazer. */
+export type EntryFields = Pick<
+  FinanceTransaction,
+  | "id"
+  | "category_id"
+  | "category_source"
+  | "subcategory_id"
+  | "is_fixed"
+  | "reconciled"
+  | "tags"
+  | "title"
+>;
+/** Todos ou nenhum. */
+export const setEntryFields = (items: EntryFields[]) =>
+  jsonRequest<void>("/finance/entries/fields", "PUT", { items });
+
+/** O outro lado de um lançamento: a outra conta da transferência, o gasto ou a devolução. */
+export type EntryLink = {
+  transaction_id: string;
+  kind: "transfer" | "refund";
+  other: FinanceTransaction;
+  amount: string;
+};
+export const listEntryLinks = (month: string, wholeYear: boolean) =>
+  request<EntryLink[]>(`/finance/entry-links?month=${month}&whole_year=${wholeYear}`);
+
 export type Subcategory = {
   id: string;
   category_id: string;

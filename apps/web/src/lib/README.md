@@ -171,6 +171,10 @@
 | `csv.ts` | `csvCell`: célula de CSV segura para o Excel (fórmula neutralizada, aspas). |
 | `transaction-filters.ts` | Filtros dos lançamentos: busca sem acento, filtros guardados, somas por moeda e o CSV. |
 | `transaction-filters.test.ts` | Testes Vitest da busca, dos guardados, das somas e do CSV sem fórmula. |
+| `entry-columns.ts` | A tabela de Lançamentos: as colunas, o valor de cada célula, a parte da pessoa e a de terceiros, ordem, soma dos marcados, CSV e a escolha guardada neste navegador. |
+| `entry-columns.test.ts` | Testes de `entry-columns.ts`. |
+| `link-marked.ts` | Ligar os marcados: qual é o lado que tem um só, quanto cabe em cada ligação e quando abrir o acerto. |
+| `link-marked.test.ts` | Testes de `link-marked.ts`. |
 | `transaction-details.ts` | O que a linha do lançamento conta: `pathOf` (categoria › subcategoria), `isFixed`, `peopleOf` (quem deve cada gasto e quem pagou cada entrada) e `searchText`. |
 | `transaction-details.test.ts` | Caminho, fixo, quem deve e busca. |
 | `rewards.ts` | Cashback, pontos e milhas: saldo na unidade, validade em palavras e o resultado do ano. |
