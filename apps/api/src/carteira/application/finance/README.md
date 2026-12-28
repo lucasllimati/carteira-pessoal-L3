@@ -15,6 +15,7 @@ Sempre da pessoa da sessão; recurso de outra pessoa = `FinanceNotFoundError` (4
 | `loans.py` | Dívidas (ADR 0034): cadastro (nome cifrado, teto `MAX_LOANS`, trava por pessoa, auditoria sem valores), `list_loans` com a situação de hoje, `installments` e `simulate` (só calcula). |
 | `rewards.py` | Cashback, pontos e milhas: cadastro digitado (nome cifrado, teto `MAX_REWARDS`, trava por pessoa, auditoria sem valores); pontos e milhas inteiros. |
 | `reconciliation.py` | Para resolver: transações do mês e o que falta em cada mês, sugestões e busca do outro lado de uma devolução, reembolso ligado ao gasto (os totais descontam dos dois lados) e dinheiro que voltou. `sums` sugere até 3 entradas que juntas fecham um gasto e `link_several` liga todas ou nenhuma. |
+| `starter.py` | Subcategorias prontas: `list_starters` (o que a pessoa já tem), `create_starters` (só as da lista, sem duplicar) e `fill_history` (24 meses, só onde falta; a categoria nunca muda). |
 | `savings.py` | Caixinhas: acha pelo texto do extrato o que foi guardado e o que voltou e, confirmado, deixa fora dos totais com regra para os próximos. |
 | `box_uses.py` | Pago com a caixinha: que compras cada resgate pagou, a sugestão pelo valor e a escolha à mão. Não muda totais (ADR 0040). |
 | `moved.py` | Guardado e investido: o que saiu e voltou nas categorias fora dos totais, mês a mês, somado no banco. |

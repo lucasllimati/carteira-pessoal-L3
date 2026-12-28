@@ -1,7 +1,7 @@
 """Avisos no celular: ligar, conferir uma vez por dia, não repetir e não vazar valores."""
 
 from collections.abc import Iterator, Mapping
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta, tzinfo
 from decimal import Decimal
 from fractions import Fraction
 from uuid import UUID
@@ -16,6 +16,7 @@ from carteira.adapters.persistence.models import PhoneNoticeRow, PurchaseReasonR
 from carteira.adapters.persistence.phones import PhoneRepository
 from carteira.adapters.persistence.repositories import UserRepository
 from carteira.adapters.push import Delivery
+from carteira.api.routes import phone_notices as routes
 from carteira.api.routes.phone_notices import get_push_sender
 from carteira.application import phone_notices as cases
 from carteira.application.event_search import Feeds
@@ -32,6 +33,14 @@ PHONE = "https://fcm.googleapis.com/fcm/send/phone"
 LAPTOP = "https://updates.push.services.mozilla.com/wpush/v2/laptop"
 KEYS = Keys(master="a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s=", hashing="")
 MORNING = datetime(2026, 12, 28, 9, 30, tzinfo=UTC)
+
+
+class DayBefore(datetime):
+    """O relógio da rota: liga o aparelho na véspera de `MORNING`, seja qual for o dia real."""
+
+    @classmethod
+    def now(cls, tz: tzinfo | None = None) -> "DayBefore":
+        return cls.fromtimestamp((MORNING - timedelta(days=1)).timestamp(), tz)
 
 
 class FakePush:
@@ -72,7 +81,8 @@ class Companies:
 
 
 @pytest.fixture
-def push(api: TestClient) -> Iterator[FakePush]:
+def push(api: TestClient, monkeypatch: pytest.MonkeyPatch) -> Iterator[FakePush]:
+    monkeypatch.setattr(routes, "datetime", DayBefore)
     fake = FakePush()
     app = api.app
     assert isinstance(app, FastAPI)

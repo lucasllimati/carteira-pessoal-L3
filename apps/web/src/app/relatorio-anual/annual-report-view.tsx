@@ -21,6 +21,7 @@ import { todayIso } from "@/lib/forms";
 import { BTN_SECONDARY, TILE } from "@/components/ui";
 
 import { AnnualFinanceSection } from "./annual-finance";
+import { NetWorthSection } from "./net-worth-section";
 
 /** O servidor faz um relatório por pessoa: com outro no ar, espera a vez. */
 const loadTax = () => whenFree(api.getMonthlyTax);
@@ -75,7 +76,13 @@ export function AnnualReportView() {
     [quotes, assetClass],
   );
   const returns = useResource(loadReturns);
-  const years = history.state.kind === "ready" ? reportYears(history.state.data, today) : [];
+  // Também os anos em que só havia conta ou renda fixa.
+  const wealth = useResource(api.getNetWorthHistory);
+  const wealthPoints = wealth.state.kind === "ready" ? wealth.state.data : [];
+  const years =
+    history.state.kind === "ready"
+      ? reportYears([...history.state.data, ...wealthPoints], today)
+      : [];
   const [chosen, setChosen] = useState<number | null>(null);
   // Abre no último ano fechado quando há um; senão, no ano de hoje.
   const year = chosen ?? years.find((y) => y < Number(today.slice(0, 4))) ?? years[0] ?? null;
@@ -87,6 +94,7 @@ export function AnnualReportView() {
     income.state.kind === "ready" &&
     values.state.kind === "ready" &&
     returns.state.kind !== "loading" &&
+    wealth.state.kind !== "loading" &&
     tax.state.kind !== "loading";
 
   return (
@@ -166,6 +174,7 @@ export function AnnualReportView() {
           taxFailed={tax.state.kind === "error"}
           today={today}
           hidden={hidden}
+          wealth={wealth}
         />
       )}
     </div>
@@ -179,7 +188,9 @@ function Report({
   taxFailed,
   today,
   hidden,
+  wealth,
 }: {
+  wealth: Parameters<typeof NetWorthSection>[0]["wealth"];
   report: AnnualReport;
   quotes: boolean;
   /** Só uma classe: sai o que é da pessoa inteira (imposto e Finanças). */
@@ -209,6 +220,10 @@ function Report({
         <p className="bg-mist rounded-2xl p-3 text-sm">
           {report.year} ainda não acabou: os números vão só até hoje.
         </p>
+      )}
+
+      {className === null && (
+        <NetWorthSection wealth={wealth} year={report.year} today={today} hidden={hidden} />
       )}
 
       <section aria-labelledby="ano-valor" className="flex flex-col gap-3">

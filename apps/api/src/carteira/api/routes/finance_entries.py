@@ -5,6 +5,8 @@
 - `PUT /finance/entries/{id}`: tudo de uma vez; do banco, data, valor, conta e texto não mudam.
 - `PUT /finance/entries/several`: a mesma mudança em vários, todos ou nenhum.
 - `GET`/`POST /finance/subcategories`, `PUT`/`DELETE /finance/subcategories/{id}`.
+- `GET /finance/starter`: as subcategorias prontas e o que a pessoa já tem; `POST` cria as
+  escolhidas e, com `fill`, põe a subcategoria no que já está no app (só onde falta).
 - `PUT /finance/categories/{id}/nature`: para que serve a categoria.
 
 De outra pessoa = 404. Anti-CSRF no roteador inteiro.
@@ -18,7 +20,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, Response, status
 from pydantic import BaseModel, Field
 
-from carteira.api.deps import require_web_client
+from carteira.api.deps import Today, require_web_client
 from carteira.api.routes.finance import (
     Amount,
     CreatedOut,
@@ -30,7 +32,7 @@ from carteira.api.routes.finance import (
     rule_out,
     transaction_out,
 )
-from carteira.application.finance import editor, receivables, subcategories
+from carteira.application.finance import editor, receivables, starter, subcategories
 from carteira.application.finance.transactions import (
     MAX_DESCRIPTION,
     MAX_NOTE,
@@ -38,6 +40,7 @@ from carteira.application.finance.transactions import (
     TransactionInput,
 )
 from carteira.domain.finance.cards import MAX_INSTALLMENTS, MIN_INSTALLMENTS
+from carteira.domain.finance.categories import CategoryKind
 from carteira.domain.finance.nature import Nature
 
 router = APIRouter(prefix="/finance", tags=["finanças"], dependencies=[Depends(require_web_client)])
@@ -279,6 +282,55 @@ def delete_subcategory(subcategory_id: uuid.UUID, fin: Fin) -> Response:
     with finance_errors():
         subcategories.delete_subcategory(fin, subcategory_id)
     return Response(status_code=_NO_CONTENT)
+
+
+class StarterKey(BaseModel):
+    kind: CategoryKind
+    category: str = Field(min_length=1, max_length=60)
+    name: str = Field(min_length=1, max_length=subcategories.MAX_NAME)
+
+
+class StarterOut(StarterKey):
+    is_fixed: bool
+    has_category: bool  # falsa: escolher cria também a categoria
+    owned: bool
+
+
+class StarterIn(BaseModel):
+    items: list[StarterKey] = Field(max_length=subcategories.MAX_SUBCATEGORIES)
+    fill: bool = False
+
+
+class StarterDone(BaseModel):
+    created: int
+    filled: int
+
+
+@router.get("/starter")
+def list_starters(fin: Fin) -> list[StarterOut]:
+    with finance_errors():
+        return [
+            StarterOut(
+                kind=view.item.kind,
+                category=view.item.category,
+                name=view.item.name,
+                is_fixed=view.item.is_fixed,
+                has_category=view.has_category,
+                owned=view.owned,
+            )
+            for view in starter.list_starters(fin)
+        ]
+
+
+@router.post("/starter")
+def create_starters(body: StarterIn, fin: Fin, today: Today) -> StarterDone:
+    with finance_errors():
+        created = starter.create_starters(
+            fin, [(item.kind, item.category, item.name) for item in body.items]
+        )
+        return StarterDone(
+            created=created, filled=starter.fill_history(fin, today) if body.fill else 0
+        )
 
 
 @router.put("/categories/{category_id}/nature", status_code=_NO_CONTENT)

@@ -1238,6 +1238,23 @@ class FinanceRepository:
             .execution_options(synchronize_session="fetch")
         )
 
+    def set_subcategory(
+        self, user_id: uuid.UUID, ids: Sequence[uuid.UUID], subcategory_id: uuid.UUID
+    ) -> None:
+        """A mesma subcategoria em vários que estão sem ela; a categoria deles já é a dela."""
+        row = FinanceTransactionRow
+        for start in range(0, len(ids), _BATCH):
+            self._session.execute(
+                update(row)
+                .where(
+                    row.user_id == user_id,
+                    row.id.in_(list(ids[start : start + _BATCH])),
+                    row.subcategory_id.is_(None),
+                )
+                .values(subcategory_id=subcategory_id)
+                .execution_options(synchronize_session="fetch")
+            )
+
     def set_category(
         self,
         user_id: uuid.UUID,

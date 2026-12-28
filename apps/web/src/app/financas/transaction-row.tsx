@@ -6,8 +6,9 @@ import { ROW_LINK } from "@/components/ui";
 import * as api from "@/lib/api";
 import { entryOf } from "@/lib/entry-name";
 import type { FinanceCategory } from "@/lib/finance";
-import { formatMoney } from "@/lib/format";
+import { formatMoney, formatMonthLong } from "@/lib/format";
 import { count } from "@/lib/plural";
+import { isFixed, NO_PEOPLE, pathOf, type People } from "@/lib/transaction-details";
 import { type Hint, leftOf, missingOf, ownOf } from "@/lib/reconcile";
 
 import { CategoryOptions } from "./category-options";
@@ -22,6 +23,8 @@ export function TransactionRow({
   item,
   account,
   categories,
+  subcategories = [],
+  people = NO_PEOPLE,
   hidden,
   hint = null,
   fromBox = false,
@@ -36,6 +39,9 @@ export function TransactionRow({
   item: api.FinanceTransaction;
   account: string;
   categories: FinanceCategory[];
+  subcategories?: api.Subcategory[];
+  /** Quem deve ou pagou, de A receber. */
+  people?: People;
   hidden: boolean;
   /** O que o app acha que é, se falta resolver. */
   hint?: Hint | null;
@@ -91,11 +97,19 @@ export function TransactionRow({
     how,
     account,
     item.installment && `parcela ${item.installment.number} de ${item.installment.total}`,
-    item.parts.length > 0 && `em ${item.parts.length + 1} categorias`,
+    isFixed(item, subcategories) && "gasto fixo",
+    item.invoice && `fatura de ${formatMonthLong(item.invoice.slice(0, 7))}`,
     fromBox && "pago com a caixinha",
     item.note,
     ...item.tags.map((tag) => `#${tag}`),
   ].filter(Boolean);
+  const path = pathOf(item, categories, subcategories);
+  const split = item.parts.map(
+    (part) =>
+      `${pathOf(part, categories, subcategories) || "Outra categoria"} ${formatMoney(part.amount, item.currency, hidden)}`,
+  );
+  const debts = people.owes.get(item.id) ?? [];
+  const payer = people.paid.get(item.id);
   return (
     <li className="flex flex-col gap-2 px-4 py-3 sm:px-5">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -120,13 +134,32 @@ export function TransactionRow({
             )}
           </p>
           <p className="text-muted text-sm break-words">{sub.join(" · ")}</p>
+          {/* Só com a categoria, o campo ao lado já diz. */}
+          {path && (item.subcategory_id !== null || split.length > 0 || picked !== null) && (
+            <p className="text-sm break-words">
+              {path}
+              {split.length > 0 && ` · e também ${split.join(", ")}`}
+            </p>
+          )}
           {item.own_share !== null && (
             <p className="text-sm">
               Sua parte: {formatMoney(ownOf(item), item.currency, hidden)}
-              {missingOf(item) !== "0.00" &&
+              {debts.length === 0 &&
+                missingOf(item) !== "0.00" &&
                 ` · falta receber ${formatMoney(missingOf(item), item.currency, hidden)}`}
             </p>
           )}
+          {debts.length > 0 && (
+            <p className="text-warn-ink text-sm break-words">
+              {debts
+                .map(
+                  ({ who, amount }) =>
+                    `${who ?? "Alguém"} te deve ${formatMoney(amount, item.currency, hidden)}`,
+                )
+                .join(" · ")}
+            </p>
+          )}
+          {payer && <p className="text-gain text-sm break-words">{payer} te pagou</p>}
           {item.own_share === null && item.reimbursed !== "0.00" && (
             <p className="text-sm">
               {leftOf(item) === "0.00"
@@ -160,7 +193,11 @@ export function TransactionRow({
                   className={`${SMALL} w-52 max-w-full min-w-0 max-sm:min-h-11`}
                 >
                   <option value="">Sem categoria</option>
-                  <CategoryOptions categories={categories} />
+                  <CategoryOptions
+                    categories={categories}
+                    amount={item.amount}
+                    keep={item.category_id}
+                  />
                 </select>
               </>
             )}

@@ -131,6 +131,7 @@ export const ACTION_LABEL: Record<string, string> = {
   "finance.subcategory_created": "Subcategoria criada",
   "finance.subcategory_updated": "Subcategoria editada",
   "finance.subcategory_deleted": "Subcategoria apagada",
+  "finance.subcategories_filled": "Subcategorias preenchidas",
   "finance.category_nature": "Para que serve uma categoria",
   "finance.transaction_titled": "Nome dado a um lançamento",
   "finance.savings_left_out": "Caixinha fora dos totais",

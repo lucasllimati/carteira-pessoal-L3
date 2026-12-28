@@ -38,6 +38,13 @@
 | `snapshot.test.ts` | Testes de `snapshot.ts`: totais, classes em ordem, grupos, filtro de classe, carteira vazia na data e as datas (29/02 incluído). |
 | `weekly.ts` | Resumo da semana: `weekStart` (7 dias atrás), `weekIncome` (proventos por ativo, com o total) e `weekStory` (a frase do topo: ganho ou perda, proventos e ativos no teto; sem cotações, só proventos; com valores ocultos, sem números). |
 | `weekly.test.ts` | Testes de `weekly.ts`: ganho, perda, semana parada, sem cotações, valores ocultos, ordem dos proventos e virada do ano. |
+| `week-money.test.ts` | Testes de `weekMoney` e `weekMonths` (`weekly.ts`): o dinheiro do dia a dia em 7 dias contra uma semana comum. |
+| `net-worth-year.ts` | `netWorthYear`: o patrimônio por parte no início e no fim do ano. |
+| `net-worth-year.test.ts` | Testes de `net-worth-year.ts`. |
+| `subcategory-spending.ts` | `topSubcategories` e `subcategoryLine`: as três maiores subcategorias de cada categoria. |
+| `subcategory-spending.test.ts` | Testes de `subcategory-spending.ts`. |
+| `spending-explorer.ts` | As fatias do gasto por categoria e subcategoria: `spendByCategory`, `spendBySubcategory` (fecha a soma com "Sem subcategoria") e `slicesOf` (as menores viram "Outras"). |
+| `spending-explorer.test.ts` | Testes de `spending-explorer.ts`. |
 | `when-free.ts` | `whenFree(read)`: repete uma leitura recusada porque outra da mesma pessoa ainda roda (429) ou o servidor está cheio (503), até quatro vezes. Usada na Agenda e no Resumo da semana. |
 | `when-free.test.ts` | Tenta de novo, desiste depois de quatro e não repete outros erros. |
 | `edit-effect.ts` | O que uma compra ou venda salva mudou: `tradeChange` (ativos e data mais antiga), `incomeAfter`/`incomeText` (proventos por cota refeitos e de total fixo que ficaram) e `tradeTotal` (quantidade × preço, em centavos, no formulário). |
@@ -156,6 +163,8 @@
 | `csv.ts` | `csvCell`: célula de CSV segura para o Excel (fórmula neutralizada, aspas). |
 | `transaction-filters.ts` | Filtros dos lançamentos: busca sem acento, filtros guardados, somas por moeda e o CSV. |
 | `transaction-filters.test.ts` | Testes Vitest da busca, dos guardados, das somas e do CSV sem fórmula. |
+| `transaction-details.ts` | O que a linha do lançamento conta: `pathOf` (categoria › subcategoria), `isFixed`, `peopleOf` (quem deve cada gasto e quem pagou cada entrada) e `searchText`. |
+| `transaction-details.test.ts` | Caminho, fixo, quem deve e busca. |
 | `rewards.ts` | Cashback, pontos e milhas: saldo na unidade, validade em palavras e o resultado do ano. |
 | `rewards.test.ts` | Testes Vitest das unidades, da validade e do ano. |
 | `profile-csv.test.ts` | Testes Vitest da planilha: exportar, ler de volta, colunas ausentes, erros por linha, sem a coluna do código. |
@@ -359,6 +368,8 @@
 | `pending.test.ts` | Ordem dos grupos, um item por ativo e valores ocultos. |
 | `statement-reminder.ts` | Do dia 1 ao 10, o período do extrato da B3 que falta baixar. |
 | `statement-reminder.test.ts` | Período, prazo e quem não recebe. |
+| `starter.ts` | Subcategorias prontas por categoria, o que já vem marcado e a frase do resultado. |
+| `starter.test.ts` | Grupos, marcadas de início e plural. |
 | `inbox-folder.ts` | A pasta de notas e extratos lida pelo navegador (ADR 0049): escolher, liberar de novo, arquivos ainda não vistos e esquecer. Guarda a permissão no IndexedDB, por conta. |
 | `inbox-folder.test.ts` | Tipos aceitos, ordem e o que já foi visto. |
 | `error-page.ts` | `errorReference(error)`: a referência (`digest`) que o Next dá aos erros do servidor, só se for curta (até 32) e sem símbolos; é o único dado do erro que a tela de erro mostra. |

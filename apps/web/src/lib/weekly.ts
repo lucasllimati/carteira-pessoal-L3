@@ -3,13 +3,44 @@
  * partir do resultado por ativo (`GET /portfolio/contributions?since=`).
  */
 import { addDays } from "./agenda";
-import { sumMoney, toCents } from "./decimal";
+import type { DayFlow } from "./api";
+import { divideMoney, sumMoney, toCents } from "./decimal";
 import { type CurrencyCode, formatMoney } from "./format";
 import { count } from "./plural";
 import type { ContributionRow } from "./result-sources";
 
 /** O resultado conta do fim deste dia até agora. */
 export const weekStart = (today: string) => addDays(today, -7);
+
+const USUAL_WEEKS = 4;
+const usualStart = (today: string) => addDays(weekStart(today), -7 * USUAL_WEEKS);
+
+/** Os meses que a conta da semana precisa ler. */
+export const weekMonths = (today: string) => [
+  ...new Set([usualStart(today), addDays(today, -21), today].map((day) => day.slice(0, 7))),
+];
+
+/**
+ * O dinheiro do dia a dia dos últimos 7 dias. `usual`: o gasto médio por semana nas quatro
+ * anteriores; `null` se em alguma delas não houve gasto (a média diria menos do que é).
+ */
+export function weekMoney(days: DayFlow[], today: string) {
+  const week = (back: number) => {
+    const end = addDays(today, -7 * back);
+    return days.filter((d) => d.day > addDays(end, -7) && d.day <= end);
+  };
+  const now = week(0);
+  const before = Array.from({ length: USUAL_WEEKS }, (_, i) =>
+    sumMoney(week(i + 1).map((d) => d.expense)),
+  );
+  return {
+    income: sumMoney(now.map((d) => d.income)),
+    expense: sumMoney(now.map((d) => d.expense)),
+    usual: before.every((value) => toCents(value) > BigInt(0))
+      ? divideMoney(sumMoney(before), USUAL_WEEKS)
+      : null,
+  };
+}
 
 /** Proventos da semana por ativo, do maior para o menor (por código com valores ocultos). */
 export function weekIncome(assets: ContributionRow[], hidden = false) {

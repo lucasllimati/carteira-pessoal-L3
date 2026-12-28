@@ -13,6 +13,14 @@ export type SpendingHistory = {
 export const getSpendingHistory = (month: string) =>
   request<SpendingHistory>(`/finance/spending-history?month=${encodeURIComponent(month)}`);
 
+export type SubcategorySpending = { category_id: string; subcategory_id: string; total: string };
+
+/** Gasto por subcategoria no mês, ou de `since` até ele (até 12 meses), do maior para o menor. */
+export const getSubcategorySpending = (month: string, since = month) =>
+  request<SubcategorySpending[]>(
+    `/finance/subcategory-spending?month=${encodeURIComponent(month)}&since=${encodeURIComponent(since)}`,
+  );
+
 /** Receitas e gastos de cada dia do mês com movimento, em reais. */
 export type DayFlow = { day: string; income: string; expense: string };
 

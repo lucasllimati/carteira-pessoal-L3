@@ -64,8 +64,8 @@ function lastUpTo(points: Point[], day: string): Point | null {
   return found;
 }
 
-/** Anos com algum movimento na bolsa, do mais recente ao mais antigo. */
-export function reportYears(history: Flow[], today: string): number[] {
+/** Anos com algum movimento (na bolsa ou na lista dada), do mais recente ao mais antigo. */
+export function reportYears(history: { month: string }[], today: string): number[] {
   const years = new Set(history.map((flow) => Number(flow.month.slice(0, 4))));
   years.add(Number(today.slice(0, 4)));
   return [...years].sort((a, b) => b - a);

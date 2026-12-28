@@ -11,6 +11,9 @@ Por pessoa (não pela carteira de investimentos em uso). Contas e categorias sã
 | `month-insights.tsx` | Carrega `/finance/insights` e monta o ritmo, o caminho, os gastos e a natureza. |
 | `pace-card.tsx` | Gasto acumulado do mês contra o normal, com a diferença em palavras. |
 | `money-path-card.tsx` | O caminho do dinheiro: de onde veio e para onde foi, com faixas do tamanho do valor. Oculto, só os nomes. |
+| `month-path.tsx` | `MonthPath`: junta ao caminho o que foi guardado e tirado da caixinha no mês (`GET /finance/moved`). |
+| `spending-explorer.tsx` | "Para onde foi cada real": rosca e lista do gasto por categoria, no mês ou em 12 meses; tocar abre as subcategorias e o mês a mês da categoria, e a subcategoria leva aos lançamentos. |
+| `spending-explorer.test.tsx` | Todas as categorias, dentro de uma e valores ocultos. |
 | `nature-card.tsx` | Quanto do gasto é essencial e quanto é escolha. |
 | `insights.test.tsx` | Testes de marcação dos cartões de gráficos, das próximas faturas, do custo por ano e de remanejar. |
 | `daily-allowance.tsx` | "Quanto dá para gastar por dia" no Resumo do mês em curso (ideia B1): `DailyAllowanceCard` lê os recorrentes, a previsão, o plano de aporte e as faturas do mês; `DailyAllowanceView` mostra o valor, até quando vale, o aviso de dinheiro em conta que não cobre o que vence, o que falta cadastrar e "Ver a conta". Sem receita conhecida, não aparece. |
@@ -45,10 +48,11 @@ Por pessoa (não pela carteira de investimentos em uso). Contas e categorias sã
 | `transaction-row.tsx` | A linha de Lançamentos: categoria na hora, "Aplicar a parecidos", a pergunta do app em "Para resolver" e a caixa de marcar. |
 | `hint-note.tsx` | A pergunta do app (transferência, devolução, soma de devoluções ou categoria) e o que o "Sim" faz. |
 | `review-head.tsx` | "Para resolver" (`?aba=conciliar`): quanto falta, a fila um por um, as categorias reconhecidas e os outros meses. |
-| `review-cards.tsx` | Em "Para resolver": renda por origem, falta receber e devoluções já ligadas. |
+| `review-cards.tsx` | Em "Para resolver": renda por origem, falta receber e devoluções já ligadas (editar abre o gasto nas devoluções dele, para mudar o valor, tirar ou ligar outra; desfazer solta). |
 | `review.test.tsx` | Testes de "Para resolver", da linha, da mudança de vários, das caixinhas e do aviso no Resumo. |
 | `bulk-edit.tsx` | "Mudar vários": categoria, subcategoria, etiquetas, gasto fixo e conferido, só o que for preenchido. |
 | `category-options.tsx` | As categorias de um `<select>`. |
+| `category-options.test.tsx` | Um tipo só, a já escolhida e o estorno na entrada. |
 | `signed-money.tsx` | O valor com o sinal, também para o leitor de tela. |
 | `run.ts` | O tipo de "roda a ação e relê a tela". |
 | `entry-editor.tsx` | O lançamento por inteiro, novo ou aberto da lista (ADR 0043): `EntryEditor` lê e `EntryForm` mostra tudo num formulário só, com partes que abrem e fecham. |
@@ -66,6 +70,8 @@ Por pessoa (não pela carteira de investimentos em uso). Contas e categorias sã
 | `balance-check-card.tsx` | "Bate com o banco?": informa o saldo (ou usa o do extrato), mostra a diferença, as causas com a ação de cada uma e o ajuste. |
 | `balance-tab.test.tsx` | Testes de marcação: gráfico, diferença, causas, mês fechado e valores ocultos. |
 | `banks-tab.tsx` | Aba Bancos (`?aba=bancos`): chaves da Pluggy com o aceite, contas ligadas, ligar um banco a partir de um dia e desligar. |
+| `starter-section.tsx` | Em Contas e categorias, "Subcategorias prontas": escolher as que servem e preencher os lançamentos em branco. |
+| `starter-section.test.tsx` | O que já tem, categoria nova e quantas serão criadas. |
 | `banks-tab.test.tsx` | Testes de marcação: desligado, ligado e autorização vencida. |
 | `link-preview.tsx` | Prévia ao ligar um banco: quantos lançamentos entram, os que já estão no app, o saldo depois de ligar contra o do banco e a lista. |
 | `link-preview.test.tsx` | Testes de marcação: contagem, saldo que não bate e valores ocultos. |

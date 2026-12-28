@@ -6,6 +6,7 @@ import { useCallback, useState } from "react";
 import { IncomeByTicker } from "@/components/income-by-ticker";
 import { SignedMoney } from "@/components/finance";
 import { CardCreditsNote } from "@/components/finance-month";
+import { SpendingChanges } from "@/components/spending-changes";
 import { GoalMilestones } from "@/components/goal-milestones";
 import { EmptyState } from "@/components/card";
 import { HowItWorks } from "@/components/how-it-works";
@@ -19,6 +20,7 @@ import { formatMoney, formatMonthLong, formatShare } from "@/lib/format";
 import { todayIso } from "@/lib/forms";
 import { categoryChanges, monthClose, monthSentences, uncategorizedShare } from "@/lib/month-close";
 import { monthAverages } from "@/lib/month-average";
+import { subcategoryLine, topSubcategories } from "@/lib/subcategory-spending";
 import { whenFree } from "@/lib/when-free";
 
 import { MonthNav } from "../financas/finance-view";
@@ -37,6 +39,7 @@ type FinanceStatus =
   | { kind: "ready"; data: api.FinanceSummary };
 
 const loadHistory = () => api.getHistory();
+const NO_SUBS: ReturnType<typeof topSubcategories> = new Map();
 
 /**
  * Fechamento do mês (plano 2026-11-30, fase 6): num lugar só, o que aconteceu no mês em
@@ -64,6 +67,15 @@ export function MonthCloseView() {
   const loadFinance = useCallback(() => api.getFinanceSummary(month), [month]);
   const finance = useResource(loadFinance);
   const categories = useResource(api.listFinanceCategories);
+  // Um extra: se falhar, os maiores gastos seguem sem a subcategoria.
+  const loadSubs = useCallback(
+    () =>
+      Promise.all([api.getSubcategorySpending(month), api.listSubcategories()]).then(
+        ([rows, names]) => ({ month, tops: topSubcategories(rows, names) }),
+      ),
+    [month],
+  );
+  const subs = useResource(loadSubs);
   const loadBefore = useCallback(() => api.getFinanceSummary(shiftMonth(month, -1)), [month]);
   const before = useResource(loadBefore);
   const beforeData =
@@ -73,7 +85,7 @@ export function MonthCloseView() {
 
   // Tudo de uma vez: chegando aos poucos, cada parte empurrava as de baixo. Só carteira e
   // proventos impedem o fechamento; as outras, se falharem, avisam no lugar delas.
-  const loading = [history, income, contribution, finance, categories, before].some(
+  const loading = [history, income, contribution, finance, categories, before, subs].some(
     (r) => r.state.kind === "loading",
   );
   // Ao trocar de mês, a resposta anterior continua no estado até a nova chegar: só vale
@@ -91,6 +103,7 @@ export function MonthCloseView() {
   const averages = monthAverages({
     month,
     trend: financeData?.trend ?? [],
+    closed: financeData?.closed ?? [],
     incomeOf: (of) =>
       sumMoney(
         events
@@ -149,6 +162,11 @@ export function MonthCloseView() {
           categories={categories.state.kind === "ready" ? categories.state.data : null}
           hidden={hidden}
           before={beforeData}
+          subs={
+            subs.state.kind === "ready" && subs.state.data.month === month
+              ? subs.state.data.tops
+              : NO_SUBS
+          }
           averages={averages}
           // A sobra é da pessoa; o aporte, da carteira em uso: só comparáveis na principal.
           isMain={activePortfolio?.is_main ?? false}
@@ -173,8 +191,11 @@ function Report({
   hidden,
   isMain,
   before,
+  subs,
   averages,
 }: {
+  /** As maiores subcategorias de cada categoria. */
+  subs: ReturnType<typeof topSubcategories>;
   before: api.FinanceSummary | null;
   averages: ReturnType<typeof monthAverages>;
   isMain: boolean;
@@ -437,6 +458,11 @@ function Report({
                           {" "}
                           · {bar.count} lançamento{bar.count === 1 ? "" : "s"}
                         </span>
+                        {subs.has(bar.key) && (
+                          <span className="text-muted block">
+                            {subcategoryLine(subs.get(bar.key), money)}
+                          </span>
+                        )}
                       </span>
                       <span className="tabular-nums">{money(bar.total)}</span>
                     </li>
@@ -447,26 +473,7 @@ function Report({
             {changes.length > 0 && (
               <div className="flex flex-col gap-2">
                 <h3 className="font-semibold">O que mudou desde o mês anterior</h3>
-                <ul className="bg-surface divide-line divide-y rounded-2xl text-sm">
-                  {changes.map((item) => (
-                    <li key={item.key} className="flex flex-wrap justify-between gap-3 px-4 py-2.5">
-                      <span>
-                        {item.label}
-                        <span className="text-muted">
-                          {" "}
-                          · {money(item.before)} → {money(item.now)}
-                        </span>
-                      </span>
-                      <span className="tabular-nums">
-                        {hidden
-                          ? "•••••"
-                          : item.diff.startsWith("-")
-                            ? `▼ ${money(item.diff.slice(1))} a menos`
-                            : `▲ ${money(item.diff)} a mais`}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
+                <SpendingChanges changes={changes} hidden={hidden} />
               </div>
             )}
           </>

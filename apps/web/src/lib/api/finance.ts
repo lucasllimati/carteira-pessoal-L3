@@ -180,6 +180,22 @@ export const updateSubcategory = (subcategoryId: string, body: SubcategoryInput)
   jsonRequest<void>(`/finance/subcategories/${id(subcategoryId)}`, "PUT", body);
 export const deleteSubcategory = (subcategoryId: string) =>
   jsonRequest<void>(`/finance/subcategories/${id(subcategoryId)}`, "DELETE");
+/** Subcategoria pronta. `has_category` falsa: escolher cria também a categoria. */
+export type StarterItem = {
+  kind: "expense" | "income";
+  category: string;
+  name: string;
+  is_fixed: boolean;
+  has_category: boolean;
+  owned: boolean;
+};
+export const getStarter = () => request<StarterItem[]>("/finance/starter");
+/** `fill`: põe a subcategoria no que já está no app, só onde falta. */
+export const createStarter = (items: StarterItem[], fill: boolean) =>
+  postJson<{ created: number; filled: number }>("/finance/starter", {
+    items: items.map(({ kind, category, name }) => ({ kind, category, name })),
+    fill,
+  });
 export const setCategoryNature = (categoryId: string, nature: import("../finance").Nature | null) =>
   jsonRequest<void>(`/finance/categories/${id(categoryId)}/nature`, "PUT", { nature });
 
