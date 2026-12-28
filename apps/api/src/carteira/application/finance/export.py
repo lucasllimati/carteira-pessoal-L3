@@ -117,6 +117,7 @@ def export_finance(fin: Finance) -> dict[str, Json]:
             "recurring_months": [],
             "attachments": [],
             "bank_links": [],
+            "bank_boxes": [],
             "tag_limits": [],
         }
     mappings: dict[object, Json] = {
@@ -153,6 +154,16 @@ def export_finance(fin: Finance) -> dict[str, Json]:
                 "synced_at": _plain(b.synced_at),
             }
             for b in fin.repo.bank_links(fin.user_id)
+        ],
+        "bank_boxes": [
+            {
+                "cdi_pct": _plain(row.cdi_pct),
+                "gross": str(row.gross),
+                "net": str(row.net),
+                "deposits": row.deposits,
+                "seen_at": _plain(row.seen_at),
+            }
+            for row in fin.repo.bank_boxes(fin.user_id)
         ],
         "tag_limits": [
             {

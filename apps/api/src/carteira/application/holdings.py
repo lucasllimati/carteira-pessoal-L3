@@ -62,6 +62,7 @@ from carteira.domain.tax.pension import PensionPlan, PensionRegime
 
 MAX_NAME = 80
 MAX_RATE_LABEL = 40
+MAX_HOLDING_DESCRIPTION = 300
 MAX_TREASURY_QUANTITY = Decimal(1_000_000)
 _TREASURY_PLACES = 2  # o Tesouro Direto negocia em centésimos de título
 # Texto livre não é lugar de dado bancário: "ag 0001", "cc 1234", "12345-6", CPF.
@@ -108,6 +109,9 @@ class HoldingDraft:
     custom_class_id: uuid.UUID | None = None
     # O pedido não falou da classe criada (aba antiga): na edição, fica a que estava.
     keep_custom_class: bool = False
+    # Caixinha e para que ela é. Nulos (o pedido não falou deles): na edição, ficam como estão.
+    is_box: bool | None = None
+    description: str | None = None
 
     def __post_init__(self) -> None:
         if self.maturity_date is not None:
@@ -123,10 +127,18 @@ class HoldingDraft:
             raise InvalidTransactionError("Dê um nome ao investimento.")
         institution = clean_text(self.institution or "", "Instituição")
         object.__setattr__(self, "institution", institution or None)
-        for text in (self.name, institution, rate):
+        if self.description is not None:
+            told = clean_text(self.description, "Descrição", MAX_HOLDING_DESCRIPTION)
+            object.__setattr__(self, "description", told)
+        if self.is_box and (
+            self.asset_class is not AssetClass.RENDA_FIXA or self.currency is not Currency.BRL
+        ):
+            raise InvalidTransactionError("Caixinha fica na classe Renda fixa, em reais.")
+        for text in (self.name, institution, rate, self.description or ""):
             if looks_like_account(text):
                 raise InvalidTransactionError(
-                    "Não coloque número de conta, agência ou CPF no nome, instituição ou taxa."
+                    "Não coloque número de conta, agência ou CPF no nome, na instituição, na "
+                    "taxa ou na descrição."
                 )
         require_class_for_currency(self.asset_class, self.currency)
         check_tax_regime(self.tax_regime, self.asset_class, self.currency)
@@ -204,6 +216,8 @@ class HoldingView:
     pension_plan: PensionPlan | None = None
     pension_regime: PensionRegime | None = None
     fund: tuple[str, Decimal] | None = None
+    is_box: bool = False
+    description: str | None = None
 
     def monthly(self, until: YearMonth) -> list[MonthYield]:
         return monthly_yield([e.entry for e in self.entries], self.currency, until)
@@ -317,6 +331,8 @@ def _view(
             if row.fund_cnpj is None or row.fund_quotas is None
             else (row.fund_cnpj, row.fund_quotas)
         ),
+        is_box=row.is_box,
+        description=row.description,
     )
 
 
@@ -397,6 +413,8 @@ def create_holding(  # noqa: PLR0917 - repositórios + dados do cadastro
         pension_regime=None if draft.pension_regime is None else draft.pension_regime.value,
         fund=draft.fund,
         custom_class_id=draft.custom_class_id,
+        is_box=draft.is_box or False,
+        description=draft.description or None,
     )
     if first_entry is not None:
         require_room(repo.count_entries(user_id), 1, MAX_HOLDING_ENTRIES_PER_USER)
@@ -444,6 +462,12 @@ def update_holding(  # noqa: PLR0917 - repositórios + dados do cadastro
     row.pension_plan = None if draft.pension_plan is None else draft.pension_plan.value
     row.pension_regime = None if draft.pension_regime is None else draft.pension_regime.value
     row.fund_cnpj, row.fund_quotas = draft.fund or (None, None)
+    if draft.is_box is not None:
+        row.is_box = draft.is_box
+    elif draft.asset_class is not AssetClass.RENDA_FIXA:
+        row.is_box = False  # virou outra classe: não é mais caixinha
+    if draft.description is not None:
+        row.description = draft.description or None
     audit.record(user_id, "holding.updated", draft.name)
 
 

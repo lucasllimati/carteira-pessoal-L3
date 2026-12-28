@@ -65,6 +65,8 @@ class HoldingRepository(_PortfolioScoped):
         pension_plan: str | None = None,
         pension_regime: str | None = None,
         custom_class_id: uuid.UUID | None = None,
+        is_box: bool = False,
+        description: str | None = None,
     ) -> HoldingRow:
         row = HoldingRow(
             user_id=user_id,
@@ -87,6 +89,8 @@ class HoldingRepository(_PortfolioScoped):
             pension_plan=pension_plan,
             pension_regime=pension_regime,
             custom_class_id=custom_class_id,
+            is_box=is_box,
+            description=description,
         )
         self._session.add(row)
         self._session.flush()

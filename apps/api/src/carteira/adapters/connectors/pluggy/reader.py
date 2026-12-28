@@ -156,6 +156,51 @@ def read_investments(rows: list[Json]) -> list[BankInvestment]:
     return found
 
 
+@dataclass(frozen=True, slots=True)
+class BankBoxes:
+    """As caixinhas de uma mesma taxa. `cdi_pct` nulo: o banco não disse, ou não é o CDI."""
+
+    cdi_pct: Decimal | None
+    gross: Decimal
+    net: Decimal  # sem o imposto
+    deposits: int
+
+
+_MAX_CDI_PCT = 1000
+_BOX_ISSUER = re.compile(r"\b(NU FINANCEIRA|NU PAGAMENTOS|NUBANK)\b")
+
+
+def read_boxes(rows: list[Json]) -> list[BankBoxes]:
+    """O dinheiro das caixinhas do Nubank, somado por taxa. Cada depósito vem como um CDB da Nu
+    Financeira, sem o nome da caixinha: `amount` é o bruto e `balance`, o líquido."""
+    sums: dict[Decimal | None, tuple[Decimal, Decimal, int]] = {}
+    for row in rows:
+        issuer = normalize(f"{_text(row.get('name'), 200)} {_text(row.get('issuer'), 200)}")
+        if (
+            row.get("type") != "FIXED_INCOME"
+            or row.get("status") == "TOTAL_WITHDRAWAL"
+            or not _BOX_ISSUER.search(issuer.upper())
+        ):
+            continue
+        net, gross = _quantity(row.get("balance")), _quantity(row.get("amount"))
+        gross = gross if gross is not None else net
+        if not gross:
+            continue
+        rate = _quantity(row.get("rate")) if row.get("rateType") == "CDI" else None
+        rate = (
+            rate.quantize(Decimal("0.0001"))
+            if rate is not None and 0 < rate <= _MAX_CDI_PCT
+            else None
+        )
+        before = sums.get(rate, (Decimal(0), Decimal(0), 0))
+        sums[rate] = (before[0] + gross, before[1] + (gross if net is None else net), before[2] + 1)
+    cent = Decimal("0.01")
+    return [
+        BankBoxes(rate, gross.quantize(cent), net.quantize(cent), count)
+        for rate, (gross, net, count) in sums.items()
+    ]
+
+
 def _quantity(raw: object) -> Decimal | None:
     if isinstance(raw, bool) or not isinstance(raw, (int, Decimal)):
         return None

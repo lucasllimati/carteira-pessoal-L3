@@ -158,6 +158,9 @@ class HoldingIn(BaseModel):
     # Classe criada pela pessoa (ADR 0035); `asset_class` é a base dela. Fora do pedido, a
     # edição mantém a que estava; nula, tira.
     custom_class_id: uuid.UUID | None = None
+    # Caixinha (ADR 0053). Fora do pedido, a edição mantém; descrição vazia apaga.
+    is_box: bool | None = None
+    description: str | None = Field(default=None, max_length=400)
 
     def to_draft(self) -> cases.HoldingDraft:
         return cases.HoldingDraft(
@@ -186,6 +189,8 @@ class HoldingIn(BaseModel):
             fund=None if self.fund is None else (self.fund.cnpj, self.fund.quotas),
             custom_class_id=self.custom_class_id,
             keep_custom_class="custom_class_id" not in self.model_fields_set,
+            is_box=self.is_box,
+            description=self.description,
         )
 
 
@@ -321,6 +326,8 @@ class HoldingOut(BaseModel):
     treasury_quote: TreasuryQuoteOut | None = None  # só com ?quotes=true
     fund: FundOut | None = None
     fund_quote: FundQuoteOut | None = None  # só com ?quotes=true
+    is_box: bool = False
+    description: str | None = None
 
 
 class EntryOut(BaseModel):
@@ -436,6 +443,8 @@ def holding_out(view: cases.HoldingView) -> HoldingOut:
             if view.fund is None
             else FundOut(cnpj=view.fund[0], quotas=format(view.fund[1].normalize(), "f"))
         ),
+        is_box=view.is_box,
+        description=view.description,
     )
 
 

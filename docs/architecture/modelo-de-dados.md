@@ -81,6 +81,7 @@ erDiagram
     finance_accounts ||--o{ finance_imports : "recebe"
     finance_accounts ||--o{ finance_transactions : "movimenta"
     finance_accounts ||--o| finance_bank_links : "recebe de"
+    users ||--o{ finance_bank_boxes : "guarda no banco"
     finance_imports |o--o{ finance_transactions : "originou"
     finance_categories |o--o{ finance_transactions : "classifica"
     finance_categories ||--o{ finance_rules : "recebe"
@@ -473,6 +474,7 @@ Objetivo com nome e prazo (desde a 0035), em reais.
 - `holdings.tax_regime` (VARCHAR(16), nulo, P2; `regressive`, `exempt` ou `flat`, checks `tax_regime_valid` e `tax_regime_fixed_income`: só renda fixa e Tesouro em reais): tributação para o líquido estimado da renda fixa; Tesouro só `regressive` (validado na aplicação). Desde a 0054, ADR 0027, caso rf-001.
 - `holdings.pension_plan` (VARCHAR(8), nulo, P2; `pgbl` ou `vgbl`) e `holdings.pension_regime` (VARCHAR(16), nulo, P2; `progressive` ou `regressive`; nulo = ainda não escolheu), desde a 0097: previdência privada, sempre na classe Fundos e em reais (checks `pension_plan_valid`, `pension_regime_valid`, `pension_regime_needs_plan` e `pension_is_fund`; caso previdencia-001).
 - `holdings.fund_cnpj` (VARCHAR(14), nulo, P2) e `holdings.fund_quotas` (NUMERIC(28,10), nulo, P2; > 0), em par, desde a 0098: fundo no informe diário da CVM, só na classe Fundos e em reais (checks `fund_cnpj_valid`, `fund_pair`, `fund_quotas_positive` e `fund_is_fund`).
+- `holdings.is_box` (BOOLEAN, P3) e `holdings.description` (VARCHAR(300), nulo, P2), desde a 0103: caixinha, só em reais e em `renda_fixa` (check), e para que ela é. A descrição recusa número de conta, como o nome (ADR 0053).
 - `finance_transactions.tags` (VARCHAR(24)[], P2, em claro) e `finance_transactions.reconciled` (BOOLEAN, P3): etiquetas e "conferido" (desde a 0036).
 
 ## `user_asset_classes`
@@ -629,6 +631,19 @@ As chaves da pessoa na Pluggy (Open Finance, ADR 0046, desde a 0094). Só existe
 | user_id | UUID | não | P3 | Dono (PK e FK, cascade) |
 | client_id / client_secret | BYTEA | não | **P1, cifrado** | Chaves da Pluggy; nunca saem na API nem na exportação |
 | created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
+
+### `finance_bank_boxes`
+
+O total das caixinhas do Nubank na última leitura do Open Finance, uma linha por taxa (ADR 0053, desde a 0103). Trocado inteiro a cada leitura boa; desligar o Open Finance apaga.
+
+| Coluna | Tipo | Nulo | Classificação | Descrição |
+| --- | --- | --- | --- | --- |
+| id / user_id | UUID | não | P3 | Identificador e dono (FK, cascade) |
+| cdi_pct | NUMERIC(9,4) | sim | P3 | % do CDI; nulo = o banco não disse |
+| gross / net | NUMERIC(20,2) | não | P2 | Antes e depois do imposto, em reais |
+| deposits | INTEGER | não | P3 | Quantos depósitos somam |
+| seen_at | TIMESTAMPTZ | não | P3 | Quando foi lido |
+| created_at, updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
 
 ### `finance_bank_links`
 

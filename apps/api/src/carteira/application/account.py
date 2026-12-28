@@ -143,7 +143,7 @@ EXPORT_FORMAT: Final = "carteira-export"
 #      (`holdings[].fund_cnpj` e `fund_quotas`) e aviso do dólar (`dollar_below`).
 # v77: + saídas de empréstimo sem a volta no mesmo extrato (`loan_exits`).
 # v78: + o que alguém adiantou numa entrada (`finance.income_credits`).
-EXPORT_VERSION: Final = 79
+EXPORT_VERSION: Final = 80
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
@@ -529,6 +529,8 @@ def _holdings_export(data: AccountData, user_id: uuid.UUID) -> dict[str, JsonVal
                 "is_emergency_reserve": row.is_emergency_reserve,
                 "maturity_date": row.maturity_date.isoformat() if row.maturity_date else None,
                 "rate_label": row.rate_label,
+                "is_box": row.is_box,
+                "description": row.description,
                 "index_kind": row.index_kind,
                 "index_rate": None if row.index_rate is None else str(row.index_rate),
                 "treasury_bond": row.treasury_bond,

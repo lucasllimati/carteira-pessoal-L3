@@ -106,3 +106,4 @@ Ao criar uma migração, adicione a linha aqui e atualize `docs/architecture/mod
 | `20270106_0100_loan_exits.py` | `0100` | `loan_exits` (ações que saíram sem preço no extrato e não voltaram no mesmo arquivo) e `issue_confirmations.kind` aceita `loan_return`. Voltar apaga as duas coisas. |
 | `20270107_0101_income_credits.py` | `0101` | `finance_income_credits` (o que alguém adiantou numa entrada; nome cifrado). Voltar apaga: a parte volta a contar como renda. |
 | `20270108_0102_money_origin.py` | `0102` | `finance_transactions.paid_by_id` (a renda escolhida para um gasto) e `finance_categories.pay_order` (a ordem das rendas). Voltar apaga as escolhas. |
+| `20270109_0103_savings_boxes.py` | `0103` | `holdings.is_box` e `holdings.description` (caixinhas) e `finance_bank_boxes` (o total delas no banco, por taxa). Voltar apaga a marca, a descrição e os totais. |

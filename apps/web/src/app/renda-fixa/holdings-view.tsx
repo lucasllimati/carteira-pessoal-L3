@@ -28,6 +28,7 @@ import { balanceDates, netToday } from "@/lib/holdings";
 import { fixedIncomeStory } from "@/lib/screen-stories";
 import { formatDate, formatMoney, formatPercent } from "@/lib/format";
 
+import { BoxesCard } from "./boxes-card";
 import { FgcCard } from "./fgc-card";
 import { MaturedCard } from "./matured-card";
 import { MaturityCard } from "./maturity-card";
@@ -128,6 +129,10 @@ export function HoldingsView() {
             <FgcCard holdings={holdings.state.data} hidden={hidden} />
           </>
         ))}
+
+      {holdings.state.kind === "ready" && (
+        <BoxesCard holdings={holdings.state.data} hidden={hidden} onChanged={changed} />
+      )}
 
       <Modal
         open={filling && !hidden}

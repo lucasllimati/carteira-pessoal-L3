@@ -37,6 +37,7 @@ from carteira.adapters.persistence.models import (
     FinanceAttachmentRow,
     FinanceBalanceCheckRow,
     FinanceBankAccessRow,
+    FinanceBankBoxRow,
     FinanceBankLinkRow,
     FinanceBoxUseRow,
     FinanceBudgetGroupMemberRow,
@@ -966,6 +967,21 @@ class FinanceRepository:
         return self._session.scalars(
             select(row).where(row.user_id == user_id).order_by(row.created_at, row.id)
         ).all()
+
+    def bank_boxes(self, user_id: uuid.UUID) -> Sequence[FinanceBankBoxRow]:
+        """O total das caixinhas no banco, da maior taxa para a menor."""
+        row = FinanceBankBoxRow
+        return self._session.scalars(
+            select(row)
+            .where(row.user_id == user_id)
+            .order_by(row.cdi_pct.desc().nulls_last(), row.id)
+        ).all()
+
+    def set_bank_boxes(self, user_id: uuid.UUID, rows: Iterable[FinanceBankBoxRow]) -> None:
+        """Troca os totais pelos desta leitura."""
+        self._session.execute(delete(FinanceBankBoxRow).where(FinanceBankBoxRow.user_id == user_id))
+        self._session.add_all(rows)
+        self._session.flush()
 
     def add_bank_row(self, row: FinanceBankAccessRow | FinanceBankLinkRow) -> None:
         self._session.add(row)

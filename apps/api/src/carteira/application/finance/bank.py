@@ -26,14 +26,20 @@ from carteira.adapters.connectors.pluggy.client import (
 )
 from carteira.adapters.connectors.pluggy.reader import (
     BankAccount,
+    BankBoxes,
     BankInvestment,
     consent_ends,
     needs_renewal,
     read_accounts,
+    read_boxes,
     read_investments,
     read_statement,
 )
-from carteira.adapters.persistence.models import FinanceBankAccessRow, FinanceBankLinkRow
+from carteira.adapters.persistence.models import (
+    FinanceBankAccessRow,
+    FinanceBankBoxRow,
+    FinanceBankLinkRow,
+)
 from carteira.application.finance.accounts import (
     AccountInput,
     AccountView,
@@ -175,6 +181,7 @@ def forget_access(fin: Finance) -> None:
         raise FinanceNotFoundError("O Open Finance não está ligado.")
     for link in fin.repo.bank_links(fin.user_id):
         fin.repo.delete_bank_row(link)
+    fin.repo.set_bank_boxes(fin.user_id, [])
     fin.repo.delete_bank_row(row)
     fin.audit.record(fin.user_id, "finance.bank_disconnected", "Open Finance desligado")
 
@@ -434,7 +441,10 @@ def sync(
     if not links:
         return []
     fetched = _fetch_all(fin, source, links, today)
+    boxes = _fetch_boxes(fin, source)
     fin.repo.lock_user(fin.user_id)
+    if boxes is not None:
+        _keep_boxes(fin, boxes, now)
     current = {row.id: row for row in fin.repo.bank_links(fin.user_id)}
     done = []
     for item in fetched:
@@ -450,6 +460,33 @@ def sync(
         except DomainError:
             done.append(_failed(row, "failed", now))
     return done
+
+
+def _fetch_boxes(fin: Finance, source: BankSource) -> list[BankBoxes] | None:
+    """As caixinhas de todas as conexões; `None` se alguma falhou (fica o total de antes)."""
+    items = {uuid.UUID(fin.open(ITEM, row.item_id)) for row in fin.repo.bank_links(fin.user_id)}
+    try:
+        session = source.open(_keys(fin))
+        return read_boxes([row for item in sorted(items) for row in session.investments(item)])
+    except BankSourceError:
+        return None
+
+
+def _keep_boxes(fin: Finance, boxes: list[BankBoxes], now: datetime) -> None:
+    fin.repo.set_bank_boxes(
+        fin.user_id,
+        [
+            FinanceBankBoxRow(
+                user_id=fin.user_id,
+                cdi_pct=box.cdi_pct,
+                gross=box.gross,
+                net=box.net,
+                deposits=box.deposits,
+                seen_at=now,
+            )
+            for box in boxes
+        ],
+    )
 
 
 def _failed(row: FinanceBankLinkRow, status: str, now: datetime) -> Synced:
@@ -570,4 +607,6 @@ def unlink(fin: Finance, link_id: uuid.UUID) -> None:
     if row is None:
         raise FinanceNotFoundError("Ligação não encontrada.")
     fin.repo.delete_bank_row(row)
+    if not fin.repo.bank_links(fin.user_id):
+        fin.repo.set_bank_boxes(fin.user_id, [])
     fin.audit.record(fin.user_id, "finance.bank_unlinked", "conta desligada do Open Finance")

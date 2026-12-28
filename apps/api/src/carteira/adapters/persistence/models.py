@@ -1181,6 +1181,26 @@ class FinanceBankLinkRow(_Timestamps, Base):
     tried_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+class FinanceBankBoxRow(_Timestamps, Base):
+    """O total das caixinhas no banco, por taxa (ADR 0053). O banco não diz o nome delas: só
+    os depósitos e a taxa. Trocado inteiro a cada leitura boa."""
+
+    __tablename__ = "finance_bank_boxes"
+    __table_args__ = (
+        Index(None, "user_id"),
+        CheckConstraint("gross >= 0 AND net >= 0 AND deposits > 0", name="amounts_valid"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    # % do CDI; nulo = o banco não disse ou é outro indexador.
+    cdi_pct: Mapped[Decimal | None] = mapped_column(Numeric(9, 4))
+    gross: Mapped[Decimal] = mapped_column(Numeric(20, 2))
+    net: Mapped[Decimal] = mapped_column(Numeric(20, 2))  # já sem o imposto
+    deposits: Mapped[int] = mapped_column(Integer)
+    seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class FinanceTransactionRow(_Timestamps, Base):
     """Lançamento de Finanças: saída negativa, na moeda da conta. A descrição (PIX traz
     nome de terceiros) e a observação ficam cifradas com a chave da pessoa.
@@ -2024,6 +2044,11 @@ class HoldingRow(_Timestamps, Base):
             "fund_cnpj IS NULL OR (currency = 'BRL' AND asset_class = 'fundos')",
             name="fund_is_fund",
         ),
+        # Caixinha (ADR 0053): renda fixa em reais, com nome e descrição da pessoa.
+        CheckConstraint(
+            "NOT is_box OR (currency = 'BRL' AND asset_class = 'renda_fixa')",
+            name="box_is_fixed_income",
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
@@ -2053,6 +2078,9 @@ class HoldingRow(_Timestamps, Base):
     pension_regime: Mapped[str | None] = mapped_column(String(16))
     fund_cnpj: Mapped[str | None] = mapped_column(String(14))
     fund_quotas: Mapped[Decimal | None] = mapped_column(Numeric(28, 10))
+    is_box: Mapped[bool] = mapped_column(Boolean, server_default=text("false"), default=False)
+    # Para que é o dinheiro ("viagem de julho"); como o nome, recusa número de conta.
+    description: Mapped[str | None] = mapped_column(String(300))
     # Classe criada pela pessoa; `asset_class` guarda a base dela.
     custom_class_id: Mapped[uuid.UUID | None] = mapped_column()
     source_ref: Mapped[str | None] = mapped_column(String(64))
