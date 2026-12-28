@@ -10,6 +10,8 @@ const box = {
   name: "Viagem",
   description: "Passagens de julho",
   current_value: "1000.00",
+  yield_amount: "25.00",
+  institution: "Nubank",
   as_of: "2026-12-01",
   is_emergency_reserve: false,
   indexer: { kind: "cdi", rate: "100" },
@@ -25,7 +27,14 @@ const bank: BankBoxes = {
 const nothing = async () => {};
 const shown = (boxes: Holding[], groups: BankBoxes[], hidden = false) =>
   renderToStaticMarkup(
-    <BoxesSummary boxes={boxes} bank={groups} hidden={hidden} onOpen={() => {}} onRead={nothing} />,
+    <BoxesSummary
+      boxes={boxes}
+      bank={groups}
+      hidden={hidden}
+      onOpen={() => {}}
+      onDetail={() => {}}
+      onRead={nothing}
+    />,
   )
     .replace(/<[^>]+>/g, " ")
     .replace(/\s+/g, " ");
@@ -36,6 +45,22 @@ describe("cartão das caixinhas", () => {
     expect(text).toMatch(/Viagem R\$\s1\.010,00 Passagens de julho/);
     expect(text).toMatch(/você informou R\$\s1\.000,00 em 01\/12\/2026/);
     expect(text).toMatch(/3 depósitos.*faltam R\$\s490,00.*Usar este saldo em Viagem/);
+  });
+
+  it("mostra quanto rendeu até hoje e abre o histórico", () => {
+    expect(shown([box], [])).toMatch(/Rendeu.*35,00.*Ver histórico de Viagem/);
+  });
+
+  it("o que está no banco e ainda não tem nome vira caixinha", () => {
+    expect(shown([], [bank])).toContain("Acompanhar como caixinha (100% do CDI)");
+    expect(shown([box], [bank])).toContain("Criar outra com o que falta");
+    expect(shown([], [bank], true)).not.toContain("Acompanhar como caixinha");
+  });
+
+  it("separa por banco, e a de outro não entra na conta do Nubank", () => {
+    const text = shown([box, { ...box, id: "x", name: "Cofrinho", institution: "BTG" }], [bank]);
+    expect(text).toMatch(/Nubank R\$\s1\.010,00 Viagem.*BTG R\$\s1\.010,00 Cofrinho/);
+    expect(text).toMatch(/faltam R\$\s490,00/);
   });
 
   it("com duas da mesma taxa, o app não escolhe em qual pôr", () => {

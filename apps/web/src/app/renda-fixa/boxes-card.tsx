@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from "react";
 
+import { SignedMoney } from "@/components/finance";
 import { Modal } from "@/components/modal";
 import {
   BTN_SECONDARY,
@@ -17,14 +18,18 @@ import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import type { BankBoxes, Holding } from "@/lib/api";
 import {
+  type BoxDraft,
   boxesOf,
   canBeBox,
   cdiOf,
   checkRates,
+  draftFromBank,
+  groupBoxes,
   type RateCheck,
   rateText,
   seenOn,
   valueToday,
+  yieldToday,
 } from "@/lib/boxes";
 import { sumMoney } from "@/lib/decimal";
 import { formatDate, formatMoney } from "@/lib/format";
@@ -34,16 +39,20 @@ import { whenFree } from "@/lib/when-free";
 import { BoxBalanceForm, BoxForm } from "./box-form";
 
 type Open =
-  { kind: "edit"; box: Holding | null } | { kind: "balance"; box: Holding; amount: string };
+  | { kind: "edit"; box: Holding | null; start?: Partial<BoxDraft> }
+  | { kind: "balance"; box: Holding; amount: string };
 
 /** As caixinhas da pessoa, com o valor de hoje pela taxa, e o total que o banco mostra. */
 export function BoxesCard({
   holdings,
   hidden,
   onChanged,
+  onDetail,
 }: {
   holdings: Holding[];
   hidden: boolean;
+  /** Abre o investimento: rendimento por mês, gráfico, movimentos e excluir. */
+  onDetail: (box: Holding) => void;
   onChanged: () => Promise<void>;
 }) {
   // O total do banco é um extra: sem Open Finance, ou se falhar, o cartão segue sem ele.
@@ -63,6 +72,7 @@ export function BoxesCard({
         bank={bank}
         hidden={hidden}
         onOpen={setOpen}
+        onDetail={onDetail}
         onRead={async () => {
           await api.syncBanks(false);
           await reload();
@@ -83,7 +93,7 @@ export function BoxesCard({
           <BoxBalanceForm box={open.box} amount={open.amount} onSaved={done} />
         )}
         {open?.kind === "edit" && (
-          <BoxForm box={open.box} existing={canBeBox(holdings)} onSaved={done} />
+          <BoxForm box={open.box} existing={canBeBox(holdings)} start={open.start} onSaved={done} />
         )}
       </Modal>
     </>
@@ -95,15 +105,18 @@ export function BoxesSummary({
   bank,
   hidden,
   onOpen,
+  onDetail,
   onRead,
 }: {
   boxes: Holding[];
+  onDetail: (box: Holding) => void;
   bank: BankBoxes[];
   hidden: boolean;
   onOpen: (open: Open) => void;
   onRead: () => Promise<void>;
 }) {
   const money = (value: string) => formatMoney(value, "BRL", hidden);
+  const groups = groupBoxes(boxes);
   return (
     <section aria-labelledby="caixinhas" className={CARD}>
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
@@ -112,8 +125,8 @@ export function BoxesSummary({
             Caixinhas
           </h2>
           <p className={SUBTITLE}>
-            Cada uma com nome, para que serve e o saldo. Entre uma atualização e outra, o app estima
-            o valor pela taxa, antes do imposto.
+            Caixinha, cofrinho ou porquinho, de qualquer banco, acompanhados como investimento.
+            Entre uma atualização e outra, o app estima o valor pela taxa, antes do imposto.
           </p>
         </div>
         <button
@@ -130,48 +143,27 @@ export function BoxesSummary({
             <span className={`${KPI_LABEL} block`}>Total hoje, estimado</span>
             <span className={KPI_2}>{money(sumMoney(boxes.map(valueToday)))}</span>
           </p>
-          <ul className="divide-line divide-y">
-            {boxes.map((box) => (
-              <li key={box.id} className="flex flex-col gap-1 py-3 text-sm">
-                <div className="flex items-baseline justify-between gap-3">
-                  <span className="min-w-0 text-base font-medium break-words">{box.name}</span>
-                  <span className="shrink-0 text-base font-semibold tabular-nums">
-                    {money(valueToday(box))}
-                  </span>
-                </div>
-                {box.description && <p className="break-words">{box.description}</p>}
-                <p className="text-muted">
-                  {[
-                    rateText(cdiOf(box)),
-                    box.is_emergency_reserve && "reserva de emergência",
-                    box.as_of
-                      ? `você informou ${money(box.current_value)} em ${formatDate(box.as_of)}`
-                      : `começou com ${money(box.current_value)}`,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </p>
-                <div className="flex flex-wrap gap-x-4">
-                  {!hidden && (
-                    <button
-                      type="button"
-                      onClick={() => onOpen({ kind: "balance", box, amount: valueToday(box) })}
-                      className={ROW_LINK}
-                    >
-                      Atualizar saldo<span className="sr-only"> de {box.name}</span>
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => onOpen({ kind: "edit", box })}
-                    className={ROW_LINK}
-                  >
-                    Editar<span className="sr-only"> {box.name}</span>
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
+          {groups.map((group) => (
+            <div key={group.institution}>
+              {(groups.length > 1 || group.institution !== "Nubank") && (
+                <h3 className="text-muted flex justify-between gap-3 text-sm font-semibold">
+                  <span className="min-w-0 break-words">{group.institution}</span>
+                  <span className="shrink-0 tabular-nums">{money(group.total)}</span>
+                </h3>
+              )}
+              <ul className="divide-line divide-y">
+                {group.boxes.map((box) => (
+                  <BoxRow
+                    key={box.id}
+                    box={box}
+                    hidden={hidden}
+                    onOpen={onOpen}
+                    onDetail={onDetail}
+                  />
+                ))}
+              </ul>
+            </div>
+          ))}
         </>
       )}
       {boxes.length === 0 && bank.length === 0 && (
@@ -189,6 +181,65 @@ export function BoxesSummary({
         />
       )}
     </section>
+  );
+}
+
+/** Uma caixinha, como um investimento: quanto vale, quanto rendeu e o que dá para fazer. */
+function BoxRow({
+  box,
+  hidden,
+  onOpen,
+  onDetail,
+}: {
+  box: Holding;
+  hidden: boolean;
+  onOpen: (open: Open) => void;
+  onDetail: (box: Holding) => void;
+}) {
+  const money = (value: string) => formatMoney(value, "BRL", hidden);
+  return (
+    <li className="flex flex-col gap-1 py-3 text-sm">
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="min-w-0 text-base font-medium break-words">{box.name}</span>
+        <span className="shrink-0 text-base font-semibold tabular-nums">
+          {money(valueToday(box))}
+        </span>
+      </div>
+      {box.description && <p className="break-words">{box.description}</p>}
+      <p className="flex flex-wrap gap-x-1.5">
+        <span>Rendeu</span>
+        <SignedMoney amount={yieldToday(box)} currency="BRL" hidden={hidden} />
+        <span className="text-muted">
+          {[
+            "",
+            rateText(cdiOf(box)),
+            box.is_emergency_reserve && "reserva de emergência",
+            box.as_of
+              ? `você informou ${money(box.current_value)} em ${formatDate(box.as_of)}`
+              : `começou com ${money(box.current_value)}`,
+          ]
+            .filter((part) => part !== false)
+            .join(" · ")}
+        </span>
+      </p>
+      <div className="-ml-3 flex flex-wrap gap-x-2">
+        {!hidden && (
+          <button
+            type="button"
+            onClick={() => onOpen({ kind: "balance", box, amount: valueToday(box) })}
+            className={ROW_LINK}
+          >
+            Atualizar saldo<span className="sr-only"> de {box.name}</span>
+          </button>
+        )}
+        <button type="button" onClick={() => onDetail(box)} className={ROW_LINK}>
+          Ver histórico<span className="sr-only"> de {box.name}</span>
+        </button>
+        <button type="button" onClick={() => onOpen({ kind: "edit", box })} className={ROW_LINK}>
+          Editar<span className="sr-only"> {box.name}</span>
+        </button>
+      </div>
+    </li>
   );
 }
 
@@ -224,8 +275,8 @@ function BankTotals({
           No Nubank, em {formatDate(seenOn(checks[0].bank))}
         </h3>
         <p className="text-muted text-sm">
-          O banco manda o total por taxa, sem o nome da caixinha. Um CDB comum do Nubank entra
-          junto.
+          O banco manda o total por taxa, sem o nome da caixinha. Para acompanhar, dê um nome ao que
+          é seu. Um CDB comum do Nubank entra junto.
         </p>
       </div>
       <ul className="flex flex-col gap-3 text-sm">
@@ -254,6 +305,18 @@ function BankTotals({
                 className={ROW_LINK}
               >
                 Usar este saldo em {check.boxes[0].name}
+              </button>
+            )}
+            {!hidden && !check.matches && !check.gap.startsWith("-") && (
+              <button
+                type="button"
+                onClick={() => onOpen({ kind: "edit", box: null, start: draftFromBank(check) })}
+                className={check.boxes.length === 0 ? `${BTN_SECONDARY} mt-2` : ROW_LINK}
+              >
+                {check.boxes.length === 0
+                  ? "Acompanhar como caixinha"
+                  : "Criar outra com o que falta"}
+                <span className="sr-only"> ({rateText(check.bank.cdi_pct)})</span>
               </button>
             )}
           </li>

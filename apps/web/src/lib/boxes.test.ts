@@ -4,7 +4,9 @@ import type { BankBoxes, Holding } from "./api";
 import {
   canBeBox,
   checkRates,
+  draftFromBank,
   draftOfBox,
+  groupBoxes,
   readBalance,
   readBox,
   seenOn,
@@ -53,6 +55,21 @@ describe("caixinhas", () => {
     expect(valueToday(boxes[1])).toBe("1000.00");
   });
 
+  it("o de outro banco fica fora da conta do Nubank, e a nova nasce com o que falta", () => {
+    const boxes = [box(), box({ id: "x", institution: "BTG Pactual" })];
+    const [check] = checkRates(boxes, [bank("100", "2510.00")]);
+    expect(check.gap).toBe("1500.00");
+    expect(draftFromBank(check)).toEqual({
+      institution: "Nubank",
+      rate: "100",
+      balance: "1500,00",
+    });
+    expect(groupBoxes([...boxes, box({ institution: "nubank " })])).toMatchObject([
+      { institution: "Nubank", total: "2020.00" },
+      { institution: "BTG Pactual", total: "1010.00" },
+    ]);
+  });
+
   it("o dia da leitura é o de São Paulo", () => {
     expect(seenOn(bank("100", "1.00"))).toBe("2026-12-27");
   });
@@ -76,6 +93,7 @@ describe("caixinhas", () => {
       indexer: { kind: "cdi", rate: "100" },
       first_entry: { kind: "deposit", amount: "1000.50" },
     });
+    expect(readBox({ ...draft, institution: "BTG" }, null)).toMatchObject({ institution: "BTG" });
     expect(readBox({ ...draft, name: " " }, null)).toMatch(/nome/);
     expect(readBox({ ...draft, rate: "301" }, null)).toMatch(/CDI/);
     expect(readBox({ ...draft, balance: "" }, null)).toMatch(/quanto há/);
