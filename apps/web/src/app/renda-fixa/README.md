@@ -4,7 +4,7 @@
 | --- | --- |
 | `page.tsx` | Rota e título; `instant = false` porque só aparece com sessão; `Suspense` por causa do `?novo=1`. |
 | `holdings-view.tsx` | A tela de investimentos acompanhados pelo valor, descrita abaixo. Os três números do topo no mesmo tamanho (o primeiro em verde, número principal da tela); grupos sem caixa alta; esqueleto com `role="status"`. No topo, a frase-resumo (`fixedIncomeStory`). |
-| `boxes-card.tsx` | Caixinhas: a lista com o valor de hoje pela taxa e o total do banco por taxa, com o que falta para bater. |
+| `boxes-card.tsx` | Caixinhas e cofrinhos, por banco: valor de hoje pela taxa, quanto rendeu, atualizar saldo, ver o histórico (a mesma janela dos investimentos) e editar. O total do Nubank por taxa vira caixinha num toque ("Acompanhar como caixinha"), já com taxa e valor. |
 | `boxes-card.test.tsx` | Valor, comparação com o banco e modo oculto. |
 | `box-form.tsx` | Criar, editar ou aproveitar um investimento como caixinha, e atualizar o saldo separando o que entrou do que rendeu. |
 | `fgc-card.tsx` | Cobertura do FGC por banco emissor, o que passa do limite, o que fica fora e o que o app não sabe classificar (`lib/fgc.ts`); com os valores ocultos, não diz quem passou nem ordena por valor. Cartão no padrão (`p-5 sm:p-6`). |

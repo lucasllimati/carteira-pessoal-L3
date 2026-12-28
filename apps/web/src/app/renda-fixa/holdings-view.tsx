@@ -100,7 +100,7 @@ export function HoldingsView() {
         (holdings.state.data.length === 0 ? (
           <>
             <EmptyHoldings onCreate={() => setCreating(true)} />
-            <BoxesCard holdings={[]} hidden={hidden} onChanged={changed} />
+            <BoxesCard holdings={[]} hidden={hidden} onChanged={changed} onDetail={setSelected} />
           </>
         ) : (
           <>
@@ -116,7 +116,12 @@ export function HoldingsView() {
               onOpen={setSelected}
               onFill={hidden ? undefined : () => setFilling(true)}
             />
-            <BoxesCard holdings={holdings.state.data} hidden={hidden} onChanged={changed} />
+            <BoxesCard
+              holdings={holdings.state.data}
+              hidden={hidden}
+              onChanged={changed}
+              onDetail={setSelected}
+            />
             <div className="flex justify-end">
               <TableDownload
                 hidden={hidden}

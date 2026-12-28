@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { MoneyInput, PercentInput } from "@/components/number-input";
 import { BTN_PRIMARY, FIELD, LABEL } from "@/components/ui";
@@ -14,6 +14,7 @@ import {
   readBox,
   valueToday,
 } from "@/lib/boxes";
+import { KNOWN_BROKERS } from "@/lib/brokers";
 import { formatDate, formatMoney } from "@/lib/format";
 import { todayIso } from "@/lib/forms";
 
@@ -46,15 +47,19 @@ async function createBox(input: api.HoldingInput) {
 export function BoxForm({
   box,
   existing,
+  start,
   onSaved,
 }: {
   box: Holding | null;
   /** O que pode virar caixinha; só ao criar. */
   existing: Holding[];
+  /** O que o banco já disse da nova: taxa e valor. */
+  start?: Partial<BoxDraft>;
   onSaved: () => Promise<void>;
 }) {
   const [from, setFrom] = useState<Holding | null>(box);
-  const [draft, setDraft] = useState<BoxDraft>(() => draftOfBox(box));
+  const [draft, setDraft] = useState<BoxDraft>(() => ({ ...draftOfBox(box), ...start }));
+  const banks = useId();
   const { busy, error, setError, save } = useSaving(onSaved);
   const set = (patch: Partial<BoxDraft>) => setDraft((old) => ({ ...old, ...patch }));
   return (
@@ -68,7 +73,13 @@ export function BoxForm({
         void save(() => (from ? api.updateHolding(from.id, input) : createBox(input)));
       }}
     >
-      {box === null && existing.length > 0 && (
+      {start && (
+        <p className="text-muted text-sm">
+          Taxa e valor vieram do banco. Tem mais de uma caixinha com esta taxa? Ponha aqui só o
+          valor desta: o resto continua na lista para você criar a próxima.
+        </p>
+      )}
+      {box === null && !start && existing.length > 0 && (
         <label className={LABEL}>
           Já está em Renda fixa?
           <select
@@ -98,6 +109,22 @@ export function BoxForm({
           onChange={(e) => set({ name: e.target.value })}
           className={FIELD}
         />
+      </label>
+      <label className={LABEL}>
+        Em que banco está
+        <input
+          value={draft.institution}
+          maxLength={60}
+          list={banks}
+          placeholder="Nubank, BTG Pactual, PicPay"
+          onChange={(e) => set({ institution: e.target.value })}
+          className={FIELD}
+        />
+        <datalist id={banks}>
+          {KNOWN_BROKERS.map((name) => (
+            <option key={name} value={name} />
+          ))}
+        </datalist>
       </label>
       <label className={LABEL}>
         Para que é (opcional)

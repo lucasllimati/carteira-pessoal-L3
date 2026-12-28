@@ -25,6 +25,34 @@ export const cdiOf = (box: Holding) => (box.indexer?.kind === "cdi" ? box.indexe
 export const rateText = (rate: string | null) =>
   rate === null ? "sem taxa do CDI" : `${rate.replace(".", ",")}% do CDI`;
 
+/** Quanto rendeu até hoje: o rendimento até o último saldo mais o que a taxa somou depois. */
+export const yieldToday = (box: Holding) =>
+  sumMoney([box.yield_amount, subtractMoney(valueToday(box), box.current_value)]);
+
+/** O total que o banco manda é só o do Nubank; sem banco no cadastro, vale como dele. */
+const inNubank = (box: Holding) => !box.institution || /^nu\b|nubank/i.test(box.institution.trim());
+
+export type BoxGroup = { institution: string; total: string; boxes: Holding[] };
+
+/** As caixinhas por banco, do que tem mais para o que tem menos. */
+export function groupBoxes(boxes: Holding[]): BoxGroup[] {
+  const groups = new Map<string, Holding[]>();
+  const names = new Map<string, string>();
+  for (const box of boxes) {
+    const name = box.institution?.trim() || "Sem banco";
+    const key = name.toLowerCase();
+    names.set(key, names.get(key) ?? name);
+    groups.set(key, [...(groups.get(key) ?? []), box]);
+  }
+  return [...groups]
+    .map(([key, list]) => ({
+      institution: names.get(key) ?? key,
+      total: sumMoney(list.map(valueToday)),
+      boxes: list,
+    }))
+    .sort((a, b) => Number(toCents(b.total) - toCents(a.total)));
+}
+
 export type RateCheck = {
   bank: BankBoxes;
   boxes: Holding[];
@@ -37,10 +65,10 @@ export type RateCheck = {
 /** Centavos de diferença são do arredondamento da estimativa. */
 const CLOSE = BigInt(100);
 
-/** Cada taxa do banco contra as caixinhas da mesma taxa. */
+/** Cada taxa do banco contra as caixinhas do Nubank com a mesma taxa. */
 export function checkRates(boxes: Holding[], bank: BankBoxes[]): RateCheck[] {
   return bank.map((group) => {
-    const same = boxes.filter((box) => cdiOf(box) === group.cdi_pct);
+    const same = boxes.filter((box) => inNubank(box) && cdiOf(box) === group.cdi_pct);
     const mine = sumMoney(same.map(valueToday));
     const gap = subtractMoney(group.gross, mine);
     const cents = toCents(gap);
@@ -56,6 +84,7 @@ export const seenOn = (bank: Pick<BankBoxes, "seen_at">) =>
 
 export type BoxDraft = {
   name: string;
+  institution: string;
   description: string;
   rate: string;
   balance: string;
@@ -65,12 +94,20 @@ export type BoxDraft = {
 export function draftOfBox(box: Holding | null): BoxDraft {
   return {
     name: box?.name ?? "",
+    institution: box?.institution ?? "Nubank",
     description: box?.description ?? "",
     rate: (box ? cdiOf(box) : "100")?.replace(".", ",") ?? "",
     balance: "",
     is_emergency_reserve: box?.is_emergency_reserve ?? false,
   };
 }
+
+/** Uma nova a partir do que o banco mostra e ainda não está em nenhuma. */
+export const draftFromBank = (check: RateCheck): Partial<BoxDraft> => ({
+  institution: "Nubank",
+  rate: check.bank.cdi_pct?.replace(".", ",") ?? "",
+  balance: check.gap.replace(".", ","),
+});
 
 /** O pedido, ou a frase do que falta. O que a caixinha já tinha a mais (vencimento) fica. */
 export function readBox(draft: BoxDraft, box: Holding | null): HoldingInput | string {
@@ -84,7 +121,7 @@ export function readBox(draft: BoxDraft, box: Holding | null): HoldingInput | st
     asset_class: "renda_fixa",
     custom_class_id: box?.asset_class === "renda_fixa" ? (box.custom_class?.id ?? null) : null,
     currency: "BRL",
-    institution: box?.institution ?? "Nubank",
+    institution: draft.institution.trim() || null,
     is_emergency_reserve: draft.is_emergency_reserve,
     maturity_date: box?.maturity_date ?? null,
     rate_label: box?.rate_label ?? null,

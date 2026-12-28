@@ -14,6 +14,8 @@ O dono guarda dinheiro em caixinhas do Nubank e queria acompanhar o saldo sozinh
 3. **O total do banco fica à parte** (`finance_bank_boxes`), somado por taxa e trocado a cada leitura boa. Se a leitura falha, fica o de antes, com a data.
 4. **O app compara, não distribui.** Só quando há uma caixinha naquela taxa ele oferece "Usar este saldo", que abre a atualização com o valor do banco: a pessoa diz quanto da diferença ela guardou, e o resto é rendimento.
 5. **Compara pelo bruto** (`amount`, antes do imposto), porque a projeção é bruta. O líquido (`balance`) aparece ao lado. Diferença de até R$ 1,00 é arredondamento da estimativa.
+6. **De qualquer banco** (2026-12-28): a caixinha diz em que banco está, e a lista soma por banco. A comparação com a leitura vale só para as do Nubank. Para os outros, o saldo é o da pessoa: a leitura não separa cofrinho de CDB comum.
+7. **O que o banco mostra vira caixinha num toque**, com a taxa e o que ainda falta. A divisão entre várias da mesma taxa continua sendo da pessoa.
 
 ## Alternativas
 
