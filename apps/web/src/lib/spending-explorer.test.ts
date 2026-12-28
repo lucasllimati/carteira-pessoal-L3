@@ -26,6 +26,13 @@ describe("gasto que se explora", () => {
     expect(spendByCategory(rows, "year", name).parts[0].key).toBe("a");
   });
 
+  it("guarda a porcentagem com as duas casas que a tela mostra", () => {
+    const rows = [row("a", ["15.75"], "15.75"), row("b", ["84.25"], "84.25")];
+    expect(spendByCategory(rows, "month", name).parts.map((p) => p.percent)).toEqual([
+      84.25, 15.75,
+    ]);
+  });
+
   it("dentro da categoria, o que falta dizer fecha a soma", () => {
     const sub = (category_id: string, subcategory_id: string, total: string) => ({
       category_id,

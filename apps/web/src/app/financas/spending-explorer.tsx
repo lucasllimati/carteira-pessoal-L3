@@ -217,7 +217,7 @@ export function SpendingExplorer({
                       {!hidden && (
                         <span className="text-muted">
                           {" "}
-                          · {formatShare(part.percent.toFixed(1))}
+                          · {formatShare(part.percent.toFixed(2))}
                         </span>
                       )}
                     </span>

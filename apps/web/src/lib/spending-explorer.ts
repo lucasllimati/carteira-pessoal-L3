@@ -10,7 +10,7 @@ export type SpendPart = {
   key: string;
   label: string;
   total: string;
-  /** 0 a 100, uma casa. */
+  /** 0 a 100, duas casas, como a tela mostra. */
   percent: number;
   /** Fica na fatia "Outras" da rosca; na lista aparece como as outras. */
   folded: boolean;
@@ -27,7 +27,7 @@ function parts(rows: { key: string; label: string; total: string }[]) {
     total,
     parts: kept.map((row, index): SpendPart => ({
       ...row,
-      percent: Number(percentOf(row.total, total) ?? "0"),
+      percent: Number(percentOf(row.total, total, 2) ?? "0"),
       folded: index >= limit,
     })),
   };
@@ -80,7 +80,7 @@ export function slicesOf({ parts: all, total }: Spend) {
       key: "rest",
       label: `Outras ${folded.length}`,
       total: sum,
-      percent: Number(percentOf(sum, total) ?? "0"),
+      percent: Number(percentOf(sum, total, 2) ?? "0"),
       folded: true,
     },
   ];
