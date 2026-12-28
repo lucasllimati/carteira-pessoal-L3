@@ -1,13 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { LoadError } from "@/components/load-error";
-import { BTN_PRIMARY, FIELD, LABEL } from "@/components/ui";
+import { BTN_PRIMARY, BTN_SECONDARY, FIELD, LABEL } from "@/components/ui";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import type { FinanceCategory } from "@/lib/finance";
+import { addDays } from "@/lib/agenda";
+import { todayIso } from "@/lib/forms";
 import { count } from "@/lib/plural";
+import { debtors } from "@/lib/settlement";
 import { parseTags, tagError } from "@/lib/tags";
 
 import { SubcategoryField } from "./subcategory-field";
@@ -82,74 +85,153 @@ export function BulkEdit({
     }
   }
 
+  const spending = kind === "expense" && items.every((item) => item.amount.startsWith("-"));
+
+  return (
+    <div className="flex flex-col gap-6">
+      {spending && <AssignForm items={items} onSaved={onSaved} />}
+      <form
+        noValidate
+        className="flex flex-col gap-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void save();
+        }}
+      >
+        <p className="text-muted text-sm">
+          Só muda o que você preencher aqui. O resto de cada lançamento fica como está.
+        </p>
+        {kind === null ? (
+          <p className="bg-mist rounded-xl px-3 py-2 text-sm">
+            Para mudar a categoria, marque só saídas ou só entradas, sem transferências.
+          </p>
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className={LABEL}>
+              Categoria
+              <select
+                value={category}
+                onChange={(e) => {
+                  setCategory(e.target.value);
+                  setSubcategory("");
+                }}
+                className={FIELD}
+              >
+                <option value="">Não mudar</option>
+                {options.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {subcategories.state.kind === "error" ? (
+              <LoadError message={subcategories.state.message} onRetry={subcategories.reload} />
+            ) : (
+              <SubcategoryField
+                category={category}
+                value={subcategory}
+                options={subcategories.state.kind === "ready" ? subcategories.state.data : []}
+                onChange={setSubcategory}
+                onCreated={subcategories.reload}
+              />
+            )}
+          </div>
+        )}
+        <label className={LABEL}>
+          Pôr etiquetas, separadas por vírgula
+          <input
+            value={tags}
+            onChange={(e) => setTags(e.target.value)}
+            placeholder="viagem, saúde"
+            className={FIELD}
+          />
+        </label>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Choice label="Gasto fixo" value={fixed} onChange={setFixed} />
+          <Choice label="Conferido com o banco" value={checked} onChange={setChecked} />
+        </div>
+        <p role="alert" className="text-loss text-sm empty:hidden">
+          {error ?? ""}
+        </p>
+        <button type="submit" disabled={busy} className={`${BTN_PRIMARY} self-start max-sm:w-full`}>
+          {busy ? "Salvando…" : `Mudar ${count(items.length, "lançamento", "lançamentos")}`}
+        </button>
+      </form>
+    </div>
+  );
+}
+
+/** Lembra de cobrar uma semana depois; o dia se muda em A receber. */
+const REMIND_DAYS = 7;
+
+/** "São de outra pessoa": os gastos marcados saem do que é seu e entram em A receber. */
+function AssignForm({
+  items,
+  onSaved,
+}: {
+  items: api.FinanceTransaction[];
+  onSaved: () => Promise<void>;
+}) {
+  const list = useId();
+  const known = useResource(api.getReceivables);
+  const [who, setWho] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function save() {
+    if (who.trim() === "") return setError("Diga de quem são.");
+    setBusy(true);
+    setError(null);
+    try {
+      await api.assignExpenses(
+        who,
+        items.map((item) => item.id),
+        addDays(todayIso(), REMIND_DAYS),
+      );
+      await onSaved();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Não deu certo.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <form
       noValidate
-      className="flex flex-col gap-4"
+      className="border-line flex flex-col gap-3 border-b pb-6"
       onSubmit={(event) => {
         event.preventDefault();
         void save();
       }}
     >
       <p className="text-muted text-sm">
-        Só muda o que você preencher aqui. O resto de cada lançamento fica como está.
+        Pagou por alguém? Os marcados deixam de contar como gasto seu e entram em A receber.
       </p>
-      {kind === null ? (
-        <p className="bg-mist rounded-xl px-3 py-2 text-sm">
-          Para mudar a categoria, marque só saídas ou só entradas, sem transferências.
-        </p>
-      ) : (
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className={LABEL}>
-            Categoria
-            <select
-              value={category}
-              onChange={(e) => {
-                setCategory(e.target.value);
-                setSubcategory("");
-              }}
-              className={FIELD}
-            >
-              <option value="">Não mudar</option>
-              {options.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          {subcategories.state.kind === "error" ? (
-            <LoadError message={subcategories.state.message} onRetry={subcategories.reload} />
-          ) : (
-            <SubcategoryField
-              category={category}
-              value={subcategory}
-              options={subcategories.state.kind === "ready" ? subcategories.state.data : []}
-              onChange={setSubcategory}
-              onCreated={subcategories.reload}
-            />
-          )}
-        </div>
-      )}
-      <label className={LABEL}>
-        Pôr etiquetas, separadas por vírgula
-        <input
-          value={tags}
-          onChange={(e) => setTags(e.target.value)}
-          placeholder="viagem, saúde"
-          className={FIELD}
-        />
-      </label>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Choice label="Gasto fixo" value={fixed} onChange={setFixed} />
-        <Choice label="Conferido com o banco" value={checked} onChange={setChecked} />
+      <div className="flex flex-wrap items-end gap-3">
+        <label className={`${LABEL} min-w-0 flex-1 basis-48`}>
+          De quem são?
+          <input
+            value={who}
+            maxLength={60}
+            list={list}
+            onChange={(e) => setWho(e.target.value)}
+            placeholder="Nome da pessoa"
+            className={FIELD}
+          />
+        </label>
+        <datalist id={list}>
+          {known.state.kind === "ready" &&
+            debtors(known.state.data.open).map((name) => <option key={name} value={name} />)}
+        </datalist>
+        <button type="submit" disabled={busy} className={BTN_SECONDARY}>
+          {busy ? "Salvando…" : "São desta pessoa"}
+        </button>
       </div>
       <p role="alert" className="text-loss text-sm empty:hidden">
         {error ?? ""}
       </p>
-      <button type="submit" disabled={busy} className={`${BTN_PRIMARY} self-start max-sm:w-full`}>
-        {busy ? "Salvando…" : `Mudar ${count(items.length, "lançamento", "lançamentos")}`}
-      </button>
     </form>
   );
 }

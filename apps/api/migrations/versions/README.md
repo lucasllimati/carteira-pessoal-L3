@@ -104,3 +104,4 @@ Ao criar uma migração, adicione a linha aqui e atualize `docs/architecture/mod
 | `20270104_0098_trash_fund_quotes_and_limits.py` | `0098` | `deleted_items` (lixeira de 30 dias), `finance_tag_limits`, `fgts_balances`, `holdings.fund_cnpj` e `fund_quotas`, `users.dollar_below`. Voltar esvazia a lixeira e apaga esses dados. |
 | `20270105_0099_round_trip_confirmation.py` | `0099` | `issue_confirmations.kind` aceita `round_trip` (venda e compra iguais que a pessoa disse serem de verdade). Voltar apaga essas respostas. |
 | `20270106_0100_loan_exits.py` | `0100` | `loan_exits` (ações que saíram sem preço no extrato e não voltaram no mesmo arquivo) e `issue_confirmations.kind` aceita `loan_return`. Voltar apaga as duas coisas. |
+| `20270107_0101_income_credits.py` | `0101` | `finance_income_credits` (o que alguém adiantou numa entrada; nome cifrado). Voltar apaga: a parte volta a contar como renda. |

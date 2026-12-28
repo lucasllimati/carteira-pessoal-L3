@@ -124,6 +124,7 @@ export const ACTION_LABEL: Record<string, string> = {
   "finance.receivable_received": "Dinheiro a receber recebido",
   "finance.receivable_given_up": "Desistência de receber",
   "finance.receivable_deleted": "Lembrete de cobrança apagado",
+  "finance.settled": "Acerto com uma pessoa",
   "finance.balance_checked": "Saldo conferido com o banco",
   "finance.balance_adjusted": "Ajuste de saldo criado",
   "finance.month_closed": "Mês fechado",

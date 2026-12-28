@@ -142,7 +142,8 @@ EXPORT_FORMAT: Final = "carteira-export"
 #      (`finance.tag_limits`), saldos do FGTS (`fgts`), fundo da cota diária
 #      (`holdings[].fund_cnpj` e `fund_quotas`) e aviso do dólar (`dollar_below`).
 # v77: + saídas de empréstimo sem a volta no mesmo extrato (`loan_exits`).
-EXPORT_VERSION: Final = 77
+# v78: + o que alguém adiantou numa entrada (`finance.income_credits`).
+EXPORT_VERSION: Final = 78
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 

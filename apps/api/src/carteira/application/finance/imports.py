@@ -69,6 +69,7 @@ from carteira.application.finance.named_categories import (
     kind_of,
     missing_named,
 )
+from carteira.application.finance.settlement import cover_installments
 from carteira.application.finance.transactions import (
     MAX_DESCRIPTION,
     MAX_TRANSACTIONS,
@@ -749,6 +750,7 @@ def _store(
     _same_text(fin, account, statement, found)
     inserted = fin.repo.add_transactions(fin.user_id, row.id, new)
     row.rows_inserted = len(inserted)
+    cover_installments(fin)
     row.saved_number_mac = _remember_account(fin, account, statement)
     if source.mapping is not None:
         account.table_mapping = asdict(source.mapping)  # lembrar as colunas desta conta

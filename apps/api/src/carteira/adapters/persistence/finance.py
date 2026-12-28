@@ -46,6 +46,7 @@ from carteira.adapters.persistence.models import (
     FinanceClosedMonthRow,
     FinanceForecastRow,
     FinanceImportRow,
+    FinanceIncomeCreditRow,
     FinanceLoanRow,
     FinanceReceivableRow,
     FinanceRecurringMonthRow,
@@ -119,13 +120,14 @@ def _counts_in_totals(
 
 def _linked(user_id: uuid.UUID) -> Subquery:
     """Quanto os reembolsos ligados mudam cada lançamento: o gasto encolhe (soma), a entrada
-    também (subtrai)."""
-    link = FinanceReimbursementRow
+    também (subtrai), junto com o que alguém adiantou nela."""
+    link, credit = FinanceReimbursementRow, FinanceIncomeCreditRow
     sides = union_all(
         select(link.expense_id.label("id"), link.amount.label("delta")).where(
             link.user_id == user_id
         ),
         select(link.income_id, -link.amount).where(link.user_id == user_id),
+        select(credit.income_id, -credit.amount).where(credit.user_id == user_id),
     ).subquery()
     return (
         select(sides.c.id, func.sum(sides.c.delta).label("delta")).group_by(sides.c.id).subquery()
@@ -1441,6 +1443,24 @@ class FinanceRepository:
 
     def delete_receivable(self, row: FinanceReceivableRow) -> None:
         self._session.delete(row)
+        self._session.flush()
+
+    def income_credits(self, user_id: uuid.UUID) -> Sequence[FinanceIncomeCreditRow]:
+        row = FinanceIncomeCreditRow
+        return self._session.scalars(
+            select(row).where(row.user_id == user_id).order_by(row.created_at, row.id)
+        ).all()
+
+    def add_income_credit(self, row: FinanceIncomeCreditRow) -> None:
+        self._session.add(row)
+        self._session.flush()
+
+    def spend_income_credit(self, row: FinanceIncomeCreditRow, value: Decimal) -> None:
+        """Tira `value` do crédito; o que zera some."""
+        if value >= row.amount:
+            self._session.delete(row)
+        else:
+            row.amount -= value
         self._session.flush()
 
     def box_uses(self, user_id: uuid.UUID) -> Sequence[FinanceBoxUseRow]:

@@ -16,6 +16,7 @@ from carteira.application.finance.receivables import NOTE as RECEIVABLE_NOTE
 from carteira.application.finance.receivables import WHO as RECEIVABLE_WHO
 from carteira.application.finance.recurring import list_recurring
 from carteira.application.finance.rewards import reward_inputs
+from carteira.application.finance.settlement import CREDIT_WHO
 from carteira.application.finance.transactions import all_transactions
 from carteira.application.finance.warranties import list_warranties
 
@@ -107,6 +108,7 @@ def export_finance(fin: Finance) -> dict[str, Json]:
             "warranties": [],
             "reimbursements": [],
             "receivables": [],
+            "income_credits": [],
             "box_uses": [],
             "balance_checks": [],
             "closed_months": [],
@@ -322,6 +324,16 @@ def export_finance(fin: Finance) -> dict[str, Json]:
                 "income_id": _plain(row.income_id),
             }
             for row in fin.repo.receivables(fin.user_id)
+        ],
+        "income_credits": [
+            {
+                "income_id": str(row.income_id),
+                "purchase_id": _plain(row.purchase_id),
+                "who": fin.open(CREDIT_WHO, row.who),
+                "amount": str(row.amount),
+                "is_spent": row.is_spent,
+            }
+            for row in fin.repo.income_credits(fin.user_id)
         ],
         "balance_checks": [
             {

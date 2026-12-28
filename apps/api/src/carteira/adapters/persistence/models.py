@@ -1382,6 +1382,42 @@ class FinanceReceivableRow(_Timestamps, Base):
     income_id: Mapped[uuid.UUID | None] = mapped_column()
 
 
+class FinanceIncomeCreditRow(_Timestamps, Base):
+    """A parte de uma entrada que não é renda nem devolução de um gasto já lançado: o que alguém
+    adiantou (crédito, `is_spent` falso) ou o que pagou um avulso (`receivable_id`). Os totais
+    descontam este valor da entrada. `purchase_id`: a parcela de uma compra paga inteira; as
+    próximas, quando chegam, gastam este crédito. Quem adiantou fica cifrado."""
+
+    __tablename__ = "finance_income_credits"
+    __table_args__ = (
+        Index(None, "user_id", "income_id"),
+        Index(None, "user_id", "purchase_id"),
+        Index(None, "receivable_id"),
+        CheckConstraint("amount > 0", name="amount_positive"),
+        ForeignKeyConstraint(
+            ["user_id", "income_id"],
+            ["finance_transactions.user_id", "finance_transactions.id"],
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["user_id", "purchase_id"],
+            ["finance_transactions.user_id", "finance_transactions.id"],
+            ondelete="SET NULL (purchase_id)",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    income_id: Mapped[uuid.UUID] = mapped_column()
+    purchase_id: Mapped[uuid.UUID | None] = mapped_column()
+    receivable_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("finance_receivables.id", ondelete="SET NULL")
+    )
+    who: Mapped[bytes] = mapped_column(LargeBinary)
+    amount: Mapped[Decimal] = mapped_column(Numeric(20, 2))
+    is_spent: Mapped[bool] = mapped_column(Boolean, server_default="false")
+
+
 class FinanceBoxUseRow(_Timestamps, Base):
     """Uma compra paga com um resgate da caixinha. Só conta de onde veio o dinheiro: nenhum
     total muda. Apagar um dos lançamentos desfaz a ligação."""

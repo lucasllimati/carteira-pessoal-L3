@@ -610,6 +610,18 @@ def _receive_share(
         fin.repo.delete_receivable(row)
 
 
+def owed_now(
+    fin: Finance, row: FinanceReceivableRow | None, expense_id: uuid.UUID | None
+) -> Decimal:
+    """Quanto falta deste lembrete ou, sem ele, do que ninguém assumiu no gasto dividido."""
+    if row is not None:
+        _open_row(fin, row.id)
+        return _owed_by(fin, row) if row.expense_id else (row.amount or Decimal(0))
+    if expense_id is None or (left := _nobodys(fin).get(expense_id)) is None:
+        raise FinanceConflictError("Não falta receber nada deste gasto.")
+    return left
+
+
 def _owed_by(fin: Finance, row: FinanceReceivableRow) -> Decimal:
     owed, _ = _by_person(
         [r for r in fin.repo.receivables(fin.user_id) if r.expense_id == row.expense_id],
@@ -724,6 +736,10 @@ def reopen(fin: Finance, receivable_id: uuid.UUID) -> None:
         # A entrada deixa de ter dono: volta às regras ou para "Para resolver".
         fin.repo.set_category(fin.user_id, [income.id], None, None)
         recompute(fin, [income])
+    for credit in fin.repo.income_credits(fin.user_id):
+        # O acerto usou só uma parte da entrada: ela volta a ser da entrada.
+        if credit.receivable_id == row.id and credit.income_id == income_id:
+            fin.repo.spend_income_credit(credit, credit.amount)
     fin.audit.record(fin.user_id, "finance.receivable_updated", "dinheiro a receber")
 
 

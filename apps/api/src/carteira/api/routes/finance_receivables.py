@@ -8,6 +8,9 @@
 - `GET /finance/receivables/entries`: os lançamentos que cabem num avulso (a origem ou o
   pagamento), de qualquer mês.
 - `PUT`/`DELETE /finance/receivables/{id}/expense`: liga ao gasto de que veio, e desliga.
+- `POST /finance/receivables/assign`: vários gastos são de uma pessoa.
+- `POST /finance/receivables/settle`: uma entrada (ou um crédito) paga vários de uma vez.
+- `DELETE /finance/receivables/credits/{id}`: o que sobrou não era adiantamento.
 - `PUT`/`DELETE /finance/receivables/{id}/given-up`: desisti de receber, e desfazer.
 
 De outra pessoa = 404. Anti-CSRF no roteador inteiro.
@@ -19,7 +22,7 @@ from decimal import Decimal
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query, Response, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from carteira.api.deps import Today, require_web_client
 from carteira.api.routes.finance import (
@@ -32,6 +35,7 @@ from carteira.api.routes.finance import (
     transaction_out,
 )
 from carteira.application.finance import receivables as cases
+from carteira.application.finance import settlement
 
 router = APIRouter(
     prefix="/finance/receivables",
@@ -101,7 +105,56 @@ class ReceivedIn(BaseModel):
     income_id: uuid.UUID | None = None
 
 
+class AssignIn(BaseModel):
+    who: str = Field(min_length=1, max_length=cases.MAX_WHO)
+    expense_ids: list[uuid.UUID] = Field(min_length=1, max_length=settlement.MAX_ITEMS)
+    remind_on: Day
+
+
+class SettleItemIn(BaseModel):
+    receivable_id: uuid.UUID | None = None
+    expense_id: uuid.UUID | None = None  # gasto dividido sem dizer com quem
+    amount: Annotated[Decimal, Field(gt=0, max_digits=15, decimal_places=2)] | None = None
+    whole: bool = False  # a compra parcelada inteira
+
+    @model_validator(mode="after")
+    def _one(self) -> "SettleItemIn":
+        if (self.receivable_id is None) == (self.expense_id is None):
+            raise ValueError("Diga o lembrete ou o gasto.")
+        return self
+
+
+class SettleIn(BaseModel):
+    income_id: uuid.UUID | None = None
+    credit_id: uuid.UUID | None = None
+    items: list[SettleItemIn] = Field(min_length=1, max_length=settlement.MAX_ITEMS)
+    keep_for: Annotated[str, Field(min_length=1, max_length=cases.MAX_WHO)] | None = None
+
+    @model_validator(mode="after")
+    def _one(self) -> "SettleIn":
+        if (self.income_id is None) == (self.credit_id is None):
+            raise ValueError("Diga a entrada ou o crédito.")
+        return self
+
+
+class SettledOut(BaseModel):
+    paid: str
+    advanced: str  # crédito para as próximas parcelas
+    left: str
+    kept: bool
+
+
+class CreditOut(BaseModel):
+    id: uuid.UUID
+    who: str
+    amount: str
+    income_id: uuid.UUID
+    received_on: date
+    purchase: str | None
+
+
 class ReceivablesOut(BaseModel):
+    credits: list[CreditOut]  # o que alguém adiantou e ainda não foi usado
     given_up: list[ReceivableItemOut]  # os deste ano
     open: list[ReceivableItemOut]
     received: list[ReceivableItemOut]
@@ -132,7 +185,19 @@ def _out(item: cases.ReceivableView) -> ReceivableItemOut:
 def list_receivables(fin: Fin, today: Today) -> ReceivablesOut:
     with finance_errors():
         found = cases.list_receivables(fin, today)
+        advanced = settlement.open_credits(fin)
     return ReceivablesOut(
+        credits=[
+            CreditOut(
+                id=c.id,
+                who=c.who,
+                amount=f"{c.amount:.2f}",
+                income_id=c.income_id,
+                received_on=c.received_on,
+                purchase=c.purchase,
+            )
+            for c in advanced
+        ],
         given_up=[_out(item) for item in found.given_up],
         open=[_out(item) for item in found.open],
         received=[_out(item) for item in found.received],
@@ -145,6 +210,44 @@ def create_receivable(body: ReceivableNewIn, fin: Fin) -> CreatedOut:
         return CreatedOut(
             id=cases.create_receivable(fin, body.to_input(), body.expense_id, body.origin_id)
         )
+
+
+@router.post("/assign", status_code=status.HTTP_204_NO_CONTENT)
+def assign(body: AssignIn, fin: Fin) -> Response:
+    """Todos os gastos ficam desta pessoa, ou nenhum."""
+    with finance_errors():
+        settlement.assign(fin, body.who, body.expense_ids, body.remind_on)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/settle")
+def settle(body: SettleIn, fin: Fin, today: Today) -> SettledOut:
+    """Tudo o que foi marcado, ou nada."""
+    with finance_errors():
+        done = settlement.settle(
+            fin,
+            [
+                settlement.SettleItem(i.receivable_id, i.expense_id, i.amount, i.whole)
+                for i in body.items
+            ],
+            today,
+            income_id=body.income_id,
+            credit_id=body.credit_id,
+            keep_for=body.keep_for,
+        )
+    return SettledOut(
+        paid=f"{done.paid:.2f}",
+        advanced=f"{done.advanced:.2f}",
+        left=f"{done.left:.2f}",
+        kept=done.kept,
+    )
+
+
+@router.delete("/credits/{credit_id}", status_code=status.HTTP_204_NO_CONTENT)
+def release_credit(credit_id: uuid.UUID, fin: Fin) -> Response:
+    with finance_errors():
+        settlement.release_credit(fin, credit_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get("/entries")
