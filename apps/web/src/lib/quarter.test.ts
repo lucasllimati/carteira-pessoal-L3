@@ -5,6 +5,7 @@ import {
   closedQuarter,
   compound,
   quarterMoney,
+  quarterMonths,
   quarterReturn,
   shiftQuarter,
   quarterIncome,
@@ -60,6 +61,19 @@ describe("revisão do trimestre", () => {
       leftover: "-20.00",
     });
     expect(quarterMoney([flow("2026-07", "0.00", "0.00")], quarter)).toBeNull();
+  });
+
+  it("mês a mês, em ordem, com o mês sem movimento zerado", () => {
+    const trend = [
+      flow("2026-09", "100.00", "160.00"),
+      flow("2026-09", "5.00", "0.00", "USD"),
+      flow("2026-07", "100.00", "60.00"),
+    ];
+    expect(quarterMonths(trend, closedQuarter("2026-12"))).toEqual([
+      { month: "2026-07", income: "100.00", expense: "60.00", leftover: "40.00" },
+      { month: "2026-08", income: "0.00", expense: "0.00", leftover: "0.00" },
+      { month: "2026-09", income: "100.00", expense: "160.00", leftover: "-60.00" },
+    ]);
   });
 });
 

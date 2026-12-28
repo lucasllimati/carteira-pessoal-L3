@@ -12,13 +12,14 @@ import * as api from "@/lib/api";
 import { type ClassInCurrency, classKey, classNameOf, heldClasses } from "@/lib/class-key";
 import { percentOf, subtractMoney, toCents } from "@/lib/decimal";
 import { currentMonth } from "@/lib/finance";
-import { formatMoney, formatPercent, formatShare } from "@/lib/format";
+import { formatMoney, formatMonth, formatPercent, formatShare } from "@/lib/format";
 import { objectiveView } from "@/lib/objectives";
 import { readOwn, writeOwn } from "@/lib/person-store";
 import {
   closedQuarter,
   quarterIncome,
   quarterMoney,
+  quarterMonths,
   quarterReturn,
   shiftQuarter,
 } from "@/lib/quarter";
@@ -34,7 +35,7 @@ const STEPS = 6;
 
 /** Revisão do trimestre (ideia D4): seis passos, cada um com os números e onde agir. */
 export function QuarterView() {
-  const { data, session } = usePortfolio();
+  const { data, session, activePortfolio } = usePortfolio();
   const [chosen, setChosen] = useState<string | null>(null);
   const classes = heldClasses(data?.positions ?? [], data?.custom_classes);
   const assetClass = classes.find((c) => classKey(c) === chosen) ?? null;
@@ -42,13 +43,17 @@ export function QuarterView() {
   const [quarter, setQuarter] = useState(last);
   const email = session.kind === "signed-in" ? session.account.email : "";
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6 print:gap-3">
       <h1 className="sr-only">Revisão do trimestre</h1>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-muted text-sm">
+        <p className="hidden text-lg font-semibold print:block">
+          Revisão do {quarter.label}
+          {activePortfolio ? ` · ${activePortfolio.name}` : ""}
+        </p>
+        <p className="text-muted text-sm print:hidden">
           Seis passos para olhar o trimestre com calma e decidir o que mudar. Leva uns minutos.
         </p>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 print:hidden">
           <ClassFilter
             classes={classes}
             value={assetClass && classKey(assetClass)}
@@ -76,6 +81,9 @@ export function QuarterView() {
               ›
             </button>
           </div>
+          <button type="button" onClick={() => window.print()} className={BTN_SECONDARY}>
+            Imprimir ou salvar em PDF
+          </button>
         </div>
       </div>
       {assetClass && (
@@ -111,18 +119,18 @@ function Steps({
   const step = (key: string) => ({ done: done.has(key), onToggle: () => toggle(key) });
   return (
     <>
-      <p role="status" className="text-sm font-medium">
+      <p role="status" className="text-sm font-medium print:hidden">
         {done.size >= STEPS
           ? "Revisão completa. Até o próximo trimestre!"
           : `${done.size} de ${STEPS} passos conferidos`}
       </p>
-      <ol className="flex flex-col gap-4">
+      <ol className="flex flex-col gap-4 print:gap-3">
         <ReturnStep quarter={quarter} assetClass={assetClass} {...step("retorno")} />
         <MoneyStep quarter={quarter} {...step("dinheiro")} />
         <IncomeStep quarter={quarter} {...step("proventos")} />
         <TargetsStep assetClass={assetClass} {...step("metas")} />
         <ObjectivesStep {...step("objetivos")} />
-        <Step number={6} title="Decida o que mudar" {...step("mudar")}>
+        <Step number={6} title="Decida o que mudar" screenOnly {...step("mudar")}>
           <p>Uma ou duas mudanças pequenas já bastam. Alguns lugares para agir:</p>
           <ul className="flex flex-col gap-1">
             <Go href="/metas">Ajustar o aporte de cada mês</Go>
@@ -132,7 +140,8 @@ function Steps({
         </Step>
       </ol>
       <p className="text-muted text-xs">
-        As marcas ficam só neste navegador. Nada aqui é recomendação de compra ou de venda.
+        <span className="print:hidden">As marcas ficam só neste navegador. </span>Nada aqui é
+        recomendação de compra ou de venda.
       </p>
     </>
   );
@@ -145,17 +154,24 @@ export function Step({
   title,
   done,
   onToggle,
+  screenOnly = false,
   children,
-}: StepState & { number: number; title: string; children: React.ReactNode }) {
+}: StepState & {
+  number: number;
+  title: string;
+  /** Só atalhos: não sai no papel. */
+  screenOnly?: boolean;
+  children: React.ReactNode;
+}) {
   const id = `passo-${number}`;
   return (
-    <li>
-      <section aria-labelledby={id} className={CARD}>
+    <li className={screenOnly ? "print:hidden" : "break-inside-avoid"}>
+      <section aria-labelledby={id} className={`${CARD} print:gap-2 print:p-4`}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 id={id} className={CARD_TITLE}>
             {number}. {title}
           </h2>
-          <label className="flex min-h-11 items-center gap-2 text-sm font-medium sm:min-h-8">
+          <label className="flex min-h-11 items-center gap-2 text-sm font-medium sm:min-h-8 print:hidden">
             <input
               type="checkbox"
               checked={done}
@@ -174,7 +190,7 @@ export function Step({
 
 function Go({ href, children }: { href: string; children: React.ReactNode }) {
   return (
-    <li>
+    <li className="print:hidden">
       <Link
         href={href}
         className="text-brand inline-flex min-h-11 items-center font-medium underline-offset-4 hover:underline sm:min-h-8"
@@ -296,6 +312,44 @@ function MoneyStep({
               .
             </p>
           )}
+          <div
+            role="region"
+            aria-label="Dinheiro mês a mês"
+            tabIndex={0}
+            className="overflow-x-auto print:overflow-visible"
+          >
+            <table className="w-full text-xs tabular-nums sm:text-sm print:text-sm">
+              <caption className="sr-only">Entrou, saiu e sobrou em cada mês</caption>
+              <thead>
+                <tr className="text-muted border-line border-b text-right">
+                  <th scope="col" className="py-2 pr-2 text-left font-medium sm:pr-3">
+                    Mês
+                  </th>
+                  <th scope="col" className="py-2 pr-2 font-medium sm:pr-3">
+                    Entrou
+                  </th>
+                  <th scope="col" className="py-2 pr-2 font-medium sm:pr-3">
+                    Saiu
+                  </th>
+                  <th scope="col" className="py-2 font-medium">
+                    Sobrou
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-line divide-y">
+                {quarterMonths(trend, quarter).map((row) => (
+                  <tr key={row.month} className="text-right whitespace-nowrap">
+                    <th scope="row" className="py-2 pr-2 text-left font-medium sm:pr-3">
+                      {formatMonth(row.month)}
+                    </th>
+                    <td className="py-2 pr-2 sm:pr-3">{money(row.income)}</td>
+                    <td className="py-2 pr-2 sm:pr-3">{money(row.expense)}</td>
+                    <td className="py-2">{money(row.leftover)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </>
       )}
       <ul>

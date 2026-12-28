@@ -17,4 +17,8 @@ describe("passo da revisão do trimestre", () => {
     expect(html(false)).not.toContain("checked");
     expect(html(true)).toContain("checked");
   });
+
+  it("no papel, a marca não aparece", () => {
+    expect(html(true)).toMatch(/<label class="[^"]*print:hidden/);
+  });
 });

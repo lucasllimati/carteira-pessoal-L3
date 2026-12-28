@@ -12,6 +12,7 @@ import { EmptyState } from "@/components/card";
 import { HowItWorks } from "@/components/how-it-works";
 import { LoadError } from "@/components/load-error";
 import { usePortfolio } from "@/components/portfolio-provider";
+import { TableDownload } from "@/components/table-download";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import { subtractMoney, sumMoney, toCents } from "@/lib/decimal";
@@ -20,6 +21,7 @@ import { formatMoney, formatMonthLong, formatShare } from "@/lib/format";
 import { todayIso } from "@/lib/forms";
 import { categoryChanges, monthClose, monthSentences, uncategorizedShare } from "@/lib/month-close";
 import { monthAverages } from "@/lib/month-average";
+import { CLOSE_COLUMNS, closeLines } from "@/lib/screen-tables";
 import { subcategoryLine, topSubcategories } from "@/lib/subcategory-spending";
 import { whenFree } from "@/lib/when-free";
 
@@ -239,8 +241,21 @@ function Report({
           categoryBars(before.totals, categories, "expense", "BRL"),
         ).slice(0, 5)
       : [];
+  const allSpending =
+    finance.kind === "ready" && categories
+      ? categoryBars(finance.data.totals, categories, "expense", "BRL")
+      : [];
   return (
     <>
+      <div className="flex sm:-mb-3 sm:justify-end print:hidden">
+        <TableDownload
+          hidden={hidden}
+          screen={`fechamento-${month}`}
+          what={`o fechamento de ${formatMonthLong(month)}`}
+          columns={CLOSE_COLUMNS}
+          rows={closeLines(close, allSpending)}
+        />
+      </div>
       {partial && (
         <p className="bg-mist rounded-2xl p-3 text-sm">
           Mês em andamento: os números vão só até hoje. A comparação com o mês anterior e a taxa de

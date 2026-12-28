@@ -11,6 +11,7 @@ import type {
 } from "./api";
 import { classNameOf } from "./class-key";
 import type { FundRow } from "./fund-panel";
+import type { MonthClose } from "./month-close";
 import type { StockRow } from "./stock-panel";
 import type { Column } from "./table-csv";
 
@@ -178,6 +179,53 @@ export function annualLines(report: AnnualReport, oneClass: boolean): Line[] {
     { item: "DARF pago (informado)", amount: report.darfPaid },
   ];
 }
+
+type CloseLine = Line & { section: string };
+
+/** O fechamento do mês em lista, com todas as categorias de gasto (a tela mostra as maiores). */
+export function closeLines(
+  close: MonthClose,
+  spending: { label: string; total: string }[],
+): CloseLine[] {
+  const part = (section: string, lines: Line[]) => lines.map((line) => ({ section, ...line }));
+  return [
+    ...part("Investimentos", [
+      { item: "Compras na bolsa", amount: close.bought },
+      { item: "Vendas na bolsa", amount: close.sold },
+      { item: "Aporte do mês", amount: close.contribution?.done ?? null },
+      { item: "Aporte na bolsa", amount: close.contribution?.stocks ?? null },
+      { item: "Aporte em renda fixa e outros", amount: close.contribution?.holdings ?? null },
+      {
+        item: close.partial ? "Aplicado na bolsa até hoje" : "Aplicado na bolsa no fim do mês",
+        amount: close.invested,
+      },
+    ]),
+    ...part("Proventos", [
+      { item: "Total recebido", amount: close.income },
+      { item: "Dos quais estimados", amount: close.estimated },
+      ...close.incomeByTicker.map((each) => ({ item: each.ticker, amount: each.amount })),
+    ]),
+    // Sem movimento em Finanças, a tela também não mostra números do dia a dia.
+    ...(close.earned === null
+      ? []
+      : part("Dia a dia", [
+          { item: "Entrou", amount: close.earned },
+          { item: "Saiu", amount: close.spent },
+          { item: close.partial ? "Sobrou até hoje" : "Sobrou", amount: close.leftover },
+          { item: "Taxa de poupança (%)", amount: close.savingsRate },
+        ])),
+    ...part(
+      "Gastos",
+      spending.map((bar) => ({ item: bar.label, amount: bar.total })),
+    ),
+  ];
+}
+
+export const CLOSE_COLUMNS: Column<CloseLine>[] = [
+  { label: "Parte", of: (line) => line.section },
+  { label: "Item", of: (line) => line.item },
+  { label: "Valor", kind: "number", of: (line) => line.amount },
+];
 
 export const ANNUAL_COLUMNS: Column<Line>[] = [
   { label: "Item", of: (line) => line.item },

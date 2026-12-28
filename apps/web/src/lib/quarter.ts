@@ -74,6 +74,19 @@ export function quarterMoney(trend: FinanceMonthFlow[], quarter: Quarter): Quart
   return { income, expense, leftover: subtractMoney(income, expense) };
 }
 
+/** Os três meses em reais, em ordem; o mês sem movimento fica zerado. */
+export function quarterMonths(
+  trend: FinanceMonthFlow[],
+  quarter: Quarter,
+): (QuarterMoney & { month: string })[] {
+  return quarter.months.map((month) => {
+    const found = trend.find((f) => f.currency === "BRL" && f.month === month);
+    const income = found?.income ?? "0.00";
+    const expense = found?.expense ?? "0.00";
+    return { month, income, expense, leftover: subtractMoney(income, expense) };
+  });
+}
+
 /** Proventos em reais já recebidos nos três meses. */
 export const quarterIncome = (
   events: { pay_date: string; amount: string; currency: string }[],

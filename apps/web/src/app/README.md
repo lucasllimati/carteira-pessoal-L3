@@ -36,7 +36,7 @@
 | `mais` | `/mais` | Menu do celular para as seções fora da barra inferior ([README](mais/README.md)). |
 | `fechamento` | `/fechamento` | Fechamento do mês: investimentos, proventos, dinheiro do dia a dia e maiores gastos num lugar só, com impressão em PDF ([README](fechamento/README.md)). |
 | `resumo` | `/resumo` | Resumo da semana: ganho e proventos dos últimos 7 dias, o que vem nos próximos 7, oportunidades e pendências ([README](resumo/README.md)). |
-| `revisao` | `/revisao` | Revisão do trimestre: cinco passos com os números, o atalho e a marca "Conferi" ([README](revisao/README.md)). |
+| `revisao` | `/revisao` | Revisão do trimestre: seis passos com os números, o atalho e a marca "Conferi" ([README](revisao/README.md)). |
 | `em-dia` | `/em-dia` | "Tudo em dia?": a última leitura de cada fonte e o que resolver ([README](em-dia/README.md)). |
 | `pendencias` | `/pendencias` | Pendências: tudo o que espera uma resposta, numa lista só ([README](pendencias/README.md)). |
 | `lixeira` | `/lixeira` | O que foi apagado nos últimos 30 dias, para pôr de volta ([README](lixeira/README.md)). |
