@@ -33,7 +33,8 @@ import { whenFree } from "@/lib/when-free";
 
 import { BoxBalanceForm, BoxForm } from "./box-form";
 
-type Open = { kind: "edit"; box: Holding | null } | { kind: "balance"; box: Holding };
+type Open =
+  { kind: "edit"; box: Holding | null } | { kind: "balance"; box: Holding; amount: string };
 
 /** As caixinhas da pessoa, com o valor de hoje pela taxa, e o total que o banco mostra. */
 export function BoxesCard({
@@ -66,14 +67,6 @@ export function BoxesCard({
           await api.syncBanks(false);
           await reload();
         }}
-        onUse={async (check) => {
-          await api.addHoldingEntry(check.boxes[0].id, {
-            entry_date: seenOn(check.bank),
-            kind: "balance",
-            amount: check.bank.gross,
-          });
-          await onChanged();
-        }}
       />
       <Modal
         open={open !== null}
@@ -86,7 +79,9 @@ export function BoxesCard({
               : "Nova caixinha"
         }
       >
-        {open?.kind === "balance" && <BoxBalanceForm box={open.box} onSaved={done} />}
+        {open?.kind === "balance" && (
+          <BoxBalanceForm box={open.box} amount={open.amount} onSaved={done} />
+        )}
         {open?.kind === "edit" && (
           <BoxForm box={open.box} existing={canBeBox(holdings)} onSaved={done} />
         )}
@@ -101,14 +96,12 @@ export function BoxesSummary({
   hidden,
   onOpen,
   onRead,
-  onUse,
 }: {
   boxes: Holding[];
   bank: BankBoxes[];
   hidden: boolean;
   onOpen: (open: Open) => void;
   onRead: () => Promise<void>;
-  onUse: (check: RateCheck) => Promise<void>;
 }) {
   const money = (value: string) => formatMoney(value, "BRL", hidden);
   return (
@@ -162,7 +155,7 @@ export function BoxesSummary({
                   {!hidden && (
                     <button
                       type="button"
-                      onClick={() => onOpen({ kind: "balance", box })}
+                      onClick={() => onOpen({ kind: "balance", box, amount: valueToday(box) })}
                       className={ROW_LINK}
                     >
                       Atualizar saldo<span className="sr-only"> de {box.name}</span>
@@ -192,7 +185,7 @@ export function BoxesSummary({
           checks={checkRates(boxes, bank)}
           hidden={hidden}
           onRead={onRead}
-          onUse={onUse}
+          onOpen={onOpen}
         />
       )}
     </section>
@@ -203,12 +196,12 @@ function BankTotals({
   checks,
   hidden,
   onRead,
-  onUse,
+  onOpen,
 }: {
   checks: RateCheck[];
   hidden: boolean;
   onRead: () => Promise<void>;
-  onUse: (check: RateCheck) => Promise<void>;
+  onOpen: (open: Open) => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -255,8 +248,9 @@ function BankTotals({
             {!hidden && !check.matches && check.boxes.length === 1 && (
               <button
                 type="button"
-                disabled={busy}
-                onClick={() => void run(() => onUse(check))}
+                onClick={() =>
+                  onOpen({ kind: "balance", box: check.boxes[0], amount: check.bank.gross })
+                }
                 className={ROW_LINK}
               >
                 Usar este saldo em {check.boxes[0].name}

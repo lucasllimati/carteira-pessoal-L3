@@ -25,14 +25,7 @@ const bank: BankBoxes = {
 const nothing = async () => {};
 const shown = (boxes: Holding[], groups: BankBoxes[], hidden = false) =>
   renderToStaticMarkup(
-    <BoxesSummary
-      boxes={boxes}
-      bank={groups}
-      hidden={hidden}
-      onOpen={() => {}}
-      onRead={nothing}
-      onUse={nothing}
-    />,
+    <BoxesSummary boxes={boxes} bank={groups} hidden={hidden} onOpen={() => {}} onRead={nothing} />,
   )
     .replace(/<[^>]+>/g, " ")
     .replace(/\s+/g, " ");

@@ -98,7 +98,10 @@ export function HoldingsView() {
       )}
       {holdings.state.kind === "ready" &&
         (holdings.state.data.length === 0 ? (
-          <EmptyHoldings onCreate={() => setCreating(true)} />
+          <>
+            <EmptyHoldings onCreate={() => setCreating(true)} />
+            <BoxesCard holdings={[]} hidden={hidden} onChanged={changed} />
+          </>
         ) : (
           <>
             <Story text={fixedIncomeStory(holdings.state.data, todayIso(), hidden)} />
@@ -113,6 +116,7 @@ export function HoldingsView() {
               onOpen={setSelected}
               onFill={hidden ? undefined : () => setFilling(true)}
             />
+            <BoxesCard holdings={holdings.state.data} hidden={hidden} onChanged={changed} />
             <div className="flex justify-end">
               <TableDownload
                 hidden={hidden}
@@ -129,10 +133,6 @@ export function HoldingsView() {
             <FgcCard holdings={holdings.state.data} hidden={hidden} />
           </>
         ))}
-
-      {holdings.state.kind === "ready" && (
-        <BoxesCard holdings={holdings.state.data} hidden={hidden} onChanged={changed} />
-      )}
 
       <Modal
         open={filling && !hidden}

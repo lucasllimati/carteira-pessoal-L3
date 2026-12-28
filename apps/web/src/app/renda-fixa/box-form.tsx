@@ -154,11 +154,20 @@ export function BoxForm({
   );
 }
 
-/** O saldo de hoje, sugerido pela taxa, e o que entrou ou saiu desde o último. */
-export function BoxBalanceForm({ box, onSaved }: { box: Holding; onSaved: () => Promise<void> }) {
+/** O saldo de hoje e o que entrou ou saiu desde o último. */
+export function BoxBalanceForm({
+  box,
+  amount,
+  onSaved,
+}: {
+  box: Holding;
+  /** Já preenchido: a estimativa ou o valor do banco. */
+  amount: string;
+  onSaved: () => Promise<void>;
+}) {
   const estimate = valueToday(box);
   const [draft, setDraft] = useState({
-    balance: estimate.replace(".", ","),
+    balance: amount.replace(".", ","),
     stored: "",
     taken: "",
   });

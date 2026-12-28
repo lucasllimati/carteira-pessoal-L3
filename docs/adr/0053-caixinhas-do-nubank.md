@@ -12,7 +12,7 @@ O dono guarda dinheiro em caixinhas do Nubank e queria acompanhar o saldo sozinh
 1. **A caixinha é um investimento de renda fixa** marcado (`holdings.is_box`), com descrição. Reaproveita saldo, rendimento, projeção pela taxa, reserva de emergência, lixeira e patrimônio. O que já estava em Renda fixa pode virar caixinha.
 2. **O saldo é da pessoa.** Ela informa o de hoje e o que guardou ou tirou desde o último: sem isso o depósito viraria rendimento. Entre um e outro, o cartão mostra a estimativa pela taxa.
 3. **O total do banco fica à parte** (`finance_bank_boxes`), somado por taxa e trocado a cada leitura boa. Se a leitura falha, fica o de antes, com a data.
-4. **O app compara, não distribui.** Só quando há uma caixinha naquela taxa ele oferece "Usar este saldo", com um toque.
+4. **O app compara, não distribui.** Só quando há uma caixinha naquela taxa ele oferece "Usar este saldo", que abre a atualização com o valor do banco: a pessoa diz quanto da diferença ela guardou, e o resto é rendimento.
 5. **Compara pelo bruto** (`amount`, antes do imposto), porque a projeção é bruta. O líquido (`balance`) aparece ao lado. Diferença de até R$ 1,00 é arredondamento da estimativa.
 
 ## Alternativas
