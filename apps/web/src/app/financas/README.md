@@ -4,6 +4,8 @@ Por pessoa (não pela carteira de investimentos em uso). Contas e categorias sã
 
 | Arquivo | Para que serve |
 | --- | --- |
+| `bill-payments.tsx` | No Resumo, "Fatura contando duas vezes?": o pagamento de fatura que está no gasto e o botão que o liga ao cartão. |
+| `bill-payments.test.tsx` | Cartões oferecidos e modo oculto. |
 | `page.tsx` | A página: só monta `FinanceView`. |
 | `finance-view.tsx` | Dois grupos de abas, **Dia a dia** (Resumo, Lançamentos, Orçamento, Cartões, Previsão, Tendências, com o seletor de mês) e **Configurar** (Contas e categorias, Importar extrato, Regras), ligadas ao painel por `aria-controls`; abaixo de `lg`, a faixa de abas rola de lado e esmaece na borda direita para mostrar que há mais; estados de carregando e erro de contas e categorias. `MonthNav` (seletor de mês) é exportado e reaproveitado no Fechamento do mês. Aba **Orçamento** (F3), com o seletor de mês. Aba **Previsão** (F3b), também com o seletor de mês; mudanças em Finanças avisam o selo do menu (`financeChanged`). Aba **Regras** (F3c), sem o seletor de mês. A aba vem do endereço (`?aba=`). No celular, as abas rolam de lado. `OpenEntries`: um gráfico abre Lançamentos já filtrado; trocar de aba ou de mês esquece o filtro. |
 | `first-steps.tsx` | `FirstSteps` (no Resumo: cinco passos em uma linha, `StepsCard`, que abre a lista com o atalho para a aba; some quando tudo foi feito ou em "Não mostrar mais", preferência do navegador, uma por pessoa) e `Glossary` (termos de Finanças, fechado por padrão). Sem o estilo próprio de cartão com borda: cartões, listas e tiles seguem o padrão (`p-5 sm:p-6`, sem borda; tiles `p-4 sm:p-5`), títulos `font-display text-lg`, campos `rounded-xl`. Fatura do cartão com o mesmo sinal do extrato (compra "−", estorno "+" em verde). |

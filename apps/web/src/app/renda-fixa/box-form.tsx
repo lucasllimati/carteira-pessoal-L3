@@ -235,7 +235,10 @@ export function BoxBalanceForm({
         {field("stored", "Guardou (R$, opcional)")}
         {field("taken", "Tirou (R$, opcional)")}
       </fieldset>
-      <p className="text-muted text-sm">Com isso, o que você guardou não conta como rendimento.</p>
+      <p className="text-muted text-sm">
+        Com isso, o que você guardou não conta como rendimento. O que já entrou pelo extrato não
+        precisa repetir.
+      </p>
       {error && (
         <p role="alert" className="text-loss text-sm">
           {error}

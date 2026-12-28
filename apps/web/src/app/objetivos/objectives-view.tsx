@@ -11,6 +11,7 @@ import { PRIMARY } from "@/components/trade-form";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import type { FinanceAccount, Objective } from "@/lib/api";
+import { boxesOf } from "@/lib/boxes";
 import { formatMoney, formatMonthLong, formatShare } from "@/lib/format";
 import { todayIso } from "@/lib/forms";
 import { DECIMAL_HINT } from "@/lib/forms";
@@ -27,6 +28,9 @@ export function ObjectivesView() {
   const { hidden } = usePortfolio();
   const objectives = useResource(api.listObjectives);
   const accounts = useResource(api.listFinanceAccounts);
+  // Um extra: sem as caixinhas, o formulário segue com as contas.
+  const holdings = useResource(api.listHoldings);
+  const boxes = holdings.state.kind === "ready" ? boxesOf(holdings.state.data) : [];
   const [editing, setEditing] = useState<Objective | "new" | null>(null);
   const known = accounts.state.kind === "ready" ? accounts.state.data : [];
 
@@ -70,7 +74,7 @@ export function ObjectivesView() {
               key={objective.id}
               objective={objective}
               accounts={known}
-              shared={shared.has(objective.account_id ?? "")}
+              shared={shared.has(objective.account_id ?? objective.holding_id ?? "")}
               hidden={hidden}
               onEdit={() => setEditing(objective)}
               onDeleted={objectives.reload}
@@ -92,6 +96,7 @@ export function ObjectivesView() {
             <ObjectiveForm
               objective={editing === "new" ? undefined : editing}
               accounts={known}
+              boxes={boxes}
               onSaved={async () => {
                 setEditing(null);
                 await objectives.reload();
@@ -151,6 +156,7 @@ function Card({
         saved: total,
         target_month: objective.target_month,
         account_id: objective.account_id,
+        holding_id: objective.holding_id,
       });
       setAdding(null);
       await onDeleted();
@@ -176,7 +182,7 @@ function Card({
       </p>
       {shared && (
         <p className="text-muted text-xs">
-          Outro objetivo usa a mesma conta: o saldo aparece inteiro em cada um, não somem.
+          Outro objetivo usa o mesmo saldo: ele aparece inteiro em cada um, não somem.
         </p>
       )}
       {/* Oculto, nem "alcançado" ou "vencido": diriam quanto já há. */}
@@ -201,6 +207,7 @@ function Card({
         </p>
       )}
       {objective.account_id === null &&
+        objective.holding_id === null &&
         (adding === null ? (
           <button type="button" onClick={() => setAdding("")} className={`${LINK} self-start`}>
             Guardei mais<span className="sr-only"> em {objective.name}</span>

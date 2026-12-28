@@ -144,7 +144,7 @@ EXPORT_FORMAT: Final = "carteira-export"
 # v77: + saídas de empréstimo sem a volta no mesmo extrato (`loan_exits`).
 # v78: + o que alguém adiantou numa entrada (`finance.income_credits`).
 # v81: + a fatura escolhida para uma compra no cartão (`finance.chosen_invoices`).
-EXPORT_VERSION: Final = 81
+EXPORT_VERSION: Final = 82
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
@@ -607,6 +607,7 @@ def _holdings_export(data: AccountData, user_id: uuid.UUID) -> dict[str, JsonVal
                 if row.target_month is None
                 else row.target_month.isoformat()[:7],
                 "account_id": str(row.account_id) if row.account_id else None,
+                "holding_id": str(row.holding_id) if row.holding_id else None,
             }
             for row in data.reserve.objectives(user_id)
         ],

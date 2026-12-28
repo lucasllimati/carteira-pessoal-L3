@@ -26,7 +26,7 @@ Cada investimento acompanhado pelo valor pode ter **vencimento** e **taxa combin
 
 ## Objetivos com nome e prazo
 
-Em **Objetivos** (aba da página Patrimônio) a pessoa cria alvos como viagem ou entrada do imóvel: valor, mês-alvo opcional e o que já guardou, ou o saldo de uma conta de Finanças ligada. A tela mostra quanto falta e quanto guardar por mês. São da pessoa (não da carteira), até 30, e entram na exportação.
+Em **Objetivos** (aba da página Patrimônio) a pessoa cria alvos como viagem ou entrada do imóvel: valor, mês-alvo opcional e o que já guardou, ou o saldo de uma conta de Finanças ou de uma caixinha ligada. A tela mostra quanto falta e quanto guardar por mês. São da pessoa (não da carteira), até 30, e entram na exportação.
 
 ## Patrimônio mês a mês
 

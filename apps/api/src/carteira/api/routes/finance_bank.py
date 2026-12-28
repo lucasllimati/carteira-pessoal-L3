@@ -7,7 +7,7 @@
 - `POST /finance/bank/preview`: o que ligar traria, sem gravar.
 - `POST /finance/bank/links` e `DELETE /finance/bank/links/{id}`: liga (e já traz) ou desliga.
 - `POST /finance/bank/investments`: compara os investimentos do banco com os do app, sem gravar.
-- `GET /finance/bank/boxes`: o total das caixinhas na última leitura, por taxa.
+- `GET /finance/bank/boxes`: o total das caixinhas na última leitura, por banco e taxa.
 - `POST /finance/bank/sync`: traz o que é novo; `only_due` pula o que foi lido há pouco.
 
 Uma consulta por pessoa de cada vez e o limite de alterações pesadas. Anti-CSRF no roteador.
@@ -289,6 +289,7 @@ def investments(fin: Fin, db: DbSession, gate: Gate, source: Source) -> Investme
 class BoxesOut(BaseModel):
     """As caixinhas do banco com a mesma taxa; `cdi_pct` nulo = sem taxa conhecida."""
 
+    bank: str
     cdi_pct: str | None
     gross: str
     net: str
@@ -300,6 +301,7 @@ class BoxesOut(BaseModel):
 def boxes(fin: Fin) -> list[BoxesOut]:
     return [
         BoxesOut(
+            bank=row.bank,
             cdi_pct=None if row.cdi_pct is None else f"{row.cdi_pct.normalize():f}",
             gross=f"{row.gross:.2f}",
             net=f"{row.net:.2f}",

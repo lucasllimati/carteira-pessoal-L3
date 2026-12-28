@@ -478,6 +478,7 @@ def _keep_boxes(fin: Finance, boxes: list[BankBoxes], now: datetime) -> None:
         [
             FinanceBankBoxRow(
                 user_id=fin.user_id,
+                bank=box.bank,
                 cdi_pct=box.cdi_pct,
                 gross=box.gross,
                 net=box.net,

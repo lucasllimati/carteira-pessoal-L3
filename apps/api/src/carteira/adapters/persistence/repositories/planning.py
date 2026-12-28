@@ -24,6 +24,7 @@ from carteira.adapters.persistence.models import (
     CustomClassTargetRow,
     FinanceAccountRow,
     FinancialGoalRow,
+    HoldingRow,
     ObjectiveRow,
     RebalanceReminderRow,
     ReserveGoalRow,
@@ -277,6 +278,14 @@ class ReserveRepository:
         return self._session.scalar(
             select(FinanceAccountRow).where(
                 FinanceAccountRow.user_id == user_id, FinanceAccountRow.id == account_id
+            )
+        )
+
+    def box(self, user_id: uuid.UUID, holding_id: uuid.UUID) -> HoldingRow | None:
+        """A caixinha da pessoa, em qualquer carteira dela."""
+        return self._session.scalar(
+            select(HoldingRow).where(
+                HoldingRow.user_id == user_id, HoldingRow.id == holding_id, HoldingRow.is_box
             )
         )
 

@@ -30,6 +30,7 @@ import { workTime } from "@/lib/work-hours";
 
 import { financeStory } from "@/lib/screen-stories";
 
+import { BillPaymentsCard } from "./bill-payments";
 import { DailyAllowanceCard } from "./daily-allowance";
 import type { OpenEntries, TabName } from "./finance-view";
 import { FirstSteps } from "./first-steps";
@@ -107,6 +108,8 @@ export function SummaryTab({
       <Story text={financeStory(data, categories, currentMonth(), hidden)} />
 
       <ToReconcileNote waiting={data.to_reconcile} onReconcile={() => onOpen("reconcile")} />
+
+      <BillPaymentsCard month={month} accounts={data.accounts} onChanged={onChanged} />
 
       <section aria-label="O mês em números">
         <MonthNumbers summary={data} hidden={hidden} />

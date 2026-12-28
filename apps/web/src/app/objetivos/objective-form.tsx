@@ -5,10 +5,13 @@ import { useState } from "react";
 import { MoneyInput } from "@/components/number-input";
 import { FIELD, LABEL, PRIMARY } from "@/components/trade-form";
 import * as api from "@/lib/api";
-import type { FinanceAccount, Objective, ObjectiveInput } from "@/lib/api";
+import type { FinanceAccount, Holding, Objective, ObjectiveInput } from "@/lib/api";
 import { DECIMAL_HINT, parseDecimalInput } from "@/lib/forms";
 
-type Values = { name: string; target: string; saved: string; month: string; account: string };
+/** `source`: vazio, "conta:<id>" ou "caixinha:<id>". */
+type Values = { name: string; target: string; saved: string; month: string; source: string };
+const idOf = (source: string, kind: string) =>
+  source.startsWith(`${kind}:`) ? source.slice(kind.length + 1) : null;
 
 function toInput(values: Values): ObjectiveInput | string {
   const name = values.name.trim();
@@ -24,25 +27,37 @@ function toInput(values: Values): ObjectiveInput | string {
     target,
     saved,
     target_month: values.month || null,
-    account_id: values.account || null,
+    account_id: idOf(values.source, "conta"),
+    holding_id: idOf(values.source, "caixinha"),
   };
 }
 
 export function ObjectiveForm({
   objective,
+  start,
   accounts,
+  boxes,
   onSaved,
 }: {
   objective?: Objective;
+  /** Uma nova já com o nome e a caixinha. */
+  start?: { name: string; box: string };
   accounts: FinanceAccount[];
+  boxes: Holding[];
   onSaved: () => Promise<void>;
 }) {
   const [values, setValues] = useState<Values>({
-    name: objective?.name ?? "",
+    name: objective?.name ?? start?.name ?? "",
     target: objective?.target.replace(".", ",") ?? "",
     saved: objective?.saved.replace(".", ",") ?? "",
     month: objective?.target_month ?? "",
-    account: objective?.account_id ?? "",
+    source: objective?.account_id
+      ? `conta:${objective.account_id}`
+      : objective?.holding_id
+        ? `caixinha:${objective.holding_id}`
+        : start
+          ? `caixinha:${start.box}`
+          : "",
   });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -50,7 +65,9 @@ export function ObjectiveForm({
     setValues((current) => ({ ...current, [key]: event.target.value }));
   const choices = accounts.filter(
     (a) =>
-      a.currency === "BRL" && a.kind !== "credit_card" && (!a.archived || a.id === values.account),
+      a.currency === "BRL" &&
+      a.kind !== "credit_card" &&
+      (!a.archived || a.id === objective?.account_id),
   );
 
   async function submit(event: React.FormEvent) {
@@ -95,17 +112,33 @@ export function ObjectiveForm({
           <input type="month" value={values.month} onChange={set("month")} className={FIELD} />
         </label>
         <label className={LABEL}>
-          Acompanhar o saldo de uma conta
-          <select value={values.account} onChange={set("account")} className={FIELD}>
+          Acompanhar um saldo
+          <select value={values.source} onChange={set("source")} className={FIELD}>
             <option value="">Não, informo o valor</option>
-            {choices.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
+            {objective?.holding_id && !boxes.some((b) => b.id === objective.holding_id) && (
+              <option value={`caixinha:${objective.holding_id}`}>{objective.box}</option>
+            )}
+            {boxes.length > 0 && (
+              <optgroup label="Caixinhas">
+                {boxes.map((b) => (
+                  <option key={b.id} value={`caixinha:${b.id}`}>
+                    {b.name}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+            {choices.length > 0 && (
+              <optgroup label="Contas">
+                {choices.map((a) => (
+                  <option key={a.id} value={`conta:${a.id}`}>
+                    {a.name}
+                  </option>
+                ))}
+              </optgroup>
+            )}
           </select>
         </label>
-        {values.account === "" && (
+        {values.source === "" && (
           <label className={LABEL}>
             Já guardado (R$)
             <MoneyInput value={values.saved} onChange={set("saved")} className={FIELD} />

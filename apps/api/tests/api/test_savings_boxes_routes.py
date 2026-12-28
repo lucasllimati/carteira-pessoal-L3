@@ -81,6 +81,7 @@ def test_the_bank_total_comes_with_the_sync_by_rate(api: TestClient, bank: FakeB
         cdb(70, 70, rateType="IPCA"),
         cdb(50, 50, status="TOTAL_WITHDRAWAL"),
         cdb(9000, 9000, name="CDB BANCO X"),
+        cdb(700, 690, name="CDB COFRINHO", issuer="BANCO BTG PACTUAL S.A."),
         {"type": "EQUITY", "name": "NUBANK", "amount": 80, "balance": 80},
     ]
     ok(link(api, (BANK, None)), 201)
@@ -88,11 +89,16 @@ def test_the_bank_total_comes_with_the_sync_by_rate(api: TestClient, bank: FakeB
 
     ok(api.post("/finance/bank/sync", json={}, headers=WEB))
     found = ok(api.get("/finance/bank/boxes", headers=WEB))
-    assert [(b["cdi_pct"], b["gross"], b["net"], b["deposits"]) for b in found] == [
+    assert [
+        (b["cdi_pct"], b["gross"], b["net"], b["deposits"]) for b in found if b["bank"] == "Nubank"
+    ] == [
         ("120", "300.00", "290.00", 1),
         ("100", "1500.30", "1488.05", 2),
         (None, "70.00", "70.00", 1),
     ]
+
+    [other] = [b for b in found if b["bank"] != "Nubank"]
+    assert (other["bank"], other["gross"]) == ("BTG Pactual", "700.00")
 
     # O banco não respondeu: fica o que havia.
     bank.invested = None

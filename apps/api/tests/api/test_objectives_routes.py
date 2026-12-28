@@ -40,10 +40,16 @@ def test_an_objective_is_created_edited_and_deleted(api: TestClient) -> None:
     objective = create(api)
     linked = account(api)
 
-    edit = {**TRIP, "target": "9000.00", "target_month": None, "account_id": linked}
+    edit = {
+        **TRIP,
+        "target": "9000.00",
+        "target_month": None,
+        "account_id": linked,
+        "holding_id": None,
+    }
     assert api.put(f"/objectives/{objective}", json=edit, headers=WEB).status_code == 204
 
-    assert listed(api) == [{"id": objective, **edit, "saved": "1500.00"}]
+    assert listed(api) == [{"id": objective, **edit, "saved": "1500.00", "box": None}]
     assert api.delete(f"/objectives/{objective}", headers=WEB).status_code == 204
     assert api.delete(f"/objectives/{objective}", headers=WEB).status_code == 404
 

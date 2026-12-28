@@ -47,12 +47,15 @@ export type Objective = {
   id: string;
   name: string;
   target: string;
-  /** Valor guardado informado; com conta ligada, vale o saldo dela. */
+  /** Valor guardado informado, ou o saldo da caixinha ligada; com conta ligada, vale o dela. */
   saved: string;
   target_month: string | null;
   account_id: string | null;
+  holding_id: string | null;
+  /** O nome da caixinha ligada. */
+  box: string | null;
 };
-export type ObjectiveInput = Omit<Objective, "id">;
+export type ObjectiveInput = Omit<Objective, "id" | "box">;
 
 export const listObjectives = () => request<Objective[]>("/objectives");
 export const createObjective = (input: ObjectiveInput) =>

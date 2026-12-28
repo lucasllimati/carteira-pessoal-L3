@@ -28,6 +28,7 @@ erDiagram
     users ||--o{ portfolio_shares : "vê"
     users ||--o{ objectives : "persegue"
     finance_accounts |o--o{ objectives : "guarda"
+    holdings |o--o{ objectives : "acompanha"
     brokerage_notes ||--o{ brokerage_note_fees : "mudou"
     trades ||--o| brokerage_note_fees : "recebe taxa de"
     users ||--o{ imports : "faz"
@@ -464,6 +465,7 @@ Objetivo com nome e prazo (desde a 0035), em reais.
 | saved | NUMERIC(20,2) | não | P2 | Guardado informado, ≥ 0 (check) |
 | target_month | DATE | sim | P3 | Mês-alvo (dia 1º, check) |
 | account_id | UUID | sim | P3 | Conta das finanças cujo saldo conta (FK composta; apagar a conta só desliga) |
+| holding_id | UUID | sim | P3 | Caixinha cujo saldo conta (desde a 0105; FK composta; não junto com a conta) |
 | created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
 
 ## Colunas somadas depois
@@ -635,11 +637,12 @@ As chaves da pessoa na Pluggy (Open Finance, ADR 0046, desde a 0094). Só existe
 
 ### `finance_bank_boxes`
 
-O total das caixinhas do Nubank na última leitura do Open Finance, uma linha por taxa (ADR 0053, desde a 0103). Trocado inteiro a cada leitura boa; desligar o Open Finance apaga.
+O total das caixinhas na última leitura do Open Finance, uma linha por banco e taxa (ADR 0053, desde a 0103). Trocado inteiro a cada leitura boa; desligar o Open Finance apaga.
 
 | Coluna | Tipo | Nulo | Classificação | Descrição |
 | --- | --- | --- | --- | --- |
 | id / user_id | UUID | não | P3 | Identificador e dono (FK, cascade) |
+| bank | VARCHAR(60) | não | P3 | De que banco (desde a 0105; antes, só Nubank) |
 | cdi_pct | NUMERIC(9,4) | sim | P3 | % do CDI; nulo = o banco não disse |
 | gross / net | NUMERIC(20,2) | não | P2 | Antes e depois do imposto, em reais |
 | deposits | INTEGER | não | P3 | Quantos depósitos somam |

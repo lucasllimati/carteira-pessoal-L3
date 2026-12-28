@@ -158,6 +158,7 @@ def export_finance(fin: Finance) -> dict[str, Json]:
         ],
         "bank_boxes": [
             {
+                "bank": row.bank,
                 "cdi_pct": _plain(row.cdi_pct),
                 "gross": str(row.gross),
                 "net": str(row.net),

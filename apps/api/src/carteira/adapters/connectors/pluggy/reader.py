@@ -18,6 +18,7 @@ from zoneinfo import ZoneInfo
 
 from carteira.adapters.connectors.ofx.parser import OfxStatement, OfxTransaction
 from carteira.adapters.connectors.pluggy.client import Json
+from carteira.domain.brokers import broker_in_file
 from carteira.domain.finance.accounts import AccountKind, Institution
 from carteira.domain.finance.cards import MAX_INSTALLMENTS, read_installment
 from carteira.domain.finance.text import normalize
@@ -158,8 +159,10 @@ def read_investments(rows: list[Json]) -> list[BankInvestment]:
 
 @dataclass(frozen=True, slots=True)
 class BankBoxes:
-    """As caixinhas de uma mesma taxa. `cdi_pct` nulo: o banco não disse, ou não é o CDI."""
+    """As caixinhas de um banco com a mesma taxa. `cdi_pct` nulo: o banco não disse, ou não é o
+    CDI."""
 
+    bank: str
     cdi_pct: Decimal | None
     gross: Decimal
     net: Decimal  # sem o imposto
@@ -167,19 +170,34 @@ class BankBoxes:
 
 
 _MAX_CDI_PCT = 1000
+_NUBANK = "Nubank"
 _BOX_ISSUER = re.compile(r"\b(NU FINANCEIRA|NU PAGAMENTOS|NUBANK)\b")
+# Nos outros bancos, só o que vem com nome de caixinha: um CDB comum não é.
+_BOX_NAME = re.compile(r"\b(CAIXINHAS?|COFRINHOS?|PORQUINHOS?)\b")
+_MAX_BANK = 60
+
+
+def _box_bank(row: Json) -> str | None:
+    name, issuer = _text(row.get("name"), 200), _text(row.get("issuer"), 200)
+    text = normalize(f"{name} {issuer}").upper()
+    if _BOX_ISSUER.search(text):
+        return _NUBANK
+    if not _BOX_NAME.search(text):
+        return None
+    return (broker_in_file(issuer or name) or "Outro banco")[:_MAX_BANK]
 
 
 def read_boxes(rows: list[Json]) -> list[BankBoxes]:
-    """O dinheiro das caixinhas do Nubank, somado por taxa. Cada depósito vem como um CDB da Nu
-    Financeira, sem o nome da caixinha: `amount` é o bruto e `balance`, o líquido."""
-    sums: dict[Decimal | None, tuple[Decimal, Decimal, int]] = {}
+    """O dinheiro das caixinhas, somado por banco e taxa. No Nubank, cada depósito vem como um CDB
+    da Nu Financeira, sem o nome da caixinha; nos outros, vale o que tem nome de caixinha.
+    `amount` é o bruto e `balance`, o líquido."""
+    sums: dict[tuple[str, Decimal | None], tuple[Decimal, Decimal, int]] = {}
     for row in rows:
-        issuer = normalize(f"{_text(row.get('name'), 200)} {_text(row.get('issuer'), 200)}")
+        bank = _box_bank(row)
         if (
             row.get("type") != "FIXED_INCOME"
             or row.get("status") == "TOTAL_WITHDRAWAL"
-            or not _BOX_ISSUER.search(issuer.upper())
+            or bank is None
         ):
             continue
         net, gross = _quantity(row.get("balance")), _quantity(row.get("amount"))
@@ -192,12 +210,16 @@ def read_boxes(rows: list[Json]) -> list[BankBoxes]:
             if rate is not None and 0 < rate <= _MAX_CDI_PCT
             else None
         )
-        before = sums.get(rate, (Decimal(0), Decimal(0), 0))
-        sums[rate] = (before[0] + gross, before[1] + (gross if net is None else net), before[2] + 1)
+        before = sums.get((bank, rate), (Decimal(0), Decimal(0), 0))
+        sums[bank, rate] = (
+            before[0] + gross,
+            before[1] + (gross if net is None else net),
+            before[2] + 1,
+        )
     cent = Decimal("0.01")
     return [
-        BankBoxes(rate, gross.quantize(cent), net.quantize(cent), count)
-        for rate, (gross, net, count) in sums.items()
+        BankBoxes(bank, rate, gross.quantize(cent), net.quantize(cent), count)
+        for (bank, rate), (gross, net, count) in sums.items()
     ]
 
 
