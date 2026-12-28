@@ -412,6 +412,8 @@ export type RecurringOccurrence = {
   suggested_amount: string | null;
   /** Quantos lançamentos entraram na média (0 sem sugestão). */
   suggested_count: number;
+  /** O dia passou, o extrato da conta já foi além dele e ela não apareceu. */
+  missing: boolean;
 };
 
 export const listRecurring = () => request<Recurring[]>("/finance/recurring");

@@ -3,86 +3,27 @@
 import Link from "next/link";
 import { useCallback, useState } from "react";
 
-import { loadNextDays } from "@/app/agenda/load";
-import { checkSources, loadSources } from "@/app/em-dia/load";
 import { Skeleton } from "@/components/card";
 import { useDarfAttention } from "@/components/darf-attention";
+import { usePublishPending } from "@/components/pending-attention";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { BTN_SECONDARY, CARD, CARD_TITLE, SUBTITLE } from "@/components/ui";
 import { useScopedResource } from "@/components/use-scoped-resource";
-import { buildAgenda } from "@/lib/agenda";
-import * as api from "@/lib/api";
-import { dailyEvents, eventReminders } from "@/lib/daily-events";
-import { todayIso } from "@/lib/forms";
-import { readInbox } from "@/lib/inbox-folder";
-import { type FinancePending, type PendingGroup, pendingGroups } from "@/lib/pending";
+import { type PendingGroup, pendingCount } from "@/lib/pending";
 import { count } from "@/lib/plural";
-import { reminders } from "@/lib/reminders";
-import { statementReminder } from "@/lib/statement-reminder";
-import { whenFree } from "@/lib/when-free";
 
-async function financePending(): Promise<FinancePending> {
-  const today = todayIso();
-  const month = today.slice(0, 7);
-  const [summary, due, suggestions] = await Promise.all([
-    whenFree(() => api.getFinanceSummary(month)),
-    api.getRecurringDue(month),
-    whenFree(api.getFinanceSuggestions),
-  ]);
-  return {
-    toResolve: summary.to_reconcile,
-    due: due.filter((item) => item.state === "open" && item.date <= today).length,
-    found: suggestions.recurring.filter((item) => item.account_id !== null).length,
-  };
-}
-
-/** Cada parte por si: a que falhar é dita no fim, sem esconder as outras. */
-async function load(quotes: boolean, email: string) {
-  const parts = await Promise.allSettled([
-    whenFree(() => api.getPortfolioIssues(quotes)),
-    quotes ? dailyEvents(email) : Promise.resolve(null),
-    loadNextDays(),
-    loadSources(),
-    api.listPurchaseReasons(),
-    api.listWarranties(),
-    readInbox(email),
-    financePending(),
-  ]);
-  for (const part of parts) {
-    if (part.status === "rejected" && part.reason instanceof api.UnauthorizedError)
-      throw part.reason;
-  }
-  const value = <T,>(part: PromiseSettledResult<T>) =>
-    part.status === "fulfilled" ? part.value : null;
-  const [issues, events, days, sources, reasons, warranties, inbox, finance] = parts;
-  const names = [
-    "avisos dos ativos",
-    "eventos da B3",
-    "agenda",
-    "fontes",
-    "motivos",
-    "garantias",
-    "pasta",
-    "Finanças",
-  ];
-  return {
-    issues: value(issues),
-    events: value(events),
-    days: value(days),
-    sources: value(sources),
-    reasons: value(reasons) ?? [],
-    warranties: value(warranties) ?? [],
-    inbox: value(inbox),
-    finance: value(finance) ?? { toResolve: 0, due: 0, found: 0 },
-    failed: names.filter((_, index) => parts[index].status === "rejected"),
-  };
-}
+import { buildPending, loadPending } from "./load";
 
 /** Tudo o que espera uma resposta, com o caminho para resolver ao lado. */
 export function PendingView() {
   const { data, quotes, hidden, session, activePortfolioId } = usePortfolio();
   const email = session.kind === "signed-in" ? session.account.email : "";
-  const read = useCallback(() => load(quotes, email), [quotes, email]);
+  const publish = usePublishPending();
+  const read = useCallback(async () => {
+    const found = await loadPending(quotes, email);
+    publish(activePortfolioId, quotes, email, found);
+    return found;
+  }, [quotes, email, activePortfolioId, publish]);
   const { state } = useScopedResource(read, `${activePortfolioId ?? ""}|${quotes}|${email}`);
   const darf = useDarfAttention();
   const [now] = useState(() => new Date());
@@ -95,27 +36,8 @@ export function PendingView() {
       </p>
     );
   const found = state.data;
-  const today = todayIso();
-  const agenda = found.days
-    ? buildAgenda({ ...found.days, darfs: darf ? [...darf.past, ...darf.upcoming] : [] }, today, 7)
-    : { overdue: [] };
-  const statement = statementReminder(found.sources?.imports ?? [], today);
-  const groups = pendingGroups(
-    {
-      issues: found.issues?.items ?? [],
-      events: found.events,
-      overdue: agenda.overdue,
-      sources: found.sources ? checkSources(found.sources, data, quotes, now) : [],
-      reminders: [
-        ...(statement ? [statement] : []),
-        ...(found.events ? eventReminders(found.events).filter((r) => r.id !== "events") : []),
-        ...reminders(found.reasons, found.warranties, today),
-      ],
-      finance: found.finance,
-      newFiles: found.inbox?.kind === "open" ? found.inbox.files.length : 0,
-    },
-    hidden,
-  );
+  const darfs = darf ? [...darf.past, ...darf.upcoming] : [];
+  const groups = buildPending(found, { darfs, data, quotes, hidden, now });
   return <PendingList groups={groups} failed={found.failed} quotes={quotes} />;
 }
 
@@ -128,7 +50,7 @@ export function PendingList({
   failed: string[];
   quotes: boolean;
 }) {
-  const total = groups.reduce((sum, group) => sum + group.items.length, 0);
+  const total = pendingCount(groups);
   return (
     <div className="flex flex-col gap-5">
       <h1 className="sr-only">Pendências</h1>

@@ -696,3 +696,38 @@ def test_the_statement_of_the_closed_month_is_asked_once(
     monkeypatch.setattr(cases.LedgerRepository, "last_b3_import", lambda _self, _user: imported)
     found = cases._statement(None, UUID(int=1), today)  # type: ignore[arg-type]
     assert [n.key for n in found] == (["statement:2026-12"] if told else [])
+
+
+def test_a_bill_that_did_not_come_is_told_once_and_without_its_name(
+    api: TestClient, push: FakePush, session_factory: sessionmaker[Session]
+) -> None:
+    sign_up(api)
+    turn_on(api)
+    day = MORNING.date()
+    account = api.post(
+        "/finance/accounts",
+        json={"name": "Conta", "institution": "inter", "opening_date": "2026-01-01"},
+        headers=WEB,
+    ).json()["id"]
+    bill = {
+        "description": "Academia Forte",
+        "account_id": account,
+        "amount": "-90.00",
+        "day": (day - timedelta(days=5)).day,
+        "every_months": 1,
+        "start": f"{day - timedelta(days=5):%Y-%m}",
+    }
+    assert api.post("/finance/recurring", json=bill, headers=WEB).status_code == 201
+    paid = {
+        "account_id": account,
+        "posted_on": (day - timedelta(days=1)).isoformat(),
+        "amount": "-12.00",
+        "description": "Padaria",
+    }
+    assert api.post("/finance/transactions", json=paid, headers=WEB).status_code == 201
+
+    check(session_factory, push)
+    assert titles(session_factory).count("Uma conta fixa não apareceu no extrato") == 1
+    assert not any("Academia" in title for title in titles(session_factory))
+    check(session_factory, push, MORNING + timedelta(days=1))
+    assert titles(session_factory).count("Uma conta fixa não apareceu no extrato") == 1

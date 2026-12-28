@@ -23,6 +23,7 @@ import { MarketTape } from "@/components/market-tape";
 import { PortfolioFirstSteps } from "@/components/portfolio-first-steps";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { PortfolioUnavailable } from "@/components/service-status";
+import { SalaryCard } from "@/components/salary-card";
 import { StaleBalances } from "@/components/stale-balances";
 import { StaleQuotes } from "@/components/stale-quotes";
 import { DailyIncome } from "@/components/daily-income";
@@ -205,6 +206,11 @@ export function Overview() {
               <StaleQuotes positions={data.positions} />
               <GoalMilestones currency={only} />
             </PendingLine>
+          </Slot>
+          <Slot className="order-1 xl:order-none">
+            {finance.state.kind === "ready" && (
+              <SalaryCard summary={finance.state.data} hidden={hidden} quotes={quotes} />
+            )}
           </Slot>
           <Slot className="order-1 xl:order-none">
             <PortfolioFirstSteps classTargets={data.classes.some((c) => c.target_pct !== null)} />

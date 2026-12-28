@@ -20,8 +20,8 @@
 
 import uuid
 from collections.abc import Sequence
-from dataclasses import dataclass
-from datetime import date
+from dataclasses import dataclass, replace
+from datetime import date, timedelta
 from decimal import Decimal
 from enum import StrEnum
 
@@ -53,6 +53,7 @@ DESCRIPTION = "finance_recurring.description"
 MAX_RECURRING = 200
 MAX_DESCRIPTION = 80
 SUGGEST_MONTHS = 6  # meses para trás: quem repete a cada 7 meses ou mais (anual) nunca tem sugestão
+MISSING_AFTER = timedelta(days=3)  # o banco lança com atraso; antes disso, não é falta
 _LIMIT = Decimal("1e13")
 _POSTED = "posted"
 _SKIPPED = "skipped"
@@ -103,6 +104,8 @@ class OccurrenceView:
     transaction_id: uuid.UUID | None
     # Para "outro valor", só em aberto ou que já veio: a média dos últimos lançamentos do modelo.
     suggestion: Suggestion | None = None
+    # O dia passou, o extrato da conta já foi além dele e nada parecido apareceu.
+    missing: bool = False
 
 
 def _rule(data: RecurringInput) -> RecurringRule:
@@ -339,6 +342,23 @@ def month_occurrences(fin: Finance, month: YearMonth) -> list[OccurrenceView]:
         for row, day in due
     ]
     return sorted(items, key=lambda item: (item.on, item.description.casefold()))
+
+
+def with_missing(
+    fin: Finance, items: Sequence[OccurrenceView], today: date
+) -> list[OccurrenceView]:
+    """Marca as que não vieram: três dias depois do previsto e com lançamento posterior na conta.
+    Sem lançamento depois do dia, o extrato pode só não ter sido importado: nada é dito."""
+    late = [i for i in items if i.state is OccurrenceState.OPEN and i.on + MISSING_AFTER <= today]
+    if not late:
+        return list(items)
+    last = fin.repo.last_movement(fin.user_id, {item.account_id for item in late})
+    gone = {
+        item.recurring_id
+        for item in late
+        if (day := last.get(item.account_id)) is not None and day > item.on
+    }
+    return [replace(item, missing=item.recurring_id in gone) for item in items]
 
 
 def _scheduled(row: FinanceRecurringRow, month: YearMonth) -> date:

@@ -521,6 +521,34 @@ def add_entry(  # noqa: PLR0917 - repositórios + dados do movimento
     return entry_id
 
 
+def redeem_all(  # noqa: PLR0917 - repositórios + dados do resgate
+    repo: HoldingRepository,
+    ledger_repo: LedgerRepository,
+    audit: AuditRepository,
+    user_id: uuid.UUID,
+    holding_id: uuid.UUID,
+    on: date,
+    amount: Decimal,
+) -> None:
+    """O resgate total pelo valor que caiu na conta: o saldo do dia passa a ser ele (o rendimento
+    fica certo) e o investimento encerra. Os dois movimentos entram juntos ou nenhum entra."""
+    ledger_repo.lock_user(user_id)  # dois cliques: o segundo já encontra encerrado
+    view = get_holding(repo, user_id, holding_id)
+    if amount <= 0:
+        raise InvalidTransactionError("O valor do resgate precisa ser maior que zero.")
+    if view.summary.closed:
+        raise InvalidTransactionError("Este investimento já está encerrado.")
+    if any(item.entry.entry_date > on for item in view.entries):
+        raise InvalidTransactionError("Há movimento depois desta data: confira antes de encerrar.")
+    require_room(repo.count_entries(user_id), 2, MAX_HOLDING_ENTRIES_PER_USER)
+    for kind, value in (
+        (HoldingEntryKind.BALANCE, amount),
+        (HoldingEntryKind.CLOSE, Decimal(0)),
+    ):
+        entry = HoldingEntry(on, kind, Money(value, view.currency))
+        add_entry(repo, ledger_repo, audit, user_id, holding_id, entry)
+
+
 def delete_entry(  # noqa: PLR0917 - repositórios + ids
     repo: HoldingRepository,
     ledger_repo: LedgerRepository,

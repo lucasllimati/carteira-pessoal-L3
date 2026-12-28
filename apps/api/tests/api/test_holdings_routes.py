@@ -401,3 +401,42 @@ def test_redeem_order_is_isolated_and_reads_the_amount(api: TestClient) -> None:
     login_as(api, "bia@example.com")
     empty = {"items": [], "unknown": [], "missing": "400.00"}
     assert api.get("/holdings/redeem-order", params={"amount": "400.00"}).json() == empty
+
+
+def redeem(api: TestClient, holding_id: str, on: str, amount: str) -> int:
+    body = {"on": on, "amount": amount}
+    return api.post(f"/holdings/{holding_id}/redeem", json=body, headers=WEB).status_code
+
+
+def test_a_full_redemption_sets_the_value_received_and_closes(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    holding_id = create(api, CDB)
+    entry(api, holding_id, "2026-10-31", "balance", "1085.40")
+
+    assert redeem(api, holding_id, "2026-11-10", "1070.15") == 204
+
+    holding = api.get(f"/holdings/{holding_id}").json()["holding"]
+    assert (holding["closed"], holding["withdrawals"], holding["yield_amount"]) == (
+        True,
+        "1070.15",
+        "70.15",
+    )
+    # O segundo clique não repete.
+    assert redeem(api, holding_id, "2026-11-10", "1070.15") == 422
+    assert len(api.get(f"/holdings/{holding_id}").json()["entries"]) == 4
+
+
+def test_a_redemption_before_a_later_entry_or_without_value_is_refused(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    holding_id = create(api, CDB)
+    entry(api, holding_id, "2026-10-31", "balance", "1085.40")
+    assert redeem(api, holding_id, "2026-10-01", "1000.00") == 422
+    assert redeem(api, holding_id, "2026-11-10", "0") == 422
+    assert not api.get(f"/holdings/{holding_id}").json()["holding"]["closed"]
+
+
+def test_another_person_cannot_redeem_my_investment(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    holding_id = create(api, CDB)
+    login_as(api, "bia@example.com")
+    assert redeem(api, holding_id, "2026-11-10", "1000.00") == 404

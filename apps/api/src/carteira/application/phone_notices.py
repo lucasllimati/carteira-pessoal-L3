@@ -46,6 +46,7 @@ from carteira.application.finance.cards import invoice
 from carteira.application.finance.cash import cash
 from carteira.application.finance.context import Finance
 from carteira.application.finance.receivables import reminders
+from carteira.application.finance.recurring import month_occurrences, with_missing
 from carteira.application.finance.warranties import list_warranties
 from carteira.application.tax import tax_report
 from carteira.core.crypto import DecryptionError, Keys
@@ -70,6 +71,7 @@ _BACKUP_DAYS = 7
 _STATEMENT_DAYS = 10  # o extrato do mês fechado; o mesmo prazo do lembrete no site
 _WARRANTY_DAYS = 30
 _CASH_DAYS = 7  # quanto antes avisar que vai faltar dinheiro
+_MISSING_DAYS = 10  # depois disso a pessoa já sabe, ou o cadastro está velho
 DETAIL = "phone_notices.detail"
 _DETAIL_ITEMS, _DETAIL_MAX = 3, 160
 _STALE_QUOTE = timedelta(days=7)  # a mesma regra das telas
@@ -280,6 +282,28 @@ def _cash(session: Session, keys: Keys, user_id: uuid.UUID, today: date) -> list
     ]
 
 
+def _missing_bills(session: Session, keys: Keys, user_id: uuid.UUID, today: date) -> list[Notice]:
+    """A conta de sempre que não apareceu no extrato: um aviso por conta e mês."""
+    fin = _finance(session, keys, user_id)
+    since = today - timedelta(days=_MISSING_DAYS)
+    months = sorted({YearMonth.from_date(since), YearMonth.from_date(today)})
+    found = []
+    for month in months:
+        for item in with_missing(fin, month_occurrences(fin, month), today):
+            if not item.missing or item.on < since:
+                continue
+            what = "Uma conta fixa" if item.amount < 0 else "Um valor que você recebe sempre"
+            found.append(
+                Notice(
+                    f"bill:{item.recurring_id}:{month}",
+                    f"{what} não apareceu no extrato",
+                    "/financas?aba=lancamentos",
+                    _detail(fin, f"{item.description}: era para {item.on:%d/%m} e não apareceu"),
+                )
+            )
+    return found
+
+
 def _banks(
     session: Session, keys: Keys, user_id: uuid.UUID, today: date, source: BankSource | None
 ) -> list[Notice]:
@@ -374,6 +398,7 @@ def due_notices(
         lambda: _warranties(session, keys, user_id, today),
         lambda: _receivables(session, keys, user_id, today),
         lambda: _cash(session, keys, user_id, today),
+        lambda: _missing_bills(session, keys, user_id, today),
         lambda: _reasons(session, user_id, today),
         lambda: _statement(session, user_id, today),
         lambda: _banks(session, keys, user_id, today, banks),

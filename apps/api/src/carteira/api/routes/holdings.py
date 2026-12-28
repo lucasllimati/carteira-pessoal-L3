@@ -195,6 +195,11 @@ class EntryIn(BaseModel):
     amount: Decimal = Field(ge=0, max_digits=20, decimal_places=2)
 
 
+class RedeemIn(BaseModel):
+    on: date
+    amount: Decimal = Field(gt=0, max_digits=20, decimal_places=2)
+
+
 class IndexerOut(BaseModel):
     kind: str
     rate: str
@@ -885,6 +890,31 @@ def add_entry(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
     except DomainError as exc:
         raise _unprocessable(exc) from None
     return CreatedOut(id=entry_id)
+
+
+@router.post(
+    "/{holding_id}/redeem",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(require_web_client)],
+)
+def redeem(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
+    holding_id: str,
+    body: RedeemIn,
+    user_id: CurrentUserId,
+    repo: Holdings,
+    ledger_repo: Ledger,
+    audit_repo: Audit,
+) -> Response:
+    """Resgate total pelo valor que caiu na conta: acerta o saldo do dia e encerra."""
+    try:
+        cases.redeem_all(
+            repo, ledger_repo, audit_repo, user_id, _parse_id(holding_id), body.on, body.amount
+        )
+    except cases.HoldingNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, _NOT_FOUND) from None
+    except DomainError as exc:
+        raise _unprocessable(exc) from None
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.delete(

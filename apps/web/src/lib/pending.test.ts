@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { PortfolioIssue } from "./api";
-import { pendingGroups, type PendingSources } from "./pending";
+import { pendingBadge, pendingCount, pendingGroups, type PendingSources } from "./pending";
 
 const nothing: PendingSources = {
   issues: [],
@@ -10,7 +10,7 @@ const nothing: PendingSources = {
   sources: [],
   reminders: [],
   newFiles: 0,
-  finance: { toResolve: 0, due: 0, found: 0 },
+  finance: { toResolve: 0, due: 0, found: 0, missing: [] },
 };
 
 describe("pendências num lugar só", () => {
@@ -38,7 +38,7 @@ describe("pendências num lugar só", () => {
 
   it("Finanças mostra só o que tem algo a fazer", () => {
     const groups = pendingGroups(
-      { ...nothing, finance: { toResolve: 4, due: 0, found: 1 } },
+      { ...nothing, finance: { toResolve: 4, due: 0, found: 1, missing: [] } },
       false,
     );
     expect(groups.map((g) => g.id)).toEqual(["financas"]);
@@ -91,5 +91,26 @@ describe("pendências num lugar só", () => {
     expect(groups[1].items).toHaveLength(1);
     expect(groups[1].items[0].detail).toContain("possível empréstimo");
     expect(groups[2].items.map((i) => i.text)).toEqual(["2 arquivos novos na sua pasta", "Backup"]);
+  });
+
+  it("a conta que não veio aparece com o nome e o dia, antes das contagens", () => {
+    const bill = {
+      recurring_id: "r1",
+      description: "Academia",
+      date: "2026-12-10",
+      amount: "-90.00",
+    };
+    const finance = { toResolve: 1, due: 0, found: 0, missing: [bill] };
+    const groups = pendingGroups({ ...nothing, finance }, false);
+    expect(groups[0].items.map((item) => item.text)).toEqual([
+      "Academia não apareceu no extrato",
+      "1 lançamento do mês para resolver",
+    ]);
+    expect(groups[0].items[0].detail).toContain("Era para 10/12/2026. Se foi cancelada");
+    expect(pendingCount(groups)).toBe(2);
+  });
+
+  it("o selo do menu não passa de dois dígitos", () => {
+    expect([pendingBadge(7), pendingBadge(99), pendingBadge(100)]).toEqual(["7", "99", "99+"]);
   });
 });

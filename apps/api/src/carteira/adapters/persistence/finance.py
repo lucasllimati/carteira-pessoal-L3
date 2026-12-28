@@ -719,6 +719,18 @@ class FinanceRepository:
         ).all()
         return {(r.recurring_id, r.month) for r in found}
 
+    def last_movement(
+        self, user_id: uuid.UUID, account_ids: Collection[uuid.UUID]
+    ) -> dict[uuid.UUID, date]:
+        """O dia do último lançamento de cada conta, até onde o extrato dela já chegou."""
+        row = FinanceTransactionRow
+        found = self._session.execute(
+            select(row.account_id, func.max(row.posted_on))
+            .where(row.user_id == user_id, row.account_id.in_(list(account_ids)))
+            .group_by(row.account_id)
+        ).all()
+        return dict(found)
+
     def month_amounts(
         self,
         user_id: uuid.UUID,

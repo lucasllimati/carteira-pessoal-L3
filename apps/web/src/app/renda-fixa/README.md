@@ -7,6 +7,7 @@
 | `fgc-card.tsx` | Cobertura do FGC por banco emissor, o que passa do limite, o que fica fora e o que o app não sabe classificar (`lib/fgc.ts`); com os valores ocultos, não diz quem passou nem ordena por valor. Cartão no padrão (`p-5 sm:p-6`). |
 | `pension-card.tsx` | Previdência: aportes do ano, quanto do PGBL ainda abate e as alíquotas por aporte. Só aparece com um plano cadastrado. |
 | `maturity-card.tsx` | "Quando o dinheiro volta": colunas por ano de vencimento, empilhadas por indexador, e o saldo por prazo (`lib/maturity-ladder.ts`). |
+| `matured-card.tsx` | "Venceu": o dinheiro que caiu no extrato ao lado do investimento vencido, para encerrar com um clique (e tirar a entrada da renda); depois, para onde ele pode ir (`lib/matured.ts`). |
 | `comparador/page.tsx`, `comparador/comparator-view.tsx` | "Qual rende mais depois do imposto?" (`/renda-fixa/comparador`): valor, data e até seis opções; o resultado vem do maior líquido para o menor, com o imposto, a taxa líquida e o CDB equivalente (caso rf-002). Nada é salvo; escondido com os valores ocultos. |
 
 ## O que a tela mostra

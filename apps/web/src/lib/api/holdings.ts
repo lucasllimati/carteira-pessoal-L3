@@ -222,6 +222,9 @@ export const deleteHolding = (id: string) =>
   request<void>(`/holdings/${encodeURIComponent(id)}`, { method: "DELETE" });
 export const addHoldingEntry = (id: string, input: HoldingEntryInput) =>
   postJson<{ id: string }>(`/holdings/${encodeURIComponent(id)}/entries`, input);
+/** Resgate total pelo valor que caiu na conta: acerta o saldo do dia e encerra. */
+export const redeemHolding = (id: string, input: { on: string; amount: string }) =>
+  postJson<void>(`/holdings/${encodeURIComponent(id)}/redeem`, input);
 export const deleteHoldingEntry = (id: string, entryId: string) =>
   request<void>(`/holdings/${encodeURIComponent(id)}/entries/${encodeURIComponent(entryId)}`, {
     method: "DELETE",

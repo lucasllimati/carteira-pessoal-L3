@@ -26,6 +26,7 @@ import { ChallengeResults } from "../financas/month-challenges";
 import { AverageCard } from "./average-card";
 import { FlowCard } from "./flow-card";
 import { LeftoverCard } from "./leftover-card";
+import { CloseChecklist } from "./close-checklist-card";
 import { MonthPerformance } from "./month-performance";
 import { MonthTax } from "./month-tax";
 import { BTN_SECONDARY, TILE } from "@/components/ui";
@@ -224,6 +225,14 @@ function Report({
           Mês em andamento: os números vão só até hoje. A comparação com o mês anterior e a taxa de
           poupança aparecem quando ele fechar.
         </p>
+      )}
+      {!partial && (
+        <CloseChecklist
+          month={month}
+          summary={finance.kind === "ready" ? finance.data : null}
+          estimatedIncome={close.estimated !== "0.00"}
+          uncategorized={withoutCategory !== null && withoutCategory !== "0.0"}
+        />
       )}
       {sentences.length > 0 && (
         <section aria-labelledby="fech-resumo" className="bg-surface rounded-2xl p-5 sm:p-6">

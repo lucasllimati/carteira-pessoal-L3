@@ -310,7 +310,11 @@ export function OccurrenceRow({
   const [openedHidden, setOpenedHidden] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const reached = canPost(item.date, today);
-  const label = item.state === "open" && !reached ? "Previsto" : STATE_LABEL[item.state];
+  const label = item.missing
+    ? "Não apareceu no extrato"
+    : item.state === "open" && !reached
+      ? "Previsto"
+      : STATE_LABEL[item.state];
   const quietOnly = item.state === "skipped" || (item.state !== "posted" && !reached);
 
   async function submitCustom(event: React.FormEvent) {

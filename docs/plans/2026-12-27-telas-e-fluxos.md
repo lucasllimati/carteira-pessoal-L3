@@ -22,15 +22,15 @@ O `screens.py` passou a apontar texto quebrado com espaço livre, coluna vazia e
 | M3  | **Finanças em Pendências**: lançamentos a resolver, contas do mês e gastos que se repetem                                          | Cada linha abre o lugar certo                                           |
 | M4  | **Investimento vencido**: Pendências pede para registrar o resgate                                                                 | Só lembra                                                               |
 
-## Ideias para escolher
+## Fluxos inteligentes
 
-**Esforço:** P (até meio dia), M (um PR). Nenhuma está feita.
+O dono pediu as seis em 2026-12-27. Todas feitas. Nada é gravado sem o clique da pessoa.
 
-| #   | Ideia                               | O que resolve                                                                                | Esf. |
-| --- | ----------------------------------- | -------------------------------------------------------------------------------------------- | ---- |
-| N1  | **O salário caiu**                  | Ao entrar a renda do mês, mostrar o aporte planejado e o que comprar                         | M    |
-| N2  | **Número de pendências no menu**    | Saber que há algo a fazer sem abrir a tela                                                   | P    |
-| N3  | **Conta fixa que não veio**         | Avisar quando a conta de sempre passa do dia e não aparece no extrato                        | P    |
-| N4  | **Para onde vai o que venceu**      | Quando um CDB vence, comparar deixar na reserva, reaplicar ou cobrir a classe abaixo da meta | M    |
-| N5  | **Resgate registrado pelo extrato** | Ligar o crédito no banco ao investimento vencido e encerrar com um clique                    | M    |
-| N6  | **Resumo do mês pronto no dia 1º**  | Fechamento com o que falta conferir, em uma lista só                                         | M    |
+| #   | Ideia                               | Como ficou                                                                                                                                               |
+| --- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| N1  | **O salário caiu**                  | Na Visão geral, quando a renda do mês passa de metade da média e falta o aporte combinado: quanto falta, o que comprar e aviso se o saldo previsto acaba |
+| N2  | **Número de pendências no menu**    | Selo em Pendências e em Mais, com a mesma conta da tela                                                                                                  |
+| N3  | **Conta fixa que não veio**         | Três dias depois do previsto, só se o extrato da conta já passou desse dia. Em Pendências, em Finanças e no celular (sem o nome)                         |
+| N4  | **Para onde vai o que venceu**      | Em Renda fixa, por 30 dias depois do vencimento: reserva, dívida cara, objetivos, classes abaixo da meta e o comparador                                  |
+| N5  | **Resgate registrado pelo extrato** | O app acha a entrada parecida perto do vencimento; "É este, encerrar" registra o valor recebido, encerra e tira a entrada da renda                       |
+| N6  | **Resumo do mês pronto no dia 1º**  | No topo do Fechamento, o que falta conferir: extratos, lançamentos, categorias, contas fixas, saldos, extrato da B3 e proventos estimados                |
