@@ -143,7 +143,8 @@ EXPORT_FORMAT: Final = "carteira-export"
 #      (`holdings[].fund_cnpj` e `fund_quotas`) e aviso do dólar (`dollar_below`).
 # v77: + saídas de empréstimo sem a volta no mesmo extrato (`loan_exits`).
 # v78: + o que alguém adiantou numa entrada (`finance.income_credits`).
-EXPORT_VERSION: Final = 80
+# v81: + a fatura escolhida para uma compra no cartão (`finance.chosen_invoices`).
+EXPORT_VERSION: Final = 81
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 

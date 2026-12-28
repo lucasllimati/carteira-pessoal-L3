@@ -601,6 +601,7 @@ Segundo nível, opcional, dentro de uma categoria (ADR 0043, desde a 0091). Apag
 | dedupe_key | VARCHAR(64) | não | P3 | HMAC (chave da pessoa) de `origem                                | fitid | FITID`(ou o identificador da linha da planilha) ou de`origem | data | valor | descrição | ordem`; `origem`=`ofx`, `table`ou`manual`. Único por conta. OFX e planilha da mesma operação não se reconhecem |
 | own_share | NUMERIC(20,2) | sim | P2 | Gasto dividido: a parte da pessoa, sem sinal, menor que o valor (ADR 0039) |
 | paid_by_id | UUID | sim | P3 | Só no gasto: a renda que a pessoa disse que o pagou (FK composta; apagar a renda desfaz; ADR 0052, desde a 0102). Não muda total |
+| invoice_month | DATE | sim | P3 | Só no cartão: dia 1º do mês em que vence a fatura que a pessoa escolheu, a anterior ou a seguinte (ADR 0052, desde a 0104). Nulo = a do fechamento. Não muda o mês do gasto |
 | title | BYTEA | sim | **P1, cifrado** | O nome que a pessoa deu ("Aspirador"); a descrição do banco não muda (ADR 0040) |
 | transfer_id | UUID | sim | P3 | O mesmo nos dois lados de uma transferência |
 | subcategory_id | UUID | sim | P3 | Subcategoria, sempre da mesma categoria (FK composta; desde a 0091) |

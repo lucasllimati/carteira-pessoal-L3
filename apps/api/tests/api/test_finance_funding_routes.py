@@ -119,3 +119,259 @@ def test_other_person_is_404(api: TestClient) -> None:
     order = {"category_ids": [category]}
     assert api.put("/finance/funding/order", json=order, headers=WEB).status_code == 404
     assert told(api) == [("before", "Feira", "10.00")]
+
+
+def attach(api: TestClient, income: str, *, add: list[str], remove: list[str]) -> int:
+    url = f"/finance/incomes/{income}/expenses"
+    return api.put(url, json={"add": add, "remove": remove}, headers=WEB).status_code
+
+
+def test_one_income_gets_many_expenses_at_once(api: TestClient) -> None:
+    account = sign_up(api)
+    salary = spend(api, account, "1000.00", "Salario", SALARY, day="2026-12-20")
+    profits = spend(api, account, "900.00", "Lucros", PROFITS, day="2026-12-01")
+    rent = spend(api, account, "-800.00", "Aluguel", "Moradia", day="2026-12-02")
+    market = spend(api, account, "-50.00", "Mercado", "Mercado", day="2026-12-03")
+    before = flow(api)
+
+    assert attach(api, profits, add=[rent, market], remove=[]) == 204
+    assert told(api) == [
+        ("Lucros", "Aluguel", "800.00"),
+        ("Lucros", "Mercado", "50.00"),
+        ("Salario", "left", "1000.00"),
+        ("Lucros", "left", "50.00"),
+    ]
+    assert flow(api) == before
+
+    # Marcar em outra renda muda de lugar; tirar só desfaz o que é desta renda.
+    assert attach(api, salary, add=[market], remove=[rent]) == 204
+    assert told(api)[:2] == [("Lucros", "Aluguel", "800.00"), ("Salario", "Mercado", "50.00")]
+    assert attach(api, profits, add=[], remove=[rent]) == 204
+    assert told(api)[1] == ("Salario", "Aluguel", "800.00")
+
+
+def test_attach_is_all_or_nothing(api: TestClient) -> None:
+    account = sign_up(api)
+    salary = spend(api, account, "1000.00", "Salario", SALARY, day="2026-12-20")
+    profits = spend(api, account, "900.00", "Lucros", PROFITS, day="2026-12-01")
+    market = spend(api, account, "-50.00", "Mercado", "Mercado", day="2026-12-03")
+    old = spend(api, account, "-10.00", "Feira", "Mercado", day="2026-11-03")
+
+    assert attach(api, profits, add=[market, old], remove=[]) == 409  # gasto de antes da renda
+    assert attach(api, profits, add=[market, salary], remove=[]) == 409  # não é gasto
+    assert attach(api, market, add=[market], remove=[]) == 409  # não é renda
+    assert attach(api, profits, add=[market], remove=[market]) == 422
+    assert told(api)[0] == ("Salario", "Mercado", "50.00")
+
+
+def keep_apart(api: TestClient) -> None:
+    """A categoria Investimentos, fora dos totais."""
+    new = {"kind": "expense", "name": "Investimentos"}
+    made = api.post("/finance/categories", json=new, headers=WEB).json()["id"]
+    url = f"/finance/categories/{made}/neutral"
+    assert api.put(url, json={"neutral": True}, headers=WEB).status_code == 204
+
+
+def test_the_person_says_which_income_was_invested(api: TestClient) -> None:
+    account = sign_up(api)
+    keep_apart(api)
+    salary = spend(api, account, "1000.00", "Salario", SALARY, day="2026-12-20")
+    spend(api, account, "900.00", "Lucros", PROFITS, day="2026-12-01")
+    cdb = spend(api, account, "-300.00", "Aplicacao", "Investimentos", day="2026-12-21")
+    spend(api, account, "-800.00", "Aluguel", "Moradia", day="2026-12-02")
+    before = flow(api)
+    assert ("Lucros", "Aplicacao", "300.00") in told(api)
+
+    assert attach(api, salary, add=[cdb], remove=[]) == 204
+    assert told(api) == [
+        ("Salario", "Aplicacao", "300.00"),
+        ("Salario", "Aluguel", "700.00"),
+        ("Lucros", "Aluguel", "100.00"),
+        ("Lucros", "left", "800.00"),
+    ]
+    assert flow(api) == before
+
+
+def paid(api: TestClient, expense: str) -> Any:
+    return api.get(f"/finance/entries/{expense}/paid-by", headers=WEB).json()
+
+
+def test_the_withdrawal_pays_first_and_can_be_chosen(api: TestClient) -> None:
+    account = sign_up(api)
+    keep_apart(api)
+    salary = spend(api, account, "1000.00", "Salario", SALARY, day="2026-12-20")
+    match = spend(api, account, "40.00", "Resgate A", "Investimentos", day="2026-12-10")
+    other = spend(api, account, "300.00", "Resgate B", "Investimentos", day="2026-12-20")
+    rent = spend(api, account, "-800.00", "Aluguel", "Moradia", day="2026-12-02")
+    hair = spend(api, account, "-40.00", "Cabeleireiro", "Mercado", day="2026-12-10")
+    before = flow(api)
+
+    # Sozinho: o resgate do valor da compra paga a compra; o outro sai antes do salário.
+    assert told(api) == [
+        ("Resgate A", "Cabeleireiro", "40.00"),
+        ("Resgate B", "Aluguel", "300.00"),
+        ("Salario", "Aluguel", "500.00"),
+        ("Salario", "left", "500.00"),
+    ]
+    entry = paid(api, rent)
+    assert {o["description"] for o in entry["options"]} == {"Salario", "Resgate A", "Resgate B"}
+    assert set(entry["withdrawal_ids"]) == {match, other}
+    assert (entry["chosen_id"], entry["invoice"]) == (None, None)
+
+    # Trocar de resgate, depois para o salário, e voltar ao automático.
+    assert choose(api, hair, other) == 204
+    assert paid(api, hair)["chosen_id"] == other
+    assert ("Resgate B", "Cabeleireiro", "40.00") in told(api)
+    used = api.get("/finance/box-uses?month=2026-12", headers=WEB).json()["items"]
+    linked = {i["withdrawal"]["id"]: [e["id"] for e in i["expenses"]] for i in used}
+    assert linked[other] == [hair]  # a mesma ligação de "Pago com a caixinha"
+    assert choose(api, hair, salary) == 204
+    assert ("Salario", "Cabeleireiro", "40.00") in told(api)
+    assert choose(api, hair, None) == 204
+    assert ("Resgate A", "Cabeleireiro", "40.00") in told(api)
+
+    # Vários de uma vez num resgate; tirar só desfaz o que é dele.
+    assert attach(api, other, add=[rent, hair], remove=[]) == 204
+    assert ("Resgate B", "Aluguel", "300.00") in told(api) or paid(api, rent)["chosen_id"] == other
+    assert attach(api, match, add=[], remove=[rent]) == 204
+    assert paid(api, rent)["chosen_id"] == other
+    assert attach(api, other, add=[], remove=[rent, hair]) == 204
+    assert paid(api, rent)["chosen_id"] is None
+    assert flow(api) == before
+
+
+def new_card(api: TestClient, **dates: int) -> str:
+    body = {
+        "name": "Roxo",
+        "institution": "nubank",
+        "kind": "credit_card",
+        "currency": "BRL",
+        "opening_balance": "0.00",
+        "opening_date": "2026-01-01",
+        **dates,
+    }
+    created = api.post("/finance/accounts", json=body, headers=WEB)
+    assert created.status_code == 201, created.text
+    return str(created.json()["id"])
+
+
+def test_a_card_purchase_is_paid_in_the_month_of_its_invoice(api: TestClient) -> None:
+    account = sign_up(api)
+    keep_apart(api)
+    card = new_card(api, closing_day=28, due_day=5)
+    december = spend(api, account, "500.00", "Salario dez", SALARY, day="2026-12-20")
+    spend(api, account, "500.00", "Salario jan", SALARY, day="2027-01-20")
+    back = spend(api, account, "33.00", "Resgate", "Investimentos", day="2027-01-04")
+    # Depois do fechamento de novembro: vence em 5 de janeiro, dois meses adiante.
+    spend(api, card, "-60.00", "Cinema", "Lazer", day="2026-11-29")
+    game = spend(api, card, "-40.00", "Jogo", "Lazer", day="2026-12-10")
+    before = flow(api, "2026-12")
+
+    assert told(api) == [("Salario dez", "left", "500.00")]
+    body = api.get("/finance/funding?month=2026-12", headers=WEB).json()
+    assert body["later"] == "40.00"
+    assert told(api, "2027-01") == [
+        ("Resgate", "Cinema", "33.00"),
+        ("Salario jan", "Cinema", "27.00"),
+        ("Salario jan", "Jogo", "40.00"),
+        ("Salario jan", "left", "433.00"),
+    ]
+    assert paid(api, game)["invoice"] == "2027-01"
+
+    # O resgate paga a compra no cartão, e a renda do mês anterior também pode.
+    assert choose(api, game, back) == 204
+    assert paid(api, game)["chosen_id"] == back
+    assert ("Resgate", "Jogo", "33.00") in told(api, "2027-01")
+    assert choose(api, game, december) == 204
+    assert told(api) == [("Salario dez", "Jogo", "40.00"), ("Salario dez", "left", "460.00")]
+    assert flow(api, "2026-12") == before
+
+
+def test_attach_of_other_person_is_404(api: TestClient) -> None:
+    account = sign_up(api)
+    income = spend(api, account, "100.00", "Salario", SALARY, day="2026-12-10")
+    expense = spend(api, account, "-10.00", "Mercado", "Mercado", day="2026-12-10")
+    api.cookies.clear()
+    other = sign_up(api, "outra@example.com")
+    my_income = spend(api, other, "100.00", "Salario", SALARY, day="2026-12-10")
+    my_expense = spend(api, other, "-10.00", "Feira", "Mercado", day="2026-12-10")
+    assert attach(api, income, add=[my_expense], remove=[]) == 404
+    assert attach(api, my_income, add=[expense], remove=[]) == 404
+    assert attach(api, my_income, add=[], remove=[expense]) == 404
+
+
+def test_the_withdrawal_of_other_person_is_404(api: TestClient) -> None:
+    account = sign_up(api)
+    keep_apart(api)
+    taken = spend(api, account, "40.00", "Resgate", "Investimentos", day="2026-12-10")
+    api.cookies.clear()
+    other = sign_up(api, "outra@example.com")
+    mine = spend(api, other, "-40.00", "Feira", "Mercado", day="2026-12-10")
+    assert choose(api, mine, taken) == 404
+    assert attach(api, taken, add=[mine], remove=[]) == 404
+    assert taken not in [o["id"] for o in paid(api, mine)["options"]]
+
+
+def set_invoice(api: TestClient, purchase: str, month: str | None) -> int:
+    url = f"/finance/transactions/{purchase}/invoice"
+    return api.put(url, json={"month": month}, headers=WEB).status_code
+
+
+def test_the_person_moves_a_purchase_to_the_neighbour_invoice(api: TestClient) -> None:
+    account = sign_up(api)
+    card = new_card(api, closing_day=28, due_day=5)
+    movie = spend(api, card, "-60.00", "Cinema", "Lazer", day="2026-12-27")
+    parcel = spend(api, card, "-10.00", "TV PARCELA 1/3", "Lazer", day="2026-12-28")
+    in_bank = spend(api, account, "-5.00", "Feira", "Mercado", day="2026-12-27")
+
+    def bill(month: str) -> tuple[str, list[str], list[int]]:
+        body = api.get(f"/finance/cards/{card}/invoice?month={month}", headers=WEB).json()
+        names = sorted(e["description"] for e in body["entries"])
+        return body["total"], names, [p["number"] for p in body["projected"]]
+
+    def upcoming() -> list[tuple[str, str]]:
+        url = f"/finance/cards/{card}/upcoming?month=2027-01"
+        rows = api.get(url, headers=WEB).json()
+        return [(r["purchases"], r["installments"]) for r in rows[:3]]
+
+    assert bill("2027-01") == ("60.00", ["Cinema"], [])
+    assert bill("2027-02") == ("10.00", ["TV PARCELA 1/3"], [])
+    before = flow(api, "2026-12")
+
+    # A loja demorou a cobrar: o cinema caiu na seguinte, e a parcela, na de antes.
+    assert set_invoice(api, movie, "2027-02") == 204
+    assert set_invoice(api, parcel, "2027-01") == 204
+    assert bill("2027-01") == ("10.00", ["TV PARCELA 1/3"], [])
+    assert bill("2027-02") == ("60.00", ["Cinema"], [2])
+    assert upcoming() == [("10.00", "0.00"), ("60.00", "10.00"), ("0.00", "10.00")]
+    assert ("before", "Cinema", "60.00") in told(api, "2027-02")
+    assert paid(api, movie)["invoice"] == "2027-02"
+    listed = api.get("/finance/transactions?month=2026-12", headers=WEB).json()
+    assert {t["id"]: t["invoice"] for t in listed}[movie] == "2027-02-01"
+    assert flow(api, "2026-12") == before  # o gasto continua no mês da compra
+    exported = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
+    assert {"transaction_id": movie, "month": "2027-02"} in exported["finance"]["chosen_invoices"]
+
+    assert set_invoice(api, movie, None) == 204
+    assert set_invoice(api, parcel, "2027-02") == 204  # a do fechamento: some a escolha
+    assert bill("2027-01") == ("60.00", ["Cinema"], [])
+    assert set_invoice(api, movie, "2027-03") == 409
+    assert set_invoice(api, movie, "2027-13") == 422
+    assert set_invoice(api, in_bank, "2027-01") == 409
+    api.cookies.clear()
+    sign_up(api, "outra@example.com")
+    assert set_invoice(api, movie, "2027-02") == 404
+
+
+def test_the_withdrawal_that_paid_the_invoice_pays_its_purchases(api: TestClient) -> None:
+    account = sign_up(api)
+    keep_apart(api)
+    card = new_card(api, closing_day=28, due_day=5)
+    spend(api, account, "-40.00", "Mercado", "Mercado", day="2027-01-02")
+    spend(api, card, "-60.00", "Cinema", "Lazer", day="2026-12-10")
+    back = spend(api, account, "60.00", "Resgate", "Investimentos", day="2027-01-05")
+    pay = {"from_account_id": account, "amount": "60.00", "posted_on": "2027-01-05"}
+    paid_bill = api.post(f"/finance/cards/{card}/payments", json=pay, headers=WEB)
+    assert paid_bill.status_code in {200, 201, 204}, paid_bill.text
+    assert back
+    assert told(api, "2027-01") == [("Resgate", "Cinema", "60.00"), ("before", "Mercado", "40.00")]

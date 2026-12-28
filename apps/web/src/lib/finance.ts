@@ -538,6 +538,7 @@ export const TAB_SLUGS = {
   tendencias: "trends",
   lancamentos: "transactions",
   conciliar: "reconcile",
+  rendas: "incomes",
   receber: "receivables",
   orcamento: "budget",
   previsao: "forecast",

@@ -110,6 +110,7 @@ def export_finance(fin: Finance) -> dict[str, Json]:
             "receivables": [],
             "income_credits": [],
             "paid_by": [],
+            "chosen_invoices": [],
             "box_uses": [],
             "balance_checks": [],
             "closed_months": [],
@@ -198,6 +199,10 @@ def export_finance(fin: Finance) -> dict[str, Json]:
         "paid_by": [
             {"expense_id": str(expense), "income_id": str(income)}
             for expense, income in fin.repo.paid_by(fin.user_id)
+        ],
+        "chosen_invoices": [
+            {"transaction_id": str(key), "month": month.isoformat()[:7]}
+            for key, month in fin.repo.chosen_invoices(fin.user_id).items()
         ],
         "transactions": [
             {

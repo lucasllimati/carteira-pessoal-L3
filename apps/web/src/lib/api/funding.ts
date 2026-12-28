@@ -20,6 +20,8 @@ export type Funding = {
   /** As categorias de renda, na ordem de gastar. */
   order: string[];
   transactions: FinanceTransaction[];
+  /** Compras deste mês no cartão que se pagam em faturas de depois. */
+  later: string;
 };
 export const getFunding = (month: string) =>
   request<Funding>(`/finance/funding?month=${encodeURIComponent(month)}`);
@@ -27,10 +29,19 @@ export const getFunding = (month: string) =>
 export const setPayOrder = (category_ids: string[]) =>
   jsonRequest<void>("/finance/funding/order", "PUT", { category_ids });
 
+/** Vários gastos de uma renda, ou de um resgate, de uma vez; `remove` só desfaz o que é dela. */
+export const attachExpenses = (incomeId: string, add: string[], remove: string[] = []) =>
+  jsonRequest<void>(`/finance/incomes/${id(incomeId)}/expenses`, "PUT", { add, remove });
+
 export type PaidBy = {
   chosen_id: string | null;
   flows: FundingFlow[];
+  /** As entradas e os resgates que podem ter pago. */
   options: FinanceTransaction[];
+  /** Dos `options`, os que são resgate. */
+  withdrawal_ids: string[];
+  /** Compra no cartão: o mês (AAAA-MM) em que a fatura vence. */
+  invoice: string | null;
 };
 export const getPaidBy = (entryId: string) =>
   request<PaidBy>(`/finance/entries/${id(entryId)}/paid-by`);

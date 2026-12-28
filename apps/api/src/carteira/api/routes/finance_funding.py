@@ -4,6 +4,7 @@
   que ficou; e a ordem das rendas.
 - `PUT /finance/funding/order`: a ordem das rendas (vazia volta à do app).
 - `GET`/`PUT /finance/entries/{id}/paid-by`: a origem de um gasto e a escolha da pessoa.
+- `PUT /finance/incomes/{id}/expenses`: vários gastos de uma renda, ou de um resgate, de uma vez.
 
 De outra pessoa = 404. Anti-CSRF no roteador inteiro.
 """
@@ -45,6 +46,7 @@ class FundingOut(BaseModel):
     flows: list[FlowOut]
     order: list[uuid.UUID]
     transactions: list[TransactionOut]
+    later: str
 
 
 class OrderIn(BaseModel):
@@ -55,10 +57,17 @@ class PaidByIn(BaseModel):
     income_id: uuid.UUID | None
 
 
+class ExpensesIn(BaseModel):
+    add: list[uuid.UUID] = Field(max_length=500)
+    remove: list[uuid.UUID] = Field(max_length=500)
+
+
 class PaidByOut(BaseModel):
     chosen_id: uuid.UUID | None
     flows: list[FlowOut]
     options: list[TransactionOut]
+    withdrawal_ids: list[uuid.UUID]
+    invoice: str | None
 
 
 def _flow_out(flow: Flow) -> FlowOut:
@@ -82,6 +91,7 @@ def month_funding(fin: Fin, month: Annotated[str, Query(pattern=r"^\d{4}-\d{2}$"
         flows=[_flow_out(f) for f in found.flows],
         order=found.order,
         transactions=[transaction_out(t) for t in found.transactions],
+        later=f"{found.later:.2f}",
     )
 
 
@@ -100,6 +110,8 @@ def paid_by(entry_id: uuid.UUID, fin: Fin) -> PaidByOut:
         chosen_id=found.chosen_id,
         flows=[_flow_out(f) for f in found.flows],
         options=[transaction_out(t) for t in found.options],
+        withdrawal_ids=found.withdrawal_ids,
+        invoice=f"{found.invoice.year:04d}-{found.invoice.month:02d}" if found.invoice else None,
     )
 
 
@@ -107,4 +119,11 @@ def paid_by(entry_id: uuid.UUID, fin: Fin) -> PaidByOut:
 def choose(entry_id: uuid.UUID, body: PaidByIn, fin: Fin) -> Response:
     with finance_errors():
         funding.choose(fin, entry_id, body.income_id)
+    return Response(status_code=_NO_CONTENT)
+
+
+@router.put("/incomes/{income_id}/expenses", status_code=_NO_CONTENT)
+def attach(income_id: uuid.UUID, body: ExpensesIn, fin: Fin) -> Response:
+    with finance_errors():
+        funding.attach(fin, income_id, add=body.add, remove=body.remove)
     return Response(status_code=_NO_CONTENT)

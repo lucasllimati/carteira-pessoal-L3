@@ -24,6 +24,7 @@ import { ChargeAlerts, NO_SUGGESTIONS, YearFeesNote } from "./charge-alerts";
 import { Glossary } from "./first-steps";
 import { ForecastTab } from "./forecast-tab";
 import { ImportTab } from "./import-tab";
+import { IncomeTab } from "./income-tab";
 import { LoansTab } from "./loans-tab";
 import { ReceivablesTab } from "./receivables-tab";
 import { RulesTab } from "./rules-tab";
@@ -39,6 +40,7 @@ type Tab =
   | "trends"
   | "transactions"
   | "reconcile" // Lançamentos, já em "Para resolver"
+  | "incomes" // Lançamentos, por renda
   | "receivables"
   | "budget"
   | "forecast"
@@ -109,8 +111,8 @@ export function FinanceView() {
     },
     [router],
   );
-  /** A aba acesa: "Para resolver" fica dentro de Lançamentos. */
-  const strip: Tab = tab === "reconcile" ? "transactions" : tab;
+  /** A aba acesa: "Para resolver" e "Por renda" ficam dentro de Lançamentos. */
+  const strip: Tab = tab === "reconcile" || tab === "incomes" ? "transactions" : tab;
   const group: Group = TABS.setup.some((t) => t.value === tab) ? "setup" : "daily";
   const tabs = TABS[group];
   const [month, setMonth] = useState(() => currentMonth());
@@ -321,13 +323,24 @@ export function FinanceView() {
                 onEntries={openEntries}
               />
             )}
-            {strip === "transactions" && (
+            {tab === "incomes" && (
+              <IncomeTab
+                key={`${month}-${version}`}
+                month={month}
+                accounts={accounts.state.data}
+                categories={categories.state.data}
+                hidden={hidden}
+                onView={(view) => setTab(view === "review" ? "reconcile" : "transactions")}
+              />
+            )}
+            {strip === "transactions" && tab !== "incomes" && (
               // Sem a versão na chave: salvar não fecha a janela nem os filtros.
               <TransactionsTab
                 key={`${month}-${focus.count}`}
                 start={focus.filters}
                 review={tab === "reconcile"}
                 onReview={(review) => setTab(review ? "reconcile" : "transactions")}
+                onIncomes={() => setTab("incomes")}
                 month={month}
                 accounts={accounts.state.data}
                 categories={categories.state.data}

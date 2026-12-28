@@ -107,3 +107,4 @@ Ao criar uma migração, adicione a linha aqui e atualize `docs/architecture/mod
 | `20270107_0101_income_credits.py` | `0101` | `finance_income_credits` (o que alguém adiantou numa entrada; nome cifrado). Voltar apaga: a parte volta a contar como renda. |
 | `20270108_0102_money_origin.py` | `0102` | `finance_transactions.paid_by_id` (a renda escolhida para um gasto) e `finance_categories.pay_order` (a ordem das rendas). Voltar apaga as escolhas. |
 | `20270109_0103_savings_boxes.py` | `0103` | `holdings.is_box` e `holdings.description` (caixinhas) e `finance_bank_boxes` (o total delas no banco, por taxa). Voltar apaga a marca, a descrição e os totais. |
+| `20270110_0104_chosen_invoice.py` | `0104` | `finance_transactions.invoice_month` (a fatura em que a compra no cartão caiu, quando não é a do fechamento). Voltar apaga as escolhas. |

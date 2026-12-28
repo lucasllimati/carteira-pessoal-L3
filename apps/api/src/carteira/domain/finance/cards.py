@@ -16,7 +16,7 @@ import re
 import uuid
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal, localcontext
 
 from carteira.domain.finance.budget import BudgetStatus, status_of
@@ -60,6 +60,23 @@ def invoice_of(day: date, *, closing_day: int, due_day: int) -> Invoice:
     shift = 0 if due_day > closing_day else 1
     due = add_months(closing.replace(day=1), shift, due_day)
     return Invoice(closing, max(due, closing))
+
+
+def billed_on(day: date, chosen: date | None, *, closing_day: int, due_day: int) -> date:
+    """O dia que decide a fatura. É o da compra, menos quando a pessoa disse que ela caiu na
+    fatura vizinha (`chosen`, o mês do vencimento): perto do fechamento, vale o dia em que a
+    loja mandou a cobrança. Aí é o primeiro dia da fatura seguinte ou o último da anterior.
+    Longe disso (a data da compra mudou depois), a escolha não vale mais."""
+    if chosen is None:
+        return day
+    own = invoice_of(day, closing_day=closing_day, due_day=due_day)
+    year, month = own.month
+    gap = (chosen.year - year) * 12 + chosen.month - month
+    if gap == 1:
+        return own.closing
+    if gap == -1:
+        return add_months(own.closing.replace(day=1), -1, closing_day) - timedelta(days=1)
+    return day
 
 
 def invoice_closing_on(year: int, month: int, *, closing_day: int, due_day: int) -> Invoice:

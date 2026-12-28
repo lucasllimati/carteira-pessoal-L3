@@ -483,6 +483,16 @@ class FinanceRepository:
         ).all()
         return [(key, income) for key, income in found if income is not None]
 
+    def chosen_invoices(self, user_id: uuid.UUID) -> dict[uuid.UUID, date]:
+        """Compra no cartão -> mês da fatura que a pessoa escolheu."""
+        row = FinanceTransactionRow
+        found = self._session.execute(
+            select(row.id, row.invoice_month)
+            .where(row.user_id == user_id, row.invoice_month.is_not(None))
+            .order_by(row.posted_on, row.id)
+        ).all()
+        return {key: month for key, month in found if month is not None}
+
     def expense_details(
         self, user_id: uuid.UUID, *, start: date, end: date
     ) -> list[tuple[uuid.UUID, uuid.UUID | None, uuid.UUID | None, Decimal]]:
