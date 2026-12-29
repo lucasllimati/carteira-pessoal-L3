@@ -176,6 +176,11 @@ export type PaymentWays = {
 };
 export const setPaidWith = (ids: string[], way: PaidWith | null) =>
   jsonRequest<void>("/finance/payment-ways", "PUT", { ids, way });
+/** A forma de cada lançamento do período, fora transferências. */
+export const listEntryWays = (month: string, wholeYear: boolean) =>
+  request<{ transaction_id: string; way: PaymentWay }[]>(
+    `/finance/entry-ways?month=${month}&whole_year=${wholeYear}`,
+  );
 export const getPaymentWays = (month: string) =>
   request<PaymentWays>(`/finance/payment-ways?month=${encodeURIComponent(month)}`);
 

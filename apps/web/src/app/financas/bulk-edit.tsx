@@ -9,12 +9,14 @@ import * as api from "@/lib/api";
 import type { FinanceCategory } from "@/lib/finance";
 import { addDays } from "@/lib/agenda";
 import { todayIso } from "@/lib/forms";
+import { AUTO_WAY, WAY_CHOICES } from "@/lib/payment-ways";
 import { count } from "@/lib/plural";
 import { debtors } from "@/lib/settlement";
 import { parseTags, tagError } from "@/lib/tags";
 
 import { CategoryOptions } from "./category-options";
 import { SubcategoryField } from "./subcategory-field";
+import { WayOptions } from "./way-entries";
 
 type YesNo = "" | "yes" | "no";
 const flag = (value: YesNo) => (value === "" ? undefined : value === "yes");
@@ -53,6 +55,7 @@ export function BulkEdit({
   const [tags, setTags] = useState("");
   const [fixed, setFixed] = useState<YesNo>("");
   const [checked, setChecked] = useState<YesNo>("");
+  const [way, setWay] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const cards = new Set(accounts.filter((a) => a.kind === "credit_card").map((a) => a.id));
@@ -68,6 +71,7 @@ export function BulkEdit({
       add_tags: added.length > 0 ? added : undefined,
       is_fixed: flag(fixed),
       reconciled: flag(checked),
+      paid_with: way === AUTO_WAY ? AUTO_WAY : WAY_CHOICES.find((c) => c.value === way)?.value,
     };
     if (Object.values(changes).every((value) => value === undefined))
       return setError("Escolha o que mudar.");
@@ -86,6 +90,8 @@ export function BulkEdit({
     }
   }
 
+  // No cartão, a forma é o próprio cartão; transferência não é pagamento.
+  const payable = items.every((i) => i.transfer_id === null && !cards.has(i.account_id));
   const spending = kind === "expense" && items.every((item) => item.amount.startsWith("-"));
 
   return (
@@ -147,6 +153,15 @@ export function BulkEdit({
         <div className="grid gap-4 sm:grid-cols-2">
           <Choice label="Gasto fixo" value={fixed} onChange={setFixed} />
           <Choice label="Conferido com o banco" value={checked} onChange={setChecked} />
+          {payable && (
+            <label className={LABEL}>
+              Forma de pagamento
+              <select value={way} onChange={(e) => setWay(e.target.value)} className={FIELD}>
+                <option value="">Não mudar</option>
+                <WayOptions />
+              </select>
+            </label>
+          )}
         </div>
         <p role="alert" className="text-loss text-sm empty:hidden">
           {error ?? ""}

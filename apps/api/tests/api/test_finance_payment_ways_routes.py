@@ -147,3 +147,37 @@ def test_the_same_text_learns_the_way(api: TestClient) -> None:
     assert {way: w["total"] for way, w in found.items()} == {"boleto": "50.00", "other": "20.00"}
     [school] = found["boleto"]["entries"]
     assert (school["chosen"], school["learned"]) == (None, True)
+
+
+def test_the_way_of_each_entry_for_the_table_and_several_at_once(api: TestClient) -> None:
+    account = sign_up(api)
+    day = "2026-12-10"
+    pix = spend(api, account, "-50.00", "Pix enviado Feira", "Mercado", day=day)
+    shop = spend(api, account, "-30.00", "LOJA", "Mercado", day=day)
+    old = spend(api, account, "-10.00", "Pix enviado Bar", "Lazer", day="2026-03-10")
+
+    def seen(query: str = "month=2026-12") -> dict[str, str]:
+        found = api.get(f"/finance/entry-ways?{query}", headers=WEB).json()
+        return {row["transaction_id"]: row["way"] for row in found}
+
+    def put(path: str, body: Any) -> int:
+        return api.put(f"/finance/entries/{path}", json=body, headers=WEB).status_code
+
+    assert seen() == {pix: "pix", shop: "other"}
+    assert old in seen("month=2026-12&whole_year=true")
+    assert put("several", {"ids": [pix, shop], "paid_with": "boleto"}) == 204
+    assert seen() == {pix: "boleto", shop: "boleto"}
+    assert put("several", {"ids": [pix, shop], "paid_with": "auto"}) == 204
+    assert seen() == {pix: "pix", shop: "other"}
+    assert put("several", {"ids": [pix], "paid_with": "card"}) == 422
+
+    row = api.get(f"/finance/entries/{shop}", headers=WEB).json()["transaction"]
+    names = ("id", "category_id", "category_source", "subcategory_id", "is_fixed", "reconciled")
+    fields = {key: row[key] for key in (*names, "tags", "title")}
+    assert put("fields", {"items": [{**fields, "paid_with": "debit"}]}) == 204
+    assert put("fields", {"items": [fields]}) == 204  # sem dizer, fica como está
+    assert seen()[shop] == "debit"
+
+    sign_up(api, "outra@example.com")
+    assert seen() == {}
+    assert put("several", {"ids": [shop], "paid_with": "pix"}) == 404

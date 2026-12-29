@@ -236,6 +236,7 @@ export type SeveralChanges = {
   is_fixed?: boolean;
   reconciled?: boolean;
   add_tags?: string[];
+  paid_with?: PaymentWay | "auto";
 };
 /** Todos ou nenhum. */
 export const updateEntries = (ids: string[], changes: SeveralChanges) =>
@@ -252,7 +253,10 @@ export type EntryFields = Pick<
   | "reconciled"
   | "tags"
   | "title"
->;
+> & {
+  /** "auto" = a do texto do banco. */
+  paid_with: PaymentWay | "auto";
+};
 /** Todos ou nenhum. */
 export const setEntryFields = (items: EntryFields[]) =>
   jsonRequest<void>("/finance/entries/fields", "PUT", { items });

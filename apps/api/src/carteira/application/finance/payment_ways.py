@@ -166,6 +166,20 @@ def _taught(fin: Finance) -> dict[str, PaymentWay]:
     }
 
 
+def entry_ways(fin: Finance, start: date, end: date) -> list[tuple[uuid.UUID, PaymentWay]]:
+    """A forma de cada lançamento do período, em qualquer moeda, fora transferências."""
+    kinds = {a.id: AccountKind(a.kind) for a in fin.repo.accounts(fin.user_id)}
+    taught = _taught(fin)
+    return [
+        (
+            row.id,
+            _way_of(kinds[row.account_id], row, fin.open(DESCRIPTION, row.description), taught)[0],
+        )
+        for row in fin.repo.transactions(fin.user_id, start=start, end=end)
+        if row.transfer_id is None
+    ]
+
+
 def _way_of(
     kind: AccountKind, row: FinanceTransactionRow, text: str, taught: dict[str, PaymentWay]
 ) -> tuple[PaymentWay, bool]:
@@ -200,7 +214,9 @@ def put_paid_with(fin: Finance, row: FinanceTransactionRow, way: PaymentWay | No
         row.paid_with = None
         return
     if way not in CHOSEN_WAYS:
-        raise InvalidFinanceInputError("Escolha Pix, transferência, boleto, débito ou dinheiro.")
+        raise InvalidFinanceInputError(
+            "Escolha Pix, transferência, boleto, débito, dinheiro ou tarifa"
+        )
     account = fin.repo.account(fin.user_id, row.account_id)
     if account is None or account.kind == AccountKind.CREDIT_CARD.value:
         raise InvalidFinanceInputError("No cartão de crédito, a forma é o próprio cartão.")

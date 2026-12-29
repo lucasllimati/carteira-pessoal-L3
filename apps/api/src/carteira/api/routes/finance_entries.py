@@ -67,6 +67,16 @@ _NO_CONTENT = status.HTTP_204_NO_CONTENT
 Positive = Annotated[Decimal, Field(gt=0, max_digits=15, decimal_places=2)]
 
 
+type SaidWay = PaymentWay | Literal["auto"]
+
+
+def said_way(value: SaidWay | None) -> PaymentWay | Literal[False] | None:
+    """O pedido no que o caso de uso entende: falso = deixa como está; nulo = a do banco."""
+    if value is None:
+        return False
+    return None if value == "auto" else value
+
+
 class PartIn(BaseModel):
     category_id: uuid.UUID
     subcategory_id: uuid.UUID | None = None
@@ -162,7 +172,7 @@ class EntryIn(BaseModel):
     )
 
     # "auto" volta à do texto do banco; nulo = deixa como está.
-    paid_with: PaymentWay | Literal["auto"] | None = None
+    paid_with: SaidWay | None = None
 
     def details(self) -> editor.Details:
         return editor.Details(
@@ -189,9 +199,7 @@ class EntryIn(BaseModel):
             else [payables.DebtInput(**item.model_dump()) for item in self.debts],
             reminder=None if self.reminder is None else (self.reminder.text, self.reminder.on),
             related=self.related,
-            paid_with=False
-            if self.paid_with is None
-            else (None if self.paid_with == "auto" else self.paid_with),
+            paid_with=said_way(self.paid_with),
         )
 
 
@@ -321,6 +329,7 @@ class SeveralIn(BaseModel):
     is_fixed: bool | None = None
     reconciled: bool | None = None
     add_tags: list[Annotated[str, Field(max_length=60)]] = Field(default=[], max_length=5)
+    paid_with: SaidWay | None = None  # "auto" volta à do texto do banco
 
 
 # Antes de `/entries/{transaction_id}`, que tomaria "several" por um id.
@@ -332,6 +341,7 @@ def update_several(body: SeveralIn, fin: Fin) -> Response:
         is_fixed=body.is_fixed,
         reconciled=body.reconciled,
         add_tags=tuple(body.add_tags),
+        paid_with=said_way(body.paid_with),
     )
     with finance_errors():
         editor.update_several(fin, body.ids, changes)
@@ -347,6 +357,11 @@ class FieldsIn(BaseModel):
     reconciled: bool
     tags: list[Annotated[str, Field(max_length=60)]] = Field(max_length=20)
     title: Annotated[str, Field(max_length=MAX_TITLE)] | None
+    paid_with: SaidWay | None = None  # nulo = deixa como está
+
+    def fields(self) -> editor.Fields:
+        values = self.model_dump(exclude={"paid_with"})
+        return editor.Fields(**values, paid_with=said_way(self.paid_with))
 
 
 class SeveralFieldsIn(BaseModel):
@@ -356,7 +371,7 @@ class SeveralFieldsIn(BaseModel):
 @router.put("/entries/fields", status_code=_NO_CONTENT)
 def set_entry_fields(body: SeveralFieldsIn, fin: Fin) -> Response:
     with finance_errors():
-        editor.set_fields(fin, [editor.Fields(**item.model_dump()) for item in body.items])
+        editor.set_fields(fin, [item.fields() for item in body.items])
     return Response(status_code=_NO_CONTENT)
 
 

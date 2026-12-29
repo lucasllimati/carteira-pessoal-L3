@@ -2,7 +2,7 @@
  * Os lançamentos filtrados em gráficos: o que saiu e entrou de verdade, por grupo e por dia, e a
  * comparação com o período anterior. Centavos em `bigint`, texto decimal fora daqui.
  */
-import type { FinanceTransaction } from "./api";
+import type { FinanceTransaction, PaymentWay } from "./api";
 import { fromCents, progressPercent, sumMoney, toCents } from "./decimal";
 import { entryName } from "./entry-name";
 import { type FinanceCategory, OWED_CATEGORY, shiftMonth } from "./finance";
@@ -12,7 +12,7 @@ import type { Filters } from "./transaction-filters";
 
 const ZERO = BigInt(0);
 export type Way = "out" | "in";
-export type GroupBy = "category" | "subcategory" | "place" | "account";
+export type GroupBy = "category" | "subcategory" | "place" | "account" | "way";
 
 /** Um pedaço de um lançamento: o que é de uma categoria só. */
 export type Piece = {
@@ -102,6 +102,7 @@ export function groupRows(
   way: Way,
   by: GroupBy,
   name: (by: GroupBy, id: string | null) => string,
+  ways: ReadonlyMap<string, PaymentWay> = new Map(),
 ): GroupRow[] {
   type Group = { label: string; now: bigint; before: bigint; ids: Set<string> };
   const groups = new Map<string, Group>();
@@ -112,7 +113,9 @@ export function groupRows(
         ? piece.category_id
         : by === "subcategory"
           ? piece.subcategory_id
-          : piece.item.account_id;
+          : by === "way"
+            ? (ways.get(piece.item.id) ?? "other")
+            : piece.item.account_id;
     const place = by === "place" ? placeOf(entryName(piece.item.description).name) : "";
     const key = by === "place" ? place.toLocaleLowerCase("pt-BR") : (id ?? "none");
     const group = groups.get(key) ?? {

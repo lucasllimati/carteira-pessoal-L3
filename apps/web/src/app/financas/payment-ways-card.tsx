@@ -7,8 +7,8 @@ import { BTN_LINK, CARD, CARD_TITLE, KPI_1, SUBTITLE } from "@/components/ui";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import { progressPercent, toCents } from "@/lib/decimal";
-import type { FinanceCategory } from "@/lib/finance";
-import { formatMoney } from "@/lib/format";
+import { type FinanceCategory, shiftMonth } from "@/lib/finance";
+import { formatMoney, formatMonthLong } from "@/lib/format";
 import { shareOf } from "@/lib/insights-month";
 import { savedOf, waysOf } from "@/lib/payment-ways";
 import { count } from "@/lib/plural";
@@ -26,7 +26,14 @@ type Common = {
 
 /** Por onde saiu o dinheiro do mês: cartão, Pix, boleto, e o que foi investido. */
 export function PaymentWaysCard({ month, ...common }: Common & { month: string }) {
-  const load = useCallback(() => whenFree(() => api.getPaymentWays(month)), [month]);
+  const load = useCallback(async () => {
+    const data = await whenFree(() => api.getPaymentWays(month));
+    // Um extra: se falhar, a tela só não compara.
+    const before = await whenFree(() => api.getPaymentWays(shiftMonth(month, -1))).catch(
+      () => null,
+    );
+    return { data, before };
+  }, [month]);
   const { state, reload } = useResource(load);
   if (state.kind === "loading")
     return (
@@ -35,22 +42,32 @@ export function PaymentWaysCard({ month, ...common }: Common & { month: string }
       </div>
     );
   if (state.kind === "error") return <LoadError message={state.message} onRetry={reload} />;
-  return <PaymentWaysList data={state.data} month={month} onChanged={reload} {...common} />;
+  return <PaymentWaysList {...state.data} month={month} onChanged={reload} {...common} />;
 }
 
 const isZero = (value: string) => toCents(value) === BigInt(0);
 
 export function PaymentWaysList({
   data,
+  before = null,
   month,
   onChanged,
   accounts,
   categories,
   hidden,
   onEntries,
-}: Common & { data: api.PaymentWays; month: string; onChanged: () => Promise<void> }) {
+}: Common & {
+  data: api.PaymentWays;
+  /** O mês anterior inteiro. */
+  before?: api.PaymentWays | null;
+  month: string;
+  onChanged: () => Promise<void>;
+}) {
   const spent = waysOf(data, accounts);
   const stored = savedOf(data, categories, accounts);
+  const last = before && waysOf(before, accounts);
+  const lastWay = new Map(last?.groups.map((g) => [g.way, g.total]));
+  const than = formatMonthLong(shiftMonth(month, -1));
   const money = (value: string) => formatMoney(value, "BRL", hidden);
   return (
     <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[2fr_1fr]">
@@ -60,6 +77,11 @@ export function PaymentWaysList({
             Por onde saiu o dinheiro
           </h2>
           <p className={`${KPI_1} mt-1`}>{money(spent.total)}</p>
+          {last && last.groups.length > 0 && (
+            <p className="text-muted text-sm">
+              Em {than}, o mês inteiro: {money(last.total)}
+            </p>
+          )}
           <p className={SUBTITLE}>
             Seus gastos do mês pela forma de pagamento. A compra no cartão conta no mês da compra; o
             pagamento da fatura não conta de novo.
@@ -90,6 +112,11 @@ export function PaymentWaysList({
                     />
                   </span>
                 </summary>
+                {last && last.groups.length > 0 && (
+                  <p className="text-muted pl-4 text-xs">
+                    Em {than}: {money(lastWay.get(group.way) ?? "0.00")}
+                  </p>
+                )}
                 <ul className="divide-line divide-y pl-4">
                   {group.accounts.map((account) => (
                     <li key={account.id}>

@@ -111,6 +111,16 @@ describe("grupos e comparação", () => {
     const rows = groupRows(now, before, "out", "place", names);
     expect(rows.map((r) => r.key)).toEqual(["mercado sol", "cinema", "feira"]);
   });
+
+  it("pela forma de pagamento; sem saber, o banco não diz", () => {
+    const items = [tx({}), tx({ amount: "-40.00" })];
+    const ways = new Map([[items[0].id, "pix" as const]]);
+    const rows = groupRows(pieces(items), [], "out", "way", names, ways);
+    expect(rows.map((r) => [r.key, r.now])).toEqual([
+      ["pix", "100.00"],
+      ["other", "40.00"],
+    ]);
+  });
 });
 
 describe("no tempo", () => {

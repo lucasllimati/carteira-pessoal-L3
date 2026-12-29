@@ -33,6 +33,7 @@ const shown = (hidden: boolean) =>
   renderToStaticMarkup(
     <PaymentWaysList
       data={data}
+      before={{ spent: [{ ...data.spent[0], total: "60.00" }], saved: [] }}
       month="2026-12"
       onChanged={async () => undefined}
       accounts={[{ id: "c", name: "Roxo", institution: "nubank" } as FinanceAccount]}
