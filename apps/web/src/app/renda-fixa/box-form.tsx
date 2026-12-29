@@ -18,7 +18,7 @@ import { KNOWN_BROKERS } from "@/lib/brokers";
 import { formatDate, formatMoney } from "@/lib/format";
 import { todayIso } from "@/lib/forms";
 
-function useSaving(onSaved: () => Promise<void>) {
+export function useSaving(onSaved: () => Promise<void>) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   async function save(action: () => Promise<unknown>) {

@@ -9,6 +9,8 @@
 | `outlook-card.test.tsx` | A faixa, o eventual fora da soma, a conta por ativo, a conferência e nada com valores ocultos. |
 | `outlook-assets.tsx` | A projeção ativo por ativo (`OutlookAssets`), dos 12 meses ou de um só: cotas, confirmado, anunciado, projetado, normal, pessimista e quanto o certo ficou da projeção; num mês só, a conta por cota. |
 | `projection-check.tsx` | "Projetado e o que caiu" (`ProjectionCheck`): os meses fechados em gráfico, com um mês aberto por ativo. |
+| `broker-check-card.tsx` | "Esperado e o que caiu na corretora": o extrato da corretora ao lado de Proventos, por mês, com o que falta em destaque e o botão que lança o valor que caiu (ADR 0058). Só na carteira principal, em reais. |
+| `broker-check-card.test.tsx` | Testes de `broker-check-card.tsx`. |
 | `eventual-tag.tsx` | A etiqueta "Eventual", igual nas duas telas. |
 | `history-card.tsx` | "Histórico mês a mês" (`HistoryCard`): tabela com uma linha por ano, ativo, classe ou tipo e uma coluna por mês (ou por ano), com total, média por mês, parte do total e, por ano, a variação e a "Média do mês". Filtros de recebidos, previstos ou os dois, ano, ativo, classe e tipo; tocar num mês mostra o que caiu nele; destaques (melhor mês, mês que mais e menos paga, meses sem provento) e planilha. Tracejado = tem valor que ainda não caiu. Os filtros valem também para os dois painéis abaixo. Exporta `Change` (variação com seta, sinal e cor). |
 | `history-card.test.tsx` | Total e média do ano, o previsto fora do recebido, nome de cada mês para leitor de tela, comparação, últimos pagamentos e nada com valores ocultos. |

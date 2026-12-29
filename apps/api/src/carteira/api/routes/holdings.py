@@ -43,7 +43,7 @@ from carteira.api.deps import (
     require_web_client,
 )
 from carteira.api.formatting import money_out, pct_out
-from carteira.application import benchmark
+from carteira.application import benchmark, box_split
 from carteira.application import fixed_income as curve
 from carteira.application import holdings as cases
 from carteira.application.allocation import load_classes
@@ -203,6 +203,16 @@ class EntryIn(BaseModel):
 class RedeemIn(BaseModel):
     on: date
     amount: Decimal = Field(gt=0, max_digits=20, decimal_places=2)
+
+
+class BoxPartIn(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    amount: Decimal
+
+
+class SplitIn(BaseModel):
+    total: Decimal  # quanto há na caixinha hoje
+    parts: list[BoxPartIn] = Field(min_length=1, max_length=box_split.MAX_PARTS)
 
 
 class IndexerOut(BaseModel):
@@ -919,6 +929,35 @@ def redeem(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
         cases.redeem_all(
             repo, ledger_repo, audit_repo, user_id, _parse_id(holding_id), body.on, body.amount
         )
+    except cases.HoldingNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, _NOT_FOUND) from None
+    except DomainError as exc:
+        raise _unprocessable(exc) from None
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post(
+    "/{holding_id}/split",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(require_web_client)],
+)
+def split(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
+    holding_id: str,
+    body: SplitIn,
+    user_id: CurrentUserId,
+    repo: Holdings,
+    ledger_repo: Ledger,
+    audit_repo: Audit,
+    asset_repo: Assets,
+    today: Today,
+) -> Response:
+    """Divide uma caixinha em várias: o que não foi dividido fica nela."""
+    parsed = _parse_id(holding_id)
+    wanted = box_split.Split(body.total, [(part.name, part.amount) for part in body.parts], today)
+    ledger_repo.lock_user(user_id)
+    classes = load_classes(asset_repo, user_id)
+    try:
+        box_split.split_box(repo, ledger_repo, audit_repo, user_id, parsed, wanted, classes)
     except cases.HoldingNotFoundError:
         raise HTTPException(status.HTTP_404_NOT_FOUND, _NOT_FOUND) from None
     except DomainError as exc:

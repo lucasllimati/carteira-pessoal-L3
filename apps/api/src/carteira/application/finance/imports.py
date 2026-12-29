@@ -53,6 +53,7 @@ from carteira.adapters.persistence.finance import NewTransaction, PostedEntry
 from carteira.adapters.persistence.models import FinanceAccountRow, FinanceImportRow
 from carteira.application.finance.accounts import InvalidFinanceInputError, account_mac
 from carteira.application.finance.automatic import usual_categories
+from carteira.application.finance.broker_credits import arrange_new
 from carteira.application.finance.categorize import rules, unlink_groups
 from carteira.application.finance.context import (
     DESCRIPTION,
@@ -753,6 +754,7 @@ def _store(
     row.rows_inserted = len(inserted)
     cover_installments(fin)
     split_new(fin, inserted)
+    organized = arrange_new(fin, inserted)
     row.saved_number_mac = _remember_account(fin, account, statement)
     if source.mapping is not None:
         account.table_mapping = asdict(source.mapping)  # lembrar as colunas desta conta
@@ -764,7 +766,7 @@ def _store(
         "finance.import",
         f"{label}: {plural.count(added, 'lançamento')} {plural.pick(added, 'novo', 'novos')}{left}",
     )
-    categorized = sum(1 for item in new if item.category_id is not None)
+    categorized = organized + sum(1 for item in new if item.category_id is not None)
     if claimed is not None:
         claimed.update(match.transaction_id for match in found.values())
     if left_out is not None:
@@ -778,7 +780,7 @@ def _store(
         already_imported=False,
         errors=statement.errors,
         recurring_skipped=len(found),
-        automatic=sum(1 for item in new if item.category_source == "auto"),
+        automatic=organized + sum(1 for item in new if item.category_source == "auto"),
         completed=completed,
     )
 

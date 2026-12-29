@@ -29,6 +29,7 @@ import { FindIncome } from "./find-income-card";
 import { RealGrowthCard } from "./real-growth-card";
 import { AnnouncedList } from "./announced-list";
 import { HistoryCard } from "./history-card";
+import { BrokerCheckCard } from "./broker-check-card";
 import { OutlookCard } from "./outlook-card";
 import * as api from "@/lib/api";
 import { paidOnExDate } from "@/lib/income-check";
@@ -438,6 +439,10 @@ function IncomeDashboard({
             today={todayIso()}
             hidden={hidden}
           />
+
+          {activePortfolio?.is_main && currency === "BRL" && (
+            <BrokerCheckCard hidden={hidden} onRegistered={onChanged} />
+          )}
 
           <PhoneFold title="Análise com filtros" hint="Por período, tipo e ativo">
             <IncomeAnalysisCard

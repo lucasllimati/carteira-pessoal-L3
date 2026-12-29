@@ -38,7 +38,7 @@ export const POSITION_COLUMNS: Column<Position>[] = [
   { label: "Preço teto", kind: "number", of: (p) => p.ceiling_price },
 ];
 
-const INCOME_KIND: Record<IncomeKind, string> = {
+export const INCOME_KIND: Record<IncomeKind, string> = {
   dividendo: "Dividendo",
   jcp: "JCP",
   rendimento: "Rendimento (FII)",

@@ -26,12 +26,13 @@ const bank: BankBoxes = {
   seen_at: "2026-12-28T12:00:00Z",
 };
 const nothing = async () => {};
-const shown = (boxes: Holding[], groups: BankBoxes[], hidden = false) =>
+const shown = (boxes: Holding[], groups: BankBoxes[], hidden = false, byHand = false) =>
   renderToStaticMarkup(
     <BoxesSummary
       boxes={boxes}
       bank={groups}
       hidden={hidden}
+      byHand={byHand}
       onOpen={() => {}}
       onDetail={() => {}}
       onRead={nothing}
@@ -46,6 +47,14 @@ describe("cartão das caixinhas", () => {
     expect(text).toMatch(/Viagem R\$\s1\.010,00 Passagens de julho/);
     expect(text).toMatch(/R\$\s1\.000,00 sem a estimativa, último saldo em 01\/12\/2026/);
     expect(text).toMatch(/3 depósitos.*faltam R\$\s490,00.*Usar este saldo em Viagem/);
+  });
+
+  it("só à mão: o total do banco some e dá para voltar; dividir continua", () => {
+    const text = shown([box], [bank], false, true);
+    expect(text).not.toContain("3 depósitos");
+    expect(text).toContain("Comparar com o banco");
+    expect(text).toContain("Dividir em caixinhas : Viagem");
+    expect(shown([box], [bank])).toContain("Cuidar só à mão");
   });
 
   it("mostra quanto rendeu até hoje e abre o histórico", () => {

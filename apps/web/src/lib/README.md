@@ -210,6 +210,8 @@
 | `open-entries.test.ts` | Testes de `open-entries.ts`. |
 | `investment-matches.ts` | Investimentos e banco: o que espera o OK e a situação de cada provento. |
 | `investment-matches.test.ts` | Testes de `investment-matches.ts`. |
+| `broker-check.ts` | Esperado e o que caiu na corretora: as linhas, os meses, os totais e o que dá para lançar. |
+| `broker-check.test.ts` | Testes de `broker-check.ts`. |
 | `invoice-check.ts` | A diferença entre a fatura do banco e a do app, em palavras. |
 | `invoice-check.test.ts` | Testes de `invoice-check.ts`. |
 | `split-rules.ts` | A divisão de sempre em palavras: loja, cartão e quanto é da pessoa. |

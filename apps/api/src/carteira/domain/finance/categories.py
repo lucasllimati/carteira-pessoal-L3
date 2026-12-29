@@ -24,6 +24,13 @@ REIMBURSED_CATEGORY = "Reembolsos"
 # Criada com o primeiro ajuste de saldo e sempre fora dos totais: ajuste não é gasto nem renda.
 ADJUSTMENT_CATEGORY = "Ajuste de saldo"
 
+# O que anda dentro da conta da corretora (compra, venda, dinheiro que chega e sai): nem gasto, nem
+# renda. Separada das caixinhas, para o envio do banco e a chegada lá não se anularem.
+BROKER_CATEGORY = "Movimento da corretora"
+
+# Fora dos totais, mas não é dinheiro guardado nem que voltou de uma caixinha.
+NOT_SAVED = frozenset({ADJUSTMENT_CATEGORY, BROKER_CATEGORY})
+
 _EXPENSES = (
     "Moradia",
     "Contas da casa",

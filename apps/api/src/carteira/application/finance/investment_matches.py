@@ -35,7 +35,7 @@ from carteira.application.holdings import entries_until, list_holdings
 from carteira.application.income import list_income
 from carteira.application.tax import tax_report
 from carteira.domain.calendar import YearMonth
-from carteira.domain.finance.categories import ADJUSTMENT_CATEGORY, CategoryKind
+from carteira.domain.finance.categories import NOT_SAVED, CategoryKind
 from carteira.domain.finance.investment_matches import (
     BankEntry,
     Payment,
@@ -191,9 +191,7 @@ def investment_matches(
 
     # Só lê: as categorias que faltam nascem no OK, não aqui.
     kept = {
-        c.id
-        for c in fin.repo.categories(fin.user_id)
-        if c.is_neutral and c.name != ADJUSTMENT_CATEGORY
+        c.id for c in fin.repo.categories(fin.user_id) if c.is_neutral and c.name not in NOT_SAVED
     }
     moved = [
         row for row in rows.values() if first <= row.posted_on <= last and row.category_id in kept

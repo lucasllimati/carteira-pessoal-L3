@@ -32,7 +32,7 @@ from carteira.application.finance.transactions import TransactionView, currencie
 from carteira.domain.calendar import YearMonth
 from carteira.domain.finance.accounts import AccountKind
 from carteira.domain.finance.cards import billed_on, invoice_of
-from carteira.domain.finance.categories import ADJUSTMENT_CATEGORY, OWED_CATEGORY, CategoryKind
+from carteira.domain.finance.categories import NOT_SAVED, OWED_CATEGORY, CategoryKind
 from carteira.domain.finance.funding import Flow, Piece, allocate, default_rank, net
 from carteira.domain.money import Currency
 
@@ -107,7 +107,7 @@ class _Book:
             into = Piece(line.id, line.category_id, line.posted_on, line.value)
             out = Piece(line.id, line.category_id, line.posted_on, -line.value)
             if row is not None and row.is_neutral:
-                if row.name != ADJUSTMENT_CATEGORY:
+                if row.name not in NOT_SAVED:
                     (taken if line.value > 0 else stored).append(into if line.value > 0 else out)
             elif row is None and line.value > 0:
                 if line.account_id not in self.cards:
@@ -229,7 +229,7 @@ def _expense(fin: Finance, book: _Book, expense_id: uuid.UUID) -> FinanceTransac
         row.amount >= 0
         or row.transfer_id is not None
         or row.account_id not in book.accounts
-        or (category is not None and category.name == ADJUSTMENT_CATEGORY)
+        or (category is not None and category.name in NOT_SAVED)
     ):
         raise FinanceConflictError("Só uma saída em reais tem de onde saiu o dinheiro.")
     return row

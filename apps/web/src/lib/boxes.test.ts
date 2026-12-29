@@ -8,6 +8,8 @@ import {
   draftOfBox,
   groupBoxes,
   readBalance,
+  readSplit,
+  restOf,
   readBox,
   seenOn,
   staleBoxes,
@@ -121,6 +123,22 @@ describe("caixinhas", () => {
       description: "",
     });
     expect(input).not.toHaveProperty("first_entry");
+  });
+
+  it("dividir: ignora a linha vazia, diz o que falta e quanto sobra", () => {
+    const empty = { name: "", amount: "" };
+    const trip = { name: " Viagem ", amount: "300,50" };
+    expect(readSplit("1.000,00", [trip, empty])).toEqual({
+      total: "1000.00",
+      parts: [{ name: "Viagem", amount: "300.50" }],
+    });
+    expect(restOf("1.000,00", [trip, empty])).toBe("699.50");
+    expect(restOf("1.000,00", [{ name: "", amount: "x" }])).toBeNull();
+    expect(readSplit("", [trip])).toMatch(/quanto há/);
+    expect(readSplit("1.000,00", [empty])).toMatch(/pelo menos uma/);
+    expect(readSplit("1.000,00", [{ name: "", amount: "1" }])).toMatch(/nome/);
+    expect(readSplit("1.000,00", [{ name: "IPVA", amount: "0" }])).toMatch(/IPVA/);
+    expect(readSplit("300,00", [trip])).toMatch(/somam mais/);
   });
 
   it("atualizar: o saldo vai antes do que entrou ou saiu", () => {
