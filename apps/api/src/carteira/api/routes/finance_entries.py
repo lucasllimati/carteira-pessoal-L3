@@ -6,6 +6,8 @@
 - `PUT /finance/entries/several`: a mesma mudança em vários, todos ou nenhum.
 - `PUT /finance/entries/fields`: cada um fica com os campos que vieram (a tabela e o desfazer).
 - `GET /finance/entry-links?month=`: a que cada lançamento do mês (ou do ano) está ligado.
+- `GET /finance/month-links?month=`: quantos vínculos o mês tem; `POST .../clear` limpa os tipos
+  pedidos, e o resto do lançamento fica.
 - `GET`/`POST /finance/subcategories`, `PUT`/`DELETE /finance/subcategories/{id}`.
 - `GET /finance/starter`: as subcategorias prontas e o que a pessoa já tem; `POST` cria as
   escolhidas e, com `fill`, põe a subcategoria no que já está no app (só onde falta).
@@ -34,7 +36,7 @@ from carteira.api.routes.finance import (
     rule_out,
     transaction_out,
 )
-from carteira.application.finance import editor, receivables, starter, subcategories
+from carteira.application.finance import editor, month_links, receivables, starter, subcategories
 from carteira.application.finance.transactions import (
     MAX_DESCRIPTION,
     MAX_NOTE,
@@ -262,6 +264,44 @@ def list_entry_links(
             )
             for item in editor.period_links(fin, start, end)
         ]
+
+
+class MonthLinksOut(BaseModel):
+    refund: int
+    transfer: int
+    money: int  # resgate da caixinha ou entrada escolhida para uma compra
+    checked: int
+
+
+class ClearLinksIn(BaseModel):
+    month: str = Field(pattern=r"^\d{4}-\d{2}$")
+    kinds: list[Literal["refund", "transfer", "money", "checked"]] = Field(
+        min_length=1, max_length=4
+    )
+
+
+class ClearedOut(BaseModel):
+    cleared: int
+
+
+@router.get("/month-links")
+def count_month_links(
+    fin: Fin, month: Annotated[str, Query(pattern=r"^\d{4}-\d{2}$")]
+) -> MonthLinksOut:
+    counts = month_links.month_links(fin, calendar_month(month)).counts()
+    return MonthLinksOut(
+        refund=counts["refund"],
+        transfer=counts["transfer"],
+        money=counts["money"],
+        checked=counts["checked"],
+    )
+
+
+@router.post("/month-links/clear")
+def clear_month_links(body: ClearLinksIn, fin: Fin) -> ClearedOut:
+    with finance_errors():
+        cleared = month_links.clear_month_links(fin, calendar_month(body.month), set(body.kinds))
+    return ClearedOut(cleared=cleared)
 
 
 @router.put("/entries/{transaction_id}", status_code=_NO_CONTENT)

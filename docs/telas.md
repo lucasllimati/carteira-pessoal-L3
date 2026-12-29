@@ -258,6 +258,8 @@ O mês fica escolhido no topo. As abas se dividem em **Dia a dia** e **Configura
 ### Lançamentos
 
 - Lista ou tabela, com colunas à sua escolha, filtros guardados e busca.
+- **Filtros:** período, entradas ou saídas, banco, conta, fonte (Open Finance, extrato, planilha ou à mão), categoria, subcategoria, pessoa, vínculo e valor.
+- **Limpar vínculos do mês:** solta devoluções, transferências e de onde saiu o dinheiro, para você refazer. Nome, categoria, subcategoria e o resto ficam.
 - **Todos, Para resolver e Por renda.**
 - Cada lançamento aceita categoria, subcategoria, etiquetas, várias partes, quem deve, devoluções, comprovante e fatura.
 - Mudar vários de uma vez, ligar lançamentos e ver o que mudou em cada um.

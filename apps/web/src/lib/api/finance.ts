@@ -196,6 +196,15 @@ export type EntryLink = {
 export const listEntryLinks = (month: string, wholeYear: boolean) =>
   request<EntryLink[]>(`/finance/entry-links?month=${month}&whole_year=${wholeYear}`);
 
+/** `money`: o resgate da caixinha ou a entrada que pagou a compra. */
+export type LinkKind = "refund" | "transfer" | "money" | "checked";
+/** Quantos vínculos de cada tipo o mês tem. */
+export type MonthLinks = Record<LinkKind, number>;
+export const getMonthLinks = (month: string) =>
+  request<MonthLinks>(`/finance/month-links?month=${month}`);
+export const clearMonthLinks = (month: string, kinds: LinkKind[]) =>
+  postJson<{ cleared: number }>("/finance/month-links/clear", { month, kinds });
+
 export type Subcategory = {
   id: string;
   category_id: string;

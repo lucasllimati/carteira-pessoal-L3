@@ -27,6 +27,11 @@ export type Filters = {
   person?: string;
   /** Ligado a outro lançamento ou não. */
   link?: "with" | "without";
+  /** Instituição da conta ("nubank"). */
+  bank?: string;
+  /** De onde o lançamento veio: Open Finance, arquivo ou à mão. */
+  source?: FinanceTransaction["origin"];
+  subcategory?: string;
   /** Valor mínimo e máximo, sem sinal, como a pessoa digitou. */
   min?: string;
   max?: string;
@@ -36,7 +41,18 @@ export type Filters = {
   others?: boolean;
 };
 /** O que a tela sabe do lançamento e não vem nele. */
-export type Extra = { text?: string; people?: readonly string[]; linked?: boolean };
+export type Extra = {
+  text?: string;
+  people?: readonly string[];
+  linked?: boolean;
+  bank?: string;
+};
+export const SOURCES: { value: FinanceTransaction["origin"]; label: string }[] = [
+  { value: "bank", label: "Open Finance" },
+  { value: "ofx", label: "Extrato do banco (OFX)" },
+  { value: "table", label: "Planilha ou fatura" },
+  { value: "manual", label: "À mão" },
+];
 export type SavedFilter = { name: string; filters: Filters };
 
 export const NO_FILTERS: Filters = {
@@ -51,7 +67,17 @@ export const MAX_SAVED = 12;
 export const MAX_NAME = 40;
 
 export const hasFilter = (f: Filters) =>
-  Boolean(f.account || f.category || f.q || f.pending || f.way || f.day) || countMore(f) > 0;
+  Boolean(
+    f.account ||
+    f.category ||
+    f.q ||
+    f.pending ||
+    f.way ||
+    f.day ||
+    f.bank ||
+    f.source ||
+    f.subcategory,
+  ) || countMore(f) > 0;
 
 /** Quantos dos "Mais filtros" estão em uso. */
 export const countMore = (f: Filters) =>
@@ -83,6 +109,13 @@ export function matches(item: FinanceTransaction, filters: Filters, extra: Extra
   if (filters.day && item.posted_on !== filters.day) return false;
   if (filters.way && filters.way !== (item.amount.startsWith("-") ? "out" : "in")) return false;
   if (filters.person && !extra.people?.includes(filters.person)) return false;
+  if (filters.bank && filters.bank !== extra.bank) return false;
+  if (filters.source && filters.source !== item.origin) return false;
+  if (
+    filters.subcategory &&
+    ![item, ...item.parts].some((part) => part.subcategory_id === filters.subcategory)
+  )
+    return false;
   if (filters.link && (filters.link === "with") !== (extra.linked === true)) return false;
   if (filters.installments && item.installment === null) return false;
   if (filters.others && item.own_share === null && item.reimbursed === "0.00") return false;
@@ -111,7 +144,8 @@ export function readSaved(text: string | null): SavedFilter[] {
           ["pending", "year"].every((key) => typeof item.filters?.[key] === "boolean") &&
           [undefined, "in", "out"].includes(item.filters.way) &&
           [undefined, "with", "without"].includes(item.filters.link) &&
-          (["person", "min", "max"] as const).every((key) =>
+          [undefined, ...SOURCES.map((s) => s.value)].includes(item.filters.source) &&
+          (["person", "min", "max", "bank", "subcategory"] as const).every((key) =>
             ["undefined", "string"].includes(typeof item.filters[key]),
           ),
       )
