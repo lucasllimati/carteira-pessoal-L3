@@ -31,8 +31,10 @@ from carteira.adapters.persistence.models import (
     FinanceLoanRow,
     FinanceReceivableRow,
     FinanceRecurringRow,
+    FinanceReimbursementRow,
     FinanceRewardRow,
     FinanceRuleRow,
+    FinanceSplitRuleRow,
     FinanceTransactionRow,
     FinanceWarrantyRow,
     KeyCheckRow,
@@ -94,6 +96,9 @@ SEALED_COLUMNS: tuple[SealedColumn, ...] = (
     _sealed(FinanceReceivableRow, "who"),
     _sealed(FinanceReceivableRow, "note"),
     _sealed(FinanceReceivableRow, "details"),
+    _sealed(FinanceReimbursementRow, "who"),
+    _sealed(FinanceSplitRuleRow, "who"),
+    _sealed(FinanceSplitRuleRow, "pattern"),
     _sealed(PhoneNoticeRow, "detail"),
 )
 
