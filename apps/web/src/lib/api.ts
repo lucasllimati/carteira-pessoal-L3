@@ -18,6 +18,7 @@ export * from "./api/account";
 export * from "./api/admin";
 export * from "./api/analysis";
 export * from "./api/assets";
+export * from "./api/dollar";
 export * from "./api/bank";
 export * from "./api/budget";
 export * from "./api/debts";

@@ -165,7 +165,8 @@ def _usd(value: Decimal) -> Money:
     return Money(_cents(value), USD)
 
 
-def _lookup(table: Mapping[date, Decimal], day: date) -> tuple[Decimal, date] | None:
+def published_rate(table: Mapping[date, Decimal], day: date) -> tuple[Decimal, date] | None:
+    """A cotação do dia, ou a última publicada até `RATE_LOOKBACK_DAYS` antes, e de quando é."""
     for back in range(RATE_LOOKBACK_DAYS + 1):
         candidate = day - timedelta(days=back)
         if candidate in table:
@@ -179,7 +180,7 @@ class _Resolver:
         self.missing: set[date] = set()
 
     def get(self, day: date) -> tuple[Decimal, date]:
-        found = _lookup(self._table, day)
+        found = published_rate(self._table, day)
         if found is None:
             self.missing.add(day)
             return Decimal(1), day  # só para seguir e juntar todos os dias que faltam

@@ -59,3 +59,4 @@ Use a skill `adr` para criar novos registros.
 | [0053](0053-caixinhas-do-nubank.md) | Caixinhas: renda fixa com nome, descrição e saldo da pessoa (`is_box`), e o total do banco por taxa (`finance_bank_boxes`, migração 0103) | Aceito |
 | [0054](0054-pessoas-e-fatura-conferida.md) | Extrato por pessoa (quem pagou cada devolução), divisão de sempre (`finance_split_rules`) e fatura conferida com o banco (`finance_invoice_checks`), migração 0106 | Aceito |
 | [0055](0055-historico-do-lancamento.md) | Histórico do lançamento por gatilho no banco (`finance_entry_changes`), migração 0107 | Aceito |
+| [0056](0056-conta-em-dolar.md) | Conta em dólar com saldo, sem prender compra a conversão (`dollar_conversions`), migração 0108 | Aceito |

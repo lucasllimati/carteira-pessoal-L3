@@ -27,6 +27,7 @@ from carteira.adapters.persistence.models import (
     ContributionPlanRow,
     CorporateEventRow,
     CustomClassTargetRow,
+    DollarConversionRow,
     HoldingEntryRow,
     HoldingRow,
     ImportExclusionRow,
@@ -112,6 +113,7 @@ _ScopedTable = (
     | type[AssetSettingsRow]
     | type[AssetGoalRow]
     | type[ContributionPlanRow]
+    | type[DollarConversionRow]
     | type[IncomeEventRow]
     | type[IncomeAutoDismissalRow]
     | type[IncomeAnnouncementRow]

@@ -243,6 +243,8 @@
 | `rebalance.test.ts` | Testes Vitest de `ceilingStatus`, `targetGap`, `tickerTargetsSum`, `tickerTargetRows`, `autoDistribute` (12 ativos, sem posição, um só, valor ilegível, ativo pequeno demais) e `distributionNote`. |
 | `contribution-plan.ts` | Aporte planejado × feito: `monthOutcome` (cumpriu, faltou ou sem plano) e `contributionSummary` (o mês em curso separado dos fechados) e `averageContribution` (média por mês desde o primeiro movimento, para o simulador; `null` sem entrada líquida). |
 | `contribution-plan.test.ts` | Testes Vitest de `monthOutcome`, `contributionSummary` e `averageContribution`. |
+| `dollar-account.ts` | Conta em dólar: `averagePaid` (dólar médio pago), `conversionCosts`, `preview` (o formulário) e `chartLines` (as linhas de cada visão do gráfico, com a cor de cada uma). |
+| `dollar-account.test.ts` | Testes Vitest de `dollar-account.ts`. |
 | `region.ts` | Brasil e exterior: exterior é a região do cadastro, a mesma da Distribuição (BDR em reais é exterior; a moeda fica com `dollar-exposure.ts`). `regionSplit` (recebe `regionAmounts` de cada moeda; as duas partes em reais e em %, e a distância da meta; `null` sem cotação quando há dólar) e `parseRegionTarget` (0 a 100; vazio = sem meta). |
 | `region.test.ts` | Testes Vitest da divisão Brasil e exterior e da leitura da meta. |
 | `devices.ts` | Textos de "Aparelhos conectados": nome, último uso, quando entrou e quantos saíram. |

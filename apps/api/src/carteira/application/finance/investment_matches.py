@@ -232,9 +232,10 @@ def _category(fin: Finance, kind: CategoryKind, name: str) -> uuid.UUID:
     return create_category(fin, kind, name)
 
 
-def _settle_row(
+def settle_row(
     fin: Finance, entry: TransactionView, category_id: uuid.UUID, title: str | None
 ) -> None:
+    """Categoria (menos a escolhida à mão), nome se não tinha, e conferido."""
     row = fin.repo.transaction(fin.user_id, entry.id)
     if row is None or row.transfer_id is not None:
         raise FinanceConflictError("O lançamento mudou. Atualize a tela.")
@@ -265,15 +266,13 @@ def accept(
     for key, names in tickers.items():
         some = ", ".join(dict.fromkeys(names))
         title = f"Proventos de {some}" if len(some) <= 50 else "Proventos"  # noqa: PLR2004
-        _settle_row(fin, views[key], _category(fin, CategoryKind.INCOME, INCOME_CATEGORY), title)
+        settle_row(fin, views[key], _category(fin, CategoryKind.INCOME, INCOME_CATEGORY), title)
         done.add(key)
     for darf in found.darfs:
         if darf.entry is None or darf.entry.id not in wanted:
             continue
         category = _category(fin, CategoryKind.EXPENSE, TAX_CATEGORY)
-        _settle_row(
-            fin, darf.entry, category, f"DARF de {darf.period.month:02d}/{darf.period.year}"
-        )
+        settle_row(fin, darf.entry, category, f"DARF de {darf.period.month:02d}/{darf.period.year}")
         if darf.paid_on is None:
             record_payment(
                 sources.tax,
@@ -289,7 +288,7 @@ def accept(
         done.add(darf.entry.id)
     for entry in found.to_confirm:
         if entry.id in wanted:
-            _settle_row(fin, entry, own_money_category(fin, "out"), None)
+            settle_row(fin, entry, own_money_category(fin, "out"), None)
             done.add(entry.id)
     if done != wanted:
         raise FinanceConflictError("Um dos pares mudou. Atualize a tela e confira.")

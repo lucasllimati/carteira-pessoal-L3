@@ -629,6 +629,44 @@ class ContributionPlanRow(_Timestamps, Base):
     monthly_amount: Mapped[Decimal] = mapped_column(Numeric(20, 2))
 
 
+class DollarConversionRow(_Timestamps, Base):
+    """Reais que viraram dólares na corretora (`buy`), ou a volta (`sell`), do comprovante.
+
+    `brl` é tudo o que saiu do banco, com IOF e taxa, ou o que chegou nele. O saldo e o que
+    ela custou a mais que o dólar oficial são calculados na leitura.
+    """
+
+    __tablename__ = "dollar_conversions"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["user_id", "portfolio_id"], ["portfolios.user_id", "portfolios.id"], ondelete="CASCADE"
+        ),
+        ForeignKeyConstraint(
+            ["user_id", "entry_id"],
+            ["finance_transactions.user_id", "finance_transactions.id"],
+            ondelete="SET NULL (entry_id)",
+        ),
+        Index(None, "user_id", "portfolio_id"),
+        UniqueConstraint("entry_id"),  # um lançamento paga uma conversão só
+        CheckConstraint("side IN ('buy', 'sell')", name="side_valid"),
+        CheckConstraint("brl > 0 AND usd > 0", name="amounts_positive"),
+        CheckConstraint("iof >= 0 AND fee >= 0", name="costs_not_negative"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    portfolio_id: Mapped[uuid.UUID] = mapped_column()
+    converted_on: Mapped[date] = mapped_column(Date)
+    side: Mapped[str] = mapped_column(String(4))
+    brl: Mapped[Decimal] = mapped_column(Numeric(20, 2))
+    usd: Mapped[Decimal] = mapped_column(Numeric(20, 2))
+    iof: Mapped[Decimal] = mapped_column(Numeric(20, 2))
+    fee: Mapped[Decimal] = mapped_column(Numeric(20, 2))
+    institution: Mapped[str | None] = mapped_column(String(80))
+    # O lançamento do banco que pagou ou recebeu, se a pessoa ligou.
+    entry_id: Mapped[uuid.UUID | None] = mapped_column()
+
+
 class PortfolioShareRow(_Timestamps, Base):
     """Acesso só de leitura a uma carteira dado a outra conta (ADR 0018).
 

@@ -24,6 +24,7 @@ from carteira.adapters.persistence.repositories import (
     ConcentrationRepository,
     ContributionPlanRepository,
     CorporateEventRepository,
+    DollarConversionRepository,
     HoldingRepository,
     IncomeRepository,
     LedgerRepository,
@@ -147,7 +148,8 @@ EXPORT_FORMAT: Final = "carteira-export"
 # v83: + quem pagou cada devolução (`finance.reimbursements[].who`), divisões de sempre
 #      (`finance.split_rules`) e o total de cada fatura no banco (`finance.invoice_checks`).
 # v84: + o que mudou em cada lançamento (`finance.entry_changes`).
-EXPORT_VERSION: Final = 84
+# v85: + conversões de dólar (`dollar_conversions`).
+EXPORT_VERSION: Final = 85
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
@@ -199,6 +201,7 @@ class AccountData:
     lending: LendingRepository
     asset_goals: AssetGoalRepository
     contribution_plans: ContributionPlanRepository
+    dollar_conversions: DollarConversionRepository
     shares: ShareRepository
     passkeys: PasskeyRepository
     phones: PhoneRepository
@@ -645,6 +648,20 @@ def _holdings_export(data: AccountData, user_id: uuid.UUID) -> dict[str, JsonVal
                 "target": _plain(row.target),
             }
             for row in data.asset_goals.list_rows(user_id)
+        ],
+        "dollar_conversions": [
+            {
+                "portfolio_id": str(row.portfolio_id),
+                "converted_on": row.converted_on.isoformat(),
+                "side": row.side,
+                "brl": str(row.brl),
+                "usd": str(row.usd),
+                "iof": str(row.iof),
+                "fee": str(row.fee),
+                "institution": row.institution,
+                "entry_id": str(row.entry_id) if row.entry_id else None,
+            }
+            for row in data.dollar_conversions.list_rows(user_id)
         ],
         "contribution_plans": [
             {
