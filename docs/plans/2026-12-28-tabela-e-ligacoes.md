@@ -17,7 +17,7 @@ Pedido do dono em 2026-12-28: revisar os fluxos, listar o que falta e deixar Con
 | 1   | Tabela com 24 colunas, seleção com soma, "Ligar", mais filtros e CSV igual à tela                                                                                                       | Feita    |
 | 1   | Desfazer a última mudança (item 1) e teclas para resolver (item 16)                                                                                                                     | Feita    |
 | 2   | Extrato por pessoa com PDF (3), divisão padrão (4), limite do cartão com parcelas (7, já existia), estorno ligado à compra (8), total da fatura contra a soma do app (9)                | Feita    |
-| 3   | Ligar ao banco: provento (10), aporte (11) e DARF pago (13)                                                                                                                             | A fazer  |
+| 3   | Ligar ao banco: provento (10), aporte (11) e DARF pago (13)                                                                                                                             | Feita    |
 | 4   | Repetidos que já entraram (2), viagem ou projeto (5), IOF junto da compra no exterior (6), posição contra a B3 (12), pasta do IRPF (14), busca única (15), histórico do lançamento (17) | A fazer  |
 
 Antes de cada item, conferir no código se uma parte já existe. A pasta do IRPF (14) só junta comprovantes: dizer o que é dedutível exige fonte legal e caso documentado.
