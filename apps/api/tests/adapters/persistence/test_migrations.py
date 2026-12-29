@@ -23,6 +23,7 @@ TABLES = {
     "user_asset_classes",
     "allocation_targets",
     "contribution_plans",
+    "dollar_conversions",
     "income_events",
     "audit_events",
     "corporate_events",

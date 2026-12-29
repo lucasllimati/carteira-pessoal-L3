@@ -44,6 +44,7 @@
 | `relatorio-anual` | `/relatorio-anual` | Relatório anual do investidor (aba do Fechamento do mês): valor a mercado no início e no fim do ano com a ponte início + dinheiro novo + resultado (preço + vendas) = fim, o ganho do ano com os proventos, rentabilidade contra o CDI, compras e vendas, proventos por ativo e DARF do ano; imprimir ou salvar em PDF. |
 | `objetivos` | `/objetivos` | Objetivos com nome, valor e prazo ([README](objetivos/README.md)). |
 | `aluguel` | `/aluguel` | Aluguel de ações pelas notas de empréstimo ([README](aluguel/README.md)). |
+| `exterior` | `/exterior` | Conversões de dólar, saldo, custos, resultado e gráfico ([README](exterior/README.md)). |
 | `favicon.ico` | — | Ícone da aba do navegador. |
 | `manifest.ts` | `/manifest.webmanifest` | Web app manifest (convenção do Next): nome "Carteira Pessoal", nome curto "Carteira", abre em `/` em tela cheia (`standalone`), `pt-BR`, cores do fundo do Mata claro (`APP_BACKGROUND` de `lib/theme.ts`) e os ícones de `public/icons` (192, 512, SVG e maskable). O service worker (`public/sw.js`) só mostra avisos: nada fica guardado offline. |
 | `tokens.test.ts` | — | Lê o `globals.css` e confere, em cada tema, que `--gain` e `--loss` têm 5:1 ou mais em `--surface`, `--bg` e `--mist` (texto de 12 px; revisão 2026-12-14). |

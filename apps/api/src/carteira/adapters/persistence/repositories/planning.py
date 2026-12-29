@@ -22,6 +22,7 @@ from carteira.adapters.persistence.models import (
     ContributionPlanRow,
     CustomClassRow,
     CustomClassTargetRow,
+    DollarConversionRow,
     FinanceAccountRow,
     FinancialGoalRow,
     HoldingRow,
@@ -103,6 +104,43 @@ class ContributionPlanRepository(_PortfolioScoped):
                 where=ContributionPlanRow.user_id == user_id,
             )
         )
+
+
+class DollarConversionRepository(_PortfolioScoped):
+    """Conversões de reais em dólares da carteira, e a volta."""
+
+    def list_rows(self, user_id: uuid.UUID) -> Sequence[DollarConversionRow]:
+        return self._session.scalars(
+            select(DollarConversionRow)
+            .where(self._owned(DollarConversionRow, user_id))
+            .order_by(DollarConversionRow.converted_on, DollarConversionRow.id)
+        ).all()
+
+    def get(self, user_id: uuid.UUID, conversion_id: uuid.UUID) -> DollarConversionRow | None:
+        return self._session.scalars(
+            select(DollarConversionRow).where(
+                self._owned(DollarConversionRow, user_id), DollarConversionRow.id == conversion_id
+            )
+        ).one_or_none()
+
+    def add(self, user_id: uuid.UUID, row: DollarConversionRow) -> uuid.UUID:
+        row.user_id, row.portfolio_id = user_id, self._target
+        self._session.add(row)
+        self._session.flush()
+        return row.id
+
+    def delete(self, row: DollarConversionRow) -> None:
+        self._session.delete(row)
+
+    def linked_entries(self, user_id: uuid.UUID) -> set[uuid.UUID]:
+        """Lançamentos já ligados, em qualquer carteira da pessoa."""
+        return {
+            key
+            for key in self._session.scalars(
+                select(DollarConversionRow.entry_id).where(DollarConversionRow.user_id == user_id)
+            )
+            if key is not None
+        }
 
 
 class AllocationRepository(_PortfolioScoped):

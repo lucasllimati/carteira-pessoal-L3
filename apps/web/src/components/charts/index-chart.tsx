@@ -21,6 +21,8 @@ export type IndexSeries = {
   color: string;
   /** A série principal (a carteira): traço mais grosso. */
   main?: boolean;
+  /** Só bolinhas, sem traço: valores soltos no tempo (cada conversão de dólar). */
+  dots?: boolean;
   values: (number | null)[];
   texts: string[];
 };
@@ -51,6 +53,8 @@ export function IndexChart({
   baseline = 100,
   formatTick = pctTick,
   band,
+  help,
+  rangeFloor = 1,
 }: {
   /** AAAA-MM-DD de cada ponto. */
   dates: string[];
@@ -64,6 +68,10 @@ export function IndexChart({
   formatTick?: (value: number) => string;
   /** Pinta a área entre duas séries (as chaves de baixo e de cima), sem buracos nelas. */
   band?: [string, string];
+  /** Como ler, quando o texto padrão não serve. */
+  help?: string[];
+  /** Menor altura do eixo: um preço que anda centavos precisa de menos que 1. */
+  rangeFloor?: number;
 }) {
   const [active, setActive] = useState<number | null>(null);
   const area = useRef<HTMLDivElement>(null);
@@ -74,7 +82,7 @@ export function IndexChart({
     const all = series.flatMap((s) => s.values.filter((v): v is number => v !== null));
     const low = Math.min(baseline, ...all);
     const high = Math.max(baseline, ...all);
-    const range = Math.max(high - low, 1);
+    const range = Math.max(high - low, rangeFloor);
     const top = high + range * PAD;
     const bottom = low - range * PAD;
     const xs = days.map((day) => (span === 0 ? 50 : ((day - days[0]) / span) * 100));
@@ -113,7 +121,7 @@ export function IndexChart({
       ...(baseline - low > room ? [low] : []),
     ];
     return { days, xs, y, paths, area, labels: labelIndexes(days, MAX_LABELS), rows, ticks };
-  }, [dates, series, baseline, band]);
+  }, [dates, series, baseline, band, rangeFloor]);
 
   if (dates.length === 0) return null;
 
@@ -165,12 +173,12 @@ export function IndexChart({
 
   return (
     <figure aria-label={ariaLabel} className={CHART_FIGURE}>
-      <ChartHead lines={indexHelp(percent, main?.name)}>
+      <ChartHead lines={help ?? indexHelp(percent, main?.name)}>
         <ul className="text-muted flex flex-wrap gap-x-5 gap-y-1 text-xs" aria-hidden="true">
           {series.map((s) => (
             <li key={s.key} className="flex items-center gap-2">
               <span
-                className={`w-4 rounded-full ${s.main ? "h-1" : "h-0.5"}`}
+                className={`rounded-full ${s.dots ? "size-2.5" : s.main ? "h-1 w-4" : "h-0.5 w-4"}`}
                 style={{ background: s.color }}
               />
               {s.name}
@@ -202,7 +210,7 @@ export function IndexChart({
             {series.map((s, i) => (
               <path
                 key={s.key}
-                d={drawing.paths[i]}
+                d={s.dots ? "" : drawing.paths[i]}
                 fill="none"
                 stroke={s.color}
                 strokeWidth={s.main ? 2.5 : 1.5}
@@ -211,6 +219,20 @@ export function IndexChart({
               />
             ))}
           </svg>
+          {series
+            .filter((s) => s.dots)
+            .flatMap((s) =>
+              s.values.map((value, i) =>
+                value === null ? null : (
+                  <span
+                    key={`${s.key}-${dates[i]}`}
+                    aria-hidden="true"
+                    className="ring-surface pointer-events-none absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2"
+                    style={{ left: `${xs[i]}%`, top: `${y(value)}%`, background: s.color }}
+                  />
+                ),
+              ),
+            )}
           {active !== null && (
             <>
               <div

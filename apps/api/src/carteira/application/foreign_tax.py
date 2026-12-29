@@ -8,7 +8,7 @@ da série e as datas saem.
 
 import uuid
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from decimal import Decimal
@@ -145,6 +145,13 @@ def _rates(
     start = date(max(_FIRST_PTAX_YEAR, first - first % _GRID_YEARS), 1, 1)
     bought = buy.usd_buy(start, end) if need_buy and buy is not None else {}
     return Rates(sell=sell.usd_sell(start, end), buy=bought)
+
+
+def sell_rates(
+    days: Sequence[date], end: date, sell: UsdRateProvider | None
+) -> Mapping[date, Decimal]:
+    """PTAX de venda do primeiro dia até `end`; vazio com o Banco Central desligado."""
+    return {} if sell is None else _rates(days, need_buy=False, end=end, sell=sell, buy=None).sell
 
 
 def foreign_tax_report(  # noqa: PLR0917 - repositórios e as duas cotações

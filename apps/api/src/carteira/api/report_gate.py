@@ -218,6 +218,7 @@ def get_magic_gate() -> ReportGate:
 # Aporte planejado e feito: reproduz o ledger e lê os movimentos dos investimentos; trava
 # própria porque abre na mesma tela do número mágico.
 _CONTRIBUTION_PLAN_GATE = ReportGate()
+_DOLLAR_ACCOUNT_GATE = ReportGate()
 
 
 def get_contribution_plan_gate() -> ReportGate:
@@ -242,3 +243,9 @@ _SHEET_GATE = ReportGate()
 def get_sheet_gate() -> ReportGate:
     """Um por processo (substituível nos testes)."""
     return _SHEET_GATE
+
+
+# A conta em dólar reproduz o ledger, monta a série de valor e apura o imposto do exterior.
+def get_dollar_account_gate() -> ReportGate:
+    """Um por processo (substituível nos testes)."""
+    return _DOLLAR_ACCOUNT_GATE

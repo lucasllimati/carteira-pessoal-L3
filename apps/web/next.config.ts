@@ -78,6 +78,7 @@ const nextConfig: NextConfig = {
         "phone-notices",
         "purchase-reasons",
         "contribution-plan",
+        "dollar-account",
         "corporate-events",
         "finance",
         "shares",

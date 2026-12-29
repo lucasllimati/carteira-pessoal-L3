@@ -7,6 +7,7 @@ As telas importam de `@/lib/api`, que junta tudo. Tipo ou chamada nova entra no 
 | `account.ts` | Conta, acesso, aparelhos, avisos, exportação e lixeira. |
 | `admin.ts` | Administração (ADR 0033). |
 | `analysis.ts` | Evolução, rentabilidade, cotações, fundamentos e lista de acompanhamento. |
+| `dollar.ts` | Conta em dólar: conversões, saldo, linha do tempo e a ligação com o banco. |
 | `assets.ts` | Cadastro dos ativos, códigos antigos e grupos. |
 | `bank.ts` | Open Finance. |
 | `budget.ts` | Orçamento, previsões, tendências, recorrentes, sugestões e tetos por etiqueta. |
