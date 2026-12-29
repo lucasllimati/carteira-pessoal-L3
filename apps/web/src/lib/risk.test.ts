@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { riskStats } from "./risk";
+import { riskStats, underwater } from "./risk";
 
 const point = (date: string, portfolio: string, drawdown: string) => ({
   date,
@@ -70,5 +70,11 @@ describe("riskStats", () => {
 
   it("sem pontos não há nada", () => {
     expect(riskStats([], [])).toBeNull();
+  });
+});
+
+describe("abaixo do pico", () => {
+  it("mede cada dia contra o maior valor até ali e pula o dia sem dado", () => {
+    expect(underwater(["100", "120", null, "90", "132"])).toEqual([0, 0, null, -25, 0]);
   });
 });

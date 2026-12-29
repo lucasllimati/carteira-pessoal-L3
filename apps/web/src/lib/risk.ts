@@ -28,6 +28,20 @@ export type RiskStats = {
 
 const DAY = 86_400_000;
 
+/**
+ * Quanto um índice estava abaixo do próprio pico em cada dia (≤ 0), para comparar com a queda da
+ * carteira. Dia sem dado fica sem ponto e não mexe no pico.
+ */
+export function underwater(values: (string | null)[]): (number | null)[] {
+  let peak = 0;
+  return values.map((text) => {
+    if (text === null) return null;
+    const value = Number(text);
+    peak = Math.max(peak, value);
+    return peak === 0 ? 0 : (value / peak - 1) * 100;
+  });
+}
+
 function worstDrawdown(points: Point[]): Drawdown {
   let trough = 0;
   for (let i = 1; i < points.length; i++) {

@@ -46,6 +46,8 @@ Por pessoa (não pela carteira de investimentos em uso). Contas e categorias sã
 | `unusual-spending.tsx` | Gastos fora do padrão no Resumo; "Está certo" marca o lançamento como conferido. Sem nada (ou se falhar), não aparece. |
 | `unusual-spending.test.tsx` | Testes de marcação: aviso, oculto e vazio. |
 | `loans-tab.tsx` | Dívidas: os totais, um cartão por dívida (saldo, parcelas, juros) e as ações "Vale adiantar?", "Ver parcelas" e "Editar"; oculto, sem valor, taxa nem ação. |
+| `loan-order-card.tsx` | "Qual dívida pagar primeiro?": juros mais altos, a menor ou só as parcelas, com prazo e juros. Aparece com duas dívidas ou mais. |
+| `loan-order-card.test.tsx` | Testes de `loan-order-card.tsx`. |
 | `warranties-tab.tsx` | Aba Garantias (`?aba=garantias`): o que comprou, até quando a garantia vale e a nota (PDF ou foto, até 2 MB, cifrada). |
 | `transaction-row.tsx` | A linha de Lançamentos: categoria na hora, "Aplicar a parecidos", a pergunta do app em "Para resolver" e a caixa de marcar. |
 | `hint-note.tsx` | A pergunta do app (transferência, devolução, soma de devoluções ou categoria) e o que o "Sim" faz. |

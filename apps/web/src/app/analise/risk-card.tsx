@@ -2,12 +2,13 @@
 
 import { useCallback } from "react";
 
+import { IndexChart } from "@/components/charts/index-chart";
 import { LoadError } from "@/components/load-error";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { useScopedResource } from "@/components/use-scoped-resource";
 import * as api from "@/lib/api";
 import { formatDate, formatMonth, formatPercent, type CurrencyCode } from "@/lib/format";
-import { riskStats } from "@/lib/risk";
+import { riskStats, underwater } from "@/lib/risk";
 import { CARD } from "@/components/ui";
 import { count } from "@/lib/plural";
 import { whenFree } from "@/lib/when-free";
@@ -130,6 +131,62 @@ function Stats({ data, hidden }: { data: api.PortfolioReturns | null; hidden: bo
           )}
         </div>
       </dl>
+      {data && !hidden && <DropChart data={data} />}
     </>
+  );
+}
+
+const PCT = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 });
+
+/** Quanto a bolsa da pessoa e o Ibovespa estavam abaixo do próprio pico, dia a dia. */
+function DropChart({ data }: { data: api.PortfolioReturns }) {
+  const market = underwater(data.points.map((p) => p.ibovespa));
+  const hasMarket = market.some((value) => value !== null);
+  const text = (value: number | null) =>
+    value === null ? "sem dado" : formatPercent(value.toFixed(2), false);
+  const mine = data.points.map((p) => Number(p.drawdown));
+  return (
+    <div className="flex flex-col gap-2">
+      <h3 className="font-semibold">Cada queda, dia a dia</h3>
+      <p className="text-muted text-sm">
+        Zero é o pico.{" "}
+        {hasMarket
+          ? "Se a sua linha fica acima da do Ibovespa, você caiu menos que o mercado."
+          : ""}
+      </p>
+      <IndexChart
+        dates={data.points.map((p) => p.date)}
+        labels={data.points.map((p) => formatMonth(p.date.slice(0, 7)))}
+        titles={data.points.map((p) => formatDate(p.date))}
+        baseline={0}
+        formatTick={(value) => `${PCT.format(value)}%`}
+        series={[
+          {
+            key: "portfolio",
+            name: "Minha bolsa",
+            color: "var(--series-1)",
+            main: true,
+            values: mine,
+            texts: mine.map(text),
+          },
+          ...(hasMarket
+            ? [
+                {
+                  key: "ibovespa",
+                  name: "Ibovespa",
+                  color: "var(--cat-6)",
+                  values: market,
+                  texts: market.map(text),
+                },
+              ]
+            : []),
+        ]}
+        help={[
+          "Cada linha mostra quanto faltava para voltar ao maior valor até ali.",
+          "Quando encosta em zero, voltou ao pico. Vale longo é queda que demorou a passar.",
+        ]}
+        ariaLabel="Quanto a sua bolsa e o Ibovespa estavam abaixo do pico, dia a dia"
+      />
+    </div>
   );
 }
