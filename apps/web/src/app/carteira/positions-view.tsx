@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMoneyView } from "@/components/use-money-view";
 import { MoneyFilter } from "@/components/currency-switch";
 import { TableDownload } from "@/components/table-download";
@@ -120,6 +121,12 @@ export function PositionsView() {
               </span>
             </h2>
             <div className="flex flex-wrap items-center gap-3">
+              <Link
+                href="/conferir-posicao"
+                className="text-brand text-sm font-medium underline-offset-4 hover:underline"
+              >
+                Conferir com a B3
+              </Link>
               <MoneyFilter view={money} />
               <ViewSwitch value={view} onChange={setView} />
               {/* Só o celular tem as duas listas; em telas largas há a tabela. */}

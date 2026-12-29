@@ -32,6 +32,7 @@
 | `finance_duplicates.py` | Repetidos que já entraram: `GET /finance/duplicates` (pares do mês), `POST .../drop` (apaga o repetido) e `POST .../keep` (são diferentes). |
 | `finance_foreign_tax.py` | O IOF junto da compra no exterior: `GET /finance/foreign-tax` (pares do mês) e `POST` (pôr junto ou só conferir). |
 | `finance_investments.py` | Investimentos e banco: `GET /finance/investment-matches` (proventos, aportes e DARF do mês com o lançamento que combina) e `POST .../accept` (confirma os pares). |
+| `finance_irpf_folder.py` | Comprovantes do ano: `GET /finance/irpf-folder` (gastos e quantos anexos) e `GET .../zip` (os arquivos e a lista). |
 | `finance_people.py` | Pessoas com quem se divide: `GET /finance/people` (extrato de cada uma) e as divisões de sempre (`/finance/split-rules`, com `/{id}/existing` para contar e dividir o que já está lançado). |
 | `finance_receivables.py` | A receber: `GET`/`POST /finance/receivables`, `PUT`/`DELETE /finance/receivables/{id}` e `PUT`/`DELETE .../{id}/received` (recebi, desfazer); `POST .../assign`, `POST .../settle` e `DELETE .../credits/{id}` (acerto com a pessoa). Alheio = 404. |
 | `finance_funding.py` | De onde saiu o dinheiro: `GET /finance/funding`, `PUT /finance/funding/order` `GET`/`PUT /finance/entries/{id}/paid-by` e `PUT /finance/incomes/{id}/expenses` (vários de uma vez). Alheio = 404. |

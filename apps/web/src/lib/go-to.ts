@@ -7,6 +7,8 @@ export const FINANCE_SHORTCUTS: Destination[] = [
     href: "/financas?aba=conciliar",
     label: "Para resolver: conciliar, reembolsos e caixinhas",
   },
+  { href: "/imposto/comprovantes", label: "Comprovantes do ano: saúde, educação e previdência" },
+  { href: "/conferir-posicao", label: "Conferir posição com a B3" },
   { href: "/financas/investimentos", label: "Investimentos e banco: provento, aporte e DARF" },
   { href: "/financas/pessoas", label: "Extrato por pessoa: gastou, pagou e falta" },
   { href: "/financas?aba=rendas", label: "Por renda: o que cada entrada pagou" },

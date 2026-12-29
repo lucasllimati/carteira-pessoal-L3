@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useState } from "react";
 
 import { TermHint } from "@/components/term-hint";
@@ -102,6 +103,15 @@ export function AnnualTaxPanel({
       <IncomeCard data={data} hidden={hidden} />
       <VariableIncomeCard data={data} hidden={hidden} />
       <AccountantPackage irpf={data} hidden={hidden} />
+      <p className="text-sm">
+        <Link
+          href="/imposto/comprovantes"
+          className="text-brand font-medium underline underline-offset-4"
+        >
+          Comprovantes do ano
+        </Link>{" "}
+        de saúde, educação e previdência, num zip só.
+      </p>
       <details className="text-muted text-xs">
         <summary className="cursor-pointer font-semibold">Fontes dos códigos</summary>
         <ul className="mt-2 flex flex-col gap-1">
