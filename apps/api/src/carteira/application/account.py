@@ -150,7 +150,7 @@ EXPORT_FORMAT: Final = "carteira-export"
 # v84: + o que mudou em cada lançamento (`finance.entry_changes`).
 # v85: + conversões de dólar (`dollar_conversions`).
 # v86: + diário de decisões (o que se decidiu, a espera e o resultado em `purchase_reasons`).
-EXPORT_VERSION: Final = 86
+EXPORT_VERSION: Final = 87
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 

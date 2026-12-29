@@ -36,6 +36,7 @@ const tx = (over: Partial<FinanceTransaction>): FinanceTransaction => ({
   parts: [],
   installment: null,
   invoice: null,
+  reference_on: null,
   title: null,
   ...over,
 });

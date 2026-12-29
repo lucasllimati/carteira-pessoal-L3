@@ -28,7 +28,7 @@ import {
   readDraft,
   sumsOf,
 } from "@/lib/entry-editor";
-import { entryName } from "@/lib/entry-name";
+import { entryName, entryOf } from "@/lib/entry-name";
 import { type FinanceCategory, shiftMonth } from "@/lib/finance";
 import { formatDate, formatMoney } from "@/lib/format";
 import { todayIso } from "@/lib/forms";
@@ -194,6 +194,7 @@ export function EntryForm({
   const billed = isCard && transfer === null && (item !== null || draft.repeat === "once");
   const out = draft.direction === "out";
   const sums = sumsOf(draft);
+  const linked = draft.links.length + draft.created.length;
 
   // No cartão, o que entra é estorno: diminui o gasto da categoria.
   const kind = out || isCard ? "expense" : "income";
@@ -345,6 +346,14 @@ export function EntryForm({
         </div>
       )}
 
+      {entry?.payment && (
+        <p className={NOTICE}>
+          Separada de <strong className="font-semibold">{entryOf(entry.payment).name}</strong>, de{" "}
+          {formatDate(entry.payment.posted_on)}: aquele pagamento já não conta esta compra. Se você
+          excluir esta, ele volta a contar inteiro.
+        </p>
+      )}
+
       {/* No computador, duas colunas: o que é, e com quem e com o que se liga. */}
       <div className="grid items-start gap-x-10 gap-y-4 lg:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-4">
@@ -409,6 +418,20 @@ export function EntryForm({
               placeholder={byHand ? "Mercado do bairro" : "Ex.: aspirador de pó"}
               className={FIELD}
             />
+          </label>
+
+          <label className={LABEL}>
+            Data de referência (opcional)
+            <input
+              type="date"
+              value={draft.reference_on}
+              onChange={(e) => set({ reference_on: e.target.value })}
+              aria-describedby={`${key}-referencia`}
+              className={`${FIELD} sm:w-52`}
+            />
+            <span id={`${key}-referencia`} className="text-muted font-normal">
+              Quando aconteceu de verdade. O mês em que conta continua o da data do lançamento.
+            </span>
           </label>
 
           {transfer === null && (
@@ -625,9 +648,9 @@ export function EntryForm({
             <Section
               title={out ? "Já me devolveram" : "É devolução de um gasto"}
               info={
-                draft.links.length === 0
+                linked === 0
                   ? "Nada ligado"
-                  : `${count(draft.links.length, "ligação", "ligações")}, ${money(sums?.linked ?? "0.00")}`
+                  : `${count(linked, "ligação", "ligações")}, ${money(sums?.linked ?? "0.00")}`
               }
               reach={showLinks}
               open={draft.links.length > 0 || showLinks || (item !== null && notice === "")}
@@ -639,6 +662,11 @@ export function EntryForm({
                   saved={opened.links}
                   set={set}
                   money={money}
+                  accounts={usable.filter((a) => a.currency === currency)}
+                  categories={categories}
+                  subcategories={subcategories}
+                  brl={currency === "BRL"}
+                  onSubcategories={onReload}
                   onSettle={
                     item.currency === "BRL" ? onSettle && (() => onSettle(item)) : undefined
                   }

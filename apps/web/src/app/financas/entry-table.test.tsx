@@ -67,6 +67,13 @@ describe("tabela de lançamentos", () => {
     expect(html).not.toContain("O app acha que é");
   });
 
+  it("títulos e descrição ficam à vista ao rolar", () => {
+    const head = table(false).match(/<th [^>]*>/g) ?? [];
+    expect(head.length).toBeGreaterThan(3);
+    expect(head.every((cell) => cell.includes("sticky top-0"))).toBe(true);
+    expect(table(false)).toContain("sm:sticky sm:left-11");
+  });
+
   it("respeita o olho", () => {
     expect(table(true)).not.toMatch(/300,00|100,00/);
   });

@@ -468,6 +468,8 @@ class TransactionOut(BaseModel):
     installment: InstallmentOut | None
     # Cartão: primeiro dia do mês em que vence a fatura desta compra.
     invoice: date | None
+    # Quando aconteceu de verdade, se a pessoa disse; não muda total.
+    reference_on: date | None
 
 
 def transaction_out(item: tx_cases.TransactionView) -> TransactionOut:
@@ -501,6 +503,7 @@ def transaction_out(item: tx_cases.TransactionView) -> TransactionOut:
         if item.installment
         else None,
         invoice=item.invoice,
+        reference_on=item.reference_on,
     )
 
 

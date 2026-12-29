@@ -61,7 +61,7 @@ Por pessoa (não pela carteira de investimentos em uso). Contas e categorias sã
 | `review-cards.tsx` | Em "Para resolver": renda por origem, falta receber e devoluções já ligadas (editar abre o gasto nas devoluções dele, para mudar o valor, tirar ou ligar outra; desfazer solta). |
 | `review.test.tsx` | Testes de "Para resolver", da linha, da mudança de vários, das caixinhas e do aviso no Resumo. |
 | `bulk-edit.tsx` | "Mudar vários": categoria, subcategoria, etiquetas, gasto fixo e conferido, só o que for preenchido. |
-| `entry-table.tsx` | Lançamentos em tabela: colunas da pessoa, ordenar pelo título, edição na linha, Shift para marcar e as teclas da linha em foco. |
+| `entry-table.tsx` | Lançamentos em tabela: colunas da pessoa, ordenar pelo título, edição na linha, Shift para marcar e as teclas da linha em foco; títulos e descrição fixos ao rolar. |
 | `entry-table.test.tsx` | A ordem das colunas, o olho, a coluna "O app acha que é" e aceitar várias sugestões sem repetir ligação. |
 | `column-picker.tsx` | Quais colunas aparecem e em que ordem (arrastar ou setas). |
 | `clear-links.tsx` | "Limpar vínculos do mês" (Lançamentos): quantos há de cada tipo, quais limpar e o que muda nos totais. |
@@ -76,7 +76,8 @@ Por pessoa (não pela carteira de investimentos em uso). Contas e categorias sã
 | `entry-editor.tsx` | O lançamento por inteiro, novo ou aberto da lista (ADR 0043): `EntryEditor` lê e `EntryForm` mostra tudo num formulário só, com partes que abrem e fecham; no computador, em duas colunas e com os botões sempre à vista. |
 | `entry-editor.test.tsx` | Testes de marcação: novo parcelado, do banco, com partes, pessoas e ligações, transferência e estorno. |
 | `entry-split.tsx` | `PartsSection` (várias categorias) e `PeopleSection` (quem deve, igual, por valor ou por %). |
-| `entry-links.tsx` | Várias devoluções de uma vez, com quanto conta em cada e a soma na hora. |
+| `entry-links.tsx` | Várias devoluções de uma vez, com quanto conta em cada e a soma na hora; os caminhos para o que ainda não está no app e a compra separada da fatura. |
+| `entry-missing.tsx` | O outro lado que falta: a compra que o dinheiro devolveu (ou a entrada que devolveu o gasto), criada ao salvar e já ligada. |
 | `subcategory-field.tsx` | Escolher ou criar a subcategoria no formulário. |
 | `subcategory-list.tsx` | Em Contas e categorias: para que serve a categoria e as subcategorias. |
 | `savings-card.tsx` | Caixinhas: o que o app achou no extrato, a confirmação e o texto escrito pela pessoa. |
@@ -84,7 +85,7 @@ Por pessoa (não pela carteira de investimentos em uso). Contas e categorias sã
 | `moved-money-card.tsx` | "Guardado e investido" no Resumo: o mês, as categorias, 12 meses e o aviso de categoria de investimento que ainda conta como gasto. |
 | `receivables-tab.tsx` | Aba A receber (`?aba=receber`): quem deve, quanto, quando cobrar, já recebi, lembrar de novo e a mensagem para copiar. |
 | `split-rules.tsx` | Divisões de sempre: criar, editar, apagar e usar nos gastos que já estão lançados, com a contagem antes. |
-| `settle-panel.tsx` | Acerto com a pessoa: marcar o que um Pix (ou crédito) paga, parcela ou compra toda, a soma e o que é a sobra. |
+| `settle-panel.tsx` | Acerto com a pessoa: marcar o que um Pix (ou crédito) paga, parcela ou compra toda, a soma e o que é a sobra; lança na hora o que a pessoa devia. |
 | `settle-panel.test.tsx` | A pessoa do crédito, a lista e o vazio. |
 | `income-tab.tsx` | `IncomeTab`, Lançamentos → Por renda (`?aba=rendas`): um cartão por entrada do mês com o que ela pagou, por cartão de crédito, categoria e guardado. "Está certo" confirma os gastos que estão pela ordem; "Escolher gastos" marca vários com a soma na tela, nas rendas e nos resgates; o aviso do topo diz quanto guardar para as próximas faturas. |
 | `income-tab.test.tsx` | Testes de marcação: grupos, conferido, valores ocultos e a soma da escolha. |

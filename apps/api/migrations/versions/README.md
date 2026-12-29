@@ -113,3 +113,4 @@ Ao criar uma migração, adicione a linha aqui e atualize `docs/architecture/mod
 | `20270113_0107_entry_changes.py` | `0107` | `finance_entry_changes` (o que mudou em cada lançamento) e o gatilho que a escreve (ADR 0055). Voltar apaga os dois. |
 | `20270114_0108_dollar_conversions.py` | `0108` | `dollar_conversions`: reais que viraram dólares (e a volta), com IOF, taxa e o lançamento do banco, se ligado (ADR 0056). Voltar apaga a tabela. |
 | `20270115_0109_decision_diary.py` | `0109` | `purchase_reasons` vira o diário de decisões: tipo, espera, o que faria vender e a revisão (ADR 0059). Voltar apaga as vendas, as de manter, as esperas e as desistências. |
+| `20270116_0110_entry_reference.py` | `0110` | `finance_transactions.reference_on` (quando aconteceu de verdade) e as chaves da compra separada de um pagamento de fatura (`split_purchase_id`, `split_payment_id`). Voltar apaga a data e as linhas que compensavam: o pagamento volta a contar inteiro. |

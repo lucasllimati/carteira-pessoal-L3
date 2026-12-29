@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 
-from carteira.adapters.persistence.finance import NewTransaction
+from carteira.adapters.persistence.finance import NewTransaction, SplitLine
 from carteira.adapters.persistence.models import (
     FinanceAccountRow,
     FinanceRuleRow,
@@ -92,6 +92,7 @@ class TransactionView:
     parts: tuple[PartView, ...] = ()  # o que é de outra categoria
     installment: tuple[int, int] | None = None  # (5, 10)
     invoice: date | None = None  # cartão: o mês em que a fatura desta compra vence
+    reference_on: date | None = None  # quando aconteceu de verdade; só informa
 
 
 @dataclass(frozen=True, slots=True)
@@ -212,6 +213,7 @@ def view(
         if installment and installment.explicit
         else None,
         invoice=invoice,
+        reference_on=row.reference_on,
     )
 
 
@@ -320,6 +322,22 @@ def _row_or_raise(fin: Finance, transaction_id: uuid.UUID) -> FinanceTransaction
     return row
 
 
+def _split_lines(
+    fin: Finance, row: FinanceTransactionRow, data: TransactionInput
+) -> list[SplitLine]:
+    """A linha que acompanha esta compra, se ela foi separada de uma fatura: o dia e a conta
+    mudam juntos; o valor, não."""
+    found = [line for line in fin.repo.split_lines(fin.user_id) if line.purchase_id == row.id]
+    if found and data.amount != row.amount:
+        raise FinanceConflictError(
+            "Esta compra foi separada de uma fatura. Para mudar o valor, exclua e separe de novo."
+        )
+    where = (data.posted_on, data.account_id)
+    if row.split_purchase_id is not None and where != (row.posted_on, row.account_id):
+        raise FinanceConflictError("Esta linha acompanha a compra separada da fatura: mude lá.")
+    return found
+
+
 def update_transaction(fin: Finance, transaction_id: uuid.UUID, data: TransactionInput) -> None:
     """Corrige um lançamento à mão (os do arquivo só mudam categoria e observação)."""
     require_business_date(data.posted_on, "data")
@@ -350,6 +368,7 @@ def update_transaction(fin: Finance, transaction_id: uuid.UUID, data: Transactio
         row.account_id,
     ):
         refuse_if_closed(fin, row.posted_on, data.posted_on)
+    split = _split_lines(fin, row, data)
     if data.amount != row.amount:
         refuse_if_reimbursed(fin, [row.id], "mudar o valor")
         refuse_if_shared([row], "mudar o valor")
@@ -370,6 +389,10 @@ def update_transaction(fin: Finance, transaction_id: uuid.UUID, data: Transactio
         if data.category_id != row.category_id:
             changes["subcategory_id"] = None
     fin.repo.update_transaction(fin.user_id, transaction_id, changes)
+    for line in split:
+        fin.repo.update_transaction(
+            fin.user_id, line.id, {"account_id": data.account_id, "posted_on": data.posted_on}
+        )
     if row.category_source != "manual" and data.category_id is None:
         recompute(fin, [row])  # descrição ou valor novos: a regra pode ser outra
     fin.audit.record(fin.user_id, "finance.transaction_updated", "lançamento à mão")
@@ -478,6 +501,10 @@ def delete_transaction(fin: Finance, transaction_id: uuid.UUID) -> None:
             "Lançamento do arquivo sai desfazendo a importação (o banco o traria de volta)."
         )
     refuse_if_closed(fin, row.posted_on)
+    if row.split_purchase_id is not None:
+        raise FinanceConflictError(
+            "Esta linha acompanha uma compra separada da fatura: exclua a compra e ela sai junto."
+        )
     if row.transfer_id is not None:
         unlink_groups(fin, [row.transfer_id])
     parts = fin.repo.parts(fin.user_id, [transaction_id]).get(transaction_id, [])

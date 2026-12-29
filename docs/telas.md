@@ -261,7 +261,13 @@ O mês fica escolhido no topo. As abas se dividem em **Dia a dia** e **Configura
 - **Filtros:** período, entradas ou saídas, banco, conta, fonte (Open Finance, extrato, planilha ou à mão), categoria, subcategoria, pessoa, vínculo e valor.
 - **Limpar vínculos do mês:** solta devoluções, transferências e de onde saiu o dinheiro, para você refazer. Nome, categoria, subcategoria e o resto ficam.
 - **Todos, Para resolver e Por renda.**
+- Na **tabela**, os títulos ficam parados no alto e a descrição à esquerda enquanto você rola; as duas barras de rolagem ficam sempre na tela.
 - Cada lançamento aceita categoria, subcategoria, etiquetas, várias partes, quem deve, devoluções, comprovante e fatura.
+- **Data de referência** (opcional): quando aconteceu de verdade. Aparece na linha, na tabela, na busca e no CSV, e não muda o mês em que conta.
+- **Nas devoluções**, além de procurar o que já está no app:
+  - **Lançar a compra que falta** (ou a entrada, se o lançamento for um gasto): com data, conta ou cartão, categoria, quem devolveu e observação. Entra já ligada ao salvar. Se voltou só uma parte, o resto pode ficar a receber da pessoa.
+  - **Separar só a compra** de uma fatura paga: a compra vira um lançamento dela e o pagamento passa a contar só o resto, sem contar duas vezes.
+  - **Uma pessoa me devia**: marca o que falta receber, ou lança na hora e já liga.
 - Mudar vários de uma vez, ligar lançamentos e ver o que mudou em cada um.
 - **Recorrentes do mês:** lançar, pular ou mudar o valor.
 

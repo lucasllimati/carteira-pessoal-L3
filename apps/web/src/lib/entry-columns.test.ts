@@ -41,6 +41,7 @@ const tx = (part: Partial<FinanceTransaction>): FinanceTransaction => ({
   parts: [],
   installment: null,
   invoice: null,
+  reference_on: null,
   ...part,
 });
 const market = tx({ id: "m", own_share: "200.00" });

@@ -93,6 +93,8 @@ export type FinanceTransaction = {
   installment: { number: number; total: number } | null;
   /** Cartão: primeiro dia do mês em que vence a fatura desta compra. */
   invoice: string | null;
+  /** Quando aconteceu de verdade, se a pessoa disse; só informa. */
+  reference_on: string | null;
 };
 export type EntryPart = { category_id: string; subcategory_id: string | null; amount: string };
 
@@ -131,8 +133,27 @@ export type Entry = {
   transaction: FinanceTransaction;
   links: { id: string; other: FinanceTransaction; amount: string }[];
   people: EntryPerson[];
+  /** Compra separada de uma fatura: o pagamento de que ela saiu. */
+  payment: FinanceTransaction | null;
   /** A regra que vale nele, mesmo quando a pessoa escolheu outra categoria. */
   rule: FinanceRule | null;
+};
+/** O outro lado que ainda não está no app: é criado já ligado. Valores sem sinal. */
+export type MissingEntry = {
+  account_id: string;
+  posted_on: string;
+  amount: string;
+  description: string;
+  /** Quanto dele a ligação cobre. */
+  link: string;
+  category_id: string | null;
+  subcategory_id: string | null;
+  note: string | null;
+  who: string | null;
+  /** O que não voltou fica a receber de `who`, com lembrete neste dia. */
+  rest_on: string | null;
+  /** O pagamento de fatura em que a compra está. */
+  payment_id: string | null;
 };
 export type EntryInput = {
   /** Só o lançamento à mão muda isto. */
@@ -148,6 +169,8 @@ export type EntryInput = {
   /** `null`: deixa como está. */
   people: EntryPerson[] | null;
   links: { other_id: string; amount: string | null }[] | null;
+  missing: MissingEntry[];
+  reference_on: string | null;
 };
 export type EntryRepeat =
   | { kind: "installments"; count: number; number: number }

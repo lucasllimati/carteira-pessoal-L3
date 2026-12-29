@@ -2,7 +2,7 @@
  * O lançamento por inteiro (ADR 0043): o que está no formulário, as contas ao vivo e o corpo
  * do pedido. Tudo em string decimal e centavos (`decimal.ts`), nunca `number`.
  */
-import type { Entry, EntryInput, EntryRepeat, FinanceTransaction } from "./api";
+import type { Entry, EntryInput, EntryRepeat, FinanceTransaction, MissingEntry } from "./api";
 import { fromCents, percentOfMoney, subtractMoney, sumMoney, toCents } from "./decimal";
 import { entryOf } from "./entry-name";
 import { DECIMAL_HINT, parseDecimalInput } from "./forms";
@@ -20,6 +20,23 @@ export type PartDraft = { category_id: string; subcategory_id: string; amount: s
 export type PersonDraft = { who: string; value: string; remind_on: string; note: string | null };
 /** `room`: o máximo que cabe nesta ligação. */
 export type LinkDraft = { other: FinanceTransaction; room: string; amount: string };
+/** O outro lado que ainda não está no app, enquanto a pessoa preenche e depois de adicionado. */
+export type MissingDraft = {
+  name: string;
+  amount: string;
+  posted_on: string;
+  account_id: string;
+  category_id: string;
+  subcategory_id: string;
+  note: string;
+  who: string;
+  /** A compra está dentro de um pagamento de fatura que já conta como gasto. */
+  within: boolean;
+  payment: { id: string; name: string; posted_on: string; room: string } | null;
+  /** O que não voltou: gasto da própria pessoa ou ainda a receber. */
+  rest: "mine" | "owed";
+  remind_on: string;
+};
 export type SplitMode = "equal" | "value" | "percent";
 
 export type Draft = {
@@ -40,6 +57,11 @@ export type Draft = {
   withMe: boolean;
   people: PersonDraft[];
   links: LinkDraft[];
+  /** Os que serão criados ao salvar, já ligados. */
+  created: MissingDraft[];
+  /** O que está sendo preenchido agora. */
+  missing: MissingDraft | null;
+  reference_on: string;
   repeat: "once" | EntryRepeat["kind"];
   count: string;
   number: string;
@@ -72,6 +94,9 @@ export function newDraft(start: Pick<Draft, "account_id" | "posted_on"> & Partia
     withMe: true,
     people: [],
     links: [],
+    created: [],
+    missing: null,
+    reference_on: "",
     repeat: "once",
     count: "2",
     number: "1",
@@ -95,6 +120,7 @@ export function draftOf({ transaction: item, links, people }: Entry): Draft {
     note: item.note ?? "",
     tags: item.tags.join(", "),
     reconciled: item.reconciled,
+    reference_on: item.reference_on ?? "",
     parts: item.parts.map((part) => ({
       category_id: part.category_id,
       subcategory_id: part.subcategory_id ?? "",
@@ -162,10 +188,24 @@ export type Sums = {
 
 const known = (values: (string | null)[]) => sumMoney(values.map((value) => value ?? "0.00"));
 
+const existingLinks = (draft: Draft) => known(draft.links.map((link) => typed(link.amount)));
+
+/** Quanto cada um dos que serão criados leva do que as outras ligações deixam, na ordem. */
+function createdLinks(draft: Draft, value: string): string[] {
+  const people = draft.direction === "out" ? known(peopleShares(draft)) : "0.00";
+  let left = toCents(subtractMoney(value, sumMoney([existingLinks(draft), people])));
+  return draft.created.map((item) => {
+    const wanted = toCents(typed(item.amount) ?? "0.00");
+    const got = left <= ZERO ? ZERO : wanted < left ? wanted : left;
+    left -= got;
+    return fromCents(got);
+  });
+}
+
 export function sumsOf(draft: Draft): Sums | null {
   const value = entryValue(draft);
   if (value === null) return null;
-  const linked = known(draft.links.map((link) => typed(link.amount)));
+  const linked = sumMoney([existingLinks(draft), ...createdLinks(draft, value)]);
   const people = draft.direction === "out" ? known(peopleShares(draft)) : "0.00";
   const parts = known(draft.parts.map((part) => typed(part.amount)));
   return {
@@ -176,6 +216,77 @@ export function sumsOf(draft: Draft): Sums | null {
     parts,
     rest: subtractMoney(value, parts),
   };
+}
+
+/** O formulário do outro lado que falta, com o que já se sabe. */
+export function newMissing(
+  draft: Draft,
+  start: Pick<MissingDraft, "account_id"> & Partial<MissingDraft>,
+): MissingDraft {
+  const own = sumsOf(draft)?.own ?? "0.00";
+  return {
+    name: "",
+    amount: toCents(own) > ZERO ? moneyText(own) : "",
+    posted_on: draft.reference_on || draft.posted_on,
+    category_id: "",
+    subcategory_id: "",
+    note: "",
+    who: "",
+    within: false,
+    payment: null,
+    rest: "mine",
+    remind_on: "",
+    ...start,
+  };
+}
+
+/** O que sobra da compra depois desta devolução; `null` = nada ou não dá para ler. */
+export function missingRest(draft: Draft, item: MissingDraft): string | null {
+  const [amount, own] = [typed(item.amount), sumsOf(draft)?.own];
+  if (!isPositive(amount) || own === undefined) return null;
+  const rest = subtractMoney(amount, toCents(own) > ZERO ? own : "0.00");
+  return toCents(rest) > ZERO ? rest : null;
+}
+
+/** O que falta preencher, ou `null` se já dá para adicionar. */
+export function missingProblem(draft: Draft, item: MissingDraft): string | null {
+  const out = draft.direction === "in"; // quem devolve é a entrada: falta o gasto
+  const amount = typed(item.amount);
+  if (!item.name.trim()) return out ? "Diga o que foi a compra." : "Diga de onde veio o dinheiro.";
+  if (!isPositive(amount)) return `Informe o valor (${DECIMAL_HINT}).`;
+  if (!item.posted_on) return "Informe a data.";
+  if (!item.account_id) return "Escolha a conta ou o cartão.";
+  if (toCents(sumsOf(draft)?.own ?? "0.00") <= ZERO)
+    return "O valor inteiro já está ligado: tire ou diminua uma ligação antes.";
+  if (item.within && item.payment === null) return "Escolha o pagamento da fatura.";
+  if (item.within && item.payment && toCents(amount) > toCents(item.payment.room))
+    return "A compra é maior do que sobra nesse pagamento.";
+  if (missingRest(draft, item) !== null && item.rest === "owed") {
+    if (!item.who.trim()) return "Diga quem ainda te deve o resto.";
+    if (!item.remind_on) return "Diga quando cobrar o resto.";
+  }
+  return null;
+}
+
+function missingBody(draft: Draft): MissingEntry[] {
+  const links = createdLinks(draft, entryValue(draft) ?? "0.00");
+  return draft.created.map((item, i) => {
+    const amount = typed(item.amount) ?? "0.00";
+    const owed = item.rest === "owed" && toCents(amount) > toCents(links[i]);
+    return {
+      account_id: item.account_id,
+      posted_on: item.posted_on,
+      amount,
+      description: item.name.trim(),
+      link: links[i],
+      category_id: item.category_id || null,
+      subcategory_id: item.subcategory_id || null,
+      note: item.note.trim() || null,
+      who: item.who.trim() || null,
+      rest_on: owed ? item.remind_on : null,
+      payment_id: item.within ? (item.payment?.id ?? null) : null,
+    };
+  });
 }
 
 /** Quanto pôr numa ligação nova: o que cabe dos dois lados. */
@@ -237,6 +348,11 @@ export function readDraft(
   if (people.some((person) => !person.who.trim())) return "Diga o nome de cada pessoa.";
   if (people.some((person) => !person.remind_on)) return "Diga quando cobrar cada pessoa.";
   if (people.some((_, i) => !isPositive(shares[i]))) return "Diga quanto cada pessoa deve.";
+  if (draft.missing !== null)
+    return "Falta adicionar (ou cancelar) o lançamento que você está preenchendo nas devoluções.";
+  const missing = missingBody(draft);
+  if (missing.some((item) => !isPositive(item.link)))
+    return "Não sobra valor para o lançamento novo: tire ou diminua uma ligação.";
   if (
     draft.links.some((link) => {
       const amount = typed(link.amount);
@@ -297,6 +413,8 @@ export function readDraft(
       links: sendLinks
         ? draft.links.map((link) => ({ other_id: link.other.id, amount: typed(link.amount) }))
         : null,
+      missing,
+      reference_on: draft.reference_on || null,
     },
   };
 }

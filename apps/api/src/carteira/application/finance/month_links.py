@@ -41,11 +41,13 @@ class MonthLinks:
 def month_links(fin: Finance, month: YearMonth) -> MonthLinks:
     rows = fin.repo.transactions(fin.user_id, start=month.first_day(), end=month.last_day())
     mine = {row.id for row in rows}
+    # A compra separada da fatura não é uma devolução: desfazer aqui a contaria duas vezes.
+    split = {line.id for line in fin.repo.split_lines(fin.user_id)}
     return MonthLinks(
         refunds=[
             link.id
             for link in fin.repo.reimbursements(fin.user_id)
-            if link.expense_id in mine or link.income_id in mine
+            if (link.expense_id in mine or link.income_id in mine) and link.income_id not in split
         ],
         transfers={row.transfer_id for row in rows if row.transfer_id is not None},
         box_uses=[

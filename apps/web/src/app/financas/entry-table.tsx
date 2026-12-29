@@ -31,6 +31,14 @@ const WIDTH: Partial<Record<ColumnId, string>> = {
   account: "min-w-24 max-w-40",
 };
 
+/** A descrição fica à vista ao rolar para o lado; no celular tomaria a tela. */
+const NAME_FIXED = "sm:sticky sm:left-11";
+/** A linha de baixo do título é sombra: borda de tabela não acompanha o título fixo. */
+const HEAD = "bg-surface sticky top-0 z-[2] shadow-[inset_0_-1px_0_var(--color-line)]";
+
+/** O que fica parado precisa de fundo: o resto da linha passa por baixo. */
+const fixedTone = (marked: boolean) => (marked ? "bg-mist" : "bg-surface group-hover:bg-mist");
+
 /** O que o app acha que é, numa frase curta para a coluna. */
 export function hintText(hint: Hint, accountName: (id: string) => string): string {
   if (hint.kind === "transfer") return `Transferência com ${accountName(hint.other.account_id)}`;
@@ -103,7 +111,8 @@ export function EntryTable({
     <div className="flex flex-col gap-2">
       <div
         // `relative`: o texto só para leitor de tela rola junto, em vez de alargar a página.
-        className="bg-surface relative overflow-x-auto rounded-2xl"
+        // A altura é a da tela: as duas barras de rolagem e os títulos ficam sempre à mão.
+        className="bg-surface focus-visible:outline-brand relative max-h-[calc(100dvh-7rem)] scroll-pt-10 overflow-auto rounded-2xl focus-visible:outline-2 sm:scroll-pl-80 print:max-h-none"
         role="region"
         aria-label="Tabela de lançamentos"
         tabIndex={0}
@@ -112,9 +121,9 @@ export function EntryTable({
           <caption className="sr-only">
             Lançamentos em colunas; toque num título para ordenar
           </caption>
-          <thead className="text-muted border-line border-b text-left text-xs">
+          <thead className="text-muted text-left text-xs">
             <tr>
-              <th scope="col" className="w-11 px-3 py-2">
+              <th scope="col" className={`${HEAD} left-0 z-[3] w-11 min-w-11 px-3 py-2`}>
                 <input
                   type="checkbox"
                   aria-label={all ? "Desmarcar todos os da tela" : "Marcar todos os da tela"}
@@ -124,7 +133,7 @@ export function EntryTable({
                 />
               </th>
               {hints && (
-                <th scope="col" className="min-w-40 px-2 py-2 font-medium">
+                <th scope="col" className={`${HEAD} min-w-40 px-2 py-2 font-medium`}>
                   O app acha que é
                 </th>
               )}
@@ -135,7 +144,7 @@ export function EntryTable({
                     key={id}
                     scope="col"
                     aria-sort={on ? (sort.down ? "descending" : "ascending") : undefined}
-                    className={`px-2 py-1 font-medium whitespace-nowrap ${isMoney(id) ? "text-right" : ""}`}
+                    className={`${HEAD} px-2 py-1 font-medium whitespace-nowrap ${id === "name" ? `${NAME_FIXED} sm:z-[3]` : ""} ${isMoney(id) ? "text-right" : ""}`}
                   >
                     <button
                       type="button"
@@ -150,7 +159,7 @@ export function EntryTable({
                   </th>
                 );
               })}
-              <th scope="col" className="px-2 py-2">
+              <th scope="col" className={`${HEAD} px-2 py-2`}>
                 <span className="sr-only">Abrir</span>
               </th>
             </tr>
@@ -165,9 +174,11 @@ export function EntryTable({
                   tabIndex={0}
                   aria-label={name}
                   onKeyDown={(event) => press(event, item)}
-                  className={`focus-visible:outline-brand focus-visible:outline-2 focus-visible:-outline-offset-2 ${marked.has(item.id) ? "bg-mist" : "hover:bg-mist/50"}`}
+                  className={`focus-visible:outline-brand group focus-visible:outline-2 focus-visible:-outline-offset-2 ${marked.has(item.id) ? "bg-mist" : "hover:bg-mist"}`}
                 >
-                  <td className={`px-3 py-1.5 ${marked.has(item.id) ? "bg-mist!" : ""}`}>
+                  <td
+                    className={`sticky left-0 z-[1] px-3 py-1.5 ${fixedTone(marked.has(item.id))}`}
+                  >
                     <input
                       type="checkbox"
                       aria-label={`Marcar ${name}`}
@@ -198,7 +209,7 @@ export function EntryTable({
                   {columns.map((id) => (
                     <td
                       key={id}
-                      className={`px-2 py-1.5 break-words ${WIDTH[id] ?? ""} ${isMoney(id) || id === "date" ? "whitespace-nowrap tabular-nums" : ""} ${isMoney(id) ? "text-right" : ""}`}
+                      className={`px-2 py-1.5 break-words ${WIDTH[id] ?? ""} ${id === "name" ? `${NAME_FIXED} sm:z-[1] ${fixedTone(marked.has(item.id))}` : ""} ${isMoney(id) || id === "date" ? "whitespace-nowrap tabular-nums" : ""} ${isMoney(id) ? "text-right" : ""}`}
                     >
                       <Cell
                         id={id}

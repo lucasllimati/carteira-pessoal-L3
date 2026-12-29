@@ -6,6 +6,9 @@
 - **Pessoas:** cada uma com quanto deve e quando cobrar (`receivables.split_people`).
 - **Ligações:** a lista inteira do outro lado (várias entradas para um gasto, ou uma entrada
   para vários gastos), cada uma com quanto conta. O que saiu da lista é desfeito.
+- **O outro lado que falta:** a compra que o dinheiro devolveu (ou a entrada que devolveu o gasto)
+  é criada já ligada, no mesmo pedido. Se ela estava dentro de um pagamento de fatura, sai dele
+  (`purchase_split.py`); se voltou só uma parte, o resto fica a receber da pessoa.
 - **Parcelado:** no cartão, entra a parcela digitada e as próximas são projetadas como as da
   fatura. Fora do cartão, vira um recorrente com fim.
 - **Vários de uma vez:** categoria, subcategoria, gasto fixo, etiquetas e conferido, todos ou
@@ -32,6 +35,7 @@ from carteira.application.finance.context import (
     FinanceConflictError,
     FinanceNotFoundError,
 )
+from carteira.application.finance.purchase_split import separate
 from carteira.application.finance.receivables import PersonShare, people_of, split_people
 from carteira.application.finance.reconciliation import link_reimbursement, unlink_reimbursement
 from carteira.application.finance.recurring import RecurringInput, create_recurring
@@ -56,6 +60,7 @@ from carteira.domain.finance.text import normalize
 
 MAX_PARTS = 10
 MAX_LINKS = 30
+MAX_MISSING = 5
 
 
 @dataclass(frozen=True, slots=True)
@@ -69,6 +74,24 @@ class Part:
 class LinkInput:
     other_id: uuid.UUID
     amount: Decimal | None  # nulo = tudo o que couber
+    who: str | None = None  # quem pagou; só vale numa ligação nova
+
+
+@dataclass(frozen=True, slots=True)
+class MissingEntry:
+    """O outro lado que ainda não está no app."""
+
+    account_id: uuid.UUID
+    posted_on: date
+    amount: Decimal  # sem sinal: o do outro lado
+    description: str
+    link: Decimal  # quanto dele é desta ligação
+    category_id: uuid.UUID | None = None
+    subcategory_id: uuid.UUID | None = None
+    note: str | None = None
+    who: str | None = None
+    rest_on: date | None = None  # o que não voltou fica a receber de `who`, para cobrar neste dia
+    payment_id: uuid.UUID | None = None  # o pagamento de fatura em que a compra está
 
 
 @dataclass(frozen=True, slots=True)
@@ -84,6 +107,8 @@ class Details:
     # Nulo = deixa como está.
     people: Sequence[PersonShare] | None = None
     links: Sequence[LinkInput] | None = None
+    missing: Sequence[MissingEntry] = ()
+    reference_on: date | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -112,6 +137,7 @@ class EntryView:
     transaction: TransactionView
     links: list[LinkView]
     people: list[PersonShare]
+    payment: TransactionView | None = None  # o pagamento de fatura de que esta compra saiu
     rule: Rule | None = None  # a que vale neste lançamento, escolhida a categoria à mão ou não
 
 
@@ -139,6 +165,14 @@ def entry(fin: Finance, transaction_id: uuid.UUID) -> EntryView:
     found = _links_of(fin, row)
     others = {o.id: o for o in fin.repo.transactions_by_ids(fin.user_id, list(found))}
     parts = fin.repo.parts(fin.user_id, [row.id])
+    payment = next(
+        (
+            fin.repo.transaction(fin.user_id, line.payment_id)
+            for line in fin.repo.split_lines(fin.user_id)
+            if line.purchase_id == row.id
+        ),
+        None,
+    )
     return EntryView(
         view(fin, row, money[row.account_id], linked, parts.get(row.id, ())),
         [
@@ -147,6 +181,7 @@ def entry(fin: Finance, transaction_id: uuid.UUID) -> EntryView:
             if key in others
         ],
         people_of(fin, row.id),
+        view(fin, payment, money[payment.account_id], linked) if payment else None,
         None
         if row.transfer_id is not None
         else pick(
@@ -191,13 +226,20 @@ def _save_details(fin: Finance, row: FinanceTransactionRow, data: Details) -> No
     if data.subcategory_id is not None:
         require_in(fin, row.category_id, data.subcategory_id)
     fin.repo.update_transaction(
-        fin.user_id, row.id, {"subcategory_id": data.subcategory_id, "is_fixed": data.is_fixed}
+        fin.user_id,
+        row.id,
+        {
+            "subcategory_id": data.subcategory_id,
+            "is_fixed": data.is_fixed,
+            "reference_on": data.reference_on,
+        },
     )
     fin.repo.set_parts(
         fin.user_id, row.id, [(p.category_id, p.subcategory_id, p.amount) for p in data.parts]
     )
     if data.links is not None:
         _save_links(fin, row, data.links)
+    _create_missing(fin, row, data.missing)
     if data.people is not None:
         split_people(fin, row.id, data.people)
 
@@ -213,13 +255,55 @@ def _save_links(fin: Finance, row: FinanceTransactionRow, wanted: Sequence[LinkI
         for w in wanted
         if w.other_id in current and w.amount in {None, current[w.other_id][1]}
     }
+    split = {line.id for line in fin.repo.split_lines(fin.user_id)}
+    if any(w.other_id in split and w.other_id not in keep for w in wanted):
+        raise FinanceConflictError("O valor da compra separada da fatura não muda por aqui.")
     for other, (link_id, _) in current.items():
         if other not in keep:
             unlink_reimbursement(fin, link_id)
     for link in wanted:
         if link.other_id not in keep:
             pair = (row.id, link.other_id) if row.amount < 0 else (link.other_id, row.id)
-            link_reimbursement(fin, *pair, link.amount)
+            link_reimbursement(fin, *pair, link.amount, link.who)
+
+
+def _create_missing(
+    fin: Finance, row: FinanceTransactionRow, missing: Sequence[MissingEntry]
+) -> None:
+    if len(missing) > MAX_MISSING:
+        raise InvalidFinanceInputError(f"Até {MAX_MISSING} lançamentos novos de uma vez.")
+    income = row.amount > 0
+    for item in missing:
+        if item.amount <= 0 or not 0 < item.link <= item.amount:
+            raise InvalidFinanceInputError("Confira o valor do lançamento novo e o da ligação.")
+        if not income and (item.payment_id is not None or item.rest_on is not None):
+            raise InvalidFinanceInputError("Só uma compra sai de uma fatura ou fica a receber.")
+        rest = item.amount - item.link
+        people = []
+        if item.rest_on is not None and rest > 0:
+            if not item.who:
+                raise InvalidFinanceInputError("Diga quem ainda deve o resto.")
+            people = [PersonShare(item.who, rest, item.rest_on)]
+        base = TransactionInput(
+            item.account_id,
+            item.posted_on,
+            -item.amount if income else item.amount,
+            item.description,
+        )
+        details = Details(
+            title=None,
+            category_id=item.category_id,
+            subcategory_id=item.subcategory_id,
+            is_fixed=None,
+            note=item.note,
+            tags=(),
+            reconciled=False,
+            people=people or None,
+            links=[LinkInput(row.id, item.link, item.who)],
+        )
+        created = create_entry(fin, base, details, None)
+        if item.payment_id is not None:
+            separate(fin, _row(fin, created), item.payment_id)
 
 
 def update_entry(

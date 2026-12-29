@@ -57,6 +57,7 @@ const tx = (over: Partial<FinanceTransaction>) =>
     parts: [],
     installment: null,
     invoice: null,
+    reference_on: null,
     ...over,
   }) as FinanceTransaction;
 const form = (entry: Entry | null, more: { onNext?: () => void; initial?: Partial<Draft> } = {}) =>
@@ -94,7 +95,7 @@ describe("lançamento por inteiro", () => {
   it("do banco: data, valor e conta só aparecem; não dá para excluir", () => {
     const item = tx({ installment: { number: 5, total: 10 }, invoice: "2026-12-01" });
     const shown = form(
-      { transaction: item, links: [], people: [], rule: null },
+      { transaction: item, links: [], people: [], payment: null, rule: null },
       { onNext: () => undefined },
     );
     expect(shown).toContain("SUPERMERCADO EXEMPLO 123");
@@ -113,6 +114,7 @@ describe("lançamento por inteiro", () => {
       }),
       links: [{ id: "k", other, amount: "20.00" }],
       people: [{ who: "Caio", amount: "30.00", remind_on: "2026-12-01", note: null }],
+      payment: null,
       rule: null,
     });
     expect(shown).toMatch(/R\$\s40,00 em outras categorias; R\$\s60,00 em Mercado/);
@@ -123,7 +125,7 @@ describe("lançamento por inteiro", () => {
   it("a escolha diferente da regra oferece corrigir a regra", () => {
     const rule = { pattern: "PADARIA", category_id: "l" } as Entry["rule"];
     const shown = (category_id: string | null) =>
-      form({ transaction: tx({ category_id }), links: [], people: [], rule });
+      form({ transaction: tx({ category_id }), links: [], people: [], payment: null, rule });
     expect(shown("m")).toMatch(/A regra “PADARIA” diz Lazer\. Mudar a regra para Mercado/);
     expect(shown("l")).not.toContain("A regra");
     expect(shown(null)).not.toContain("A regra");
@@ -134,6 +136,7 @@ describe("lançamento por inteiro", () => {
       transaction: tx({ transfer_id: "x" }),
       links: [],
       people: [],
+      payment: null,
       rule: null,
     });
     expect(shown).toContain("Não é transferência");
@@ -146,6 +149,7 @@ describe("lançamento por inteiro", () => {
         transaction: tx({ amount: "100.00", category_id: null, ...over }),
         links: [],
         people: [],
+        payment: null,
         rule: null,
       });
     expect(entry({})).toMatch(/Salário .*Caixinha ou outra conta minha/);
@@ -172,4 +176,33 @@ it("a categoria de receita não tem para que serve nem gasto fixo", () => {
     text(<CategoryDetails category={category} items={[wine]} run={nothing} />);
   expect(details(categories[1])).toMatch(/Para que serve.*Gasto fixo/);
   expect(details(categories[2])).not.toMatch(/Para que serve|Gasto fixo/);
+});
+
+describe("referência e o que falta", () => {
+  it("data de referência e a fatura de que a compra saiu", () => {
+    const entry = { links: [], people: [], rule: null };
+    const paid = tx({ id: "f", description: "FATURA CARTAO", posted_on: "2026-12-09" });
+    const shown = form({ ...entry, transaction: tx({}), payment: paid });
+    expect(shown).toContain("Data de referência (opcional)");
+    expect(shown).toMatch(/Separada de .*09\/12\/2026/);
+    expect(form({ ...entry, transaction: tx({}), payment: null })).not.toContain("Separada de");
+  });
+
+  it("entrada: lançar a compra que falta, separar da fatura ligada e o que será criado", () => {
+    const pix = tx({ amount: "300.00", category_id: null });
+    const bill = tx({ id: "f", amount: "-900.00", description: "FATURA CARTAO" });
+    const entry: Entry = {
+      transaction: pix,
+      links: [{ id: "l", other: bill, amount: "200.00" }],
+      people: [],
+      payment: null,
+      rule: null,
+    };
+    const shown = form(entry);
+    expect(shown).toContain("Lançar a compra que falta");
+    expect(shown).toContain("Separar só a compra");
+    expect(shown).not.toContain("Uma pessoa me devia"); // sem quem abra o acerto
+    const spent = form({ ...entry, transaction: tx({}), links: [] });
+    expect(spent).toContain("Lançar a entrada que falta");
+  });
 });

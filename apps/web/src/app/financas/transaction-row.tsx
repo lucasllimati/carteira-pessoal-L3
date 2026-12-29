@@ -6,7 +6,7 @@ import { ROW_LINK } from "@/components/ui";
 import * as api from "@/lib/api";
 import { entryOf } from "@/lib/entry-name";
 import type { FinanceCategory } from "@/lib/finance";
-import { formatMoney, formatMonthLong } from "@/lib/format";
+import { formatDate, formatMoney, formatMonthLong } from "@/lib/format";
 import { count } from "@/lib/plural";
 import { isFixed, NO_PEOPLE, pathOf, type People } from "@/lib/transaction-details";
 import { type Hint, leftOf, missingOf, ownOf } from "@/lib/reconcile";
@@ -98,6 +98,7 @@ export function TransactionRow({
     account,
     item.installment && `parcela ${item.installment.number} de ${item.installment.total}`,
     isFixed(item, subcategories) && "gasto fixo",
+    item.reference_on && `referente a ${formatDate(item.reference_on)}`,
     item.invoice && `fatura de ${formatMonthLong(item.invoice.slice(0, 7))}`,
     fromBox && "pago com a caixinha",
     item.note,

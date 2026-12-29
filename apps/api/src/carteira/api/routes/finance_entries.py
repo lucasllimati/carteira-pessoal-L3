@@ -59,16 +59,38 @@ class PartIn(BaseModel):
     amount: Positive
 
 
+EntryDay = Annotated[date, Field(ge=date(2000, 1, 1), le=date(2099, 12, 31))]
+
+
 class PersonIn(BaseModel):
     who: str = Field(min_length=1, max_length=receivables.MAX_WHO)
     amount: Positive
-    remind_on: date = Field(ge=date(2000, 1, 1), le=date(2099, 12, 31))
+    remind_on: EntryDay
     note: Annotated[str, Field(max_length=receivables.MAX_NOTE)] | None = None
 
 
 class LinkIn(BaseModel):
     other_id: uuid.UUID
     amount: Positive | None = None
+
+
+class MissingIn(BaseModel):
+    """O outro lado que ainda não está no app: entra já ligado a este lançamento."""
+
+    account_id: uuid.UUID
+    posted_on: date
+    amount: Positive
+    description: str = Field(min_length=1, max_length=MAX_DESCRIPTION)
+    # Quanto dele esta ligação cobre.
+    link: Positive
+    category_id: uuid.UUID | None = None
+    subcategory_id: uuid.UUID | None = None
+    note: Annotated[str, Field(max_length=MAX_NOTE)] | None = None
+    who: Annotated[str, Field(min_length=1, max_length=receivables.MAX_WHO)] | None = None
+    # O que não voltou fica a receber de `who`, com lembrete neste dia.
+    rest_on: EntryDay | None = None
+    # O pagamento de fatura, já contado como gasto, em que esta compra está.
+    payment_id: uuid.UUID | None = None
 
 
 class BaseIn(BaseModel):
@@ -96,6 +118,9 @@ class EntryIn(BaseModel):
     # Nulo = deixa como está.
     people: Annotated[list[PersonIn], Field(max_length=20)] | None = None
     links: Annotated[list[LinkIn], Field(max_length=editor.MAX_LINKS)] | None = None
+    missing: list[MissingIn] = Field(default=[], max_length=editor.MAX_MISSING)
+    # Quando aconteceu de verdade, se não foi no dia do lançamento.
+    reference_on: EntryDay | None = None
 
     def details(self) -> editor.Details:
         return editor.Details(
@@ -115,6 +140,8 @@ class EntryIn(BaseModel):
             links=None
             if self.links is None
             else [editor.LinkInput(item.other_id, item.amount) for item in self.links],
+            missing=[editor.MissingEntry(**item.model_dump()) for item in self.missing],
+            reference_on=self.reference_on,
         )
 
 
@@ -154,6 +181,8 @@ class EntryOut(BaseModel):
     transaction: TransactionOut
     links: list[LinkOut]
     people: list[PersonOut]
+    # Compra separada de uma fatura: o pagamento de que ela saiu.
+    payment: TransactionOut | None
     # A regra que vale nele: a tela mostra quando a escolha da pessoa é outra.
     rule: RuleOut | None
 
@@ -172,6 +201,7 @@ def get_entry(transaction_id: uuid.UUID, fin: Fin) -> EntryOut:
             PersonOut(who=p.who, amount=f"{p.amount:.2f}", remind_on=p.remind_on, note=p.note)
             for p in found.people
         ],
+        payment=transaction_out(found.payment) if found.payment else None,
         rule=rule_out(found.rule) if found.rule else None,
     )
 

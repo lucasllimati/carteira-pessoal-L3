@@ -10,6 +10,7 @@
 import uuid
 from dataclasses import dataclass
 from datetime import timedelta
+from decimal import Decimal
 
 from carteira.adapters.persistence.finance import NewTransaction
 from carteira.adapters.persistence.models import FinanceAccountRow, FinanceTransactionRow
@@ -65,6 +66,8 @@ def bill_payments(fin: Finance, month: YearMonth) -> list[BillPayment]:
     cards = {key for key, a in accounts.items() if _is_card(a)}
     if not cards:
         return []
+    lines = fin.repo.split_lines(fin.user_id)
+    separated = {line.purchase_id for line in lines}
     bought = {
         row.account_id
         for row in fin.repo.transactions(
@@ -73,12 +76,15 @@ def bill_payments(fin: Finance, month: YearMonth) -> list[BillPayment]:
             end=month.last_day(),
             account_ids=cards,
         )
-        if row.amount < 0 and row.transfer_id is None
+        # A separada do próprio pagamento já saiu dele: não prova que a fatura está no app.
+        if row.amount < 0 and row.transfer_id is None and row.id not in separated
     }
     if not bought:
         return []
     categories = {c.id: c for c in fin.repo.categories(fin.user_id)}
-    linked, money = fin.repo.linked_amounts(fin.user_id), currencies(fin)
+    linked, money = dict(fin.repo.linked_amounts(fin.user_id)), currencies(fin)
+    for line in lines:
+        linked[line.payment_id] = linked.get(line.payment_id, Decimal(0)) - line.amount
     found = []
     for row in fin.repo.transactions(
         fin.user_id,
@@ -91,7 +97,7 @@ def bill_payments(fin: Finance, month: YearMonth) -> list[BillPayment]:
             row.amount >= 0
             or row.transfer_id is not None
             or row.own_share is not None
-            or row.id in linked
+            or linked.get(row.id)
             or (category is not None and category.is_neutral)
         ):
             continue
@@ -154,6 +160,10 @@ def mark_bill_payment(fin: Finance, transaction_id: uuid.UUID, card_id: uuid.UUI
         raise FinanceConflictError("Escolha uma saída de uma conta na mesma moeda do cartão.")
     if row.transfer_id is not None:
         raise FinanceConflictError("Este lançamento já é uma transferência.")
+    for line in fin.repo.split_lines(fin.user_id):
+        if line.payment_id == row.id:
+            # As compras do cartão já contam: a separada não precisa mais sair do pagamento.
+            fin.repo.delete_transaction(fin.user_id, line.id)
     other = _on_card(fin, card, row)
     if other is None:
         refuse_if_closed(fin, row.posted_on)

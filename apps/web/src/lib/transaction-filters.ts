@@ -124,7 +124,13 @@ export function matches(item: FinanceTransaction, filters: Filters, extra: Extra
   if ((min !== null && size < min) || (max !== null && size > max)) return false;
   const wanted = plain(filters.q.trim());
   const text = plain(
-    [item.description, item.title ?? "", ...item.tags, extra.text ?? ""].join(" "),
+    [
+      item.description,
+      item.title ?? "",
+      ...item.tags,
+      item.reference_on ? formatDate(item.reference_on) : "",
+      extra.text ?? "",
+    ].join(" "),
   );
   // "1.500,00" e "1500,00" acham o mesmo valor.
   const value = item.amount.replace(".", ",");
@@ -198,10 +204,11 @@ export function transactionsCsv(
       item.transfer_id === null ? "" : "sim",
       item.reconciled ? "sim" : "",
       csvCell(item.title ?? ""),
+      item.reference_on ? csvCell(formatDate(item.reference_on)) : "",
     ].join(";"),
   );
   const head =
-    "Data;Descrição;Categoria;Conta;Valor;Moeda;Etiquetas;Anotação;Transferência;Conferido;Nome dado";
+    "Data;Descrição;Categoria;Conta;Valor;Moeda;Etiquetas;Anotação;Transferência;Conferido;Nome dado;Data de referência";
   return `\ufeff${[head, ...lines].join("\r\n")}\r\n`;
 }
 

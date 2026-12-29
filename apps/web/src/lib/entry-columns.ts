@@ -27,6 +27,7 @@ export const COLUMNS = [
   { id: "refunded", label: "Devolução ligada", on: false, money: true },
   { id: "installment", label: "Parcela", on: false },
   { id: "invoice", label: "Fatura", on: false },
+  { id: "reference", label: "Data de referência", on: false },
   { id: "tags", label: "Etiquetas", on: false },
   { id: "fixed", label: "Gasto fixo", on: false },
   { id: "parts", label: "Outras categorias", on: false },
@@ -149,6 +150,8 @@ export function cellValue(id: ColumnId, item: FinanceTransaction, context: Conte
   switch (id) {
     case "date":
       return item.posted_on;
+    case "reference":
+      return item.reference_on ?? "";
     case "name":
       return entryOf(item).name;
     case "bank":
@@ -211,7 +214,7 @@ export function cellValue(id: ColumnId, item: FinanceTransaction, context: Conte
 /** Como a pessoa lê: datas e meses por extenso; o resto como está. */
 export function readable(id: ColumnId, value: string): string {
   if (value === "") return "";
-  if (id === "date") return formatDate(value);
+  if (id === "date" || id === "reference") return formatDate(value);
   return id === "invoice" ? formatMonthLong(value) : value;
 }
 
