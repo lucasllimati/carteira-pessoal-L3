@@ -29,7 +29,7 @@ import { IncomeTab } from "./income-tab";
 import { LoansTab } from "./loans-tab";
 import { ReceivablesTab } from "./receivables-tab";
 import { RulesTab } from "./rules-tab";
-import { SummaryTab } from "./summary-tab";
+import { type MonthView, SummaryTab } from "./summary-tab";
 import { TransactionsTab } from "./transactions-tab";
 import { TrendsTab } from "./trends-tab";
 import { WarrantiesTab } from "./warranties-tab";
@@ -118,6 +118,7 @@ export function FinanceView() {
   const tabs = TABS[group];
   const [month, setMonth] = useState(() => currentMonth());
   const [version, setVersion] = useState(0);
+  const [view, setView] = useState<MonthView | null>(null);
   // Tocar num gráfico abre os lançamentos já filtrados; trocar de aba esquece o filtro.
   const [focus, setFocus] = useState<{ filters: Partial<Filters>; count: number }>(NO_FOCUS);
   const openTab = useCallback(
@@ -208,15 +209,20 @@ export function FinanceView() {
             dia. As categorias aprendem com as suas correções, e as descrições ficam cifradas.
           </p>
         )}
-        <Segmented
-          label="Tipo de tela"
-          value={group}
-          onChange={(next) => openTab(TABS[next][0].value)}
-          options={[
-            { value: "daily", label: "Dia a dia" },
-            { value: "setup", label: "Configurar" },
-          ]}
-        />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Segmented
+            label="Tipo de tela"
+            value={group}
+            onChange={(next) => openTab(TABS[next][0].value)}
+            options={[
+              { value: "daily", label: "Dia a dia" },
+              { value: "setup", label: "Configurar" },
+            ]}
+          />
+          {group === "daily" && !NO_MONTH.includes(tab) && (
+            <MonthNav month={month} onChange={changeMonth} />
+          )}
+        </div>
         <div
           role="tablist"
           aria-label="Parte de Finanças"
@@ -267,10 +273,6 @@ export function FinanceView() {
         aria-labelledby={tabId(strip)}
         className="flex flex-col gap-6"
       >
-        {group === "daily" && !NO_MONTH.includes(tab) && (
-          <MonthNav month={month} onChange={changeMonth} />
-        )}
-
         {failed && (
           <LoadError
             message={failed.message}
@@ -290,13 +292,6 @@ export function FinanceView() {
         {ready && accounts.state.kind === "ready" && categories.state.kind === "ready" && (
           <>
             {tab !== "banks" && <BankRefresh onChanged={changed} onOpen={() => openTab("banks")} />}
-            {tab === "summary" && suggested && month === currentMonth() && (
-              <ChargeAlerts
-                rises={suggested.price_rises}
-                repeated={suggested.repeated}
-                hidden={hidden}
-              />
-            )}
             {tab === "summary" && (
               <SummaryTab
                 key={`${month}-${version}`}
@@ -306,10 +301,22 @@ export function FinanceView() {
                 onChanged={changed}
                 onOpen={openTab}
                 onEntries={openEntries}
+                view={view}
+                onView={setView}
+                notices={
+                  suggested &&
+                  month === currentMonth() && (
+                    <>
+                      <ChargeAlerts
+                        rises={suggested.price_rises}
+                        repeated={suggested.repeated}
+                        hidden={hidden}
+                      />
+                      <YearFeesNote fees={suggested.fees} hidden={hidden} />
+                    </>
+                  )
+                }
               />
-            )}
-            {tab === "summary" && suggested && month === currentMonth() && (
-              <YearFeesNote fees={suggested.fees} hidden={hidden} />
             )}
             {tab === "balance" && (
               <BalanceTab

@@ -1,11 +1,9 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
-import type { BudgetLine, FundingFlow } from "@/lib/api";
-import { moneyPath } from "@/lib/money-path";
+import type { BudgetLine } from "@/lib/api";
 
 import { BudgetMoves } from "./budget-moves";
-import { MoneyPathCard } from "./money-path-card";
 import { NatureCard } from "./nature-card";
 import { PaceCard } from "./pace-card";
 import { Upcoming } from "./upcoming-invoices";
@@ -16,36 +14,8 @@ const text = (node: React.ReactElement) =>
     .replace(/<[^>]+>/g, " ")
     .replace(/\s+/g, " ");
 const nothing = vi.fn();
-const paid = (target: "expense" | "left", amount: string): FundingFlow => ({
-  source: "income",
-  source_id: null,
-  source_category_id: "s",
-  target,
-  target_id: null,
-  target_category_id: target === "expense" ? "l" : null,
-  amount,
-  chosen: false,
-});
 
 describe("gráficos do mês", () => {
-  it("o caminho escreve cada nome e valor; oculto, sem valor nem desenho", () => {
-    const path = moneyPath(
-      [paid("expense", "300.00"), paid("left", "700.00")],
-      new Map([
-        ["s", "Salário"],
-        ["l", "Lazer"],
-      ]),
-    );
-    if (!path) throw new Error("sem caminho");
-    const card = (hidden: boolean) => (
-      <MoneyPathCard path={path} hidden={hidden} onEntries={nothing} />
-    );
-    expect(text(card(false))).toMatch(
-      /Salário R\$\s1\.000,00.*Lazer R\$\s300,00.*Ficou na conta R\$\s700,00/,
-    );
-    expect(renderToStaticMarkup(card(true))).not.toMatch(/<svg|300|700/);
-  });
-
   it("o ritmo diz quanto a mais ou a menos; sem normal, some", () => {
     const pace = (normal: string | null) => ({
       months: 3,

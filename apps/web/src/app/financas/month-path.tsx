@@ -4,12 +4,12 @@ import { useCallback, useState } from "react";
 
 import { LoadError } from "@/components/load-error";
 import { Modal } from "@/components/modal";
-import { BTN_PRIMARY, ROW_LINK } from "@/components/ui";
+import { BTN_PRIMARY, CARD, ROW_LINK } from "@/components/ui";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import type { FinanceCategory } from "@/lib/finance";
 import { moveInOrder, sourceUses } from "@/lib/funding";
-import { moneyPath } from "@/lib/money-path";
+import { hasPath } from "@/lib/money-path";
 import { whenFree } from "@/lib/when-free";
 
 import type { OpenEntries } from "./finance-view";
@@ -28,7 +28,14 @@ export function MonthPath({
   hidden: boolean;
   onEntries: OpenEntries;
 }) {
-  const load = useCallback(() => whenFree(() => api.getFunding(month)), [month]);
+  const load = useCallback(async () => {
+    const [funding, subcategories] = await Promise.all([
+      whenFree(() => api.getFunding(month)),
+      // Sem os nomes, o caminho ainda abre: vai da categoria aos lançamentos.
+      api.listSubcategories().catch(() => []),
+    ]);
+    return { ...funding, subcategories: new Map(subcategories.map((s) => [s.id, s.name])) };
+  }, [month]);
   const { state, reload } = useResource(load);
   const [ordering, setOrdering] = useState(false);
   if (state.kind === "loading")
@@ -39,12 +46,20 @@ export function MonthPath({
     );
   if (state.kind === "error") return <LoadError message={state.message} onRetry={reload} />;
   const names = new Map(categories.map((c) => [c.id, c.name]));
-  const path = moneyPath(state.data.flows, names);
-  if (path === null) return null;
+  if (!hasPath(state.data.flows))
+    return (
+      <p className={`${CARD} text-muted text-sm`}>
+        O caminho aparece quando o mês tem uma entrada e um gasto.
+      </p>
+    );
   const used = new Set(state.data.flows.map((f) => f.source_category_id));
   const shown = state.data.order.filter((id) => used.has(id));
   return (
-    <MoneyPathCard path={path} hidden={hidden} onEntries={onEntries}>
+    <MoneyPathCard
+      data={{ ...state.data, categories: names }}
+      hidden={hidden}
+      onEntries={onEntries}
+    >
       <SourceList
         uses={sourceUses(state.data)}
         hidden={hidden}

@@ -192,8 +192,11 @@
 | `entry-editor.test.ts` | Testes de `entry-editor.ts`. |
 | `guess-columns.ts` | As colunas de uma planilha pelo nome do cabeçalho; a pessoa confere na prévia. |
 | `guess-columns.test.ts` | Testes de `guess-columns.ts`. |
-| `money-path.ts` | Caminho do dinheiro: os dois lados que somam o mesmo e a posição de cada faixa. |
-| `money-path.test.ts` | Testes de `money-path.ts`. |
+| `money-path.ts` | Os nós do caminho do dinheiro: de onde veio, para onde foi e as menores em "Outras". |
+| `money-tree.ts` | O caminho que se abre: as colunas conforme o que foi escolhido, as faixas entre elas e a posição de cada uma. |
+| `money-tree.test.ts` | Testes de `money-tree.ts` e `hasPath`. |
+| `month-normal.ts` | Cada categoria do mês contra a média dos meses anteriores com gasto. |
+| `month-normal.test.ts` | Testes de `month-normal.ts`. |
 | `insights-month.ts` | Leituras do mês: gasto contra o normal, essencial × escolha, subcategorias e o que dá para remanejar. |
 | `insights-month.test.ts` | Testes de `insights-month.ts`. |
 | `yearly-cost.ts` | Custo por ano do que se repete, assinaturas primeiro. |
