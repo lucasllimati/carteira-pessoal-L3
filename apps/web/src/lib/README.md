@@ -55,6 +55,8 @@
 | `receivables.test.ts` | Dias do lembrete, mês curto, totais, mensagem e a Agenda (o arquivo não diz quem deve). |
 | `payables.ts` | A pagar: formas de pagamento, adiar, o saldo dos dois lados e as dívidas que um pagamento cobre. |
 | `payables.test.ts` | Saldo sem somar dólar, pagamento de várias e adiar. |
+| `payment-ways.ts` | Gasto do mês por forma de pagamento e conta, e o investido por categoria. |
+| `payment-ways.test.ts` | Ordem, soma, cada cartão e o que voltou. |
 | `entry-reminders.ts` | Lembrete de um lançamento: texto, vencido, grupos e nomes sem repetir. |
 | `entry-reminders.test.ts` | Texto, grupos por dia e a mesma pessoa uma vez só. |
 | `settlement.ts` | Acerto com a pessoa: o que cabe num Pix (`payable`), quanto ele paga de cada item, parcelas adiantadas e o que sobra (`settlement`). |

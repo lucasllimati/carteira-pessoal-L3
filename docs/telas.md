@@ -252,6 +252,7 @@ O mês fica escolhido no topo. As abas se dividem em **Dia a dia** e **Configura
   - **Caminho:** de cada renda até o que ela pagou. Toque num nome e ele se abre: renda, categoria, subcategoria e lançamentos. O rastro em cima volta, e "Ver lançamentos" leva à lista já filtrada. A lista por escrito e a ordem das rendas ficam embaixo.
   - **Cascata:** do que entrou, menos cada gasto, até o que sobrou.
   - **Categorias:** para onde foi cada real, no mês ou em 12 meses; gastos por categoria e subcategoria, em horas de trabalho se você quiser; essencial × escolha.
+  - **Cartão, Pix e investido:** por onde saiu o dinheiro do mês: cartão de crédito (cada cartão com o banco, à vista e parcelas), Pix, transferência, boleto, débito, dinheiro e o que o banco não diz. Ao lado, o que foi investido ou guardado e o que voltou em resgates, que não contam como gasto.
   - **Contra o normal:** o ritmo do mês, dia a dia, e cada categoria contra a sua média.
   - **6 meses:** receitas e gastos mês a mês, com as médias.
 - **Quanto dá para gastar por dia** até o fim do mês.

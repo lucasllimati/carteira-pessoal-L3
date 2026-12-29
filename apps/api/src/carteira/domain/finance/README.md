@@ -23,6 +23,7 @@ Contas, cartões e gastos (plano [2026-11-23-finance-hub](../../../../../../docs
 | `balance_check.py` | Por que o saldo não bate: repetido, tipo trocado, só à mão, só na outra conta, dias vazios e saldo inicial. |
 | `cash.py` | Saldo dia a dia pelo que já está marcado, o primeiro dia abaixo de zero e quanto falta. |
 | `payers.py` | Qual entrada parece ser o pagamento de quem deve: nome no texto do banco e valor. |
+| `payment_way.py` | A forma de pagamento que o texto do banco conta (Pix, boleto, débito, saque); sem isso, não adivinha. |
 | `nature.py` | Para que serve um gasto (essencial, estilo de vida, estudo, doação, tarifa, a receber) e a natureza das categorias padrão. |
 | `typed.py` | O lançamento digitado que já é a linha do extrato (mesmo valor, até 3 dias; parcela pelo número) e a parcela digitada da mesma compra. |
 | `guess.py` | A categoria que um lançamento parece ter: o costume da pessoa ou uma palavra conhecida no nome de quem recebeu. `History.always` só responde quando a escolha foi sempre a mesma. |

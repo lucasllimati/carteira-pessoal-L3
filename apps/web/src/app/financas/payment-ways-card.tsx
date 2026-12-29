@@ -1,0 +1,164 @@
+"use client";
+
+import { useCallback } from "react";
+
+import { LoadError } from "@/components/load-error";
+import { BTN_LINK, CARD, CARD_TITLE, KPI_1, SUBTITLE } from "@/components/ui";
+import { useResource } from "@/components/use-resource";
+import * as api from "@/lib/api";
+import { progressPercent, toCents } from "@/lib/decimal";
+import type { FinanceCategory } from "@/lib/finance";
+import { formatMoney } from "@/lib/format";
+import { shareOf } from "@/lib/insights-month";
+import { savedOf, waysOf } from "@/lib/payment-ways";
+import { count } from "@/lib/plural";
+import { whenFree } from "@/lib/when-free";
+
+import type { OpenEntries } from "./finance-view";
+
+type Common = {
+  accounts: api.FinanceAccount[];
+  categories: FinanceCategory[];
+  hidden: boolean;
+  onEntries: OpenEntries;
+};
+
+/** Por onde saiu o dinheiro do mês: cartão, Pix, boleto, e o que foi investido. */
+export function PaymentWaysCard({ month, ...common }: Common & { month: string }) {
+  const load = useCallback(() => whenFree(() => api.getPaymentWays(month)), [month]);
+  const { state, reload } = useResource(load);
+  if (state.kind === "loading")
+    return (
+      <div role="status" className="bg-surface h-96 animate-pulse rounded-2xl">
+        <span className="sr-only">Vendo por onde saiu o dinheiro…</span>
+      </div>
+    );
+  if (state.kind === "error") return <LoadError message={state.message} onRetry={reload} />;
+  return <PaymentWaysList data={state.data} {...common} />;
+}
+
+const isZero = (value: string) => toCents(value) === BigInt(0);
+
+export function PaymentWaysList({
+  data,
+  accounts,
+  categories,
+  hidden,
+  onEntries,
+}: Common & { data: api.PaymentWays }) {
+  const spent = waysOf(data, accounts);
+  const stored = savedOf(data, categories);
+  const money = (value: string) => formatMoney(value, "BRL", hidden);
+  return (
+    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[2fr_1fr]">
+      <section aria-labelledby="por-onde-saiu" className={CARD}>
+        <div>
+          <h2 id="por-onde-saiu" className={CARD_TITLE}>
+            Por onde saiu o dinheiro
+          </h2>
+          <p className={`${KPI_1} mt-1`}>{money(spent.total)}</p>
+          <p className={SUBTITLE}>
+            Seus gastos do mês pela forma de pagamento. A compra no cartão conta no mês da compra; o
+            pagamento da fatura não conta de novo.
+          </p>
+        </div>
+        {spent.groups.length === 0 && <p className="text-muted text-sm">Nenhum gasto neste mês.</p>}
+        <ul className="flex flex-col gap-3">
+          {spent.groups.map((group) => (
+            <li key={group.way}>
+              <details open={group.way === "card"}>
+                <summary className="focus-visible:outline-brand flex min-h-11 cursor-pointer flex-wrap items-center gap-x-2 text-sm focus-visible:outline-2">
+                  <span className="font-semibold">{group.label}</span>
+                  <span className="ml-auto font-semibold tabular-nums">{money(group.total)}</span>
+                  {!hidden && (
+                    <span className="text-muted w-11 text-right tabular-nums">
+                      {shareOf(group.total, spent.total)}%
+                    </span>
+                  )}
+                  <span
+                    aria-hidden="true"
+                    className="bg-mist mt-1 h-2 basis-full overflow-hidden rounded-full"
+                  >
+                    <span
+                      className="bg-series-1 block h-full rounded-full"
+                      style={{
+                        width: `${hidden ? 0 : progressPercent(group.total, spent.total)}%`,
+                      }}
+                    />
+                  </span>
+                </summary>
+                <ul className="divide-line divide-y pl-4">
+                  {group.accounts.map((account) => (
+                    <li
+                      key={account.id}
+                      className="flex items-center justify-between gap-3 py-2 text-sm"
+                    >
+                      <span className="min-w-0">
+                        <span className="block font-medium break-words">
+                          {account.name}
+                          {account.bank && <span className="text-muted"> · {account.bank}</span>}
+                        </span>
+                        <span className="text-muted block">
+                          {count(account.count, "lançamento")}
+                          {group.way === "card" &&
+                            !isZero(account.installments) &&
+                            ` · à vista ${money(account.atOnce)} · parcelas ${money(account.installments)}`}
+                        </span>
+                      </span>
+                      <span className="flex shrink-0 flex-col items-end">
+                        <span className="tabular-nums">{money(account.total)}</span>
+                        {group.way === "card" && (
+                          <button
+                            type="button"
+                            onClick={() => onEntries({ account: account.id })}
+                            className={BTN_LINK}
+                          >
+                            Ver<span className="sr-only"> os lançamentos de {account.name}</span>
+                          </button>
+                        )}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                {group.way === "other" && (
+                  <p className="text-muted pt-1 pl-4 text-xs">
+                    O texto do extrato não diz se foi Pix, boleto ou débito, ou você lançou à mão.
+                  </p>
+                )}
+              </details>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section aria-labelledby="investido-no-mes" className={CARD}>
+        <div>
+          <h2 id="investido-no-mes" className={CARD_TITLE}>
+            Investido ou guardado
+          </h2>
+          <p className={`${KPI_1} mt-1`}>{money(stored.saved)}</p>
+          <p className={SUBTITLE}>
+            Não é gasto: o dinheiro continua seu.
+            {!isZero(stored.returned) && ` Voltaram ${money(stored.returned)} em resgates.`}
+          </p>
+        </div>
+        {stored.groups.length > 0 && (
+          <ul className="divide-line divide-y text-sm">
+            {stored.groups.map((group) => (
+              <li key={group.id} className="flex items-center justify-between gap-3 py-2">
+                <button
+                  type="button"
+                  onClick={() => onEntries({ category: group.id })}
+                  className={`${BTN_LINK} min-w-0 text-left break-words`}
+                >
+                  {group.name}
+                </button>
+                <span className="shrink-0 tabular-nums">{money(group.saved)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}

@@ -45,16 +45,18 @@ import { Notices } from "./notices";
 import { PaceCard } from "./pace-card";
 import { SpendingExplorerCard } from "./spending-explorer";
 import { countedAsSpending, MovedMoneyCard } from "./moved-money-card";
+import { PaymentWaysCard } from "./payment-ways-card";
 import { UnusualSpending } from "./unusual-spending";
 import { useWorkHours, WorkHoursOption } from "./work-hours";
 import { BTN_LINK, BTN_PRIMARY, BTN_SECONDARY, CARD, CARD_TITLE } from "@/components/ui";
 
-export type MonthView = "path" | "bridge" | "spend" | "normal" | "months";
+export type MonthView = "path" | "bridge" | "spend" | "ways" | "normal" | "months";
 /** Um gráfico por vez: a tela fica curta, e só o que está aberto é carregado. */
 const VIEWS: { value: MonthView; label: string }[] = [
   { value: "path", label: "Caminho" },
   { value: "bridge", label: "Cascata" },
   { value: "spend", label: "Categorias" },
+  { value: "ways", label: "Cartão, Pix e investido" },
   { value: "normal", label: "Contra o normal" },
   { value: "months", label: "6 meses" },
 ];
@@ -259,6 +261,15 @@ export function SummaryTab({
             )}
           </MonthInsights>
         </>
+      )}
+      {shown === "ways" && (
+        <PaymentWaysCard
+          month={month}
+          accounts={data.accounts}
+          categories={categories}
+          hidden={hidden}
+          onEntries={onEntries}
+        />
       )}
       {shown === "normal" && (
         <>
