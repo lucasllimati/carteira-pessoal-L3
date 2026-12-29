@@ -273,7 +273,7 @@ function SqueezeTest({ money, flow, hidden }: { money: Liquidity; flow: Flow; hi
       )}
       <p className="text-muted text-sm">
         Renda e gastos são a média dos seus meses fechados. O que está travado ou sem prazo não
-        entra. Imposto e custo de vender ficam fora da conta.
+        entra. Imposto, custo de vender e renda fixa em dólar ficam fora da conta.
       </p>
     </div>
   );

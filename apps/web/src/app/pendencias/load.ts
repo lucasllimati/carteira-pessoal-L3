@@ -84,14 +84,17 @@ export async function loadPending(quotes: boolean, email: string) {
 function overLimit(
   data: Pick<api.Portfolio, "positions" | "classes"> | null,
   limits: api.ConcentrationLimits | null,
+  hidden: boolean,
 ): string[] {
   if (!data || !limits) return [];
   const mine = { asset: limits.asset_pct, class: limits.class_pct };
   return (["BRL", "USD"] as const).flatMap((currency) => {
     const found = concentration(data.positions, data.classes, currency, mine);
+    const named = (name: string, weight: string) =>
+      hidden ? name : `${name} com ${formatShare(weight)}`;
     return [
-      ...found.assets.map((item) => `${item.key} com ${formatShare(item.weight, false)}`),
-      ...found.classes.map((item) => `${item.name} com ${formatShare(item.weight, false)}`),
+      ...found.assets.map((item) => named(item.key, item.weight)),
+      ...found.classes.map((item) => named(item.name, item.weight)),
     ];
   });
 }
@@ -129,7 +132,7 @@ export function buildPending(
         ...reminders(found.reasons, found.warranties, today),
       ],
       finance: found.finance,
-      overLimit: overLimit(data, found.limits),
+      overLimit: overLimit(data, found.limits, hidden),
       staleBoxes: staleBoxes(found.sources?.holdings ?? [], today),
       newFiles: found.inbox?.kind === "open" ? found.inbox.files.length : 0,
     },

@@ -51,7 +51,7 @@ export function LoanOrderCard({ loans, hidden }: { loans: Loan[]; hidden: boolea
               <>
                 Comece por <strong>{names.rate}</strong>: é a de juros mais altos e também a menor.
               </>
-            ) : saved === "0.00" ? (
+            ) : saved === null || !(Number(saved) > 0) ? (
               <>As duas ordens custam o mesmo: comece pela que preferir.</>
             ) : (
               <>
