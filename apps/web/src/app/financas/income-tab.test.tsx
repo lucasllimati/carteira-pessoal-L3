@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { IncomeCard } from "@/lib/by-income";
 import { formatMoney } from "@/lib/format";
 
-import { ExpensePicker, Income } from "./income-tab";
+import { ExpensePicker, Group, Income } from "./income-tab";
 
 const item = (id: string, name: string, amount: string, chosen = false) => ({
   id,
@@ -23,6 +23,7 @@ const card = (more: Partial<IncomeCard> = {}): IncomeCard => ({
   stored: "0.00",
   left: "760.00",
   kind: "income",
+  category: null,
   groups: [
     {
       key: "card:v",
@@ -65,9 +66,42 @@ describe("uma renda e o que ela pagou", () => {
 
   it("conferida, troca o botão pelo aviso; o que já tinha não tem botão", () => {
     const done = show(card({ open: [], done: true }));
-    expect(done).toContain("Tudo conferido");
+    expect(done).toContain("✓ conferido");
     expect(done).not.toContain("Está certo");
     expect(show(card({ kind: "had", open: [] }))).not.toContain("Escolher gastos");
+  });
+
+  it("com um destino só, diz para onde foi em vez de repetir o valor", () => {
+    const one = card({ groups: [card().groups[1]], left: "0.00" });
+    expect(show(one)).toContain("05/12 · para Barbearia");
+    expect(show(card())).toMatch(
+      /pagou R\$\s240,00 · sobrou R\$\s760,00 R\$\s1\.000,00 2 a conferir/,
+    );
+  });
+
+  it("entradas parecidas ficam numa linha com a soma", () => {
+    const group = (cards: IncomeCard[]) =>
+      text(
+        <Group
+          group={{
+            key: "g",
+            label: "Rendimentos",
+            cards,
+            total: "2000.00",
+            spent: "480.00",
+            stored: "0.00",
+            left: "1520.00",
+          }}
+          money={(value) => formatMoney(value, "BRL")}
+          busy={false}
+          onConfirm={() => undefined}
+          onChoose={() => undefined}
+        />,
+      );
+    expect(group([card(), card({ key: "t" })])).toMatch(
+      /Rendimentos 2 entradas · pagou.*R\$\s2\.000,00 4 a conferir/,
+    );
+    expect(group([card()])).not.toContain("Rendimentos");
   });
 
   it("oculto, não mostra nenhum valor", () => {

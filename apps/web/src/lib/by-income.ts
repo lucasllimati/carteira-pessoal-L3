@@ -21,6 +21,8 @@ export type IncomeCard = Pick<
 > & {
   /** `earlier`: entrada do mês anterior; `had`: o que já estava na conta. */
   kind: "income" | "taken" | "earlier" | "had";
+  /** A categoria da entrada: junta as parecidas (os rendimentos de cada fundo, por exemplo). */
+  category: string | null;
   groups: PaidGroup[];
   /** Gastos e aplicações que ainda estão aqui só pela ordem: "Está certo" confirma estes. */
   open: string[];
@@ -119,6 +121,7 @@ export function incomeCards(
       stored: use.stored,
       left: use.left,
       kind,
+      category: flows[0].source_category_id,
       groups: [...groups.values()]
         .map((group) => ({ ...group, items: [...group.items].sort(bigger) }))
         .sort(bigger),
@@ -133,6 +136,45 @@ export function incomeCards(
       bigger({ amount: a.total }, { amount: b.total }) ||
       a.key.localeCompare(b.key),
   );
+}
+
+type Sums = Pick<IncomeCard, "total" | "spent" | "stored" | "left">;
+export type IncomeGroup = Sums & { key: string; label: string; cards: IncomeCard[] };
+
+export const totalsOf = (cards: Sums[]): Sums => ({
+  total: sumMoney(cards.map((c) => c.total)),
+  spent: sumMoney(cards.map((c) => c.spent)),
+  stored: sumMoney(cards.map((c) => c.stored)),
+  left: sumMoney(cards.map((c) => c.left)),
+});
+
+/** As entradas parecidas numa linha só: resgates juntos e as rendas pela categoria. */
+export function incomeGroups(cards: IncomeCard[], categories: Names["categories"]): IncomeGroup[] {
+  const groups = new Map<string, { label: string; cards: IncomeCard[] }>();
+  for (const card of cards) {
+    const [key, label] =
+      card.kind === "taken"
+        ? ["taken", "Resgates"]
+        : card.kind === "earlier"
+          ? ["earlier", "Entradas do mês anterior"]
+          : card.kind === "had"
+            ? ["had", card.name]
+            : [
+                `income:${card.category}`,
+                (card.category && categories.get(card.category)) || "Entradas sem categoria",
+              ];
+    const group = groups.get(key) ?? { label, cards: [] };
+    group.cards.push(card);
+    groups.set(key, group);
+  }
+  return [...groups]
+    .map(([key, group]) => ({ key, ...group, ...totalsOf(group.cards) }))
+    .sort(
+      (a, b) =>
+        PLACE[a.cards[0].kind] - PLACE[b.cards[0].kind] ||
+        bigger({ amount: a.total }, { amount: b.total }) ||
+        a.key.localeCompare(b.key),
+    );
 }
 
 export type Choice = {

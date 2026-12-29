@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { FinanceTransaction, FundingFlow } from "./api";
-import { choicesFor, incomeCards } from "./by-income";
+import { choicesFor, incomeCards, incomeGroups, totalsOf } from "./by-income";
 
 const entry = (id: string, description: string, account_id = "bank") =>
   ({ id, description, account_id, title: null, posted_on: "2026-12-05" }) as FinanceTransaction;
@@ -84,6 +84,26 @@ describe("conciliar por renda", () => {
   it("o resgate mostra o que pagou e já está conferido", () => {
     expect(card("w")).toMatchObject({ kind: "taken", total: "40.00", open: [], done: true });
     expect(card("w").groups[0].items[0].name).toBe("Cabeleireiro");
+  });
+
+  it("junta os resgates e as rendas da mesma categoria, com as somas", () => {
+    const labels = new Map([["pay", "Trabalho"]]);
+    const all = [
+      { ...card("w"), key: "w2" },
+      ...cards.map((c) => (c.kind === "income" ? { ...c, category: "pay" } : c)),
+    ];
+    const groups = incomeGroups(all, labels);
+    expect(groups.map((g) => [g.label, g.cards.length, g.total])).toEqual([
+      ["Resgates", 2, "80.00"],
+      ["Trabalho", 2, "1206.00"],
+    ]);
+    expect(incomeGroups([card("s")], labels)[0].label).toBe("Entradas sem categoria");
+    expect(totalsOf(cards)).toEqual({
+      total: "1246.00",
+      spent: "945.00",
+      stored: "300.00",
+      left: "1.00",
+    });
   });
 
   it("separa o que já estava na conta da entrada do mês anterior", () => {
