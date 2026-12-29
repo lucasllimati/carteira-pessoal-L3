@@ -25,7 +25,7 @@ from carteira.api.routes.finance import (
     transaction_out,
 )
 from carteira.application.finance import funding
-from carteira.domain.finance.funding import Flow, SourceKind, TargetKind
+from carteira.domain.finance.funding import Flow, SourceGroup, SourceKind, TargetKind
 
 router = APIRouter(prefix="/finance", tags=["finanças"], dependencies=[Depends(require_web_client)])
 
@@ -63,11 +63,16 @@ class ExpensesIn(BaseModel):
     remove: list[uuid.UUID] = Field(max_length=500)
 
 
+class SourceGroupOut(BaseModel):
+    kind: SourceGroup
+    ids: list[uuid.UUID]
+
+
 class PaidByOut(BaseModel):
     chosen_id: uuid.UUID | None
     flows: list[FlowOut]
     options: list[TransactionOut]
-    withdrawal_ids: list[uuid.UUID]
+    groups: list[SourceGroupOut]
     invoice: str | None
 
 
@@ -77,10 +82,14 @@ class InvoicePaidByOut(BaseModel):
     purchases: int
     flows: list[FlowOut]
     options: list[TransactionOut]
-    withdrawal_ids: list[uuid.UUID]
+    groups: list[SourceGroupOut]
 
 
 type Month = Annotated[str, Query(pattern=r"^\d{4}-\d{2}$")]
+
+
+def _groups_out(groups: funding.Groups) -> list[SourceGroupOut]:
+    return [SourceGroupOut(kind=kind, ids=ids) for kind, ids in groups.items()]
 
 
 def _flow_out(flow: Flow) -> FlowOut:
@@ -123,7 +132,7 @@ def paid_by(entry_id: uuid.UUID, fin: Fin) -> PaidByOut:
         chosen_id=found.chosen_id,
         flows=[_flow_out(f) for f in found.flows],
         options=[transaction_out(t) for t in found.options],
-        withdrawal_ids=found.withdrawal_ids,
+        groups=_groups_out(found.groups),
         invoice=f"{found.invoice.year:04d}-{found.invoice.month:02d}" if found.invoice else None,
     )
 
@@ -152,7 +161,7 @@ def invoice_paid_by(card_id: uuid.UUID, fin: Fin, month: Month) -> InvoicePaidBy
         purchases=found.purchases,
         flows=[_flow_out(f) for f in found.flows],
         options=[transaction_out(t) for t in found.options],
-        withdrawal_ids=found.withdrawal_ids,
+        groups=_groups_out(found.groups),
     )
 
 

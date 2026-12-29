@@ -27,7 +27,7 @@ export function PaidBySection({ id, money }: { id: string; money: (value: string
       </p>
     );
   if (state.kind === "error") return <LoadError message={state.message} onRetry={reload} />;
-  const { flows, options, chosen_id, withdrawal_ids, invoice } = state.data;
+  const { flows, options, chosen_id, groups, invoice } = state.data;
   const byId = new Map(options.map((item) => [item.id, item]));
   async function choose(income: string) {
     setBusy(true);
@@ -76,12 +76,13 @@ export function PaidBySection({ id, money }: { id: string; money: (value: string
           className={FIELD}
         >
           <option value="">Automático</option>
-          <SourceOptions options={options} withdrawals={withdrawal_ids} money={money} />
+          <SourceOptions options={options} groups={groups} money={money} />
         </select>
       </label>
       <p className="text-muted text-sm">
-        No automático, primeiro saem os resgates do mês e depois as rendas, na sua ordem. Não
-        precisa confirmar: escolha só quando foi diferente. Saldo e gasto não mudam.
+        No automático, primeiro saem os resgates do mês e depois as rendas, na sua ordem; os
+        rendimentos, por último. Não precisa confirmar: escolha só quando foi diferente. Saldo e
+        gasto não mudam.
       </p>
       {note && (
         <p

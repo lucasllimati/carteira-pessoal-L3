@@ -55,19 +55,44 @@ class Flow:
     chosen: bool = False  # a pessoa escolheu; não foi pela ordem
 
 
-# Devolução paga antes de tudo; salário depois; lucros da empresa só completam.
+class SourceGroup(StrEnum):
+    """O tipo de uma entrada que pode pagar um gasto, na ordem em que a tela mostra."""
+
+    MAIN = "main"  # salário e pró-labore
+    PROFIT = "profit"  # lucros da empresa
+    TAKEN = "taken"  # resgates
+    OTHER = "other"
+    YIELD = "yield"  # rendimentos: em geral, a pessoa reinveste
+
+
+# Devolução paga antes de tudo; salário depois; lucros da empresa completam; o rendimento, que
+# costuma ser reinvestido, só entra quando falta todo o resto.
 _FIRST = re.compile(r"\b(reembols|devol|dividas? recebida)")
-_WAGE = re.compile(r"\b(salario|pro.?labore)")
-_LAST = re.compile(r"\b(lucro|dividendo)")
+_WAGE = re.compile(r"\b(salario|pro.?labore|ferias)")
+_PROFIT = re.compile(r"\blucro")
+_YIELD = re.compile(r"\b(rendimento|dividendo|provento|juros)")
+
+
+def income_group(name: str | None) -> SourceGroup:
+    """O tipo da renda, pelo nome da categoria."""
+    text = normalize(name or "").lower()
+    groups = (
+        (_FIRST, SourceGroup.OTHER),
+        (_PROFIT, SourceGroup.PROFIT),
+        (_WAGE, SourceGroup.MAIN),
+        (_YIELD, SourceGroup.YIELD),
+    )
+    return next((group for pattern, group in groups if pattern.search(text)), SourceGroup.OTHER)
 
 
 def default_rank(name: str | None) -> int:
     """A ordem de quem não mexeu nela, pelo nome da categoria (nulo = sem categoria)."""
     if name is None:
         return 3
-    text = normalize(name).lower()
-    ranks = ((_LAST, 4), (_FIRST, 0), (_WAGE, 1))
-    return next((rank for pattern, rank in ranks if pattern.search(text)), 2)
+    if _FIRST.search(normalize(name).lower()):
+        return 0
+    ranks = {SourceGroup.MAIN: 1, SourceGroup.PROFIT: 4, SourceGroup.YIELD: 5}
+    return ranks.get(income_group(name), 2)
 
 
 def net(pieces: Iterable[Piece]) -> list[Piece]:

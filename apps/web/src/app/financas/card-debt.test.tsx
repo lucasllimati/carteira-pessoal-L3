@@ -33,7 +33,7 @@ it("a fatura com escolhas diferentes diz quantas", () => {
     purchases: 5,
     flows: [],
     options: [],
-    withdrawal_ids: [],
+    groups: [],
   };
   const shown = (chosen: number) =>
     text(

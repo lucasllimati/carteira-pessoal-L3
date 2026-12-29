@@ -98,7 +98,7 @@ export function InvoiceSourceCard({
             </option>
           )}
           <option value="">Automático</option>
-          <SourceOptions options={data.options} withdrawals={data.withdrawal_ids} money={money} />
+          <SourceOptions options={data.options} groups={data.groups} money={money} />
         </select>
       </label>
       {data.flows.some((flow) => flow.source_id !== null) && (

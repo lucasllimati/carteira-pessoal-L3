@@ -33,13 +33,18 @@ export const setPayOrder = (category_ids: string[]) =>
 export const attachExpenses = (incomeId: string, add: string[], remove: string[] = []) =>
   jsonRequest<void>(`/finance/incomes/${id(incomeId)}/expenses`, "PUT", { add, remove });
 
+/** Os `options` por tipo, na ordem de mostrar. */
+export type SourceGroup = {
+  kind: "main" | "profit" | "taken" | "other" | "yield";
+  ids: string[];
+};
+
 export type PaidBy = {
   chosen_id: string | null;
   flows: FundingFlow[];
   /** As entradas e os resgates que podem ter pago. */
   options: FinanceTransaction[];
-  /** Dos `options`, os que são resgate. */
-  withdrawal_ids: string[];
+  groups: SourceGroup[];
   /** Compra no cartão: o mês (AAAA-MM) em que a fatura vence. */
   invoice: string | null;
 };
@@ -60,7 +65,7 @@ export type InvoicePaidBy = {
   purchases: number;
   flows: FundingFlow[];
   options: FinanceTransaction[];
-  withdrawal_ids: string[];
+  groups: SourceGroup[];
 };
 const invoiceUrl = (cardId: string, month: string) =>
   `/finance/cards/${id(cardId)}/invoice/paid-by?month=${encodeURIComponent(month)}`;

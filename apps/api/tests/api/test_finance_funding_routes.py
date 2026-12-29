@@ -215,7 +215,8 @@ def test_the_withdrawal_pays_first_and_can_be_chosen(api: TestClient) -> None:
     ]
     entry = paid(api, rent)
     assert {o["description"] for o in entry["options"]} == {"Salario", "Resgate A", "Resgate B"}
-    assert set(entry["withdrawal_ids"]) == {match, other}
+    groups = {g["kind"]: set(g["ids"]) for g in entry["groups"]}
+    assert groups["taken"] == {match, other}
     assert (entry["chosen_id"], entry["invoice"]) == (None, None)
 
     # Trocar de resgate, depois para o salário, e voltar ao automático.

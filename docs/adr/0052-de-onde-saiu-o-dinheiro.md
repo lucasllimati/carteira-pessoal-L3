@@ -9,7 +9,7 @@ O caminho do dinheiro juntava todas as rendas num bolo e o repartia pelos gastos
 
 ## Decisão
 
-1. **Ordem automática:** os gastos do mês, por data, saem da primeira renda da ordem até ela acabar. Padrão: reembolsos, salário e pró-labore, outras rendas, sem categoria e, por último, lucros da empresa. O reembolso ligado a um gasto já o abate antes disso (ADR 0039).
+1. **Ordem automática:** os gastos do mês, por data, saem da primeira renda da ordem até ela acabar. Padrão: reembolsos, salário e pró-labore, outras rendas, sem categoria, lucros da empresa e, por último, rendimentos. O reembolso ligado a um gasto já o abate antes disso (ADR 0039).
 2. **A ordem é da pessoa** (`finance_categories.pay_order`) e vale para todos os meses.
 3. **Exceção gasto a gasto** (`finance_transactions.paid_by_id`): uma renda do mês do gasto ou do anterior. O que ela não cobre segue a ordem. A origem também pode ser um resgate: na mesma conta, a escolha é a ligação da caixinha (ADR 0040); na compra do cartão, `paid_by_id`. Um gasto tem uma origem só, e a escolha nova desfaz a de antes.
 4. **O que foi guardado sai da última renda da ordem;** o resto ficou na conta. O que falta vem do que a pessoa já tinha.
@@ -20,6 +20,7 @@ O caminho do dinheiro juntava todas as rendas num bolo e o repartia pelos gastos
 9. **A compra no cartão sai do dinheiro do mês em que a fatura vence**, não do mês da compra. O gasto do Resumo e do orçamento continua no mês da compra. A tela diz quanto guardar para as próximas faturas, a ideia do YNAB de separar o dinheiro na hora da compra.
 10. **A fatura vem do dia do fechamento e a pessoa pode trocar pela vizinha** (`finance_transactions.invoice_month`, migração 0104): a loja às vezes manda a cobrança dias depois. Vale para a fatura, as próximas, as parcelas que faltam e o caminho do dinheiro. Só a anterior ou a seguinte; se a data da compra mudar para longe, a escolha deixa de valer.
 11. **Quem recebe a renda é a fatura** (2026-12-29, a pedido do dono): a compra no cartão é uma dívida com o cartão. A janela da compra mostra a fatura; a renda ou o resgate se escolhe uma vez, na fatura inteira (grava `paid_by_id` em cada compra dela). A escolha por compra continua, para a exceção. Compra que chega depois fica no automático até a pessoa escolher de novo, e a tela diz isso.
+12. **Rendimentos por último** (2026-12-29, a pedido do dono): quem investe costuma reinvestir o que rende. O rendimento só paga um gasto se faltar todo o resto, e o que foi guardado sai dele primeiro. A escolha mostra os tipos separados: renda principal, lucros, resgates, outras e rendimentos (`income_group`, pelo nome da categoria).
 
 ## Alternativas
 
