@@ -1296,6 +1296,36 @@ class FinanceTransactionRow(_Timestamps, Base):
             ondelete="SET NULL (paid_by_id)",
         ),
         CheckConstraint(
+            "(split_purchase_id IS NULL) = (split_payment_id IS NULL) "
+            "AND (split_purchase_id IS NULL OR amount > 0)",
+            name="split_complete",
+        ),
+        Index(
+            "uq_finance_transactions__user_id_split_purchase_id",
+            "user_id",
+            "split_purchase_id",
+            unique=True,
+            postgresql_where=text("split_purchase_id IS NOT NULL"),
+        ),
+        Index(
+            "ix_finance_transactions__user_id_split_payment_id",
+            "user_id",
+            "split_payment_id",
+            postgresql_where=text("split_payment_id IS NOT NULL"),
+        ),
+        ForeignKeyConstraint(
+            ["user_id", "split_purchase_id"],
+            ["finance_transactions.user_id", "finance_transactions.id"],
+            name="fk_finance_transactions__split_purchase",
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["user_id", "split_payment_id"],
+            ["finance_transactions.user_id", "finance_transactions.id"],
+            name="fk_finance_transactions__split_payment",
+            ondelete="CASCADE",
+        ),
+        CheckConstraint(
             "invoice_month IS NULL OR EXTRACT(DAY FROM invoice_month) = 1",
             name="invoice_month_first_day",
         ),
@@ -1359,6 +1389,12 @@ class FinanceTransactionRow(_Timestamps, Base):
     # Cartão: a pessoa disse que a compra caiu na fatura que vence neste mês (dia 1º). Nulo = a
     # do dia do fechamento.
     invoice_month: Mapped[date | None] = mapped_column(Date)
+    # Quando aconteceu de verdade, se não foi no dia do banco. Só informa: não muda total.
+    reference_on: Mapped[date | None] = mapped_column(Date)
+    # Só na linha que compensa uma compra separada de um pagamento de fatura: a compra e o
+    # pagamento. Sem um dos dois, ela some junto (CASCADE).
+    split_purchase_id: Mapped[uuid.UUID | None] = mapped_column()
+    split_payment_id: Mapped[uuid.UUID | None] = mapped_column()
     dedupe_key: Mapped[str] = mapped_column(String(64))
     transfer_id: Mapped[uuid.UUID | None] = mapped_column()
     # Etiquetas escolhidas pela pessoa e a marca de "conferi com o banco".

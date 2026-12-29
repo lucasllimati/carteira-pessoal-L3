@@ -5,6 +5,7 @@ import { type CurrencyCode, formatDate, formatMoney, formatMonthLong } from "./f
 const LABEL: Record<string, string> = {
   account_id: "Conta",
   posted_on: "Data",
+  reference_on: "Data de referência",
   amount: "Valor",
   category_id: "Categoria",
   subcategory_id: "Subcategoria",
@@ -22,6 +23,7 @@ const NO_VALUE: Record<string, string> = {
   category_id: "sem categoria",
   subcategory_id: "sem subcategoria",
   own_share: "sem divisão",
+  reference_on: "sem data",
   invoice_month: "a do fechamento",
   tags: "nenhuma",
 };
@@ -42,7 +44,7 @@ export function changeText(change: EntryChange, currency: CurrencyCode, hidden: 
   const show = (value: string | null) => {
     if (!value) return NO_VALUE[field] ?? "vazio";
     if (field === "amount" || field === "own_share") return formatMoney(value, currency, hidden);
-    if (field === "posted_on") return formatDate(value);
+    if (field === "posted_on" || field === "reference_on") return formatDate(value);
     if (field === "invoice_month") return formatMonthLong(value.slice(0, 7));
     return value;
   };

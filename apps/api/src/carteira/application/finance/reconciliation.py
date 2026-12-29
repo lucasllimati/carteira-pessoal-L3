@@ -349,12 +349,11 @@ def matches(fin: Finance, transaction_id: uuid.UUID, search: str) -> Matches:
         if (row.amount < 0) == is_income and row.id not in already
     ]
 
+    # A data de referência, se houver, é a de quando aconteceu de verdade.
+    day = item.reference_on or item.posted_on
+
     def gap(row: FinanceTransactionRow) -> tuple[int, bool]:
-        return (
-            distance(item.posted_on, row.posted_on)
-            if is_income
-            else distance(row.posted_on, item.posted_on)
-        )
+        return distance(day, row.posted_on) if is_income else distance(row.posted_on, day)
 
     rows.sort(key=gap)
     wanted = normalize(search)
@@ -445,7 +444,13 @@ def link_several(fin: Finance, expense_id: uuid.UUID, income_ids: Collection[uui
 
 def unlink_reimbursement(fin: Finance, reimbursement_id: uuid.UUID) -> None:
     fin.repo.lock_user(fin.user_id)
-    if not fin.repo.delete_reimbursement(fin.user_id, reimbursement_id):
+    links = {link.id: link.income_id for link in fin.repo.reimbursements(fin.user_id)}
+    income = links.get(reimbursement_id)
+    if income in {line.id for line in fin.repo.split_lines(fin.user_id)}:
+        assert income is not None  # noqa: S101 - está no conjunto
+        # Compra separada da fatura: sem a ligação, a linha que a compensa viraria renda.
+        fin.repo.delete_transaction(fin.user_id, income)
+    elif not fin.repo.delete_reimbursement(fin.user_id, reimbursement_id):
         raise FinanceNotFoundError("Reembolso não encontrado.")
     fin.audit.record(fin.user_id, "finance.reimbursement_unlinked", "reembolso desfeito")
 

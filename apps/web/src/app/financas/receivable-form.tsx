@@ -16,22 +16,25 @@ import { EntryPicker } from "./entry-picker";
 export function ReceivableForm({
   current,
   fromExpense,
+  start,
   busy,
   onSave,
   onCancel,
 }: {
   current: Receivable | null;
   fromExpense: boolean;
+  /** Um novo que já começa com quem e quanto (o acerto de um Pix). */
+  start?: { who: string; amount: string };
   busy: boolean;
   /** `origin`: o gasto de que veio, escolhido no cadastro. */
   onSave: (body: ReceivableInput, origin: FinanceTransaction | null) => void;
   onCancel: () => void;
 }) {
   const key = useId();
-  const [who, setWho] = useState(current?.who ?? "");
+  const [who, setWho] = useState(current?.who ?? start?.who ?? "");
   const [note, setNote] = useState(current?.note ?? "");
   const [amount, setAmount] = useState(
-    fromExpense ? "" : (current?.amount.replace(".", ",") ?? ""),
+    fromExpense ? "" : ((current ?? start)?.amount.replace(".", ",") ?? ""),
   );
   const [day, setDay] = useState(current?.remind_on ?? addDays(todayIso(), 7));
   const [monthly, setMonthly] = useState(current?.monthly ?? false);

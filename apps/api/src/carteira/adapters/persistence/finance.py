@@ -211,6 +211,15 @@ def _flows(user_id: uuid.UUID, start: date, end: date, *, cash: bool = False) ->
     ).subquery("flows")
 
 
+class SplitLine(NamedTuple):
+    """A linha que compensa uma compra separada de um pagamento de fatura."""
+
+    id: uuid.UUID
+    purchase_id: uuid.UUID
+    payment_id: uuid.UUID
+    amount: Decimal
+
+
 class PostedEntry(NamedTuple):
     """Um lançamento que um recorrente criou: a descrição continua cifrada."""
 
@@ -495,6 +504,19 @@ class FinanceRepository:
             .order_by(row.posted_on, row.id)
         ).all()
         return [(key, income) for key, income in found if income is not None]
+
+    def split_lines(self, user_id: uuid.UUID) -> list[SplitLine]:
+        row = FinanceTransactionRow
+        found = self._session.execute(
+            select(row.id, row.split_purchase_id, row.split_payment_id, row.amount)
+            .where(row.user_id == user_id, row.split_purchase_id.is_not(None))
+            .order_by(row.posted_on, row.id)
+        ).all()
+        return [
+            SplitLine(key, purchase, payment, amount)
+            for key, purchase, payment, amount in found
+            if purchase is not None and payment is not None
+        ]
 
     def chosen_invoices(self, user_id: uuid.UUID) -> dict[uuid.UUID, date]:
         """Compra no cartão -> mês da fatura que a pessoa escolheu."""

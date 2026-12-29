@@ -116,6 +116,7 @@ def export_finance(fin: Finance) -> dict[str, Json]:
             "entry_changes": [],
             "paid_by": [],
             "chosen_invoices": [],
+            "separated_purchases": [],
             "box_uses": [],
             "balance_checks": [],
             "closed_months": [],
@@ -206,6 +207,14 @@ def export_finance(fin: Finance) -> dict[str, Json]:
             {"expense_id": str(expense), "income_id": str(income)}
             for expense, income in fin.repo.paid_by(fin.user_id)
         ],
+        "separated_purchases": [
+            {
+                "line_id": str(line.id),
+                "purchase_id": str(line.purchase_id),
+                "payment_id": str(line.payment_id),
+            }
+            for line in fin.repo.split_lines(fin.user_id)
+        ],
         "chosen_invoices": [
             {"transaction_id": str(key), "month": month.isoformat()[:7]}
             for key, month in fin.repo.chosen_invoices(fin.user_id).items()
@@ -229,6 +238,7 @@ def export_finance(fin: Finance) -> dict[str, Json]:
                 "own_share": _plain(t.own_share),
                 "subcategory_id": _plain(t.subcategory_id),
                 "is_fixed": t.is_fixed,
+                "reference_on": t.reference_on.isoformat() if t.reference_on else None,
                 "parts": [
                     {
                         "category_id": str(p.category_id),

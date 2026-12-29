@@ -35,6 +35,7 @@ const item = (part: Partial<FinanceTransaction>): FinanceTransaction => ({
   parts: [],
   installment: null,
   invoice: null,
+  reference_on: null,
   title: null,
   ...part,
 });
@@ -53,6 +54,16 @@ describe("filtros dos lançamentos", () => {
     expect(matches(big, { ...NO_FILTERS, q: "1501" })).toBe(false);
     expect(matches(big, { ...NO_FILTERS, way: "out" })).toBe(true);
     expect(matches(big, { ...NO_FILTERS, way: "in" })).toBe(false);
+  });
+
+  it("separa por banco, fonte e subcategoria, também a de uma parte", () => {
+    const part = { category_id: "x", subcategory_id: "s2", amount: "1.00" };
+    const one = item({ origin: "bank", subcategory_id: "s1", parts: [part] });
+    const ok = (filters: object) => matches(one, { ...NO_FILTERS, ...filters }, { bank: "rico" });
+    expect([ok({ bank: "rico" }), ok({ bank: "nubank" })]).toEqual([true, false]);
+    expect([ok({ source: "bank" }), ok({ source: "manual" })]).toEqual([true, false]);
+    expect([ok({ subcategory: "s2" }), ok({ subcategory: "s3" })]).toEqual([true, false]);
+    expect(hasFilter({ ...NO_FILTERS, bank: "rico" })).toBe(true);
   });
 
   it("guarda pelo nome, e o mesmo nome troca", () => {

@@ -21,6 +21,7 @@ const shown = (open: Receivable[], who: string | null = null) =>
     <SettleForm
       source={{ body: { income_id: "i" }, title: "Pix", amount: "500.00", who }}
       open={open}
+      onNew={async () => "n"}
       onDone={async () => {}}
     />,
   )
@@ -42,6 +43,6 @@ describe("acerto com a pessoa", () => {
   });
 
   it("sem nada a receber, diz como começar", () => {
-    expect(shown([])).toContain("diga de quem são");
+    expect(shown([])).toMatch(/dizer de quem são os gastos.*Lançar o que falta receber/);
   });
 });

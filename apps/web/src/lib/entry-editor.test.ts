@@ -7,12 +7,16 @@ import {
   entryValue,
   installmentValues,
   linkAmount,
+  missingProblem,
+  missingRest,
+  newMissing,
   newDraft,
   OWN_MONEY,
   peopleShares,
   readDraft,
   type Ready,
   sumsOf,
+  withPurpose,
 } from "./entry-editor";
 
 const draft = (over: Partial<Draft> = {}) =>
@@ -113,7 +117,7 @@ describe("partes e ligações", () => {
 describe("o que vai no pedido", () => {
   it("do banco: sem data nem valor, e pessoas e ligações só se mudaram", () => {
     const item = tx({ own_share: "40.00" });
-    const opened = draftOf({ transaction: item, links: [], people: [], rule: null });
+    const opened = draftOf({ transaction: item, links: [], people: [], payment: null, rule: null });
     const saved = { item, draft: opened };
     const { body } = ready(readDraft({ ...opened, name: "Aspirador" }, saved));
     expect(body).toMatchObject({ base: null, title: "Aspirador", people: null, links: null });
@@ -125,11 +129,11 @@ describe("o que vai no pedido", () => {
 
   it("à mão: o nome é a descrição; com nome próprio, muda só ele", () => {
     const item = tx({ origin: "manual", description: "Feira" });
-    const opened = draftOf({ transaction: item, links: [], people: [], rule: null });
+    const opened = draftOf({ transaction: item, links: [], people: [], payment: null, rule: null });
     const plain = ready(readDraft({ ...opened, name: "Mercado" }, { item, draft: opened })).body;
     expect([plain.base?.description, plain.title]).toEqual(["Mercado", null]);
     const named = tx({ origin: "manual", description: "TV parcela 1/3", title: "TV" });
-    const start = draftOf({ transaction: named, links: [], people: [], rule: null });
+    const start = draftOf({ transaction: named, links: [], people: [], payment: null, rule: null });
     const body = ready(readDraft({ ...start, name: "Tela" }, { item: named, draft: start })).body;
     expect([body.base?.description, body.title]).toEqual(["TV parcela 1/3", "Tela"]);
   });
@@ -137,7 +141,7 @@ describe("o que vai no pedido", () => {
   it("valor novo à mão: refaz a divisão com ele", () => {
     const item = tx({ origin: "manual", description: "Jantar", own_share: "50.00" });
     const people = [{ who: "Bia", amount: "50.00", remind_on: "2026-12-01", note: null }];
-    const opened = draftOf({ transaction: item, links: [], people, rule: null });
+    const opened = draftOf({ transaction: item, links: [], people, payment: null, rule: null });
     const saved = { item, draft: opened };
     expect(ready(readDraft(opened, saved)).body.people).toBeNull();
     expect(ready(readDraft({ ...opened, amount: "80" }, saved)).body.people).toHaveLength(1);
@@ -149,5 +153,87 @@ describe("o que vai no pedido", () => {
     expect([own.category_id, own.parts]).toEqual([null, []]);
     expect(readDraft(draft({ amount: "" }), null)).toMatch(/Informe o valor/);
     expect(readDraft(draft({ name: " " }), null)).toBe("Diga o que foi.");
+  });
+});
+
+describe("o outro lado que falta", () => {
+  const income = draft({ direction: "in", amount: "900,00", name: "Pix" });
+  const bill = { id: "f", name: "Fatura", posted_on: "2026-12-09", room: "2000.00" };
+  const purchase = (over = {}) =>
+    newMissing(income, { account_id: "c", name: "Supermercado", ...over });
+
+  it("começa com o que sobra e com a data de referência", () => {
+    expect(purchase()).toMatchObject({ amount: "900,00", posted_on: "2026-11-10" });
+    const dated = newMissing({ ...income, reference_on: "2026-11-02" }, { account_id: "c" });
+    expect(dated.posted_on).toBe("2026-11-02");
+  });
+
+  it("vai no pedido já ligada e saindo da fatura", () => {
+    const item = purchase({ within: true, payment: bill, category_id: "m", who: " Bia " });
+    expect(missingProblem(income, item)).toBeNull();
+    const { body } = ready(readDraft({ ...income, created: [item] }, null));
+    expect(body.missing).toEqual([
+      {
+        account_id: "c",
+        posted_on: "2026-11-10",
+        amount: "900.00",
+        description: "Supermercado",
+        link: "900.00",
+        category_id: "m",
+        subcategory_id: null,
+        note: null,
+        who: "Bia",
+        rest_on: null,
+        payment_id: "f",
+      },
+    ]);
+    expect(sumsOf({ ...income, created: [item] })).toMatchObject({ linked: "900.00", own: "0.00" });
+  });
+
+  it("compra maior: liga o que voltou e o resto fica a receber", () => {
+    const item = purchase({ amount: "1.000,00", rest: "owed" });
+    expect(missingRest(income, item)).toBe("100.00");
+    expect(missingProblem(income, item)).toContain("quem ainda te deve");
+    const full = { ...item, who: "Bia", remind_on: "2026-12-20" };
+    expect(missingProblem(income, full)).toBeNull();
+    const { body } = ready(readDraft({ ...income, created: [full] }, null));
+    expect(body.missing[0]).toMatchObject({
+      amount: "1000.00",
+      link: "900.00",
+      rest_on: "2026-12-20",
+    });
+  });
+
+  it("não deixa salvar com o formulário aberto nem sem valor livre", () => {
+    expect(readDraft({ ...income, missing: purchase() }, null)).toContain("Falta adicionar");
+    const two = { ...income, created: [purchase(), purchase()] };
+    expect(readDraft(two, null)).toContain("Não sobra valor");
+    expect(missingProblem(income, purchase({ within: true }))).toContain("Escolha o pagamento");
+    const small = purchase({ within: true, payment: { ...bill, room: "100.00" } });
+    expect(missingProblem(income, small)).toContain("maior do que sobra");
+  });
+});
+
+describe("o que é este dinheiro", () => {
+  const neutral = (id: string) => id === OWN_MONEY || id === "caixinha";
+
+  it("ao mudar, sai o que não combina; ao voltar, volta o que estava gravado", () => {
+    const start = draft({ purpose: "people", category_id: "m", people: [person("Bia", "10")] });
+    const moved = withPurpose(start, "moved", start, neutral);
+    expect(moved).toMatchObject({ people: [], category_id: "", parts: [] });
+    const back = withPurpose(moved, "people", start, neutral);
+    expect(back).toMatchObject({ people: start.people, category_id: "m" });
+    const box = draft({ purpose: "moved", category_id: "caixinha" });
+    expect(withPurpose(box, "mine", box, neutral).category_id).toBe("");
+    expect(withPurpose(box, "card", box, neutral).category_id).toBe("");
+  });
+
+  it("não salva sem dizer a outra ponta", () => {
+    expect(readDraft(draft({ purpose: "card" }), null)).toBe("Escolha o cartão da fatura.");
+    expect(readDraft(draft({ purpose: "moved" }), null)).toBe("Diga para onde foi o dinheiro.");
+    expect(ready(readDraft(draft({ purpose: "moved", move_to: "b" }), null)).body.links).toBeNull();
+    expect(
+      ready(readDraft(draft({ purpose: "moved", category_id: OWN_MONEY }), null)).body.category_id,
+    ).toBeNull();
   });
 });

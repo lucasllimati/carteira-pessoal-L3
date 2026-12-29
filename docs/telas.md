@@ -258,8 +258,21 @@ O mês fica escolhido no topo. As abas se dividem em **Dia a dia** e **Configura
 ### Lançamentos
 
 - Lista ou tabela, com colunas à sua escolha, filtros guardados e busca.
+- **Filtros:** período, entradas ou saídas, banco, conta, fonte (Open Finance, extrato, planilha ou à mão), categoria, subcategoria, pessoa, vínculo e valor.
+- **Limpar vínculos do mês:** solta devoluções, transferências e de onde saiu o dinheiro, para você refazer. Nome, categoria, subcategoria e o resto ficam.
 - **Todos, Para resolver e Por renda.**
+- Na **tabela**, os títulos ficam parados no alto e a descrição à esquerda enquanto você rola; as duas barras de rolagem ficam sempre na tela.
+- **O que é este dinheiro?** É a pergunta da janela do lançamento, e só aparece o que serve para a resposta:
+  - **Saída:** gasto meu; paguei por alguém ou dividi; foi para outra conta minha (guardei, investi); paguei a fatura do cartão.
+  - **Entrada:** renda minha; devolução ou acerto; veio de outra conta minha (saque da corretora, resgate).
+  - Quando o dinheiro só mudou de conta, o app liga ao outro lado do extrato ou o cria, e nada conta como gasto nem renda.
+- **Salvar e lançar outro:** o próximo já vem com a mesma conta, data e tipo.
 - Cada lançamento aceita categoria, subcategoria, etiquetas, várias partes, quem deve, devoluções, comprovante e fatura.
+- **Data de referência** (opcional): quando aconteceu de verdade. Aparece na linha, na tabela, na busca e no CSV, e não muda o mês em que conta.
+- **Nas devoluções**, além de procurar o que já está no app:
+  - **Lançar a compra que falta** (ou a entrada, se o lançamento for um gasto): com data, conta ou cartão, categoria, quem devolveu e observação. Entra já ligada ao salvar. Se voltou só uma parte, o resto pode ficar a receber da pessoa.
+  - **Separar só a compra** de uma fatura paga: a compra vira um lançamento dela e o pagamento passa a contar só o resto, sem contar duas vezes.
+  - **Uma pessoa me devia**: marca o que falta receber, ou lança na hora e já liga.
 - Mudar vários de uma vez, ligar lançamentos e ver o que mudou em cada um.
 - **Recorrentes do mês:** lançar, pular ou mudar o valor.
 

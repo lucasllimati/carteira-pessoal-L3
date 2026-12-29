@@ -11,6 +11,11 @@ export type BillPayment = {
 };
 export const listBillPayments = (month: string) =>
   request<BillPayment[]>(`/finance/bill-payments?month=${encodeURIComponent(month)}`);
+/** O dinheiro foi para outra conta da pessoa, ou veio dela: vira transferência. */
+export const moveToAccount = (transaction: string, account_id: string) =>
+  jsonRequest<{ id: string }>(`/finance/moved/${encodeURIComponent(transaction)}`, "PUT", {
+    account_id,
+  });
 export const markBillPayment = (transaction: string, card_id: string) =>
   jsonRequest<{ id: string }>(`/finance/bill-payments/${id(transaction)}`, "PUT", { card_id });
 

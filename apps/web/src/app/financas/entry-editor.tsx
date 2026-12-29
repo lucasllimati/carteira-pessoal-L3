@@ -27,8 +27,9 @@ import {
   OWN_MONEY,
   readDraft,
   sumsOf,
+  withPurpose,
 } from "@/lib/entry-editor";
-import { entryName } from "@/lib/entry-name";
+import { entryName, entryOf } from "@/lib/entry-name";
 import { type FinanceCategory, shiftMonth } from "@/lib/finance";
 import { formatDate, formatMoney } from "@/lib/format";
 import { todayIso } from "@/lib/forms";
@@ -37,6 +38,7 @@ import { RECEIPT_ACCEPT, receiptError } from "@/lib/receipts";
 
 import { EntryChanges } from "./entry-changes";
 import { LinksSection } from "./entry-links";
+import { MoveField, PurposeField, purposesFor } from "./entry-purpose";
 import { PartsSection, PeopleSection } from "./entry-split";
 import { InvoiceField } from "./invoice-field";
 import { PaidBySection } from "./paid-by-section";
@@ -69,6 +71,8 @@ type Common = {
 export function EntryEditor({ id, ...common }: Common & { id: string | null }) {
   const [current, setCurrent] = useState(id);
   const [notice, setNotice] = useState<string | null>(null);
+  /** "Salvar e lançar outro": o próximo já vem com a conta, a data e o tipo deste. */
+  const [another, setAnother] = useState<{ round: number; start: Partial<Draft> } | null>(null);
   const load = useCallback(
     async () => ({
       entry: current === null ? null : await api.getEntry(current),
@@ -88,8 +92,10 @@ export function EntryEditor({ id, ...common }: Common & { id: string | null }) {
     );
   return (
     <EntryForm
-      key={current ?? "novo"}
+      key={current ?? `novo-${another?.round ?? 0}`}
       {...common}
+      initial={another?.start ?? common.initial}
+      saved={another !== null && current === null}
       entry={state.data.entry}
       subcategories={state.data.subcategories}
       notice={notice}
@@ -98,6 +104,7 @@ export function EntryEditor({ id, ...common }: Common & { id: string | null }) {
         setNotice(text);
         setCurrent(created);
       }}
+      onAnother={(start) => setAnother((old) => ({ round: (old?.round ?? 0) + 1, start }))}
     />
   );
 }
@@ -141,8 +148,10 @@ export function EntryForm({
   categories,
   initial,
   notice,
+  saved = false,
   onReload,
   onCreated,
+  onAnother,
   onChanged,
   onClose,
   onSettle,
@@ -156,18 +165,34 @@ export function EntryForm({
   onReload: () => Promise<void>;
   /** Um novo foi gravado e a janela continua nele, com um recado. */
   onCreated: (id: string, notice: string) => void;
+  /** O anterior acabou de ser salvo por "Salvar e lançar outro". */
+  saved?: boolean;
+  onAnother?: (start: Partial<Draft>) => void;
 }) {
   const key = useId();
   const confirm = useConfirm();
   const item = entry?.transaction ?? null;
   const usable = accounts.filter((a) => !a.archived || a.id === item?.account_id);
-  const [opened] = useState<Draft>(() =>
-    entry
+  const isNeutral = (id: string) =>
+    id === OWN_MONEY || categories.some((c) => c.id === id && c.neutral);
+  const [opened] = useState<Draft>(() => {
+    const start = entry
       ? draftOf(entry)
-      : newDraft({ account_id: usable[0]?.id ?? "", posted_on: todayIso(), ...initial }),
-  );
+      : newDraft({ account_id: usable[0]?.id ?? "", posted_on: todayIso(), ...initial });
+    if (isNeutral(start.category_id)) return { ...start, purpose: "moved" };
+    if (showLinks) return { ...start, purpose: start.direction === "out" ? "people" : "refund" };
+    return start;
+  });
   const suggested = opened.category_id === "" ? guess : null;
-  const [draft, setDraft] = useState(suggested ? { ...opened, category_id: suggested } : opened);
+  const [draft, setDraft] = useState<Draft>(
+    suggested
+      ? {
+          ...opened,
+          category_id: suggested,
+          ...(isNeutral(suggested) ? { purpose: "moved" as const } : {}),
+        }
+      : opened,
+  );
   const set = (patch: Partial<Draft>) => setDraft((old) => ({ ...old, ...patch }));
   const [similar, setSimilar] = useState(false);
   const [details, setDetails] = useState(false);
@@ -194,6 +219,7 @@ export function EntryForm({
   const billed = isCard && transfer === null && (item !== null || draft.repeat === "once");
   const out = draft.direction === "out";
   const sums = sumsOf(draft);
+  const linked = draft.links.length + draft.created.length;
 
   // No cartão, o que entra é estorno: diminui o gasto da categoria.
   const kind = out || isCard ? "expense" : "income";
@@ -201,7 +227,9 @@ export function EntryForm({
   const counted = ofKind.filter((c) => !c.neutral);
   const neutral = ofKind.filter((c) => c.neutral);
   const category = categories.find((c) => c.id === draft.category_id);
-  const splits = transfer === null && !category?.neutral && draft.category_id !== OWN_MONEY;
+  const moving = draft.purpose === "moved" || draft.purpose === "card";
+  const splits = transfer === null && !moving;
+  const purposes = purposesFor(draft.direction, isCard);
   const subcategory = subcategories.find((s) => s.id === draft.subcategory_id);
   const fixed = draft.is_fixed ?? subcategory?.is_fixed ?? false;
   const rule = entry?.rule ?? null;
@@ -220,7 +248,17 @@ export function EntryForm({
 
   /** Trocar o sentido ou a conta pode deixar a categoria do tipo errado. */
   function turn(patch: Partial<Draft>) {
-    const next = { ...draft, ...patch };
+    const moved = { ...draft, ...patch };
+    const kinds = purposesFor(
+      moved.direction,
+      accounts.find((a) => a.id === moved.account_id)?.kind === "credit_card",
+    );
+    // Mudou o sentido ou a conta: a resposta de antes pode não existir mais.
+    const kept =
+      patch.direction === undefined && kinds.some((option) => option.value === moved.purpose);
+    const next = kept
+      ? { ...moved, move_to: moved.move_to === moved.account_id ? "" : moved.move_to }
+      : withPurpose(moved, "mine", moved, isNeutral);
     const card = accounts.find((a) => a.id === next.account_id)?.kind === "credit_card";
     const wanted = next.direction === "out" || card ? "expense" : "income";
     const fits =
@@ -242,7 +280,7 @@ export function EntryForm({
     }
   }
 
-  function save(then: "close" | "next" | "stay") {
+  function save(then: "close" | "next" | "stay" | "another") {
     const ready = readDraft(draft, item ? { item, draft: opened } : null);
     if (typeof ready === "string") return setError(ready);
     const problem = file && receiptError(file);
@@ -259,7 +297,8 @@ export function EntryForm({
             id,
             shift === "0" ? null : shiftMonth(invoiceMonth(draft.posted_on, days), Number(shift)),
           );
-        if (draft.category_id === OWN_MONEY) await api.markOwnMoney(id);
+        if (draft.move_to) await api.moveToAccount(id, draft.move_to);
+        else if (draft.category_id === OWN_MONEY) await api.markOwnMoney(id);
         if (similar && canTeach) await api.createRuleFrom(id, draft.category_id, details);
         if (fixRule && differs)
           await api.updateFinanceRule(rule.id, {
@@ -285,12 +324,38 @@ export function EntryForm({
       }
       await onChanged();
       if (then === "stay") onCreated(id, "");
+      else if (then === "another" && onAnother)
+        onAnother({
+          direction: draft.direction,
+          account_id: draft.account_id,
+          posted_on: draft.posted_on,
+        });
       else if (then === "next" && onNext) onNext();
       else onClose();
     });
   }
 
   const parcel = draft.repeat === "installments" && sums !== null;
+  const links = (
+    <LinksSection
+      id={item?.id ?? null}
+      draft={draft}
+      saved={opened.links}
+      set={set}
+      money={money}
+      accounts={usable.filter((a) => a.currency === currency)}
+      categories={categories}
+      subcategories={subcategories}
+      brl={currency === "BRL"}
+      onSubcategories={onReload}
+      onSaveFirst={busy ? undefined : () => save("stay")}
+      onSettle={
+        item && item.currency === "BRL" && onSettle && transfer === null
+          ? () => onSettle(item)
+          : undefined
+      }
+    />
+  );
   return (
     <form
       noValidate
@@ -343,6 +408,14 @@ export function EntryForm({
             Não é transferência
           </button>
         </div>
+      )}
+
+      {entry?.payment && (
+        <p className={NOTICE}>
+          Separada de <strong className="font-semibold">{entryOf(entry.payment).name}</strong>, de{" "}
+          {formatDate(entry.payment.posted_on)}: aquele pagamento já não conta esta compra. Se você
+          excluir esta, ele volta a contar inteiro.
+        </p>
       )}
 
       {/* No computador, duas colunas: o que é, e com quem e com o que se liga. */}
@@ -411,7 +484,7 @@ export function EntryForm({
             />
           </label>
 
-          {transfer === null && (
+          {splits && (
             <div className="grid gap-4 sm:grid-cols-2">
               <label className={LABEL}>
                 Categoria
@@ -438,16 +511,6 @@ export function EntryForm({
                       </option>
                     ))}
                   </optgroup>
-                  {!isCard && (
-                    <optgroup label="Não conta como renda nem gasto">
-                      {neutral.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.name}
-                        </option>
-                      ))}
-                      <option value={OWN_MONEY}>Caixinha ou outra conta minha</option>
-                    </optgroup>
-                  )}
                 </select>
               </label>
               <SubcategoryField
@@ -490,13 +553,38 @@ export function EntryForm({
               </Check>
             )}
           </div>
-
-          <Check checked={draft.reconciled} onChange={(reconciled) => set({ reconciled })}>
-            Conferido com o banco
-          </Check>
         </div>
 
-        <div className="border-line min-w-0 border-b">
+        <div className="border-line flex min-w-0 flex-col border-b">
+          {transfer === null && (
+            <div className="flex flex-col gap-4 pb-4">
+              <PurposeField
+                options={purposes}
+                value={draft.purpose}
+                onChange={(purpose) => setDraft(withPurpose(draft, purpose, opened, isNeutral))}
+              />
+              {moving && (
+                <MoveField
+                  draft={draft}
+                  accounts={usable.filter(
+                    (a) => a.currency === currency && a.id !== draft.account_id,
+                  )}
+                  neutral={neutral}
+                  set={set}
+                />
+              )}
+              {draft.purpose === "people" && parcel && <ParcelNote value={money(sums.value)} />}
+              {draft.purpose === "people" && (
+                <PeopleSection
+                  draft={draft}
+                  set={set}
+                  money={money}
+                  unnamed={entry?.people.length === 0 ? (item?.own_share ?? null) : null}
+                />
+              )}
+              {draft.purpose === "refund" && links}
+            </div>
+          )}
           {item === null && (
             <Section
               title="Parcelas e repetição"
@@ -600,66 +688,18 @@ export function EntryForm({
               />
             </Section>
           )}
-          {splits && out && (
+          {draft.purpose === "people" && (
             <Section
-              title="Dividir com pessoas"
+              title="Já me devolveram"
               info={
-                draft.people.length > 0
-                  ? `Te devem ${money(sums?.people ?? "0.00")}`
-                  : item?.own_share
-                    ? `São seus ${money(item.own_share)}`
-                    : "Só meu"
-              }
-              open={draft.people.length > 0}
-            >
-              {parcel && <ParcelNote value={money(sums.value)} />}
-              <PeopleSection
-                draft={draft}
-                set={set}
-                money={money}
-                unnamed={entry?.people.length === 0 ? (item?.own_share ?? null) : null}
-              />
-            </Section>
-          )}
-          {splits && (
-            <Section
-              title={out ? "Já me devolveram" : "É devolução de um gasto"}
-              info={
-                draft.links.length === 0
+                linked === 0
                   ? "Nada ligado"
-                  : `${count(draft.links.length, "ligação", "ligações")}, ${money(sums?.linked ?? "0.00")}`
+                  : `${count(linked, "ligação", "ligações")}, ${money(sums?.linked ?? "0.00")}`
               }
               reach={showLinks}
-              open={draft.links.length > 0 || showLinks || (item !== null && notice === "")}
+              open={linked > 0 || showLinks || (item !== null && notice === "")}
             >
-              {item ? (
-                <LinksSection
-                  id={item.id}
-                  draft={draft}
-                  saved={opened.links}
-                  set={set}
-                  money={money}
-                  onSettle={
-                    item.currency === "BRL" ? onSettle && (() => onSettle(item)) : undefined
-                  }
-                />
-              ) : (
-                <>
-                  <p className="text-muted text-sm">
-                    {out
-                      ? "Para escolher as entradas que pagaram este gasto, ele precisa estar salvo."
-                      : "Para escolher os gastos que este dinheiro devolve, ele precisa estar salvo."}
-                  </p>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => save("stay")}
-                    className={`${BTN_SECONDARY} self-start`}
-                  >
-                    Salvar e escolher
-                  </button>
-                </>
-              )}
+              {links}
             </Section>
           )}
           {item && out && item.currency === "BRL" && splits && (
@@ -668,13 +708,33 @@ export function EntryForm({
             </Section>
           )}
           <Section
-            title="Observação, etiquetas e comprovante"
+            title="Data de referência, observação e comprovante"
             info={
-              [draft.note.trim() && "Observação", draft.tags.trim()].filter(Boolean).join(" · ") ||
-              null
+              [
+                draft.reference_on && formatDate(draft.reference_on),
+                draft.note.trim() && "Observação",
+                draft.tags.trim(),
+                draft.reconciled && "Conferido",
+              ]
+                .filter(Boolean)
+                .join(" · ") || null
             }
-            open={draft.note !== "" || draft.tags !== ""}
+            open={draft.note !== "" || draft.tags !== "" || draft.reference_on !== ""}
           >
+            <label className={LABEL}>
+              Data de referência (opcional)
+              <input
+                type="date"
+                value={draft.reference_on}
+                onChange={(e) => set({ reference_on: e.target.value })}
+                aria-describedby={`${key}-referencia`}
+                className={`${FIELD} sm:w-52`}
+              />
+              <span id={`${key}-referencia`} className="text-muted font-normal">
+                Quando aconteceu de verdade. O mês em que conta continua o da data do lançamento.
+              </span>
+            </label>
+
             <label className={LABEL}>
               Observação
               <input
@@ -693,6 +753,9 @@ export function EntryForm({
                 className={FIELD}
               />
             </label>
+            <Check checked={draft.reconciled} onChange={(reconciled) => set({ reconciled })}>
+              Conferido com o banco
+            </Check>
             {item ? (
               <>
                 <TransactionReceipts item={item} />
@@ -727,6 +790,11 @@ export function EntryForm({
 
       {/* Sempre à vista no computador; no celular os botões empilhados tomariam a tela. */}
       <div className="bg-surface border-line flex flex-col gap-3 sm:sticky sm:bottom-0 sm:z-10 sm:-mx-6 sm:-mb-6 sm:border-t sm:px-6 sm:py-4">
+        {saved && error === null && (
+          <p role="status" className="text-gain text-sm">
+            Salvo. Pode lançar o próximo.
+          </p>
+        )}
         <p id={`${key}-erro`} role="alert" className="text-loss text-sm empty:hidden">
           {error ?? ""}
         </p>
@@ -742,6 +810,16 @@ export function EntryForm({
               className={`${BTN_SECONDARY} max-sm:w-full`}
             >
               Salvar e fechar
+            </button>
+          )}
+          {item === null && onAnother && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => save("another")}
+              className={`${BTN_SECONDARY} max-sm:w-full`}
+            >
+              Salvar e lançar outro
             </button>
           )}
           {item && (item.origin === "manual" || item.origin === "bank") && (

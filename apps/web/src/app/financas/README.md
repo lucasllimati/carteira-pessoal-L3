@@ -61,9 +61,11 @@ Por pessoa (não pela carteira de investimentos em uso). Contas e categorias sã
 | `review-cards.tsx` | Em "Para resolver": renda por origem, falta receber e devoluções já ligadas (editar abre o gasto nas devoluções dele, para mudar o valor, tirar ou ligar outra; desfazer solta). |
 | `review.test.tsx` | Testes de "Para resolver", da linha, da mudança de vários, das caixinhas e do aviso no Resumo. |
 | `bulk-edit.tsx` | "Mudar vários": categoria, subcategoria, etiquetas, gasto fixo e conferido, só o que for preenchido. |
-| `entry-table.tsx` | Lançamentos em tabela: colunas da pessoa, ordenar pelo título, edição na linha, Shift para marcar e as teclas da linha em foco. |
+| `entry-table.tsx` | Lançamentos em tabela: colunas da pessoa, ordenar pelo título, edição na linha, Shift para marcar e as teclas da linha em foco; títulos e descrição fixos ao rolar. |
 | `entry-table.test.tsx` | A ordem das colunas, o olho, a coluna "O app acha que é" e aceitar várias sugestões sem repetir ligação. |
 | `column-picker.tsx` | Quais colunas aparecem e em que ordem (arrastar ou setas). |
+| `clear-links.tsx` | "Limpar vínculos do mês" (Lançamentos): quantos há de cada tipo, quais limpar e o que muda nos totais. |
+| `clear-links.test.tsx` | Testes de `clear-links.tsx`. |
 | `more-filters.tsx` | "Mais filtros": pessoa, vínculo, faixa de valor, parcelados e parte de terceiros. |
 | `link-marked.tsx` | "Ligar" os marcados: quanto vai em cada um antes de gravar, ou transferência entre contas. |
 | `category-options.tsx` | As categorias de um `<select>`. |
@@ -74,7 +76,8 @@ Por pessoa (não pela carteira de investimentos em uso). Contas e categorias sã
 | `entry-editor.tsx` | O lançamento por inteiro, novo ou aberto da lista (ADR 0043): `EntryEditor` lê e `EntryForm` mostra tudo num formulário só, com partes que abrem e fecham; no computador, em duas colunas e com os botões sempre à vista. |
 | `entry-editor.test.tsx` | Testes de marcação: novo parcelado, do banco, com partes, pessoas e ligações, transferência e estorno. |
 | `entry-split.tsx` | `PartsSection` (várias categorias) e `PeopleSection` (quem deve, igual, por valor ou por %). |
-| `entry-links.tsx` | Várias devoluções de uma vez, com quanto conta em cada e a soma na hora. |
+| `entry-links.tsx` | Várias devoluções de uma vez, com quanto conta em cada e a soma na hora; os caminhos para o que ainda não está no app e a compra separada da fatura. |
+| `entry-missing.tsx` | O outro lado que falta: a compra que o dinheiro devolveu (ou a entrada que devolveu o gasto), criada ao salvar e já ligada. |
 | `subcategory-field.tsx` | Escolher ou criar a subcategoria no formulário. |
 | `subcategory-list.tsx` | Em Contas e categorias: para que serve a categoria e as subcategorias. |
 | `savings-card.tsx` | Caixinhas: o que o app achou no extrato, a confirmação e o texto escrito pela pessoa. |
@@ -82,7 +85,7 @@ Por pessoa (não pela carteira de investimentos em uso). Contas e categorias sã
 | `moved-money-card.tsx` | "Guardado e investido" no Resumo: o mês, as categorias, 12 meses e o aviso de categoria de investimento que ainda conta como gasto. |
 | `receivables-tab.tsx` | Aba A receber (`?aba=receber`): quem deve, quanto, quando cobrar, já recebi, lembrar de novo e a mensagem para copiar. |
 | `split-rules.tsx` | Divisões de sempre: criar, editar, apagar e usar nos gastos que já estão lançados, com a contagem antes. |
-| `settle-panel.tsx` | Acerto com a pessoa: marcar o que um Pix (ou crédito) paga, parcela ou compra toda, a soma e o que é a sobra. |
+| `settle-panel.tsx` | Acerto com a pessoa: marcar o que um Pix (ou crédito) paga, parcela ou compra toda, a soma e o que é a sobra; lança na hora o que a pessoa devia. |
 | `settle-panel.test.tsx` | A pessoa do crédito, a lista e o vazio. |
 | `income-tab.tsx` | `IncomeTab`, Lançamentos → Por renda (`?aba=rendas`): um cartão por entrada do mês com o que ela pagou, por cartão de crédito, categoria e guardado. "Está certo" confirma os gastos que estão pela ordem; "Escolher gastos" marca vários com a soma na tela, nas rendas e nos resgates; o aviso do topo diz quanto guardar para as próximas faturas. |
 | `income-tab.test.tsx` | Testes de marcação: grupos, conferido, valores ocultos e a soma da escolha. |
@@ -104,6 +107,7 @@ Por pessoa (não pela carteira de investimentos em uso). Contas e categorias sã
 | `cash-ahead-card.tsx` | Próximos dias, na aba Saldo: o dia em que falta dinheiro, o que resolveria e as contas marcadas. |
 | `paying-card.tsx` | "Você está pagando pelos outros", no topo de A receber: total, há quanto tempo, por pessoa e o que já desistiu no ano. |
 | `receivable-form.tsx` | Formulário do lembrete: quem, quanto (só no avulso), descrição, datas, observações, todo mês e o gasto de que veio. |
+| `entry-purpose.tsx` | "O que é este dinheiro?": a pergunta que decide o que a janela do lançamento mostra, e a outra ponta do que só mudou de conta. |
 | `entry-picker.tsx` | Escolher o lançamento de um valor a receber: o gasto de que veio ou a entrada que pagou, com busca. |
 | `payee-ranking.tsx` | "Para quem foi o dinheiro" em Lançamentos: gastos por loja ou pessoa. |
 | `saved-money.test.tsx` | Testes de marcação: caixinha que paga, guardado e investido, fatura num gasto só e a receber. |
@@ -125,7 +129,7 @@ Por pessoa (não pela carteira de investimentos em uso). Contas e categorias sã
 | `suggestions.tsx` | Sugestões pelo histórico: `RecurringSuggestions` ("Gastos que voltam" na Previsão: nome legível, recorrência, último mês, quantas vezes, valor; categoria marcada, "Criar recorrente" (com o dia e a conta da cobrança mais recente; some quando a conta está arquivada) e "Adicionar previsão") e `RuleSuggestions` ("Textos que se repetem" em Regras: categoria marcada quando as escolhas concordam e "Criar regra"). Nada grava sem o clique; com os valores ocultos, não aceita. No padrão visual (sem borda). |
 | `charge-alerts.tsx` | No Resumo do mês em curso: `ChargeAlerts` ("Cobranças para conferir": ficou mais caro ou veio repetida; some quando não há) e `YearFeesNote` (juros, tarifas e IOF do ano, e o que mais pesou). |
 | `charge-alerts.test.tsx` | Testes de marcação: vazio, quanto subiu, quantas vezes e em que dias, soma do ano e valores ocultos. |
-| `transactions-tab.tsx` | Lançamentos do mês, com o cartão "Recorrentes do mês" no topo (`recurring-entries.tsx`), com filtros (conta, categoria, sem categoria) e busca na descrição feita no navegador (o texto não vai à API), categoria trocada na própria linha com a oferta "Aplicar a parecidos" (cria a regra), "pela regra" quando a regra escolheu, transferência com "Não é transferência", e o formulário de lançamento à mão (saída ou entrada; editar com os valores ocultos pede para mostrá-los). Os do extrato só mudam a categoria. Lista vazia diz o motivo (sem conta, filtro ou mês) e oferece a saída. Mostra 50 por vez (`lib/paging.ts`): "Mostrando N de M" e "Mostrar mais"; trocar de mês ou de filtro volta à primeira página. No padrão visual (sem borda). |
+| `transactions-tab.tsx` | Lançamentos do mês, com o cartão "Recorrentes do mês" no topo (`recurring-entries.tsx`), com filtros (banco, conta, fonte, categoria, subcategoria, sem categoria) e busca na descrição feita no navegador (o texto não vai à API), categoria trocada na própria linha com a oferta "Aplicar a parecidos" (cria a regra), "pela regra" quando a regra escolheu, transferência com "Não é transferência", e o formulário de lançamento à mão (saída ou entrada; editar com os valores ocultos pede para mostrá-los). Os do extrato só mudam a categoria. Lista vazia diz o motivo (sem conta, filtro ou mês) e oferece a saída. Mostra 50 por vez (`lib/paging.ts`): "Mostrando N de M" e "Mostrar mais"; trocar de mês ou de filtro volta à primeira página. No padrão visual (sem borda). |
 | `saved-filters.tsx` | `SavedFilters`: os filtros de lançamentos que a pessoa guarda com um nome, só neste navegador (o texto procurado não vai à API). |
 | `cards-tab.tsx` | Cartões (F2): a fatura que vence no mês (fechamento, vencimento, total, pago, situação em texto), compras e estornos, parcelas previstas (não somam), o botão de passar para a fatura vizinha nas compras perto do fechamento e "Pagar fatura" (conta pagadora da mesma moeda, valor que falta; vira transferência). Sem cartão, leva a cadastrar. Aviso de pagamentos do extrato ainda não ligados (leva ao Resumo); pagar também a fatura aberta (antecipado); só contas não arquivadas; o formulário acompanha o que falta e o "ocultar valores". Bloco "Limite": usado de limite, barra, situação em palavras (folgado, perto do limite, passou) e disponível ou quanto passou; oculto, sem valores, barra nem situação. No padrão visual (sem borda); fatura com o mesmo sinal do extrato (compra "−", estorno "+" em verde). Textos (2026-12-17): pagamento da fatura ainda não confirmado "aparece como devolução de compra e a fatura fica em aberto"; pagar diz que o valor sai da conta mas não conta como gasto. |
 | `invoice-check.tsx` | Conferir a fatura com o total do banco: bate, falta ou sobra, e onde olhar. |

@@ -25,7 +25,7 @@ import {
   type TableChoice,
 } from "@/lib/entry-columns";
 import { entryOf } from "@/lib/entry-name";
-import type { FinanceCategory } from "@/lib/finance";
+import { type FinanceCategory, institutionLabel } from "@/lib/finance";
 import { formatDate, formatDay, formatMoney } from "@/lib/format";
 import { linkPlan, type LinkPlan, owedBy } from "@/lib/link-marked";
 import { firstPage, limitFor, remaining, showMore } from "@/lib/paging";
@@ -48,6 +48,7 @@ import {
   hasFilter,
   matches,
   NO_FILTERS,
+  SOURCES,
   totals,
   transactionsCsv,
 } from "@/lib/transaction-filters";
@@ -57,6 +58,7 @@ import { whenFree } from "@/lib/when-free";
 import { BoxUsesCard } from "./box-uses-card";
 import { BulkEdit } from "./bulk-edit";
 import { SettlePanel, type SettleSource } from "./settle-panel";
+import { ClearLinks } from "./clear-links";
 import { CategoryOptions } from "./category-options";
 import { ColumnPicker } from "./column-picker";
 import { EntriesSwitch } from "./entries-switch";
@@ -166,7 +168,14 @@ export function TransactionsTab({
   const [chosen, setFilters] = useState<Filters>({ ...NO_FILTERS, ...start });
   // "Para resolver" é sempre do mês e quase sempre sem categoria: esses filtros não aparecem lá.
   const filters = review
-    ? { ...chosen, category: "", pending: false, year: false, day: undefined }
+    ? {
+        ...chosen,
+        category: "",
+        subcategory: undefined,
+        pending: false,
+        year: false,
+        day: undefined,
+      }
     : chosen;
   const [order, setOrder] = useState<"day" | "category">("day");
   // Muda a cada gravação: os cartões que leem por conta própria releem.
@@ -187,6 +196,9 @@ export function TransactionsTab({
     filters.max,
     filters.installments,
     filters.others,
+    filters.bank,
+    filters.source,
+    filters.subcategory,
     review,
     order,
   ].join("|");
@@ -226,11 +238,16 @@ export function TransactionsTab({
   const [lastPick, setLastPick] = useState<string | null>(null);
   const [bulk, setBulk] = useState(false);
   const [picking, setPicking] = useState(false);
+  const [clearing, setClearing] = useState(false);
   const [linking, setLinking] = useState<LinkPlan | null>(null);
   const [settling, setSettling] = useState<SettleSource | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [busy, setBusy] = useState(false);
   const names = new Map(accounts.map((a) => [a.id, a.name]));
+  const bankOf = new Map(accounts.map((a) => [a.id, a.institution]));
+  const banks = [...new Set(bankOf.values())].sort((a, b) =>
+    institutionLabel(a).localeCompare(institutionLabel(b), "pt-BR"),
+  );
   const active = accounts.filter((a) => !a.archived);
 
   const refresh = async () => {
@@ -283,6 +300,7 @@ export function TransactionsTab({
       ? list.state.data
       : [];
   const subcategories = subs.state.kind === "ready" ? subs.state.data : [];
+  const inCategory = subcategories.filter((sub) => sub.category_id === filters.category);
   const people = debts.state.kind === "ready" ? debts.state.data : NO_PEOPLE;
   const linked = links.state.kind === "ready" ? links.state.data : null;
   const context: Context = {
@@ -298,6 +316,7 @@ export function TransactionsTab({
       text: searchText(item, subcategories, people),
       people: peopleIn(item, people),
       linked: linked?.has(item.id),
+      bank: bankOf.get(item.account_id),
     }),
   );
   const shown = table ? sortEntries(matching, view.sort, context) : matching;
@@ -468,14 +487,24 @@ export function TransactionsTab({
           onView={(view) => (view === "incomes" ? onIncomes() : show(view === "review"))}
           pending={pending.size}
         />
-        <button
-          type="button"
-          onClick={() => setOpen({ kind: "new" })}
-          disabled={active.length === 0}
-          className={`${review ? BTN_SECONDARY : BTN_PRIMARY} max-sm:w-full`}
-        >
-          Novo lançamento
-        </button>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 max-sm:w-full">
+          <button
+            type="button"
+            onClick={() => setClearing(true)}
+            disabled={busy || accounts.length === 0}
+            className={ROW_LINK}
+          >
+            Limpar vínculos do mês
+          </button>
+          <button
+            type="button"
+            onClick={() => setOpen({ kind: "new" })}
+            disabled={active.length === 0}
+            className={`${review ? BTN_SECONDARY : BTN_PRIMARY} max-sm:w-full`}
+          >
+            Novo lançamento
+          </button>
+        </div>
       </div>
       <p
         role="status"
@@ -585,6 +614,7 @@ export function TransactionsTab({
               ...chosen,
               way: way === "in" || way === "out" ? way : undefined,
               category: other ? "" : chosen.category,
+              subcategory: other ? undefined : chosen.subcategory,
             });
           }}
           className={PICK}
@@ -593,6 +623,26 @@ export function TransactionsTab({
           <option value="in">Só entradas</option>
           <option value="out">Só saídas</option>
         </select>
+        {banks.length > 1 && (
+          <select
+            aria-label="Banco"
+            value={filters.bank ?? ""}
+            onChange={(e) => {
+              const bank = e.target.value || undefined;
+              // A conta de outro banco não teria nada a mostrar.
+              const other = bank !== undefined && bankOf.get(chosen.account) !== bank;
+              setFilters({ ...chosen, bank, account: other ? "" : chosen.account });
+            }}
+            className={PICK}
+          >
+            <option value="">Todos os bancos</option>
+            {banks.map((bank) => (
+              <option key={bank} value={bank}>
+                {institutionLabel(bank)}
+              </option>
+            ))}
+          </select>
+        )}
         {accounts.length > 1 && (
           <select
             aria-label="Conta"
@@ -601,19 +651,41 @@ export function TransactionsTab({
             className={PICK}
           >
             <option value="">Todas as contas</option>
-            {accounts.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
+            {accounts
+              .filter((a) => !filters.bank || a.institution === filters.bank)
+              .map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
+              ))}
           </select>
         )}
+        <select
+          aria-label="Fonte"
+          value={filters.source ?? ""}
+          onChange={(e) =>
+            setFilters({
+              ...chosen,
+              source: SOURCES.find((source) => source.value === e.target.value)?.value,
+            })
+          }
+          className={PICK}
+        >
+          <option value="">Todas as fontes</option>
+          {SOURCES.map((source) => (
+            <option key={source.value} value={source.value}>
+              {source.label}
+            </option>
+          ))}
+        </select>
         {!review && (
           <>
             <select
               aria-label="Categoria"
               value={filters.category}
-              onChange={(e) => setFilters({ ...chosen, category: e.target.value })}
+              onChange={(e) =>
+                setFilters({ ...chosen, category: e.target.value, subcategory: undefined })
+              }
               className={PICK}
             >
               <option value="">Todas as categorias</option>
@@ -624,6 +696,23 @@ export function TransactionsTab({
                 keep={filters.category}
               />
             </select>
+            {inCategory.length > 0 && (
+              <select
+                aria-label="Subcategoria"
+                value={filters.subcategory ?? ""}
+                onChange={(e) =>
+                  setFilters({ ...chosen, subcategory: e.target.value || undefined })
+                }
+                className={PICK}
+              >
+                <option value="">Todas as subcategorias</option>
+                {inCategory.map((sub) => (
+                  <option key={sub.id} value={sub.id}>
+                    {sub.name}
+                  </option>
+                ))}
+              </select>
+            )}
             <label className="flex min-h-11 items-center gap-2 px-1 text-sm">
               <input
                 type="checkbox"
@@ -676,6 +765,10 @@ export function TransactionsTab({
               ...next,
               account: names.has(next.account) ? next.account : "",
               category: category ? next.category : "",
+              bank: next.bank && banks.includes(next.bank) ? next.bank : undefined,
+              subcategory: subcategories.some((sub) => sub.id === next.subcategory)
+                ? next.subcategory
+                : undefined,
             });
           }}
         />
@@ -836,7 +929,7 @@ export function TransactionsTab({
               <div className="bg-surface rounded-2xl">
                 {groups.map(({ key, title, info, items }) => (
                   <section key={key} aria-label={title}>
-                    <h2 className="border-line text-muted flex justify-between gap-4 border-b px-4 pt-4 pb-1.5 text-sm font-medium sm:px-5">
+                    <h2 className="border-line text-muted bg-surface sticky top-16 z-[5] flex justify-between gap-4 rounded-t-2xl border-b px-4 pt-4 pb-1.5 text-sm font-medium sm:top-18 sm:px-5">
                       <span className="min-w-0 break-words">{title}</span>
                       {info && <span className="shrink-0 tabular-nums">{info}</span>}
                     </h2>
@@ -968,6 +1061,19 @@ export function TransactionsTab({
             onDone={async (text) => {
               await refresh();
               setSettling(null);
+              setPicked(null);
+              setNotice({ ok: true, text });
+            }}
+          />
+        )}
+      </Modal>
+      <Modal open={clearing} onClose={() => setClearing(false)} title="Limpar vínculos do mês">
+        {clearing && (
+          <ClearLinks
+            month={month}
+            onDone={async (text) => {
+              await refresh();
+              setClearing(false);
               setPicked(null);
               setNotice({ ok: true, text });
             }}
