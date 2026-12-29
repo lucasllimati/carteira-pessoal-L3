@@ -262,6 +262,11 @@ O mês fica escolhido no topo. As abas se dividem em **Dia a dia** e **Configura
 - **Limpar vínculos do mês:** solta devoluções, transferências e de onde saiu o dinheiro, para você refazer. Nome, categoria, subcategoria e o resto ficam.
 - **Todos, Para resolver e Por renda.**
 - Na **tabela**, os títulos ficam parados no alto e a descrição à esquerda enquanto você rola; as duas barras de rolagem ficam sempre na tela.
+- **O que é este dinheiro?** É a pergunta da janela do lançamento, e só aparece o que serve para a resposta:
+  - **Saída:** gasto meu; paguei por alguém ou dividi; foi para outra conta minha (guardei, investi); paguei a fatura do cartão.
+  - **Entrada:** renda minha; devolução ou acerto; veio de outra conta minha (saque da corretora, resgate).
+  - Quando o dinheiro só mudou de conta, o app liga ao outro lado do extrato ou o cria, e nada conta como gasto nem renda.
+- **Salvar e lançar outro:** o próximo já vem com a mesma conta, data e tipo.
 - Cada lançamento aceita categoria, subcategoria, etiquetas, várias partes, quem deve, devoluções, comprovante e fatura.
 - **Data de referência** (opcional): quando aconteceu de verdade. Aparece na linha, na tabela, na busca e no CSV, e não muda o mês em que conta.
 - **Nas devoluções**, além de procurar o que já está no app:

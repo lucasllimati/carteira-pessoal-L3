@@ -83,8 +83,10 @@ describe("lançamento por inteiro", () => {
       "Valor total da compra",
       "Parcelas e repetição",
       "Várias categorias",
-      "Dividir com pessoas",
-      "Já me devolveram",
+      "O que é este dinheiro?",
+      "Paguei por alguém ou dividi",
+      "Foi para outra conta minha",
+      "Paguei a fatura do cartão",
       "Garantia até",
     ])
       expect(shown).toContain(part);
@@ -140,7 +142,7 @@ describe("lançamento por inteiro", () => {
       rule: null,
     });
     expect(shown).toContain("Não é transferência");
-    expect(shown).not.toContain("Dividir com pessoas");
+    expect(shown).not.toContain("O que é este dinheiro?");
   });
 
   it("a entrada usa receitas; no cartão, a entrada é estorno de um gasto", () => {
@@ -152,7 +154,7 @@ describe("lançamento por inteiro", () => {
         payment: null,
         rule: null,
       });
-    expect(entry({})).toMatch(/Salário .*Caixinha ou outra conta minha/);
+    expect(entry({})).toMatch(/Salário .*Veio de outra conta minha/);
     const card = entry({ account_id: "c" });
     expect(card).toContain("Mercado");
     expect(card).not.toMatch(/Salário|Caixinha/);
@@ -202,7 +204,21 @@ describe("referência e o que falta", () => {
     expect(shown).toContain("Lançar a compra que falta");
     expect(shown).toContain("Separar só a compra");
     expect(shown).not.toContain("Uma pessoa me devia"); // sem quem abra o acerto
-    const spent = form({ ...entry, transaction: tx({}), links: [] });
+    const back = tx({ id: "b", amount: "50.00", description: "PIX" });
+    const spent = form({
+      ...entry,
+      transaction: tx({}),
+      links: [{ id: "l", other: back, amount: "50.00" }],
+    });
     expect(spent).toContain("Lançar a entrada que falta");
+  });
+
+  it("dinheiro que só mudou de conta: pergunta a outra ponta e esconde a categoria", () => {
+    const shown = form(null, { initial: { direction: "in", purpose: "moved" } });
+    expect(shown).toContain("De onde veio?");
+    expect(shown).toContain("Caixinha, investimento ou conta fora do app");
+    expect(shown).not.toContain("Subcategoria (opcional)");
+    expect(form(null, { initial: { purpose: "card" } })).toContain("Qual cartão?");
+    expect(form(null, { initial: { account_id: "c" } })).not.toContain("Paguei a fatura do cartão");
   });
 });

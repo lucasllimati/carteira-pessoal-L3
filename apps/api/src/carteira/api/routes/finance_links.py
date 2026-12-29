@@ -2,6 +2,7 @@
 
 - `GET /finance/bill-payments?month=` e `PUT /finance/bill-payments/{id}`: pagamento de fatura
   contando como gasto, e a correção (vira transferência para o cartão).
+- `PUT /finance/moved/{id}`: o dinheiro só mudou de conta; liga no outro lado ou o cria.
 - `GET /finance/box-moves` e `PUT /finance/box-moves/{id}`: o que o extrato mostra de caixinha e
   ainda não entrou em nenhuma, e a escolha de qual é (ADR 0053).
 
@@ -58,6 +59,17 @@ def list_bill_payments(
 def mark_bill_payment(transaction_id: uuid.UUID, body: CardIn, fin: Fin) -> CreatedOut:
     with finance_errors():
         return CreatedOut(id=bills.mark_bill_payment(fin, transaction_id, body.card_id))
+
+
+class AccountIn(BaseModel):
+    account_id: uuid.UUID
+
+
+@router.put("/moved/{transaction_id}")
+def move_to_account(transaction_id: uuid.UUID, body: AccountIn, fin: Fin) -> CreatedOut:
+    """O dinheiro foi para outra conta da pessoa, ou veio dela: não é gasto nem renda."""
+    with finance_errors():
+        return CreatedOut(id=bills.move_to_account(fin, transaction_id, body.account_id))
 
 
 class BoxNameOut(BaseModel):

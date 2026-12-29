@@ -929,7 +929,7 @@ export function TransactionsTab({
               <div className="bg-surface rounded-2xl">
                 {groups.map(({ key, title, info, items }) => (
                   <section key={key} aria-label={title}>
-                    <h2 className="border-line text-muted flex justify-between gap-4 border-b px-4 pt-4 pb-1.5 text-sm font-medium sm:px-5">
+                    <h2 className="border-line text-muted bg-surface sticky top-16 z-[5] flex justify-between gap-4 rounded-t-2xl border-b px-4 pt-4 pb-1.5 text-sm font-medium sm:top-18 sm:px-5">
                       <span className="min-w-0 break-words">{title}</span>
                       {info && <span className="shrink-0 tabular-nums">{info}</span>}
                     </h2>

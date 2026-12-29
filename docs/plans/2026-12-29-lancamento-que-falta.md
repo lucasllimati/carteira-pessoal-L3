@@ -13,6 +13,10 @@ fatura, então a devolução era ligada à fatura inteira, sem data nem detalhe 
 - **O alerta "Fatura contando duas vezes?"** ignora a compra separada. Se depois as compras do
   cartão entrarem e o pagamento virar transferência, a separação é desfeita antes.
 - **O resto a receber.** Voltou menos que a compra: o que falta é da pessoa ou fica a receber.
+- **O que é este dinheiro?** A janela pergunta isso e mostra só o que serve: gasto, dividido,
+  devolução, outra conta minha ou fatura. O que não combina com a resposta sai do formulário.
+- **Só mudou de conta.** Liga no outro lado do extrato (até 3 dias) ou o cria, nos dois sentidos. O
+  rendimento conta quando cai na corretora, não no saque.
 - **Data de referência.** Só informa; o mês em que conta é o da data do lançamento. Também põe as
   sugestões de ligação perto do dia certo.
 - **Menos lista.** Cinco sugestões primeiro, "Ver mais" para o resto.

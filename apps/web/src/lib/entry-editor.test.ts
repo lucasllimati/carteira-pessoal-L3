@@ -16,6 +16,7 @@ import {
   readDraft,
   type Ready,
   sumsOf,
+  withPurpose,
 } from "./entry-editor";
 
 const draft = (over: Partial<Draft> = {}) =>
@@ -210,5 +211,29 @@ describe("o outro lado que falta", () => {
     expect(missingProblem(income, purchase({ within: true }))).toContain("Escolha o pagamento");
     const small = purchase({ within: true, payment: { ...bill, room: "100.00" } });
     expect(missingProblem(income, small)).toContain("maior do que sobra");
+  });
+});
+
+describe("o que é este dinheiro", () => {
+  const neutral = (id: string) => id === OWN_MONEY || id === "caixinha";
+
+  it("ao mudar, sai o que não combina; ao voltar, volta o que estava gravado", () => {
+    const start = draft({ purpose: "people", category_id: "m", people: [person("Bia", "10")] });
+    const moved = withPurpose(start, "moved", start, neutral);
+    expect(moved).toMatchObject({ people: [], category_id: "", parts: [] });
+    const back = withPurpose(moved, "people", start, neutral);
+    expect(back).toMatchObject({ people: start.people, category_id: "m" });
+    const box = draft({ purpose: "moved", category_id: "caixinha" });
+    expect(withPurpose(box, "mine", box, neutral).category_id).toBe("");
+    expect(withPurpose(box, "card", box, neutral).category_id).toBe("");
+  });
+
+  it("não salva sem dizer a outra ponta", () => {
+    expect(readDraft(draft({ purpose: "card" }), null)).toBe("Escolha o cartão da fatura.");
+    expect(readDraft(draft({ purpose: "moved" }), null)).toBe("Diga para onde foi o dinheiro.");
+    expect(ready(readDraft(draft({ purpose: "moved", move_to: "b" }), null)).body.links).toBeNull();
+    expect(
+      ready(readDraft(draft({ purpose: "moved", category_id: OWN_MONEY }), null)).body.category_id,
+    ).toBeNull();
   });
 });

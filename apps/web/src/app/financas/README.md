@@ -107,6 +107,7 @@ Por pessoa (não pela carteira de investimentos em uso). Contas e categorias sã
 | `cash-ahead-card.tsx` | Próximos dias, na aba Saldo: o dia em que falta dinheiro, o que resolveria e as contas marcadas. |
 | `paying-card.tsx` | "Você está pagando pelos outros", no topo de A receber: total, há quanto tempo, por pessoa e o que já desistiu no ano. |
 | `receivable-form.tsx` | Formulário do lembrete: quem, quanto (só no avulso), descrição, datas, observações, todo mês e o gasto de que veio. |
+| `entry-purpose.tsx` | "O que é este dinheiro?": a pergunta que decide o que a janela do lançamento mostra, e a outra ponta do que só mudou de conta. |
 | `entry-picker.tsx` | Escolher o lançamento de um valor a receber: o gasto de que veio ou a entrada que pagou, com busca. |
 | `payee-ranking.tsx` | "Para quem foi o dinheiro" em Lançamentos: gastos por loja ou pessoa. |
 | `saved-money.test.tsx` | Testes de marcação: caixinha que paga, guardado e investido, fatura num gasto só e a receber. |

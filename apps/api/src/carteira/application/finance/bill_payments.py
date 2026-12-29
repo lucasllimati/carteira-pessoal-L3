@@ -5,6 +5,8 @@
   app: sem elas, o pagamento é o único registro do gasto e tem de continuar contando.
 - **Corrigir:** o pagamento vira transferência para o cartão. Se a entrada já veio no extrato
   do cartão, liga nela; senão, cria. A pessoa confirma sempre.
+- **Só mudou de lugar:** `move_to_account` faz o mesmo com qualquer conta da pessoa, nos dois
+  sentidos (guardou, investiu, sacou da corretora).
 """
 
 import uuid
@@ -117,26 +119,26 @@ def bill_payments(fin: Finance, month: YearMonth) -> list[BillPayment]:
     return found
 
 
-def _on_card(
-    fin: Finance, card: FinanceAccountRow, payment: FinanceTransactionRow
+def _other_side(
+    fin: Finance, account: FinanceAccountRow, row: FinanceTransactionRow
 ) -> uuid.UUID | None:
-    """A entrada do mesmo valor que o extrato do cartão já trouxe, a mais perto do dia."""
+    """O lado de lá, do mesmo valor, que o extrato da outra conta já trouxe: o mais perto do dia."""
     window = timedelta(days=MAX_DAYS)
     linked = fin.repo.linked_amounts(fin.user_id)
     same = [
-        row
-        for row in fin.repo.transactions(
+        other
+        for other in fin.repo.transactions(
             fin.user_id,
-            account_id=card.id,
-            start=payment.posted_on - window,
-            end=payment.posted_on + window,
+            account_id=account.id,
+            start=row.posted_on - window,
+            end=row.posted_on + window,
         )
-        if row.amount == -payment.amount
-        and row.transfer_id is None
-        and row.own_share is None
-        and row.id not in linked
+        if other.amount == -row.amount
+        and other.transfer_id is None
+        and other.own_share is None
+        and other.id not in linked
     ]
-    same.sort(key=lambda row: (abs(row.posted_on - payment.posted_on), str(row.id)))
+    same.sort(key=lambda other: (abs(other.posted_on - row.posted_on), str(other.id)))
     return same[0].id if same else None
 
 
@@ -149,14 +151,27 @@ def mark_bill_payment(fin: Finance, transaction_id: uuid.UUID, card_id: uuid.UUI
     card = fin.repo.account(fin.user_id, card_id)
     if card is None or not _is_card(card):
         raise FinanceNotFoundError("Cartão não encontrado.")
+    if row.amount >= 0:
+        raise FinanceConflictError("Escolha uma saída de uma conta na mesma moeda do cartão.")
+    return move_to_account(fin, transaction_id, card_id)
+
+
+def move_to_account(fin: Finance, transaction_id: uuid.UUID, account_id: uuid.UUID) -> uuid.UUID:
+    """O dinheiro só mudou de lugar: uma saída que foi para `account_id`, ou uma entrada que veio
+    de lá. Liga no lado de lá, se ele já veio no extrato; senão, cria. Devolve o grupo."""
+    fin.repo.lock_user(fin.user_id)
+    row = fin.repo.transaction(fin.user_id, transaction_id)
+    if row is None:
+        raise FinanceNotFoundError("Lançamento não encontrado.")
+    account = fin.repo.account(fin.user_id, account_id)
+    mine = fin.repo.account(fin.user_id, row.account_id)
+    if account is None or mine is None:
+        raise FinanceNotFoundError("Conta não encontrada.")
     money = currencies(fin)
-    payer = fin.repo.account(fin.user_id, row.account_id)
-    if (
-        payer is None
-        or _is_card(payer)
-        or row.amount >= 0
-        or money[row.account_id] != money[card.id]
-    ):
+    if account.id == mine.id or money[account.id] != money[mine.id]:
+        raise FinanceConflictError("Escolha outra conta sua, na mesma moeda.")
+    # Do cartão não sai dinheiro para uma conta: ele só recebe o pagamento da fatura.
+    if _is_card(mine if row.amount < 0 else account):
         raise FinanceConflictError("Escolha uma saída de uma conta na mesma moeda do cartão.")
     if row.transfer_id is not None:
         raise FinanceConflictError("Este lançamento já é uma transferência.")
@@ -164,19 +179,23 @@ def mark_bill_payment(fin: Finance, transaction_id: uuid.UUID, card_id: uuid.UUI
         if line.payment_id == row.id:
             # As compras do cartão já contam: a separada não precisa mais sair do pagamento.
             fin.repo.delete_transaction(fin.user_id, line.id)
-    other = _on_card(fin, card, row)
+    other = _other_side(fin, account, row)
     if other is None:
         refuse_if_closed(fin, row.posted_on)
         require_room(fin.repo.count_transactions(fin.user_id), 1, MAX_TRANSACTIONS)
+        if _is_card(account):
+            text = f"Pagamento da fatura {account.name}"
+        else:
+            text = f"Transferência {'de' if row.amount < 0 else 'para'} {mine.name}"
         [other] = fin.repo.add_transactions(
             fin.user_id,
             None,
             [
                 NewTransaction(
-                    account_id=card.id,
+                    account_id=account.id,
                     posted_on=row.posted_on,
                     amount=-row.amount,
-                    description=fin.seal(DESCRIPTION, f"Pagamento da fatura {card.name}"),
+                    description=fin.seal(DESCRIPTION, text),
                     dedupe_key=fin.mac("finance-dedupe", f"manual|{uuid.uuid4()}"),
                     origin="manual",
                 )

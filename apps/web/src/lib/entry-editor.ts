@@ -39,7 +39,16 @@ export type MissingDraft = {
 };
 export type SplitMode = "equal" | "value" | "percent";
 
+/**
+ * O que é este dinheiro: da pessoa, dividido com alguém, devolução, só mudou de conta ou
+ * pagamento de fatura. Decide o que a janela mostra e o que vale ao salvar.
+ */
+export type Purpose = "mine" | "people" | "refund" | "moved" | "card";
+
 export type Draft = {
+  purpose: Purpose;
+  /** A outra conta (ou o cartão), quando o dinheiro só mudou de lugar. */
+  move_to: string;
   direction: "in" | "out";
   account_id: string;
   posted_on: string;
@@ -81,6 +90,8 @@ const typed = (text: string) => {
 export function newDraft(start: Pick<Draft, "account_id" | "posted_on"> & Partial<Draft>): Draft {
   return {
     direction: "out",
+    purpose: "mine",
+    move_to: "",
     amount: "",
     name: "",
     category_id: "",
@@ -107,7 +118,17 @@ export function newDraft(start: Pick<Draft, "account_id" | "posted_on"> & Partia
 }
 
 export function draftOf({ transaction: item, links, people }: Entry): Draft {
+  const out = item.amount.startsWith("-");
+  const tied = links.length > 0;
+  const purpose = out
+    ? tied || people.length > 0 || item.own_share !== null
+      ? "people"
+      : "mine"
+    : tied
+      ? "refund"
+      : "mine";
   return newDraft({
+    purpose: item.transfer_id === null ? purpose : "mine",
     direction: item.amount.startsWith("-") ? "out" : "in",
     account_id: item.account_id,
     posted_on: item.posted_on,
@@ -134,6 +155,35 @@ export function draftOf({ transaction: item, links, people }: Entry): Draft {
       amount: moneyText(amount),
     })),
   });
+}
+
+/**
+ * A resposta mudou: o que não combina com a nova sai do formulário. `start` é como ele abriu,
+ * para o que estava gravado voltar se a pessoa voltar atrás.
+ */
+export function withPurpose(
+  draft: Draft,
+  purpose: Purpose,
+  start: Draft,
+  neutral: (category: string) => boolean,
+): Draft {
+  const counts = purpose !== "moved" && purpose !== "card";
+  const shared = purpose === "people" || purpose === "refund";
+  const fits = (category: string) =>
+    category === "" || (purpose !== "card" && neutral(category) !== counts);
+  const category = [draft, start].find((d) => fits(d.category_id));
+  return {
+    ...draft,
+    purpose,
+    move_to: "",
+    missing: null,
+    category_id: category?.category_id ?? "",
+    subcategory_id: category?.subcategory_id ?? "",
+    parts: counts ? draft.parts : [],
+    people: purpose !== "people" ? [] : draft.people.length > 0 ? draft.people : start.people,
+    links: !shared ? [] : draft.links.length > 0 ? draft.links : start.links,
+    created: shared ? draft.created : [],
+  };
 }
 
 /** Parcelas em centavos: (a 1ª, as outras); o que sobra da divisão vai na 1ª, como na API. */
@@ -330,6 +380,11 @@ export function readDraft(
   if (byHand && !draft.account_id) return "Escolha a conta.";
   if (byHand && !draft.posted_on) return "Informe a data.";
   if (byHand && !name) return "Diga o que foi.";
+  if (draft.purpose === "card" && !draft.move_to) return "Escolha o cartão da fatura.";
+  if (draft.purpose === "moved" && !draft.move_to && !draft.category_id)
+    return draft.direction === "out"
+      ? "Diga para onde foi o dinheiro."
+      : "Diga de onde veio o dinheiro.";
   const tags = parseTags(draft.tags);
   const problem = tagError(tags);
   if (problem) return problem;

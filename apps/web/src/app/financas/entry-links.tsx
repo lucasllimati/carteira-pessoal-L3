@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useId, useState } from "react";
 
 import { MoneyInput } from "@/components/number-input";
-import { FIELD, LABEL, NOTICE, ROW_LINK } from "@/components/ui";
+import { BTN_SECONDARY, FIELD, LABEL, NOTICE, ROW_LINK } from "@/components/ui";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import {
@@ -80,8 +80,10 @@ export function LinksSection({
   brl,
   onSubcategories,
   onSettle,
+  onSaveFirst,
 }: {
-  id: string;
+  /** Nulo: ainda não foi salvo, então não há o que procurar. */
+  id: string | null;
   draft: Draft;
   /** As ligações gravadas: a que foi tirada volta para a lista de escolher. */
   saved: LinkDraft[];
@@ -95,6 +97,8 @@ export function LinksSection({
   onSubcategories: () => Promise<void>;
   /** Abre o acerto: vários gastos da mesma pessoa de uma vez. */
   onSettle?: () => void;
+  /** Salva e continua aqui, para procurar entre os que já estão no app. */
+  onSaveFirst?: () => void;
 }) {
   const key = useId();
   const out = draft.direction === "out";
@@ -108,7 +112,12 @@ export function LinksSection({
     return () => clearTimeout(timer);
   }, [typed]);
   const load = useCallback(
-    async () => ({ search, ...(await whenFree(() => api.getMatches(id, search))) }),
+    async () => ({
+      search,
+      ...(id === null
+        ? { items: [], more: false }
+        : await whenFree(() => api.getMatches(id, search))),
+    }),
     [id, search],
   );
   const { state, reload } = useResource(load);
@@ -287,7 +296,17 @@ export function LinksSection({
           </div>
         )
       )}
-      {!draft.missing && (
+      {!draft.missing && id === null && (
+        <button
+          type="button"
+          disabled={!onSaveFirst}
+          onClick={onSaveFirst}
+          className={`${BTN_SECONDARY} self-start`}
+        >
+          {out ? "Salvar e procurar a entrada" : "Salvar e procurar o gasto"}
+        </button>
+      )}
+      {!draft.missing && id !== null && (
         <>
           <div>
             <label htmlFor={key} className={LABEL}>
