@@ -129,13 +129,13 @@ Qual rende mais depois do imposto? Compara até seis opções, com o imposto, a 
 ## Proventos (`/proventos`)
 
 - **Indicadores:** últimos 12 meses, média, este mês, total, dividend yield e yield on cost.
-- **O que vem pela frente:** os próximos 12 meses por ativo, separados em confirmado, anunciado e projetado, com a projeção normal, a pessimista e o eventual à parte.
+- **O que vem pela frente:** os próximos 12 meses por ativo, separados em confirmado, anunciado e projetado, com a projeção normal, a pessimista e o eventual à parte. Embaixo de cada valor aparece quanto por cota foi usado; passar o mouse ou tocar abre a conta mês a mês e de onde ela saiu.
 - **Projetado e o que caiu:** meses fechados, ativo por ativo.
 - **Esperado e o que caiu na corretora:** o extrato da corretora ligada ao lado dos proventos, com o que faltou em destaque. "Lançar" grava o valor que caiu.
 - **Histórico mês a mês:** por ano, ativo, classe ou tipo, com filtros, melhores meses e planilha.
 - **Evolução contra o ano passado**, em porcentagem e em reais.
 - **Últimos pagamentos:** 3, 6, 12 ou 24 de cada ativo, por cota ou pelo valor que caiu, com média, menor e maior.
-- **Análise com filtros:** por período, tipo, classe, setor e ativo.
+- **Análise com filtros:** por período, tipo, classe, setor e ativo. Por ativo, traz a média por mês e por cota; passar o mouse ou tocar num valor abre o que entrou na conta, mês a mês.
 - **Buscar proventos:** procura na B3 e no Yahoo o que falta e o que está diferente.
 - **De quem os seus proventos dependem:** o maior pagador, os três maiores e a média por mês se o maior parar.
 - **Quais contas os proventos já pagam** e quanto falta investir para pagar mais uma.

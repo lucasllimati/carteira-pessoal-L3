@@ -411,11 +411,11 @@ export type LastPayments = {
 
 const UNIT_PLACES = 8;
 /** Valor por cota (até 8 casas) em inteiro exato. */
-function toUnits(value: string): bigint {
+export function toUnits(value: string): bigint {
   const [whole, fraction = ""] = value.split(".");
   return BigInt(whole + fraction.slice(0, UNIT_PLACES).padEnd(UNIT_PLACES, "0"));
 }
-function fromUnits(value: bigint): string {
+export function fromUnits(value: bigint): string {
   const digits = value.toString().padStart(UNIT_PLACES + 1, "0");
   return `${digits.slice(0, -UNIT_PLACES)}.${digits.slice(-UNIT_PLACES)}`;
 }

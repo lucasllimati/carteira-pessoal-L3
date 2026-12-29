@@ -7,6 +7,10 @@
 | `no-income-yet.test.tsx` | Testes das moedas da tela e do aviso de moeda sem provento. |
 | `outlook-card.tsx` | "O que vem pela frente" (ADR 0057): a faixa dos próximos 12 meses da projeção pessimista à normal, aberta em confirmado, anunciado e projetado, com o eventual à parte; a tabela por ativo, a conferência com o que caiu, como a projeção é feita e a agenda. |
 | `outlook-card.test.tsx` | A faixa, o eventual fora da soma, a conta por ativo, a conferência e nada com valores ocultos. |
+| `paid-account.tsx` | `PaidValue`: um valor da tabela "Por ativo" da análise com a conta numa caixa (médias, por cota e cada mês recebido). |
+| `paid-account.test.tsx` | Testes de `paid-account.tsx`. |
+| `projection-account.tsx` | `AccountValue`: um valor da tabela "Ativo por ativo" com o por cota usado embaixo e a conta completa numa caixa (mouse, toque ou teclado). |
+| `projection-account.test.tsx` | Testes de `projection-account.tsx`. |
 | `outlook-assets.tsx` | A projeção ativo por ativo (`OutlookAssets`), dos 12 meses ou de um só: cotas, confirmado, anunciado, projetado, normal, pessimista e quanto o certo ficou da projeção; num mês só, a conta por cota. |
 | `projection-check.tsx` | "Projetado e o que caiu" (`ProjectionCheck`): os meses fechados em gráfico, com um mês aberto por ativo. |
 | `broker-check-card.tsx` | "Esperado e o que caiu na corretora": o extrato da corretora ao lado de Proventos, por mês, com o que falta em destaque e o botão que lança o valor que caiu (ADR 0058). Só na carteira principal, em reais. |

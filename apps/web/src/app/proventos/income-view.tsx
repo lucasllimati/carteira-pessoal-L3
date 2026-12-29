@@ -451,6 +451,7 @@ function IncomeDashboard({
               rate={rate}
               hidden={hidden}
               revision={data}
+              events={shown.events}
               firstIncome={data.events.reduce<string | null>(
                 (first, e) => (first === null || e.pay_date < first ? e.pay_date : first),
                 null,

@@ -19,6 +19,7 @@ import {
   formatMoney,
   formatMonth,
   formatMonthLong,
+  formatPerUnit,
   formatShare,
   toChartNumber,
 } from "@/lib/format";
@@ -29,6 +30,9 @@ import { Pulse } from "@/components/card";
 import { BTN_SECONDARY, CARD, CHIP } from "@/components/ui";
 import { partsText } from "@/lib/income-groups";
 import { codeChoices, hasSubscriptionCodes, originLabel, originSummary } from "@/lib/income-origin";
+import { type PaidFilters, paidByAsset } from "@/lib/income-paid";
+import { todayIso } from "@/lib/forms";
+import { PaidValue } from "./paid-account";
 import { SubscriptionNote } from "./subscription-note";
 import { count } from "@/lib/plural";
 
@@ -62,6 +66,7 @@ type Loaded =
       query: string;
       split: IncomeSplit | null;
       revision: unknown;
+      applied: PaidFilters;
     };
 
 const kindLabel = (key: string) => KIND_LABEL[key as IncomeKind] ?? key;
@@ -86,6 +91,7 @@ export function IncomeAnalysisCard({
   hidden,
   firstIncome,
   revision,
+  events,
 }: {
   currency: CurrencyCode;
   /** Em "Tudo", a cotação que soma os dólares em reais. */
@@ -95,6 +101,8 @@ export function IncomeAnalysisCard({
   firstIncome: string | null;
   /** Muda quando os proventos mudam (registro, exclusão): a análise recarrega. */
   revision: unknown;
+  /** Os proventos um a um, na moeda da tela: abrem a conta de cada ativo. */
+  events: readonly api.IncomeEventItem[];
 }) {
   const id = useId();
   const { retry, data: portfolio } = usePortfolio();
@@ -125,13 +133,17 @@ export function IncomeAnalysisCard({
   const period = preset === "custom" ? custom : periodRange(preset, new Date(), firstIncome);
   const filters: IncomeFilterState = { ...period, kinds, classes, tickers, sectors, codes, split };
   const query = analysisQuery(filters);
+  // O que a resposta usou: com o filtro trocado, a tela ainda mostra a consulta anterior.
+  const { start, end } = period;
+  const applied = useMemo(() => ({ start, end, kinds, codes }), [start, end, kinds, codes]);
 
   useEffect(() => {
     // Só a resposta do pedido mais recente vale (filtros trocados em sequência).
     const request = ++latest.current;
     api.getIncomeAnalysis(query).then(
       (data) => {
-        if (request === latest.current) setLoaded({ kind: "ready", data, query, split, revision });
+        if (request === latest.current)
+          setLoaded({ kind: "ready", data, query, split, revision, applied });
       },
       async (error: unknown) => {
         if (request !== latest.current) return;
@@ -145,7 +157,7 @@ export function IncomeAnalysisCard({
         });
       },
     );
-  }, [query, split, attempt, revision, retry]);
+  }, [query, split, applied, attempt, revision, retry]);
 
   const raw = loaded.kind === "ready" ? loaded.data : null;
   const data = useMemo(() => (raw && rate ? incomeAnalysisInReais(raw, rate) : raw), [raw, rate]);
@@ -164,6 +176,14 @@ export function IncomeAnalysisCard({
   const hasGroups = data ? hasSubscriptionCodes(data.available_codes) : false;
   // "Por ativo" com cada código à parte (KNRI11, KNRI12, KNRI13) em vez de juntos.
   const byTicker = data ? ofCurrency(byCode && hasGroups ? data.by_code : data.by_ticker) : [];
+  const usedFilters = loaded.kind === "ready" ? loaded.applied : null;
+  const separate = byCode && hasGroups;
+  const paid = useMemo(() => {
+    const mains = new Map(raw?.available_codes.map((o) => [o.code, o.main]));
+    const mainOf = (code: string) => (separate ? code : (mains.get(code) ?? code));
+    const mine = events.filter((event) => event.currency === currency);
+    return usedFilters ? paidByAsset(mine, usedFilters, mainOf, todayIso()) : null;
+  }, [events, usedFilters, raw, separate, currency]);
   const origin = data ? originSummary(data, currency) : null;
   const codeOptions = data ? codeChoices(data.available_codes, tickers, codes) : [];
   const receipts = new Set(
@@ -525,9 +545,12 @@ export function IncomeAnalysisCard({
             aria-label="Proventos por ativo no período"
             className="focus-visible:outline-brand relative overflow-x-auto rounded-md focus-visible:outline-2"
           >
-            <table className="w-full min-w-[36rem] text-left text-sm">
+            <table className="w-full min-w-[42rem] text-left text-sm">
               <caption className="mb-2 text-left font-semibold">
                 {byCode && hasGroups ? "Por código" : "Por ativo"}
+                <span className="text-muted block text-xs font-normal">
+                  Passe o mouse ou toque num valor para ver o que entrou na conta, mês a mês.
+                </span>
               </caption>
               <thead className="text-muted text-xs">
                 <tr>
@@ -541,6 +564,9 @@ export function IncomeAnalysisCard({
                     Média por mês
                   </th>
                   <th scope="col" className="py-1 pr-3 text-right font-medium">
+                    Média por cota
+                  </th>
+                  <th scope="col" className="py-1 pr-3 text-right font-medium">
                     Meses com provento
                   </th>
                   <th scope="col" className="py-1 text-right font-medium">
@@ -549,30 +575,65 @@ export function IncomeAnalysisCard({
                 </tr>
               </thead>
               <tbody>
-                {(showAll ? byTicker : byTicker.slice(0, TICKERS_SHOWN)).map((group) => (
-                  <tr key={group.key} className="border-line border-t">
-                    <th scope="row" className="py-1.5 pr-3 font-semibold">
-                      {byCode && hasGroups ? codeName(group.key) : group.key}
-                      {partsText(group.key, group.parts, money) && (
-                        <span className="text-muted block text-xs font-normal">
-                          {partsText(group.key, group.parts, money)}
-                        </span>
-                      )}
-                    </th>
-                    <td className="py-1.5 pr-3 text-right tabular-nums">{money(group.total)}</td>
-                    <td className="py-1.5 pr-3 text-right tabular-nums">
-                      {money(group.monthly_average)}
-                    </td>
-                    <td className="py-1.5 pr-3 text-right tabular-nums">
-                      {group.months_paid === null
-                        ? "—"
-                        : `${group.months_paid} de ${data.months_count}`}
-                    </td>
-                    <td className="py-1.5 text-right tabular-nums">
-                      {formatShare(group.share_pct, hidden)}
-                    </td>
-                  </tr>
-                ))}
+                {(showAll ? byTicker : byTicker.slice(0, TICKERS_SHOWN)).map((group) => {
+                  const mine = paid?.get(group.key);
+                  const account = {
+                    group,
+                    paid: mine,
+                    months: data.months_count,
+                    currency,
+                    hidden,
+                  };
+                  return (
+                    <tr key={group.key} className="border-line border-t">
+                      <th scope="row" className="py-1.5 pr-3 font-semibold">
+                        {byCode && hasGroups ? codeName(group.key) : group.key}
+                        {partsText(group.key, group.parts, money) && (
+                          <span className="text-muted block text-xs font-normal">
+                            {partsText(group.key, group.parts, money)}
+                          </span>
+                        )}
+                      </th>
+                      <td className="py-1.5 pr-3 text-right tabular-nums">
+                        <PaidValue {...account} name="total" value={money(group.total)} />
+                      </td>
+                      <td className="py-1.5 pr-3 text-right tabular-nums">
+                        <PaidValue
+                          {...account}
+                          name="média por mês"
+                          value={money(group.monthly_average)}
+                        />
+                      </td>
+                      <td className="py-1.5 pr-3 text-right tabular-nums">
+                        {mine?.unit ? (
+                          <>
+                            <PaidValue
+                              {...account}
+                              name="média por cota"
+                              value={formatPerUnit(mine.unit.average, currency, hidden)}
+                            />
+                            {!hidden && mine.unit.min.unit !== mine.unit.max.unit && (
+                              <span className="text-muted block text-xs">
+                                {formatPerUnit(mine.unit.min.unit, currency)} a{" "}
+                                {formatPerUnit(mine.unit.max.unit, currency)}
+                              </span>
+                            )}
+                          </>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+                      <td className="py-1.5 pr-3 text-right tabular-nums">
+                        {group.months_paid === null
+                          ? "—"
+                          : `${group.months_paid} de ${data.months_count}`}
+                      </td>
+                      <td className="py-1.5 text-right tabular-nums">
+                        {formatShare(group.share_pct, hidden)}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

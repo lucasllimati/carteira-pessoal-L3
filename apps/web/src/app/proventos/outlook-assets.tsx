@@ -17,7 +17,9 @@ import {
 import { type AssetOutlook, assetsOutlook, basisText, NOTHING } from "@/lib/income-projection";
 
 import { EventualTag } from "./eventual-tag";
+import { AccountValue } from "./projection-account";
 
+const COLUMNS = ["confirmed", "announced", "projected", "expected", "low"] as const;
 const ROWS = 10;
 const HEAD = "py-2 pl-3 text-right font-medium";
 const NUMBER = "py-2.5 pl-3 text-right align-top";
@@ -40,14 +42,15 @@ export function OutlookAssets({
   const month = every.find((m) => m.month === chosen);
   const assets = assetsOutlook(month ? [month] : months);
   const money = (value: string) => formatMoney(value, currency, hidden);
-  const optional = (value: string) =>
-    value === NOTHING ? <span className="text-muted">–</span> : money(value);
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h3 className="font-semibold">Ativo por ativo</h3>
-          <p className="text-muted text-sm">Escolha um mês para ver a conta de cada um.</p>
+          <p className="text-muted text-sm">
+            Passe o mouse ou toque num valor para ver a conta. O menor, embaixo dele, é quanto cada
+            cota paga por vez.
+          </p>
         </div>
         <label className={LABEL}>
           Mês
@@ -75,7 +78,7 @@ export function OutlookAssets({
           aria-label="Projeção por ativo (role para os lados)"
           className="focus-visible:outline-brand overflow-x-auto rounded-lg focus-visible:outline-2"
         >
-          <table className="w-full min-w-[48rem] text-sm tabular-nums">
+          <table className="w-full min-w-[60rem] text-sm tabular-nums">
             <thead className="text-muted text-xs">
               <tr>
                 <th scope="col" className="py-2 text-left font-medium">
@@ -106,14 +109,22 @@ export function OutlookAssets({
                         <EventualTag /> + {money(a.eventual)}
                       </span>
                     )}
-                    <Why asset={a} currency={currency} hidden={hidden} />
+                    <Why
+                      asset={a}
+                      oneMonth={month !== undefined}
+                      currency={currency}
+                      hidden={hidden}
+                    />
                   </th>
                   <td className={NUMBER}>{formatQuantity(a.quantity, hidden)}</td>
-                  <td className={NUMBER}>{optional(a.confirmed)}</td>
-                  <td className={NUMBER}>{optional(a.announced)}</td>
-                  <td className={NUMBER}>{optional(a.projected)}</td>
-                  <td className={`${NUMBER} font-semibold`}>{optional(a.expected)}</td>
-                  <td className={NUMBER}>{optional(a.low)}</td>
+                  {COLUMNS.map((column) => (
+                    <td
+                      key={column}
+                      className={`${NUMBER} ${column === "expected" ? "font-semibold" : ""}`}
+                    >
+                      <AccountValue asset={a} column={column} currency={currency} hidden={hidden} />
+                    </td>
+                  ))}
                   <td className={NUMBER}>
                     {a.against === null ? (
                       <span className="text-muted">–</span>
@@ -139,13 +150,16 @@ export function OutlookAssets({
   );
 }
 
-/** Num mês só, a conta por cota. Nos 12 meses, em quais meses o ativo deve pagar. */
+/** Num mês só, de onde saiu cada projeção. Nos 12 meses, em quais meses o ativo deve pagar. */
 function Why({
   asset,
+  oneMonth,
   currency,
   hidden,
 }: {
   asset: AssetOutlook;
+  /** A pessoa escolheu um mês; nos 12 meses, o de quem paga uma vez só vem escrito. */
+  oneMonth: boolean;
   currency: CurrencyCode;
   hidden: boolean;
 }) {
@@ -162,18 +176,16 @@ function Why({
   }
   const [{ month, asset: item }] = asset.months;
   const paid = item.per_share;
-  if (paid === null) return null;
+  const when = !oneMonth && <span className={note}>{formatMonth(month)}</span>;
+  if (paid === null) return when;
   const unit = (value: string) => formatPerUnit(value, currency, hidden);
   return (
     <>
+      {when}
       {Number(paid.normal) > 0 && (
         <>
-          <span className={note}>
-            Normal: {unit(paid.normal)} por cota, {basisText(month, item, "normal")}
-          </span>
-          <span className={note}>
-            Pessimista: {unit(paid.low)} por cota, {basisText(month, item, "low")}
-          </span>
+          <span className={note}>Normal: {basisText(month, item, "normal")}</span>
+          <span className={note}>Pessimista: {basisText(month, item, "low")}</span>
         </>
       )}
       {paid.basis === "eventual" && (

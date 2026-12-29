@@ -127,3 +127,55 @@ export const differencePct = (value: string, projected: string) =>
   toCents(projected) > BigInt(0)
     ? percentOf(fromCents(toCents(value) - toCents(projected)), projected, 2)
     : null;
+
+export type AccountColumn = "confirmed" | "announced" | "projected" | "expected" | "low";
+export type AccountLine = {
+  month: string;
+  amount: string;
+  /** Por cota, quando o valor saiu da projeção; `null` = valor já certo, sem projeção. */
+  unit: string | null;
+  /** O que saiu da conta porque já caiu ou já é certo; `null` = nada. */
+  less: string | null;
+  why: string | null;
+};
+
+/** A conta de um valor da tabela, mês a mês: quanto por cota, de onde saiu e quanto deu. */
+export function accountLines(asset: AssetOutlook, column: AccountColumn): AccountLine[] {
+  return asset.months.flatMap(({ month, asset: item }): AccountLine[] => {
+    const amount = columnAmount(item, column);
+    if (amount === NOTHING) return [];
+    const sure = { month, amount, unit: null, less: null };
+    if (column === "confirmed" || column === "announced") return [{ ...sure, why: null }];
+    const mode = column === "low" ? "low" : "normal";
+    const certain = certainOf(item);
+    if (item.per_share === null || (column !== "projected" && amount === certain)) {
+      return [{ ...sure, why: certain === NOTHING ? null : "valor já confirmado ou anunciado" }];
+    }
+    const less = subtractMoney(mode === "low" ? item.projected_low : item.projected, amount);
+    return [
+      {
+        month,
+        amount,
+        unit: item.per_share[mode],
+        less: toCents(less) > BigInt(0) ? less : null,
+        why: basisText(month, item, mode),
+      },
+    ];
+  });
+}
+
+function columnAmount(item: IncomeOutlookAsset, column: AccountColumn): string {
+  if (column === "confirmed") return sumMoney([item.recorded, item.estimated]);
+  if (column === "projected") return projectedPart(item, "normal");
+  return item[column];
+}
+
+/** Do menor ao maior valor por cota usado na conta; `null` se nada veio da projeção. */
+export function unitRange(
+  lines: readonly AccountLine[],
+): { count: number; min: string; max: string } | null {
+  const units = lines.flatMap((line) => (line.unit === null ? [] : [line.unit]));
+  if (units.length === 0) return null;
+  const sorted = [...units].sort((a, b) => Number(a) - Number(b));
+  return { count: units.length, min: sorted[0], max: sorted[sorted.length - 1] };
+}
