@@ -155,6 +155,8 @@
 | `assumptions-review.tsx` | `AssumptionsReview` (Visão geral): lembrete de revisar as premissas das metas e do simulador (retorno, inflação, aporte e prazo), com **Abrir o simulador** e **Já revisei** (dispensa até o ano seguinte). Sem data de atualização vinda da API, aparece em janeiro. |
 | `month-close-reminder.tsx` | `MonthCloseReminder`: nos avisos da Visão geral, nos 10 primeiros dias do mês, "<mês passado> fechou" com **Ver o fechamento** (`/fechamento`). A data é a do navegador; no servidor e na hidratação, nada. |
 | `glossary.tsx` | `GlossaryList`: os termos em ordem alfabética, na tela Glossário (texto em `lib/glossary.ts`). |
+| `value-details.tsx` | `ValueDetails`: um valor que abre a própria conta numa caixa fixa, dentro da tela, ao passar o mouse, tocar ou apertar Enter; fecha com Esc, toque fora ou rolagem. |
+| `value-details.test.tsx` | Testes de `value-details.tsx`. |
 | `term-hint.tsx` | `TermHint`: "?" ao lado de um termo (alvo de 44 px) que abre o significado do glossário numa caixa fixa logo abaixo, dentro da tela (`hintPosition`); fecha com outro toque, Esc, toque fora ou rolagem. O termo é tipado (`GlossaryTerm`): só aceita os que existem na lista. Hoje em "Investido hoje", "Patrimônio líquido", "Taxa de poupança" (patrimônio líquido e Fechamento) e "Comprar para rebalancear". |
 | `term-hint.test.ts` | Testes Vitest de `hintPosition`: abre abaixo do "?", recua na borda direita e encolhe em tela estreita. |
 | `dollar-exposure-card.tsx` | `DollarExposureCard` (Análise): quanto dos investimentos está em dólar pela PTAX e o efeito de uma variação escolhida; simulação, não previsão. |

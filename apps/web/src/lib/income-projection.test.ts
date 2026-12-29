@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
 
 import type { IncomeProjectionBasis } from "./api";
-import { assetsOutlook, basisText, checkSummary, projectedPart } from "./income-projection";
+import { sumMoney } from "./decimal";
+import {
+  accountLines,
+  assetsOutlook,
+  basisText,
+  checkSummary,
+  projectedPart,
+  unitRange,
+} from "./income-projection";
 import { outlookAsset, outlookMonth } from "./income-projection-fixture";
 
 const paid = (over: Partial<IncomeProjectionBasis>): IncomeProjectionBasis => ({
@@ -58,6 +66,64 @@ describe("basisText", () => {
     expect(why({ basis: "eventual", low_month: null }, "low")).toContain("só pagou neste mês");
     expect(why({ eventual: "1.2" })).toContain("excesso é eventual");
     expect(basisText("2027-03", outlookAsset(), "normal")).toBeNull();
+  });
+});
+
+describe("accountLines", () => {
+  const [asset] = assetsOutlook([
+    // Certo: a projeção não entra na conta.
+    outlookMonth(
+      "2027-01",
+      outlookAsset({
+        announced: "45.00",
+        expected: "45.00",
+        low: "45.00",
+        projected: "60.00",
+        projected_low: "20.00",
+        per_share: paid({}),
+      }),
+    ),
+    // Parte já anunciada: o projetado é só o resto.
+    outlookMonth(
+      "2027-02",
+      outlookAsset({
+        announced: "10.00",
+        expected: "60.00",
+        low: "20.00",
+        projected: "60.00",
+        projected_low: "20.00",
+        per_share: paid({}),
+      }),
+    ),
+  ]);
+
+  it("separa o que é certo do que saiu do valor por cota", () => {
+    const [sure, guessed] = accountLines(asset, "expected");
+    expect(sure).toMatchObject({ amount: "45.00", unit: null });
+    expect(sure.why).toContain("já confirmado");
+    expect(guessed).toMatchObject({ amount: "60.00", unit: "0.60", less: null });
+    expect(accountLines(asset, "low")[1]).toMatchObject({ amount: "20.00", unit: "0.20" });
+  });
+
+  it("o projetado desconta o que já é certo e diz quanto", () => {
+    expect(accountLines(asset, "projected")).toMatchObject([
+      { month: "2027-02", amount: "50.00", unit: "0.60", less: "10.00" },
+    ]);
+  });
+
+  it("a soma das linhas é o valor da tabela, em toda coluna", () => {
+    for (const column of ["confirmed", "announced", "projected", "expected", "low"] as const) {
+      expect(sumMoney(accountLines(asset, column).map((line) => line.amount))).toBe(asset[column]);
+    }
+  });
+
+  it("a faixa por cota só conta o que veio da projeção", () => {
+    expect(unitRange(accountLines(asset, "expected"))).toEqual({
+      count: 1,
+      min: "0.60",
+      max: "0.60",
+    });
+    expect(unitRange(accountLines(asset, "announced"))).toBeNull();
   });
 });
 
