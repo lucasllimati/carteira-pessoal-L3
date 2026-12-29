@@ -22,7 +22,7 @@ from carteira.adapters.persistence.repositories import (
     TaxRepository,
 )
 from carteira.application.darf_payments import payments_by_month, record_payment
-from carteira.application.finance.accounts import create_category
+from carteira.application.finance.accounts import create_category, ensure_categories
 from carteira.application.finance.context import DESCRIPTION, Finance, FinanceConflictError
 from carteira.application.finance.savings import own_money_category
 from carteira.application.finance.transactions import (
@@ -225,6 +225,7 @@ def investment_matches(
 
 
 def _category(fin: Finance, kind: CategoryKind, name: str) -> uuid.UUID:
+    ensure_categories(fin)
     for row in fin.repo.categories(fin.user_id):
         if (row.kind, row.name) == (kind.value, name):
             return row.id

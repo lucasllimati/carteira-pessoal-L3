@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 from test_darf_payments import february, import_sale
-from test_finance_reconciliation_routes import WEB, sign_up, spend
+from test_finance_reconciliation_routes import PASSWORD, WEB, sign_up, spend
 
 from carteira.api.deps import today
 
@@ -61,6 +61,22 @@ def test_the_income_is_found_and_confirmed(api: TestClient, on_day: list[date]) 
     row = entry(api, key, "2026-03")
     assert (row["title"], row["reconciled"]) == ("Proventos de ITSA4", True)
     assert row["category_id"] is not None
+
+
+def test_the_first_ok_of_someone_without_categories(api: TestClient, on_day: list[date]) -> None:
+    """Quem nunca abriu Finanças ainda não tem as categorias padrão."""
+    api.cookies.clear()
+    person = {"email": "nova@example.com", "password": PASSWORD}
+    assert api.post("/auth/register", json=person, headers=WEB).status_code == 201
+    account = {"name": "Conta", "institution": "nubank", "opening_date": "2026-01-01"}
+    account_id = api.post("/finance/accounts", json=account, headers=WEB).json()["id"]
+    income = {"ticker": "ITSA4", "kind": "dividendo", "pay_date": "2026-03-10"}
+    income |= {"amount": "12.34", "currency": "BRL"}
+    assert api.post("/income", json=income, headers=WEB).status_code == 201
+    row = {"account_id": account_id, "posted_on": "2026-03-10", "amount": "12.34"}
+    row |= {"description": "CREDITO"}
+    key = api.post("/finance/transactions", json=row, headers=WEB).json()["id"]
+    assert accept(api, "2026-03", key) == 204
 
 
 def test_the_open_darf_is_paid_by_the_entry(api: TestClient, on_day: list[date]) -> None:
