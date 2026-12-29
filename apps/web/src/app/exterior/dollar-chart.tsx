@@ -7,13 +7,7 @@ import { Segmented } from "@/components/segmented";
 import { CARD, CARD_TITLE, CHIP, SUBTITLE } from "@/components/ui";
 import type { DollarAccount } from "@/lib/api";
 import { type ChartKind, chartLines } from "@/lib/dollar-account";
-import {
-  type CurrencyCode,
-  formatCompactMoney,
-  formatDate,
-  formatMonth,
-  toChartNumber,
-} from "@/lib/format";
+import { type CurrencyCode, formatCompactMoney, formatDate, formatMonth } from "@/lib/format";
 
 const KINDS = [
   { value: "value", label: "Valor" },
@@ -50,7 +44,8 @@ export function DollarChart({ account, hidden }: { account: DollarAccount; hidde
     }),
     [points],
   );
-  const start = points.find((p) => p.official !== null)?.official;
+  // O preço nunca parte do zero: a linha de referência é o primeiro valor que houver.
+  const start = lines[0]?.values.find((v) => v !== null);
   const rate = kind === "rate";
 
   function toggle(key: string) {
@@ -107,7 +102,7 @@ export function DollarChart({ account, hidden }: { account: DollarAccount; hidde
           {...axis}
           series={shown}
           ariaLabel={`${KINDS.find((k) => k.value === kind)?.label} ao longo do tempo`}
-          baseline={rate && start ? toChartNumber(start) : 0}
+          baseline={rate ? (start ?? 0) : 0}
           rangeFloor={rate ? 0.05 : 1}
           formatTick={(value) =>
             rate

@@ -299,7 +299,7 @@ export function AccountReport({
         {!account.quotes_requested && (
           <p>Com as cotações desligadas, os ativos contam pelo que você pagou.</p>
         )}
-        {account.without_price > 0 && (
+        {account.quotes_requested && account.without_price > 0 && (
           <p>{count(account.without_price, "ativo está", "ativos estão")} sem cotação hoje.</p>
         )}
         {account.rate === null && (
