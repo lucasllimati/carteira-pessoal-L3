@@ -27,4 +27,14 @@ describe("categorias de um campo", () => {
     expect(html({ amount: "-10.00" })).not.toContain("Salário");
     expect(html({ amount: "10.00" })).toMatch(/Salário.*Estorno de um gasto.*Mercado/);
   });
+
+  it("caixinha e investimentos vêm à parte, na aplicação e no resgate", () => {
+    const rdb = { id: "i", name: "Investimentos", kind: "expense", neutral: true };
+    for (const props of [{ amount: "-1.00" }, { amount: "1.00" }, { kind: "income" as const }])
+      expect(
+        renderToStaticMarkup(
+          <CategoryOptions categories={[...categories, rdb as FinanceCategory]} {...props} />,
+        ),
+      ).toMatch(/Não contam como gasto nem renda.*Investimentos/);
+  });
 });

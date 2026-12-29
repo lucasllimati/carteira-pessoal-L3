@@ -82,6 +82,9 @@ Por pessoa (não pela carteira de investimentos em uso). Contas e categorias sã
 | `entry-changes.tsx` | "O que mudou", na janela do lançamento: a lista só é pedida ao abrir. |
 | `entry-editor.tsx` | O lançamento por inteiro, novo ou aberto da lista (ADR 0043): `EntryEditor` lê e `EntryForm` mostra tudo num formulário só, com partes que abrem e fecham; no computador, em duas colunas e com os botões sempre à vista. |
 | `entry-editor.test.tsx` | Testes de marcação: novo parcelado, do banco, com partes, pessoas e ligações, transferência e estorno. |
+| `entry-phrase.tsx` | "Escreva numa frase", na janela de um lançamento novo: preenche o formulário e avisa se já existe um parecido. |
+| `entry-insights.tsx` | Os gráficos do que está filtrado em Lançamentos: comparar grupos com o período anterior e ver dia a dia. Tocar num grupo filtra a lista. |
+| `entry-insights.test.tsx` | Comparação, corte no mesmo dia, valores escondidos e o que não tem com o que comparar. |
 | `entry-split.tsx` | `PartsSection` (várias categorias) e `PeopleSection` (quem deve, igual, por valor ou por %). |
 | `entry-links.tsx` | Várias devoluções de uma vez, com quanto conta em cada e a soma na hora; os caminhos para o que ainda não está no app e a compra separada da fatura. |
 | `entry-missing.tsx` | O outro lado que falta: a compra que o dinheiro devolveu (ou a entrada que devolveu o gasto), criada ao salvar e já ligada. |
@@ -129,7 +132,6 @@ Por pessoa (não pela carteira de investimentos em uso). Contas e categorias sã
 | `reminders-tab.tsx` | Lançamentos, Lembretes (`?aba=lembretes`): para agora, mais adiante e sem dia; resolvido, lembrar de novo e abrir. |
 | `reminders-tab.test.tsx` | Testes de marcação da lista de lembretes. |
 | `entry-picker.tsx` | Escolher o lançamento de um valor a receber: o gasto de que veio ou a entrada que pagou, com busca. |
-| `payee-ranking.tsx` | "Para quem foi o dinheiro" em Lançamentos: gastos por loja ou pessoa. |
 | `saved-money.test.tsx` | Testes de marcação: caixinha que paga, guardado e investido, fatura num gasto só e a receber. |
 | `loan-form.tsx` | Cadastro do contrato e, se quiser, o saldo que o banco mostra. |
 | `loan-details.tsx` | Simulação de adiantar (acabar antes, parcela menor, comparação com um investimento) e a tabela de parcelas. |

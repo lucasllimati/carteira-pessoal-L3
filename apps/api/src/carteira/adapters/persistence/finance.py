@@ -1401,6 +1401,13 @@ class FinanceRepository:
             select(row).where(row.user_id == user_id, row.reminder.is_not(None))
         ).all()
 
+    def entries_with_way(self, user_id: uuid.UUID) -> Sequence[FinanceTransactionRow]:
+        """Os que têm a forma de pagamento dita pela pessoa."""
+        row = FinanceTransactionRow
+        return self._session.scalars(
+            select(row).where(row.user_id == user_id, row.paid_with.is_not(None))
+        ).all()
+
     def entries_with_people(self, user_id: uuid.UUID) -> Sequence[FinanceTransactionRow]:
         """Do mais novo ao mais antigo."""
         row = FinanceTransactionRow

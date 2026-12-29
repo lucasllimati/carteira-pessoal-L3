@@ -2,6 +2,7 @@
 
 - `GET /finance/entries/{id}`: o lançamento, as ligações e quem deve uma parte.
 - `POST /finance/entries`: novo, com parcelas ou repetição.
+- `POST /finance/entries/phrase`: lê "mercado 120 ontem" para preencher um novo; não grava nada.
 - `PUT /finance/entries/{id}`: tudo de uma vez; do banco, data, valor, conta e texto não mudam.
 - `PUT /finance/entries/several`: a mesma mudança em vários, todos ou nenhum.
 - `PUT /finance/entries/fields`: cada um fica com os campos que vieram (a tabela e o desfazer).
@@ -42,6 +43,7 @@ from carteira.application.finance import (
     entry_reminders,
     month_links,
     payables,
+    phrase,
     receivables,
     starter,
     subcategories,
@@ -57,6 +59,7 @@ from carteira.domain.finance.categories import CategoryKind
 from carteira.domain.finance.guide import subcategory_help
 from carteira.domain.finance.nature import Nature
 from carteira.domain.finance.payment_way import PaymentWay
+from carteira.domain.finance.phrase import MAX_PHRASE
 
 router = APIRouter(prefix="/finance", tags=["finanças"], dependencies=[Depends(require_web_client)])
 
@@ -266,6 +269,47 @@ def create_entry(body: NewEntryIn, fin: Fin) -> CreatedOut:
         repeat = editor.Every(body.repeat.months, end)
     with finance_errors():
         return CreatedOut(id=editor.create_entry(fin, body.base.to_input(), body.details(), repeat))
+
+
+class PhraseIn(BaseModel):
+    """No corpo, e não no endereço: a frase pode ter o nome de alguém."""
+
+    text: str = Field(min_length=1, max_length=MAX_PHRASE)
+
+
+class PhraseOut(BaseModel):
+    name: str
+    amount: str | None  # sem sinal; o total da compra
+    direction: Literal["in", "out"]
+    posted_on: date
+    account_id: uuid.UUID | None  # nulo: a frase não diz e o app não tem certeza
+    category_id: uuid.UUID | None
+    subcategory_id: uuid.UUID | None
+    installments: int | None
+    paid_with: PaymentWay | None
+    amount_from_last: bool  # a frase não tinha valor: é o do último
+    last: TransactionOut | None  # o último com o mesmo nome
+    similar: TransactionOut | None  # o mesmo valor em dias próximos: pode já ser este
+
+
+@router.post("/entries/phrase")
+def read_phrase(body: PhraseIn, fin: Fin, today: Today) -> PhraseOut:
+    with finance_errors():
+        found = phrase.read_entry_phrase(fin, body.text, today)
+    return PhraseOut(
+        name=found.name,
+        amount=None if found.amount is None else f"{found.amount:.2f}",
+        direction="in" if found.incoming else "out",
+        posted_on=found.posted_on,
+        account_id=found.account_id,
+        category_id=found.category_id,
+        subcategory_id=found.subcategory_id,
+        installments=found.installments,
+        paid_with=found.paid_with,
+        amount_from_last=found.amount_from_last,
+        last=transaction_out(found.last) if found.last else None,
+        similar=transaction_out(found.similar) if found.similar else None,
+    )
 
 
 class SeveralIn(BaseModel):

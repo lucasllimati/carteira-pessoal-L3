@@ -123,3 +123,27 @@ def test_money_sent_to_the_broker_is_invested(api: TestClient) -> None:
         ],
     }
     assert ways(api, "2027-01")["saved"] == []
+    moved = api.get("/finance/moved?month=2026-12", headers=WEB).json()
+    assert (moved["total_stored"], moved["total_taken"]) == ("700.00", "50.00")
+    assert moved["categories"] == [
+        {
+            "category_id": None,
+            "account_id": broker,
+            "stored": "700.00",
+            "taken": "50.00",
+            "count": 2,
+        }
+    ]
+
+
+def test_the_same_text_learns_the_way(api: TestClient) -> None:
+    account = sign_up(api)
+    one = spend(api, account, "-50.00", "Pagamento efetuado|ESCOLA 11", "Mercado", day="2026-11-10")
+    spend(api, account, "-50.00", "Pagamento efetuado|ESCOLA 12", "Mercado", day="2026-12-10")
+    spend(api, account, "-20.00", "Pagamento efetuado|LOJA", "Mercado", day="2026-12-10")
+    body = {"ids": [one], "way": "boleto"}
+    assert api.put("/finance/payment-ways", json=body, headers=WEB).status_code == 204
+    found = {w["way"]: w for w in ways(api)["spent"]}
+    assert {way: w["total"] for way, w in found.items()} == {"boleto": "50.00", "other": "20.00"}
+    [school] = found["boleto"]["entries"]
+    assert (school["chosen"], school["learned"]) == (None, True)

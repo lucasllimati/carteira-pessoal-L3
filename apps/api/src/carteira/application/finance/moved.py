@@ -1,15 +1,17 @@
 """Guardado e investido: o que a pessoa tirou do dia a dia e o que voltou, mês a mês, em reais.
 
-São os lançamentos das categorias fora dos totais (caixinha, investimentos, o que ela marcar).
+São os lançamentos das categorias fora dos totais (caixinha, investimentos, o que ela marcar) e
+as transferências ligadas à conta da corretora (`brokers.py`).
 Eles não são gasto nem renda, mas somem do resto de Finanças: aqui aparecem. O que saiu é
 guardado, o que entrou é retirado. O rendimento vem junto no resgate; o extrato não separa.
-Somado no banco: nada é decifrado.
+Nada é decifrado.
 """
 
 import uuid
 from dataclasses import dataclass
 from decimal import Decimal
 
+from carteira.application.finance.brokers import broker_moves
 from carteira.application.finance.context import Finance
 from carteira.domain.calendar import YearMonth, month_range
 from carteira.domain.finance.categories import NOT_SAVED
@@ -29,10 +31,11 @@ class MovedMonth:
 class MovedCategory:
     """No mês escolhido."""
 
-    category_id: uuid.UUID
+    category_id: uuid.UUID | None  # nulo: foi para a corretora `account_id`
     stored: Decimal
     taken: Decimal
     count: int
+    account_id: uuid.UUID | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -60,7 +63,19 @@ def moved_money(fin: Finance, month: YearMonth) -> MovedMoney:
             by_month[when] = (before[0] + stored, before[1] + taken)
             if when == month:
                 here.append(MovedCategory(category, stored, taken, count))
-    here.sort(key=lambda c: (-(c.stored + c.taken), str(c.category_id)))
+    sent: dict[uuid.UUID, tuple[Decimal, Decimal, int]] = {}
+    for broker, row in broker_moves(fin, month):
+        when = YearMonth.from_date(row.posted_on)
+        out, back = (-row.amount, zero) if row.amount < 0 else (zero, row.amount)
+        before = by_month.get(when, (zero, zero))
+        by_month[when] = (before[0] + out, before[1] + back)
+        if when == month:
+            seen = sent.get(broker, (zero, zero, 0))
+            sent[broker] = (seen[0] + out, seen[1] + back, seen[2] + 1)
+    here += [
+        MovedCategory(None, out, back, count, broker) for broker, (out, back, count) in sent.items()
+    ]
+    here.sort(key=lambda c: (-(c.stored + c.taken), str(c.category_id or c.account_id)))
     return MovedMoney(
         months=[
             MovedMonth(m, *by_month.get(m, (zero, zero)))

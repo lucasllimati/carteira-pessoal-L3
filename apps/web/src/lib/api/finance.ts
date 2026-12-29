@@ -205,6 +205,27 @@ export const getKnownPeople = () => request<string[]>("/finance/reminders/people
 export const getEntry = (entryId: string) => request<Entry>(`/finance/entries/${id(entryId)}`);
 export const createEntry = (body: EntryInput & { repeat: EntryRepeat | null }) =>
   postJson<{ id: string }>("/finance/entries", body);
+/** O que a API entendeu de "mercado 120 ontem"; nada foi gravado. */
+export type EntryPhrase = {
+  name: string;
+  /** Sem sinal; o total da compra. `null`: a frase não diz e não há um igual. */
+  amount: string | null;
+  direction: "in" | "out";
+  posted_on: string;
+  /** `null`: não dá para ter certeza. */
+  account_id: string | null;
+  category_id: string | null;
+  subcategory_id: string | null;
+  installments: number | null;
+  paid_with: PaymentWay | null;
+  amount_from_last: boolean;
+  /** O último com o mesmo nome. */
+  last: FinanceTransaction | null;
+  /** O mesmo valor em dias próximos: pode já ser este. */
+  similar: FinanceTransaction | null;
+};
+export const readEntryPhrase = (text: string) =>
+  postJson<EntryPhrase>("/finance/entries/phrase", { text });
 export const updateEntry = (entryId: string, body: EntryInput) =>
   jsonRequest<void>(`/finance/entries/${id(entryId)}`, "PUT", body);
 

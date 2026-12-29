@@ -97,6 +97,7 @@ export function WayEntries({
                 </button>
                 <span className="text-muted block">
                   {formatDate(entry.posted_on)} · {formatMoney(entry.amount, "BRL", hidden)}
+                  {entry.learned && " · igual ao último que você marcou"}
                 </span>
               </span>
               <select

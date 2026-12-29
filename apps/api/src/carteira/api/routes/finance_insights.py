@@ -105,6 +105,7 @@ class WayEntryOut(BaseModel):
     posted_on: date
     amount: str
     chosen: PaymentWay | None
+    learned: bool  # veio de outro com o mesmo texto
 
 
 class PaidWithIn(BaseModel):
@@ -153,6 +154,7 @@ def payment_ways(fin: Fin, gate: Gate, month: Month) -> PaymentWaysOut:
                         posted_on=e.posted_on,
                         amount=f"{e.amount:.2f}",
                         chosen=e.chosen,
+                        learned=e.learned,
                     )
                     for e in w.entries
                 ],

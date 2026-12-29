@@ -150,6 +150,7 @@ export function SummaryTab({
           <MovedMoneyCard
             month={month}
             categories={categories}
+            accounts={data.accounts}
             totals={data.totals}
             hidden={hidden}
             onChanged={onChanged}

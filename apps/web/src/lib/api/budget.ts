@@ -156,6 +156,8 @@ export type WayEntry = {
   amount: string;
   /** `null`: a que o texto do banco conta. */
   chosen: PaymentWay | null;
+  /** Veio de outro lançamento com o mesmo texto, que a pessoa já tinha dito. */
+  learned: boolean;
 };
 /** Por onde saiu o dinheiro do mês, em reais. */
 export type PaymentWays = {

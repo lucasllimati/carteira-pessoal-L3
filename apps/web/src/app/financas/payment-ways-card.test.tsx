@@ -21,7 +21,8 @@ const data: PaymentWays = {
           title: null,
           posted_on: "2026-12-07",
           amount: "-25.00",
-          chosen: "pix",
+          chosen: null,
+          learned: true,
         },
       ],
     },
@@ -57,5 +58,7 @@ it("com os valores ocultos, nem o valor nem a parte aparecem", () => {
 it("deixa trocar a forma de cada lançamento fora do cartão", () => {
   const text = shown(false);
   expect(text.match(/Ver e trocar a forma/g)).toHaveLength(1);
-  expect(text).toMatch(/07\/12\/2026 · -?R\$ 25,00.*Automático.*Pix.*Boleto/);
+  expect(text).toMatch(
+    /07\/12\/2026 · -?R\$ 25,00.*igual ao último que você marcou.*Automático.*Pix.*Boleto/,
+  );
 });

@@ -30,6 +30,7 @@ import {
   withPurpose,
 } from "@/lib/entry-editor";
 import { entryName, entryOf } from "@/lib/entry-name";
+import { withPhrase } from "@/lib/entry-phrase";
 import { type FinanceCategory, shiftMonth } from "@/lib/finance";
 import { formatDate, formatMoney } from "@/lib/format";
 import { todayIso } from "@/lib/forms";
@@ -41,6 +42,7 @@ import { EntryChanges } from "./entry-changes";
 import { DebtsSection } from "./entry-debts";
 import { RelatedPeople, ReminderFields } from "./entry-reminder";
 import { LinksSection } from "./entry-links";
+import { EntryPhraseField } from "./entry-phrase";
 import { MoveField, PurposeField, purposesFor } from "./entry-purpose";
 import { PartsSection, PeopleSection } from "./entry-split";
 import { InvoiceField } from "./invoice-field";
@@ -433,6 +435,16 @@ export function EntryForm({
           {formatDate(entry.payment.posted_on)}: aquele pagamento já não conta esta compra. Se você
           excluir esta, ele volta a contar inteiro.
         </p>
+      )}
+
+      {item === null && (
+        <EntryPhraseField
+          accountName={(id) => accounts.find((a) => a.id === id)?.name ?? "outra conta"}
+          onRead={(read) => {
+            setDraft((old) => withPhrase(old, read, usable, categories));
+            setError(null);
+          }}
+        />
       )}
 
       {/* No computador, duas colunas: o que é, e com quem e com o que se liga. */}
