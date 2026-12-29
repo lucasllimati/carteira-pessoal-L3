@@ -14,7 +14,7 @@ import type { OpenEntries } from "./finance-view";
 export function WayOptions() {
   return (
     <>
-      <option value={AUTO_WAY}>Automático (pelo texto do banco)</option>
+      <option value={AUTO_WAY}>Automático (texto do banco)</option>
       {WAY_CHOICES.map((choice) => (
         <option key={choice.value} value={choice.value}>
           {choice.label}
