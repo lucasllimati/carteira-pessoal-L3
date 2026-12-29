@@ -51,18 +51,20 @@ it("junta por forma, do maior para o menor, com cada cartão dentro", () => {
   expect(found.groups[1].accounts[0].name).toBe("Conta apagada");
 });
 
-it("o investido soma por categoria, com o que voltou à parte", () => {
+it("o investido soma por categoria e por corretora, com o que voltou à parte", () => {
   const row = { category_id: "x", saved: "10.00", returned: "3.00" };
-  const spent = {
+  const data = {
     spent: [],
     saved: [
       { ...row, account_id: "a" },
       { ...row, account_id: "b" },
+      { account_id: "r", category_id: null, saved: "500.00", returned: "0.00" },
     ],
   };
-  expect(savedOf(spent, [{ id: "x", name: "Investimentos" }])).toEqual({
-    saved: "20.00",
-    returned: "6.00",
-    groups: [{ id: "x", name: "Investimentos", saved: "20.00", returned: "6.00" }],
-  });
+  const found = savedOf(data, [{ id: "x", name: "Investimentos" }], [{ id: "r", name: "Rico" }]);
+  expect([found.saved, found.returned]).toEqual(["520.00", "6.00"]);
+  expect(found.groups.map((g) => [g.name, g.broker, g.saved, g.returned])).toEqual([
+    ["Corretora: Rico", true, "500.00", "0.00"],
+    ["Investimentos", false, "20.00", "6.00"],
+  ]);
 });

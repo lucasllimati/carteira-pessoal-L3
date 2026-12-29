@@ -31,7 +31,14 @@ export type WayAccount = {
   entries: WayEntry[];
 };
 export type WayGroup = { way: PaymentWay; label: string; total: string; accounts: WayAccount[] };
-export type SavedGroup = { id: string; name: string; saved: string; returned: string };
+export type SavedGroup = {
+  id: string;
+  /** Foi para a conta da corretora; senão, é uma categoria. */
+  broker: boolean;
+  name: string;
+  saved: string;
+  returned: string;
+};
 
 const bigger = (a: string, b: string) => {
   const [x, y] = [toCents(a), toCents(b)];
@@ -69,18 +76,29 @@ export function waysOf(data: PaymentWays, accounts: readonly FinanceAccount[]) {
   };
 }
 
-/** O que foi investido ou guardado e o que voltou, por categoria. */
-export function savedOf(data: PaymentWays, categories: readonly { id: string; name: string }[]) {
-  const names = new Map(categories.map((c) => [c.id, c.name]));
-  const groups: SavedGroup[] = [...new Set(data.saved.map((row) => row.category_id))].map((id) => {
-    const rows = data.saved.filter((row) => row.category_id === id);
-    return {
+/** O que foi investido ou guardado e o que voltou: por categoria, e por corretora. */
+export function savedOf(
+  data: PaymentWays,
+  categories: readonly { id: string; name: string }[],
+  accounts: readonly { id: string; name: string }[],
+) {
+  const names = new Map([...categories, ...accounts].map((item) => [item.id, item.name]));
+  const sums = new Map<string, SavedGroup>();
+  for (const row of data.saved) {
+    const id = row.category_id ?? row.account_id;
+    const before = sums.get(id);
+    sums.set(id, {
       id,
-      name: names.get(id) ?? "Categoria apagada",
-      saved: sumMoney(rows.map((row) => row.saved)),
-      returned: sumMoney(rows.map((row) => row.returned)),
-    };
-  });
+      broker: row.category_id === null,
+      name:
+        row.category_id === null
+          ? `Corretora: ${names.get(id) ?? "conta apagada"}`
+          : (names.get(id) ?? "Categoria apagada"),
+      saved: sumMoney([before?.saved ?? "0.00", row.saved]),
+      returned: sumMoney([before?.returned ?? "0.00", row.returned]),
+    });
+  }
+  const groups = [...sums.values()];
   return {
     saved: sumMoney(groups.map((g) => g.saved)),
     returned: sumMoney(groups.map((g) => g.returned)),

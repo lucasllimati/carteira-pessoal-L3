@@ -50,7 +50,7 @@ export function PaymentWaysList({
   onEntries,
 }: Common & { data: api.PaymentWays; month: string; onChanged: () => Promise<void> }) {
   const spent = waysOf(data, accounts);
-  const stored = savedOf(data, categories);
+  const stored = savedOf(data, categories, accounts);
   const money = (value: string) => formatMoney(value, "BRL", hidden);
   return (
     <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[2fr_1fr]">
@@ -161,7 +161,7 @@ export function PaymentWaysList({
           <p className={`${KPI_1} mt-1`}>{money(stored.saved)}</p>
           <p className={SUBTITLE}>
             Não é gasto: o dinheiro continua seu. Falta algum? Abra o lançamento e escolha a
-            categoria do investimento.
+            categoria do investimento ou a conta da corretora.
             {!isZero(stored.returned) && ` Voltaram ${money(stored.returned)} em resgates.`}
           </p>
         </div>
@@ -171,12 +171,21 @@ export function PaymentWaysList({
               <li key={group.id} className="flex items-center justify-between gap-3 py-2">
                 <button
                   type="button"
-                  onClick={() => onEntries({ category: group.id })}
+                  onClick={() =>
+                    onEntries(
+                      group.broker ? { account: group.id, month } : { category: group.id, month },
+                    )
+                  }
                   className={`${BTN_LINK} min-w-0 text-left break-words`}
                 >
                   {group.name}
                 </button>
-                <span className="shrink-0 tabular-nums">{money(group.saved)}</span>
+                <span className="shrink-0 text-right tabular-nums">
+                  {money(group.saved)}
+                  {!isZero(group.returned) && (
+                    <span className="text-muted block">voltou {money(group.returned)}</span>
+                  )}
+                </span>
               </li>
             ))}
           </ul>

@@ -1041,7 +1041,7 @@
     "carteira__api__routes__finance_entries__LinkOut": {"fields": {"amount": {"type": "string"}, "id": {"type": "string"}, "other": {"ref": "TransactionOut"}}},
     "carteira__api__routes__finance_entries__PersonOut": {"fields": {"amount": {"type": "string"}, "note": {"null": true, "type": "string"}, "remind_on": {"type": "string"}, "who": {"type": "string"}}},
     "carteira__api__routes__finance_entries__ReminderIn": {"fields": {"on": {"null": true, "optional": true, "type": "string"}, "text": {"type": "string"}}},
-    "carteira__api__routes__finance_insights__SavedOut": {"fields": {"account_id": {"type": "string"}, "category_id": {"type": "string"}, "returned": {"type": "string"}, "saved": {"type": "string"}}},
+    "carteira__api__routes__finance_insights__SavedOut": {"fields": {"account_id": {"type": "string"}, "category_id": {"null": true, "type": "string"}, "returned": {"type": "string"}, "saved": {"type": "string"}}},
     "carteira__api__routes__finance_learning__DifferenceOut": {"fields": {"category_id": {"type": "string"}, "rule": {"ref": "RuleOut"}, "times": {"type": "integer"}}},
     "carteira__api__routes__finance_learning__TableOut": {"fields": {"created": {"type": "integer"}, "recategorized": {"type": "integer"}}},
     "carteira__api__routes__finance_links__AccountIn": {"fields": {"account_id": {"type": "string"}}},

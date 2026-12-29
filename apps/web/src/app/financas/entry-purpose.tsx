@@ -1,11 +1,13 @@
 "use client";
 
-import { useId } from "react";
+import { useId, useState } from "react";
 
-import { FIELD, LABEL, NOTICE } from "@/components/ui";
-import type { FinanceAccount } from "@/lib/api";
+import { BTN_SECONDARY, FIELD, LABEL, NOTICE, ROW_LINK } from "@/components/ui";
+import * as api from "@/lib/api";
 import { type Draft, OWN_MONEY, type Purpose } from "@/lib/entry-editor";
 import type { FinanceCategory } from "@/lib/finance";
+
+import { SubcategoryField } from "./subcategory-field";
 
 type Option = { value: Purpose; title: string; text: string };
 
@@ -94,17 +96,28 @@ export function PurposeField({
   );
 }
 
+const NEW = "new";
+
 /** A outra ponta do dinheiro que só mudou de lugar, ou o cartão da fatura paga. */
 export function MoveField({
   draft,
   accounts,
   neutral,
+  subcategories,
+  onReload,
+  onCategory,
   set,
 }: {
   draft: Draft;
   /** Da mesma moeda, sem a do próprio lançamento. */
-  accounts: FinanceAccount[];
+  accounts: api.FinanceAccount[];
+  /** As categorias fora dos totais: caixinha, investimentos e as que a pessoa criar. */
   neutral: FinanceCategory[];
+  subcategories: api.Subcategory[];
+  /** Relê as listas depois de criar. */
+  onReload: () => Promise<void>;
+  /** Relê também as categorias. */
+  onCategory: () => Promise<void>;
   set: (patch: Partial<Draft>) => void;
 }) {
   const key = useId();
@@ -113,6 +126,7 @@ export function MoveField({
   const options = accounts.filter((a) =>
     card ? a.kind === "credit_card" : a.kind !== "credit_card",
   );
+  const [creating, setCreating] = useState(false);
   const value = draft.move_to ? `account:${draft.move_to}` : draft.category_id;
   return (
     <div className="flex flex-col gap-2 text-sm">
@@ -121,6 +135,7 @@ export function MoveField({
         <select
           value={value}
           onChange={(e) => {
+            if (e.target.value === NEW) return setCreating(true);
             const [kind, id] = e.target.value.split("account:");
             set(
               id === undefined
@@ -142,17 +157,37 @@ export function MoveField({
             </optgroup>
           )}
           {!card && (
-            <optgroup label="Sem ligar a uma conta">
+            <optgroup label="Categorias que não contam como gasto nem renda">
               {neutral.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
                 </option>
               ))}
               <option value={OWN_MONEY}>Caixinha, investimento ou conta fora do app</option>
+              <option value={NEW}>+ Nova categoria de investimento</option>
             </optgroup>
           )}
         </select>
       </label>
+      {creating && (
+        <NewNeutral
+          onCreated={async (id) => {
+            await onCategory();
+            set({ move_to: "", category_id: id, subcategory_id: "" });
+            setCreating(false);
+          }}
+          onCancel={() => setCreating(false)}
+        />
+      )}
+      {!card && !draft.move_to && draft.category_id !== "" && draft.category_id !== OWN_MONEY && (
+        <SubcategoryField
+          category={draft.category_id}
+          value={draft.subcategory_id}
+          options={subcategories}
+          onChange={(id) => set({ subcategory_id: id })}
+          onCreated={onReload}
+        />
+      )}
       <p id={`${key}-ajuda`} className={NOTICE}>
         {card
           ? options.length === 0
@@ -163,6 +198,68 @@ export function MoveField({
             : out
               ? "O dinheiro continua seu: não entra nos gastos do mês."
               : "O dinheiro já era seu. O rendimento conta quando cai lá, não quando você saca."}
+      </p>
+    </div>
+  );
+}
+
+/** Cria ali mesmo uma categoria que já nasce fora dos gastos e da renda. */
+function NewNeutral({
+  onCreated,
+  onCancel,
+}: {
+  onCreated: (id: string) => Promise<void>;
+  onCancel: () => void;
+}) {
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function create() {
+    if (!name.trim() || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const { id } = await api.createFinanceCategory("expense", name.trim());
+      await api.setFinanceCategoryNeutral(id, true);
+      await onCreated(id);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Não deu certo.");
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label className={LABEL}>
+        Nome da categoria
+        <input
+          autoFocus
+          value={name}
+          maxLength={40}
+          placeholder="Renda fixa"
+          onChange={(e) => setName(e.target.value)}
+          onKeyDown={(event) => {
+            if (event.key !== "Enter") return;
+            event.preventDefault(); // não envia o formulário de fora
+            void create();
+          }}
+          className={FIELD}
+        />
+      </label>
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          disabled={busy || name.trim() === ""}
+          onClick={() => void create()}
+          className={BTN_SECONDARY}
+        >
+          Criar
+        </button>
+        <button type="button" onClick={onCancel} className={ROW_LINK}>
+          Cancelar
+        </button>
+      </div>
+      <p role="alert" className="text-loss text-sm empty:hidden">
+        {error ?? ""}
       </p>
     </div>
   );

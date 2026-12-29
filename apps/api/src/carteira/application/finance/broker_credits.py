@@ -23,7 +23,7 @@ from carteira.application.finance.subcategories import SubcategoryInput, create_
 from carteira.application.finance.transactions import currencies
 from carteira.application.income import create_income, identify_reimbursements, list_income
 from carteira.application.ticker_aliases import renamed
-from carteira.domain.finance.accounts import AccountKind, Institution
+from carteira.domain.finance.accounts import AccountKind
 from carteira.domain.finance.broker_credits import (
     BrokerCredit,
     CreditKind,
@@ -32,7 +32,7 @@ from carteira.domain.finance.broker_credits import (
     read_credit,
 )
 from carteira.domain.finance.categories import BROKER_CATEGORY, CategoryKind
-from carteira.domain.finance.investment_matches import to_broker
+from carteira.domain.finance.investment_matches import is_broker
 from carteira.domain.finance.text import normalize
 from carteira.domain.income import IncomeEvent, IncomeKind
 from carteira.domain.money import Currency, Money
@@ -40,7 +40,6 @@ from carteira.domain.money import Currency, Money
 BACK = timedelta(days=365)
 MAX_REGISTER = 300
 LATE = timedelta(days=5)  # o crédito pode cair uns dias depois
-_BROKERS = {Institution.RICO.value, Institution.XP.value}
 
 
 class CreditStatus(StrEnum):
@@ -86,8 +85,7 @@ def _arrangeable(
     brokers = {
         a.id
         for a in fin.repo.accounts(fin.user_id)
-        if a.kind != AccountKind.CREDIT_CARD.value
-        and (a.institution in _BROKERS or to_broker(normalize(a.name)))
+        if a.kind != AccountKind.CREDIT_CARD.value and is_broker(a.institution, normalize(a.name))
     }
     found = []
     for row in rows:

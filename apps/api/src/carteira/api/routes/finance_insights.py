@@ -123,7 +123,7 @@ class WayOut(BaseModel):
 
 class SavedOut(BaseModel):
     account_id: uuid.UUID
-    category_id: uuid.UUID
+    category_id: uuid.UUID | None  # nulo: foi para a corretora `account_id`
     saved: str
     returned: str
 

@@ -253,7 +253,7 @@ O mês fica escolhido no topo. As abas se dividem em **Dia a dia** e **Configura
   - No Caminho, o dinheiro que alguém devolveu e você ligou a um gasto aparece como **Reembolsos**, apontando para o gasto que ele pagou, também no cartão. Ali o gasto aparece inteiro; nos totais do mês continua valendo só a sua parte.
   - **Cascata:** do que entrou, menos cada gasto, até o que sobrou.
   - **Categorias:** para onde foi cada real, no mês ou em 12 meses; gastos por categoria e subcategoria, em horas de trabalho se você quiser; essencial × escolha.
-  - **Cartão, Pix e investido:** por onde saiu o dinheiro do mês: cartão de crédito (cada cartão com o banco, à vista e parcelas), Pix, transferência, boleto, débito, dinheiro, tarifas e impostos, e o que o banco não diz. Em **Ver e trocar a forma** você diz a forma de um lançamento ou de todos os daquela conta; também dá na janela do lançamento, em **Forma de pagamento**. No cartão de crédito, a forma vem da conta. Ao lado, o que foi investido ou guardado e o que voltou em resgates, que não contam como gasto.
+  - **Cartão, Pix e investido:** por onde saiu o dinheiro do mês: cartão de crédito (cada cartão com o banco, à vista e parcelas), Pix, transferência, boleto, débito, dinheiro, tarifas e impostos, e o que o banco não diz. Em **Ver e trocar a forma** você diz a forma de um lançamento ou de todos os daquela conta; também dá na janela do lançamento, em **Forma de pagamento**. No cartão de crédito, a forma vem da conta. Ao lado, o que foi investido ou guardado (pela categoria fora dos totais, ou transferido para a conta da corretora) e o que voltou em resgates, que não contam como gasto.
   - **Contra o normal:** o ritmo do mês, dia a dia, e cada categoria contra a sua média.
   - **6 meses:** receitas e gastos mês a mês, com as médias.
 - **Quanto dá para gastar por dia** até o fim do mês.
@@ -281,6 +281,7 @@ O mês fica escolhido no topo. As abas se dividem em **Dia a dia** e **Configura
 - **O que é este dinheiro?** É a pergunta da janela do lançamento, e só aparece o que serve para a resposta:
   - **Saída:** gasto meu; paguei por alguém ou dividi; paguei o que eu devia; foi para outra conta minha (guardei, investi); paguei a fatura do cartão.
   - **Entrada:** renda minha; devolução ou acerto; veio de outra conta minha (saque da corretora, resgate).
+  - **Aplicação e resgate (RDB, CDB, caixinha):** em "Para onde foi?" ou "De onde veio?" escolha a categoria do investimento e, logo abaixo, a **subcategoria**. Dá para criar as duas ali mesmo. A aplicação e o resgate podem usar a mesma categoria: não contam como gasto nem renda. Se uma regra já arruma esses lançamentos, a janela oferece mudar a regra, e os próximos vêm certos.
   - Quando o dinheiro só mudou de conta, o app liga ao outro lado do extrato ou o cria, e nada conta como gasto nem renda.
 - **Salvar e lançar outro:** o próximo já vem com a mesma conta, data e tipo.
 - Cada lançamento aceita categoria, subcategoria, etiquetas, várias partes, quem deve, devoluções, comprovante e fatura.

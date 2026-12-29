@@ -87,3 +87,39 @@ def test_the_person_says_how_it_was_paid(api: TestClient) -> None:
 
     sign_up(api, "outra@example.com")
     assert put([one], "pix") == 404
+
+
+def test_money_sent_to_the_broker_is_invested(api: TestClient) -> None:
+    account = sign_up(api)
+
+    def another(name: str, institution: str) -> str:
+        body = {
+            "name": name,
+            "institution": institution,
+            "kind": "checking",
+            "currency": "BRL",
+            "opening_balance": "0.00",
+            "opening_date": "2026-01-01",
+        }
+        found: str = api.post("/finance/accounts", json=body, headers=WEB).json()["id"]
+        return found
+
+    def move(source: str, target: str, value: str, day: str, arrives: str) -> None:
+        out = spend(api, source, f"-{value}", "Transferencia", None, day=day)
+        inn = spend(api, target, value, "Transferencia", None, day=arrives)
+        body = {"outgoing": out, "incoming": inn}
+        linked = api.post("/finance/transfers", json=body, headers=WEB)
+        assert linked.status_code == 201, linked.text
+
+    broker, other, bank = another("Corretora", "rico"), another("XP", "xp"), another("B", "inter")
+    move(account, broker, "700.00", "2026-12-30", "2027-01-02")  # chega no mês seguinte
+    move(broker, account, "50.00", "2026-12-11", "2026-12-11")
+    move(account, bank, "90.00", "2026-12-12", "2026-12-12")  # entre bancos: não é investir
+    move(broker, other, "40.00", "2026-12-13", "2026-12-13")  # já estava investido
+    assert ways(api) == {
+        "spent": [],
+        "saved": [
+            {"account_id": broker, "category_id": None, "saved": "700.00", "returned": "50.00"}
+        ],
+    }
+    assert ways(api, "2027-01")["saved"] == []

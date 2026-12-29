@@ -3,7 +3,8 @@
 - **Gastos:** os do Resumo (a parte da pessoa, com os estornos abatidos, no mês da compra), sem
   "Para terceiros". A soma das formas é sempre o gasto do mês.
 - **Investido ou guardado:** o que saiu em categorias fora dos totais. Não é gasto e fica à parte;
-  o que voltou (resgates) também.
+  o que voltou (resgates) também. As transferências entre uma conta do dia a dia e a da
+  corretora entram aqui, no dia em que o dinheiro saiu ou voltou.
 - **Forma:** no cartão, a conta; no resto, a que a pessoa disse (`paid_with`); sem isso, em
   dinheiro vivo a conta, e nas outras o texto do banco (`domain/finance/payment_way.py`).
 - O pagamento da fatura é transferência e não aparece: as compras dela já contaram.
@@ -11,7 +12,7 @@
 
 import uuid
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
@@ -28,7 +29,9 @@ from carteira.domain.calendar import YearMonth
 from carteira.domain.finance.accounts import AccountKind
 from carteira.domain.finance.cards import read_installment
 from carteira.domain.finance.categories import NOT_SAVED, OWED_CATEGORY, CategoryKind
+from carteira.domain.finance.investment_matches import is_broker
 from carteira.domain.finance.payment_way import CHOSEN_WAYS, PaymentWay, payment_way
+from carteira.domain.finance.text import normalize
 from carteira.domain.money import Currency
 
 _ZERO = Decimal(0)
@@ -57,7 +60,7 @@ class WayTotal:
 @dataclass(frozen=True, slots=True)
 class SavedTotal:
     account_id: uuid.UUID
-    category_id: uuid.UUID
+    category_id: uuid.UUID | None  # nulo: transferência para a conta da corretora, `account_id`
     saved: Decimal
     returned: Decimal
 
@@ -133,8 +136,44 @@ def month_payment_ways(fin: Finance, month: YearMonth) -> PaymentWays:
             )
             for key, total in spent.items()
         ],
-        [SavedTotal(*key, out, back) for key, (out, back) in saved.items()],
+        [
+            *(SavedTotal(*key, out, back) for key, (out, back) in saved.items()),
+            *_with_brokers(fin, rows.values()),
+        ],
     )
+
+
+def _with_brokers(fin: Finance, rows: Iterable[FinanceTransactionRow]) -> list[SavedTotal]:
+    """O que foi para cada corretora e o que voltou. Conta o lado de cá; o de lá é o mesmo
+    dinheiro. Entre duas corretoras, nada saiu do investido."""
+    accounts = {a.id: a for a in fin.repo.accounts(fin.user_id)}
+    brokers = {
+        key
+        for key, a in accounts.items()
+        if a.kind != AccountKind.CREDIT_CARD.value and is_broker(a.institution, normalize(a.name))
+    }
+    moved = [
+        row
+        for row in rows
+        if row.transfer_id is not None
+        and row.account_id not in brokers
+        and accounts[row.account_id].kind != AccountKind.CREDIT_CARD.value
+    ]
+    groups = {row.transfer_id for row in moved if row.transfer_id is not None}
+    if not brokers or not groups:
+        return []
+    # O outro lado pode ter caído noutro mês: busca pela ligação, não pela data.
+    broker_of = {
+        row.transfer_id: row.account_id
+        for row in fin.repo.transactions_where(fin.user_id, transfer_ids=groups)
+        if row.account_id in brokers
+    }
+    totals: dict[uuid.UUID, list[Decimal]] = defaultdict(lambda: [_ZERO, _ZERO])
+    for row in moved:
+        broker = broker_of.get(row.transfer_id)
+        if broker is not None:
+            totals[broker][row.amount > 0] += abs(row.amount)
+    return [SavedTotal(key, None, out, back) for key, (out, back) in totals.items()]
 
 
 def _entry(fin: Finance, row: FinanceTransactionRow, value: Decimal) -> WayEntry:

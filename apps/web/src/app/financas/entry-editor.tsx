@@ -235,7 +235,10 @@ export function EntryForm({
   const kind = out || isCard ? "expense" : "income";
   const ofKind = categories.filter((c) => c.kind === kind || c.id === draft.category_id);
   const counted = ofKind.filter((c) => !c.neutral);
-  const neutral = ofKind.filter((c) => c.neutral);
+  // O que volta pode ir na mesma categoria do que saiu: o resgate abate a aplicação.
+  const neutral = categories.filter(
+    (c) => c.neutral && (!out || c.kind === "expense" || c.id === draft.category_id),
+  );
   const category = categories.find((c) => c.id === draft.category_id);
   const moving = draft.purpose === "moved" || draft.purpose === "card";
   const splits = transfer === null && !moving;
@@ -247,9 +250,13 @@ export function EntryForm({
   const differs =
     rule !== null &&
     category !== undefined &&
-    !category.neutral &&
     transfer === null &&
-    rule.category_id !== category.id;
+    (category.neutral
+      ? // Investimento e caixinha: a regra pode ganhar também a subcategoria.
+        categories.some((c) => c.id === rule.category_id && c.neutral) &&
+        (rule.category_id !== category.id ||
+          (draft.subcategory_id !== "" && rule.subcategory_id !== draft.subcategory_id))
+      : rule.category_id !== category.id);
   const canTeach =
     !differs &&
     category !== undefined &&
@@ -559,6 +566,7 @@ export function EntryForm({
                   A regra “{rule.pattern}” diz{" "}
                   {categories.find((c) => c.id === rule.category_id)?.name ?? "outra categoria"}.
                   Mudar a regra para {category.name}
+                  {category.neutral && subcategory && `, ${subcategory.name}`}
                 </span>
               </Check>
             )}
@@ -585,6 +593,9 @@ export function EntryForm({
                     (a) => a.currency === currency && a.id !== draft.account_id,
                   )}
                   neutral={neutral}
+                  subcategories={subcategories}
+                  onReload={onReload}
+                  onCategory={onChanged}
                   set={set}
                 />
               )}

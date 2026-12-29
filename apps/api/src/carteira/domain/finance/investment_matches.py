@@ -18,7 +18,10 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
 
+from carteira.domain.finance.accounts import Institution
+
 _BEFORE, _AFTER = timedelta(days=1), timedelta(days=5)
+_BROKER_HOUSES = {Institution.RICO.value, Institution.XP.value}
 _BROKER = re.compile(
     r"\b(CORRETORA|CCTVM|DTVM|CTVM|TESOURO DIRETO|XP INVEST\w*|RICO INVEST\w*|CLEAR|"
     r"BTG PACTUAL|INVESTIMENTOS?|AVENUE|NOMAD|TORO|GENIAL)\b"
@@ -83,6 +86,11 @@ def match_incomes(
     for day, entry_id in match(sums, free).items():
         found.update((pay.key, entry_id) for pay in together[day])
     return found
+
+
+def is_broker(institution: str, name: str) -> bool:
+    """A conta é de corretora: pela instituição ou pelo nome (normalizado)."""
+    return institution in _BROKER_HOUSES or to_broker(name)
 
 
 def to_broker(text: str) -> bool:

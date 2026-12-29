@@ -169,8 +169,8 @@ export type PaymentWays = {
     /** Vazio no cartão. */
     entries: WayEntry[];
   }[];
-  /** Investido ou guardado, e o que voltou: não é gasto. */
-  saved: { account_id: string; category_id: string; saved: string; returned: string }[];
+  /** Investido ou guardado, e o que voltou: não é gasto. Sem categoria: foi para a corretora. */
+  saved: { account_id: string; category_id: string | null; saved: string; returned: string }[];
 };
 export const setPaidWith = (ids: string[], way: PaidWith | null) =>
   jsonRequest<void>("/finance/payment-ways", "PUT", { ids, way });
