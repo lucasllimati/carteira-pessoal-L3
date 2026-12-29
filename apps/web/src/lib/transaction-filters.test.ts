@@ -36,6 +36,9 @@ const item = (part: Partial<FinanceTransaction>): FinanceTransaction => ({
   installment: null,
   invoice: null,
   reference_on: null,
+  reminder: null,
+  reminder_on: null,
+  related: [],
   title: null,
   ...part,
 });
@@ -110,7 +113,13 @@ it("o dia vindo do calendário filtra, conta como filtro e não fica guardado", 
   const one = { ...NO_FILTERS, day: "2026-12-05" };
   const on = (posted_on: string) =>
     matches(
-      { posted_on, description: "x", tags: [], amount: "-1.00" } as unknown as FinanceTransaction,
+      {
+        posted_on,
+        description: "x",
+        tags: [],
+        related: [],
+        amount: "-1.00",
+      } as unknown as FinanceTransaction,
       one,
     );
   expect([on("2026-12-05"), on("2026-12-06"), hasFilter(one)]).toEqual([true, false, true]);

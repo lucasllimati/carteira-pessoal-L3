@@ -53,6 +53,10 @@
 | `trade-periods.test.ts` | Cortes de período, soma por ano, filtro do extrato e anos. |
 | `receivables.ts` | A receber: quando cobrar em palavras, "lembrar de novo", total por moeda e por pessoa e a mensagem pronta. |
 | `receivables.test.ts` | Dias do lembrete, mês curto, totais, mensagem e a Agenda (o arquivo não diz quem deve). |
+| `payables.ts` | A pagar: formas de pagamento, adiar, o saldo dos dois lados e as dívidas que um pagamento cobre. |
+| `payables.test.ts` | Saldo sem somar dólar, pagamento de várias e adiar. |
+| `entry-reminders.ts` | Lembrete de um lançamento: texto, vencido, grupos e nomes sem repetir. |
+| `entry-reminders.test.ts` | Texto, grupos por dia e a mesma pessoa uma vez só. |
 | `settlement.ts` | Acerto com a pessoa: o que cabe num Pix (`payable`), quanto ele paga de cada item, parcelas adiantadas e o que sobra (`settlement`). |
 | `settlement.test.ts` | Testes de `settlement.ts`. |
 | `card-invoice.ts` | Em que fatura cai a compra (`invoiceMonth`), se está perto do fechamento (`mayShift`) e a escolha da pessoa (`shiftOf`). |

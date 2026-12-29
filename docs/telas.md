@@ -268,18 +268,23 @@ O mês fica escolhido no topo. As abas se dividem em **Dia a dia** e **Configura
 - Lista ou tabela, com colunas à sua escolha, filtros guardados e busca.
 - **Filtros:** período, entradas ou saídas, banco, conta, fonte (Open Finance, extrato, planilha ou à mão), categoria, subcategoria, pessoa, vínculo e valor.
 - **Limpar vínculos do mês:** solta devoluções, transferências e de onde saiu o dinheiro, para você refazer. Nome, categoria, subcategoria e o resto ficam.
-- **Todos, Para resolver e Por renda.**
+- **Todos, Para resolver, Lembretes e Por renda.**
+- **Lembretes** (`?aba=lembretes`): os lançamentos que você quer rever (dividir, decidir, acompanhar), de qualquer mês, em "Para agora", "Mais adiante" e "Sem dia marcado". Cada um tem **Resolvido**, **Lembrar de novo** e **Abrir**. No dia marcado, aparece também em Pendências.
+  - O lembrete se escreve na janela do lançamento, em **Lembrete e pessoas**, ou direto na tabela, na coluna Lembrete.
+- **Pessoas ligadas:** na mesma parte da janela, marque quem tem a ver com o lançamento. Só marca: não divide nem cobra. Serve para a coluna Pessoas, o filtro e a busca. Para dividir ou cobrar, responda "paguei por alguém ou dividi" em "O que é este dinheiro?".
 - **Por renda:** os totais do mês e uma linha por tipo de entrada (resgates, salário, rendimentos). Toque para ver cada entrada e o que ela pagou.
   - **Está certo** confere uma entrada; **Está tudo certo** confere o mês todo de uma vez.
   - **Escolher gastos** troca o que cada entrada pagou, e **Mudar a ordem** diz qual renda paga primeiro.
-- Na **tabela**, os títulos ficam parados no alto e a descrição à esquerda enquanto você rola; as duas barras de rolagem ficam sempre na tela.
+- Na **tabela**, os títulos ficam parados no alto e a descrição, à esquerda, e o **Abrir**, à direita, ficam no lugar enquanto você rola; as duas barras de rolagem ficam sempre na tela.
 - **O que é este dinheiro?** É a pergunta da janela do lançamento, e só aparece o que serve para a resposta:
   - **Saída:** gasto meu; paguei por alguém ou dividi; paguei o que eu devia; foi para outra conta minha (guardei, investi); paguei a fatura do cartão.
   - **Entrada:** renda minha; devolução ou acerto; veio de outra conta minha (saque da corretora, resgate).
   - Quando o dinheiro só mudou de conta, o app liga ao outro lado do extrato ou o cria, e nada conta como gasto nem renda.
 - **Salvar e lançar outro:** o próximo já vem com a mesma conta, data e tipo.
 - Cada lançamento aceita categoria, subcategoria, etiquetas, várias partes, quem deve, devoluções, comprovante e fatura.
+- **Compra no cartão:** a janela mostra a **Dívida com o cartão**: em que fatura ela cai, quando vence e quanto falta pagar. A renda ou o resgate se escolhe na fatura inteira, em Cartões. Para uma compra só, use **Pagar só esta compra com outro dinheiro**.
 - **Data de referência** (opcional): quando aconteceu de verdade. Aparece na linha, na tabela, na busca e no CSV, e não muda o mês em que conta.
+- **Quem devia já pagou?** Em "Já me devolveram", toque em **Ligar** na entrada da pessoa: ela abate o que essa pessoa devia, que sai da lista. Pagou uns centavos a mais? São troco. Tirar a ligação devolve a dívida.
 - **Nas devoluções**, além de procurar o que já está no app:
   - **Lançar a compra que falta** (ou a entrada, se o lançamento for um gasto): com data, conta ou cartão, categoria, quem devolveu e observação. Entra já ligada ao salvar. Se voltou só uma parte, o resto pode ficar a receber da pessoa.
   - **Separar só a compra** de uma fatura paga: a compra vira um lançamento dela e o pagamento passa a contar só o resto, sem contar duas vezes.
@@ -289,10 +294,12 @@ O mês fica escolhido no topo. As abas se dividem em **Dia a dia** e **Configura
 
 ### A receber e a pagar
 
+- **Os dois lados:** quando há dívida dos dois lados, quanto te devem, quanto você deve e o que sobra, também por pessoa.
 - Quem deve, quanto e quando cobrar, com mensagem pronta para copiar.
 - Acerto de várias dívidas com um Pix só e divisões de sempre.
 - O gasto ligado diz a conta ou, no cartão, também a fatura.
-- **Você deve:** o que alguém comprou para você, com o dia de lembrar. "Já paguei" liga ao Pix (ou marca como pago em dinheiro). Se pagou só uma parte, o resto continua na lista. O gasto conta uma vez só, no pagamento, e guarda o dia da compra.
+- **Você deve:** igual ao que te devem: total, desde quando, próximo a pagar e o total por pessoa. Cada dívida diz como você vai pagar (Pix, dinheiro, cartão, transferência ou outro) e tem **Lembrar de novo**. **Pagar tudo** quita as de uma pessoa com um Pix só. "Já paguei" liga ao Pix, ou marca como pago de outro jeito. Se pagou só uma parte, o resto continua na lista. O gasto conta uma vez só, no pagamento, e guarda o dia da compra.
+- **Você deve aos cartões:** as faturas deste mês e do próximo que faltam pagar, com o vencimento. Não entram na soma com as pessoas.
 
 ### Orçamento
 
@@ -301,6 +308,7 @@ O mês fica escolhido no topo. As abas se dividem em **Dia a dia** e **Configura
 
 ### Cartões
 
+- **O que paga esta fatura:** a renda ou o resgate que paga a fatura inteira, escolhido uma vez. O que ele não cobrir segue a ordem das rendas; compra que chegar depois entra no automático.
 - Fatura do mês, próximas 6 faturas, limite e "Pagar fatura".
 - Conferir a fatura com o total do banco.
 - **À vista ou parcelado?** e cashback, pontos e milhas.

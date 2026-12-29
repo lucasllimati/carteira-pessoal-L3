@@ -5,6 +5,7 @@ import { buildAgenda } from "@/lib/agenda";
 import * as api from "@/lib/api";
 import { staleBoxes } from "@/lib/boxes";
 import { concentration } from "@/lib/concentration";
+import { isDue } from "@/lib/entry-reminders";
 import { dailyEvents, eventReminders } from "@/lib/daily-events";
 import { shiftMonth } from "@/lib/finance";
 import { formatShare } from "@/lib/format";
@@ -15,23 +16,25 @@ import { reminders } from "@/lib/reminders";
 import { statementReminder } from "@/lib/statement-reminder";
 import { whenFree } from "@/lib/when-free";
 
-const NOTHING: FinancePending = { toResolve: 0, due: 0, found: 0, missing: [] };
+const NOTHING: FinancePending = { toResolve: 0, due: 0, found: 0, remind: 0, missing: [] };
 /** Até este dia, a conta do fim do mês passado que não veio ainda aparece. */
 const LAST_MONTH_UNTIL = 10;
 
 async function financePending(): Promise<FinancePending> {
   const today = todayIso();
   const month = today.slice(0, 7);
-  const [summary, due, before, suggestions] = await Promise.all([
+  const [summary, due, before, suggestions, reminded] = await Promise.all([
     whenFree(() => api.getFinanceSummary(month)),
     api.getRecurringDue(month),
     Number(today.slice(8)) <= LAST_MONTH_UNTIL ? api.getRecurringDue(shiftMonth(month, -1)) : [],
     whenFree(api.getFinanceSuggestions),
+    api.getReminders(),
   ]);
   return {
     toResolve: summary.to_reconcile,
     due: due.filter((item) => item.state === "open" && item.date <= today && !item.missing).length,
     found: suggestions.recurring.filter((item) => item.account_id !== null).length,
+    remind: reminded.filter((item) => isDue(item, today)).length,
     missing: [...before, ...due].filter((item) => item.missing),
   };
 }

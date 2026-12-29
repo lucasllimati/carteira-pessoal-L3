@@ -96,6 +96,11 @@ export type FinanceTransaction = {
   invoice: string | null;
   /** Quando aconteceu de verdade, se a pessoa disse; só informa. */
   reference_on: string | null;
+  /** O que a pessoa quer rever depois e, se disse, o dia. */
+  reminder: string | null;
+  reminder_on: string | null;
+  /** Quem tem a ver com ele: só marca, não divide nem cobra. */
+  related: string[];
 };
 export type EntryPart = { category_id: string; subcategory_id: string | null; amount: string };
 
@@ -171,15 +176,27 @@ export type EntryInput = {
   parts: EntryPart[];
   /** `null`: deixa como está. */
   people: EntryPerson[] | null;
-  links: { other_id: string; amount: string | null }[] | null;
+  /** `who`: quem pagou, numa ligação nova. */
+  links: { other_id: string; amount: string | null; who?: string | null }[] | null;
   missing: MissingEntry[];
   reference_on: string | null;
   /** As dívidas que ele paga; `null`: deixa como está. */
   debts: EntryDebt[] | null;
+  /** Texto vazio tira o lembrete; `null` deixa como está. */
+  reminder: { text: string; on: string | null } | null;
+  related: string[] | null;
 };
 export type EntryRepeat =
   | { kind: "installments"; count: number; number: number }
   | { kind: "every"; months: number; end: string | null };
+/** Os lançamentos com lembrete, de qualquer mês. */
+export const getReminders = () => request<FinanceTransaction[]>("/finance/reminders");
+export const setReminder = (entryId: string, text: string, on: string | null) =>
+  jsonRequest<void>(`/finance/reminders/${id(entryId)}`, "PUT", { text, on });
+export const clearReminder = (entryId: string) =>
+  jsonRequest<void>(`/finance/reminders/${id(entryId)}`, "DELETE");
+/** Os nomes que a pessoa já usou em dívidas, divisões e lançamentos. */
+export const getKnownPeople = () => request<string[]>("/finance/reminders/people");
 export const getEntry = (entryId: string) => request<Entry>(`/finance/entries/${id(entryId)}`);
 export const createEntry = (body: EntryInput & { repeat: EntryRepeat | null }) =>
   postJson<{ id: string }>("/finance/entries", body);

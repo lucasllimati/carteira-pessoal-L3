@@ -28,7 +28,13 @@ export type PartDraft = { category_id: string; subcategory_id: string; amount: s
 /** `value`: o valor ou a porcentagem digitada, conforme o modo. */
 export type PersonDraft = { who: string; value: string; remind_on: string; note: string | null };
 /** `room`: o máximo que cabe nesta ligação. */
-export type LinkDraft = { other: FinanceTransaction; room: string; amount: string };
+export type LinkDraft = {
+  other: FinanceTransaction;
+  room: string;
+  amount: string;
+  /** De quem é este dinheiro: abateu `paid` do que a pessoa devia, e volta se a ligação sair. */
+  payer?: { person: PersonDraft; paid: string };
+};
 /** O outro lado que ainda não está no app, enquanto a pessoa preenche e depois de adicionado. */
 export type MissingDraft = {
   name: string;
@@ -89,6 +95,9 @@ export type Draft = {
   /** O que está sendo preenchido agora. */
   missing: MissingDraft | null;
   reference_on: string;
+  reminder: string;
+  reminder_on: string;
+  related: string[];
   debts: DebtDraft[];
   repeat: "once" | EntryRepeat["kind"];
   count: string;
@@ -127,6 +136,9 @@ export function newDraft(start: Pick<Draft, "account_id" | "posted_on"> & Partia
     created: [],
     missing: null,
     reference_on: "",
+    reminder: "",
+    reminder_on: "",
+    related: [],
     debts: [],
     repeat: "once",
     count: "2",
@@ -164,6 +176,9 @@ export function draftOf({ transaction: item, links, people, debts }: Entry): Dra
     tags: item.tags.join(", "),
     reconciled: item.reconciled,
     reference_on: item.reference_on ?? "",
+    reminder: item.reminder ?? "",
+    reminder_on: item.reminder_on ?? "",
+    related: item.related,
     debts: debts.map((debt) => ({
       id: debt.id,
       who: debt.who,
@@ -434,6 +449,90 @@ export function linkAmount(draft: Draft, room: string): string {
   return toCents(fits) > ZERO ? fits : "0.00";
 }
 
+const words = (text: string) =>
+  text
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((word) => word.length > 2);
+
+/** Qual das pessoas pagou com esta entrada: a do nome, ou a única se não sobra parte da dona. */
+function payerOf(draft: Draft, other: FinanceTransaction): number {
+  if (draft.direction !== "out") return -1;
+  const shares = peopleShares(draft);
+  const text = new Set(words(`${other.title ?? ""} ${other.description}`));
+  const owing = draft.people.flatMap((_, i) => (isPositive(shares[i]) ? [i] : []));
+  const named = owing.filter((i) => {
+    const [first] = words(draft.people[i].who);
+    return first !== undefined && text.has(first);
+  });
+  if (named.length === 1) return named[0];
+  const full = toCents(sumsOf(draft)?.own ?? "0.00") <= ZERO;
+  return full && owing.length === 1 ? owing[0] : -1;
+}
+
+/** Cabe ligar esta entrada: sobra valor no lançamento ou ela paga o que alguém deve. */
+export const canLink = (draft: Draft, other: FinanceTransaction) =>
+  toCents(sumsOf(draft)?.own ?? "0.00") > ZERO || payerOf(draft, other) >= 0;
+
+/** Cada pessoa com o valor dela por extenso: a conta deixa de ser por partes. */
+const byValue = (draft: Draft) => {
+  const shares = peopleShares(draft);
+  return draft.people.map((person, i) => ({ ...person, value: moneyText(shares[i] ?? "0.00") }));
+};
+
+/** Liga uma entrada. Se é de quem devia, ela paga a dívida: a pessoa sai da lista ou deve menos. */
+export function linkTo(draft: Draft, other: FinanceTransaction, room: string): Partial<Draft> {
+  const index = payerOf(draft, other);
+  if (index < 0)
+    return { links: [...draft.links, { other, room, amount: moneyText(linkAmount(draft, room)) }] };
+  const people = byValue(draft);
+  const person = people[index];
+  const share = peopleShares(draft)[index] ?? "0.00";
+  const amount = toCents(share) < toCents(room) ? share : room;
+  const left = subtractMoney(share, amount);
+  return {
+    split: "value",
+    people:
+      toCents(left) > ZERO
+        ? people.map((p, i) => (i === index ? { ...p, value: moneyText(left) } : p))
+        : people.filter((_, i) => i !== index),
+    links: [
+      ...draft.links,
+      { other, room, amount: moneyText(amount), payer: { person, paid: amount } },
+    ],
+  };
+}
+
+/** Tira a ligação `index`; o que ela tinha pago volta a ser devido. */
+export function unlinkFrom(draft: Draft, index: number): Partial<Draft> {
+  const { payer } = draft.links[index];
+  const links = draft.links.filter((_, i) => i !== index);
+  if (!payer) return { links };
+  const people = byValue(draft);
+  const at = people.findIndex((p) => p.who === payer.person.who);
+  return {
+    links,
+    split: "value",
+    people:
+      at < 0
+        ? [...people, { ...payer.person, value: moneyText(payer.paid) }]
+        : people.map((p, i) =>
+            i === at
+              ? { ...p, value: moneyText(sumMoney([typed(p.value) ?? "0.00", payer.paid])) }
+              : p,
+          ),
+  };
+}
+
+/** O que sobra da entrada e o app trata como troco (até R$ 5 e 5% dela); `null` = nada. */
+export function changeOf(link: LinkDraft): string | null {
+  const left = toCents(subtractMoney(link.room, typed(link.amount) ?? "0.00"));
+  const small = left <= BigInt(500) && left * BigInt(20) <= toCents(link.room);
+  return left > ZERO && small ? fromCents(left) : null;
+}
+
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const peopleOf = (draft: Draft) => [draft.split, draft.withMe, draft.people];
 const linksOf = (draft: Draft) => draft.links.map((link) => [link.other.id, link.amount]);
@@ -457,6 +556,11 @@ function repeatOf(draft: Draft): EntryRepeat | null | string {
  * O corpo do pedido, ou a frase do que falta. `saved`: o que estava gravado e como o
  * formulário abriu; pessoas e ligações só vão quando mudaram.
  */
+const remindOf = (draft: Draft | null) => ({
+  text: draft?.reminder.trim() ?? "",
+  on: draft?.reminder_on || null,
+});
+
 export function readDraft(
   draft: Draft,
   saved: { item: FinanceTransaction; draft: Draft } | null,
@@ -476,6 +580,7 @@ export function readDraft(
   const tags = parseTags(draft.tags);
   const problem = tagError(tags);
   if (problem) return problem;
+  if (draft.reminder_on && !draft.reminder.trim()) return "Escreva o que lembrar neste dia.";
 
   const own = draft.category_id === OWN_MONEY;
   const parts = own ? [] : draft.parts;
@@ -557,10 +662,16 @@ export function readDraft(
           }))
         : null,
       links: sendLinks
-        ? draft.links.map((link) => ({ other_id: link.other.id, amount: typed(link.amount) }))
+        ? draft.links.map((link) => ({
+            other_id: link.other.id,
+            amount: typed(link.amount),
+            ...(link.payer ? { who: link.payer.person.who.trim() || null } : {}),
+          }))
         : null,
       missing,
       reference_on: draft.reference_on || null,
+      reminder: same(remindOf(draft), remindOf(saved?.draft ?? null)) ? null : remindOf(draft),
+      related: same(draft.related, saved?.draft.related ?? []) ? null : draft.related,
       debts:
         saved === null
           ? debts.length > 0

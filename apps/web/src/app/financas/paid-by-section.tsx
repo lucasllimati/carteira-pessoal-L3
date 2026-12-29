@@ -6,11 +6,12 @@ import { LoadError } from "@/components/load-error";
 import { FIELD, LABEL } from "@/components/ui";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
-import { entryOf } from "@/lib/entry-name";
-import { formatDate, formatMonthLong } from "@/lib/format";
+import { formatMonthLong } from "@/lib/format";
 import { todayIso } from "@/lib/forms";
 import { sourceName } from "@/lib/funding";
 import { whenFree } from "@/lib/when-free";
+
+import { SourceOptions } from "./source-options";
 
 /** A entrada ou o resgate que pagou este gasto: o automático ou o que a pessoa escolher. Grava na
  * hora. */
@@ -27,8 +28,6 @@ export function PaidBySection({ id, money }: { id: string; money: (value: string
     );
   if (state.kind === "error") return <LoadError message={state.message} onRetry={reload} />;
   const { flows, options, chosen_id, withdrawal_ids, invoice } = state.data;
-  const taken = options.filter((item) => withdrawal_ids.includes(item.id));
-  const incomes = options.filter((item) => !withdrawal_ids.includes(item.id));
   const byId = new Map(options.map((item) => [item.id, item]));
   async function choose(income: string) {
     setBusy(true);
@@ -46,16 +45,6 @@ export function PaidBySection({ id, money }: { id: string; money: (value: string
   // Fatura que ainda vai vencer: o que falta não saiu do que a pessoa tinha, só não foi pago.
   const later = invoice !== null && invoice > todayIso().slice(0, 7);
   const known = later ? flows.filter((flow) => flow.source_id !== null) : flows;
-  const group = (label: string, items: api.FinanceTransaction[]) =>
-    items.length > 0 && (
-      <optgroup label={label}>
-        {items.map((item) => (
-          <option key={item.id} value={item.id}>
-            {formatDate(item.posted_on)} · {entryOf(item).name} · {money(item.amount)}
-          </option>
-        ))}
-      </optgroup>
-    );
   return (
     <>
       {invoice && (
@@ -87,8 +76,7 @@ export function PaidBySection({ id, money }: { id: string; money: (value: string
           className={FIELD}
         >
           <option value="">Automático</option>
-          {group("Resgates", taken)}
-          {group("Rendas", incomes)}
+          <SourceOptions options={options} withdrawals={withdrawal_ids} money={money} />
         </select>
       </label>
       <p className="text-muted text-sm">

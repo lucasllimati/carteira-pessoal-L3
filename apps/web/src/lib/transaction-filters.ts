@@ -39,6 +39,8 @@ export type Filters = {
   installments?: boolean;
   /** Só o que tem parte de outra pessoa. */
   others?: boolean;
+  /** Só os que têm lembrete. */
+  reminder?: boolean;
 };
 /** O que a tela sabe do lançamento e não vem nele. */
 export type Extra = {
@@ -81,7 +83,7 @@ export const hasFilter = (f: Filters) =>
 
 /** Quantos dos "Mais filtros" estão em uso. */
 export const countMore = (f: Filters) =>
-  [f.person, f.link, f.min, f.max, f.installments, f.others].filter(Boolean).length;
+  [f.person, f.link, f.min, f.max, f.installments, f.others, f.reminder].filter(Boolean).length;
 
 /** Sem os "Mais filtros". */
 export const NO_MORE = {
@@ -91,6 +93,7 @@ export const NO_MORE = {
   max: undefined,
   installments: undefined,
   others: undefined,
+  reminder: undefined,
 } satisfies Partial<Filters>;
 
 const limit = (text: string | undefined) => {
@@ -118,6 +121,7 @@ export function matches(item: FinanceTransaction, filters: Filters, extra: Extra
     return false;
   if (filters.link && (filters.link === "with") !== (extra.linked === true)) return false;
   if (filters.installments && item.installment === null) return false;
+  if (filters.reminder && item.reminder === null) return false;
   if (filters.others && item.own_share === null && item.reimbursed === "0.00") return false;
   const [min, max] = [limit(filters.min), limit(filters.max)];
   const size = toCents(item.amount.replace("-", ""));
@@ -128,6 +132,8 @@ export function matches(item: FinanceTransaction, filters: Filters, extra: Extra
       item.description,
       item.title ?? "",
       ...item.tags,
+      item.reminder ?? "",
+      ...item.related,
       item.reference_on ? formatDate(item.reference_on) : "",
       extra.text ?? "",
     ].join(" "),

@@ -12,7 +12,7 @@ const nothing: PendingSources = {
   newFiles: 0,
   staleBoxes: [],
   overLimit: [],
-  finance: { toResolve: 0, due: 0, found: 0, missing: [] },
+  finance: { toResolve: 0, due: 0, found: 0, remind: 0, missing: [] },
 };
 
 describe("pendências num lugar só", () => {
@@ -61,7 +61,7 @@ describe("pendências num lugar só", () => {
 
   it("Finanças mostra só o que tem algo a fazer", () => {
     const groups = pendingGroups(
-      { ...nothing, finance: { toResolve: 4, due: 0, found: 1, missing: [] } },
+      { ...nothing, finance: { toResolve: 4, due: 0, found: 1, remind: 0, missing: [] } },
       false,
     );
     expect(groups.map((g) => g.id)).toEqual(["financas"]);
@@ -123,7 +123,7 @@ describe("pendências num lugar só", () => {
       date: "2026-12-10",
       amount: "-90.00",
     };
-    const finance = { toResolve: 1, due: 0, found: 0, missing: [bill] };
+    const finance = { toResolve: 1, due: 0, found: 0, remind: 0, missing: [bill] };
     const groups = pendingGroups({ ...nothing, finance }, false);
     expect(groups[0].items.map((item) => item.text)).toEqual([
       "Academia não apareceu no extrato",

@@ -60,7 +60,11 @@ export function dueText(dueOn: string | null, today: string): string | null {
 export const reasonOf = (item: Receivable): string | null =>
   item.note ?? (item.expense ? entryOf(item.expense).name : null);
 
-export function totalsByCurrency(items: Receivable[]): { currency: CurrencyCode; total: string }[] {
+type Owed = Pick<Receivable, "who" | "amount" | "currency">;
+
+export function totalsByCurrency(
+  items: readonly Pick<Owed, "amount" | "currency">[],
+): { currency: CurrencyCode; total: string }[] {
   return [...new Set(items.map((item) => item.currency))].sort().map((currency) => ({
     currency,
     total: sumMoney(items.filter((i) => i.currency === currency).map((i) => i.amount)),
@@ -68,8 +72,8 @@ export function totalsByCurrency(items: Receivable[]): { currency: CurrencyCode;
 }
 
 /** Quanto cada pessoa deve, de quem deve mais para quem deve menos. */
-export function byPerson(items: Receivable[]) {
-  const groups = new Map<string, { who: string; items: Receivable[] }>();
+export function byPerson(items: readonly Owed[]) {
+  const groups = new Map<string, { who: string; items: Owed[] }>();
   for (const item of items) {
     const who = item.who ?? "Falta dizer quem";
     const key = who.toLocaleLowerCase("pt-BR");

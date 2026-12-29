@@ -115,3 +115,5 @@ Ao criar uma migração, adicione a linha aqui e atualize `docs/architecture/mod
 | `20270115_0109_decision_diary.py` | `0109` | `purchase_reasons` vira o diário de decisões: tipo, espera, o que faria vender e a revisão (ADR 0059). Voltar apaga as vendas, as de manter, as esperas e as desistências. |
 | `20270116_0110_entry_reference.py` | `0110` | `finance_transactions.reference_on` (quando aconteceu de verdade) e as chaves da compra separada de um pagamento de fatura (`split_purchase_id`, `split_payment_id`). Voltar apaga a data e as linhas que compensavam: o pagamento volta a contar inteiro. |
 | `20270117_0111_payables.py` | `0111` | `finance_payables`: o que a pessoa deve a alguém, o dia de lembrar e o lançamento que pagou. Voltar apaga a tabela; os lançamentos ficam. |
+| `20270118_0112_entry_reminders.py` | `0112` | `finance_transactions.reminder` e `reminder_on` (o que rever depois) e `related` (quem tem a ver com o lançamento), cifrados. Voltar apaga os lembretes e os nomes; os lançamentos ficam. |
+| `20270119_0113_payable_method.py` | `0113` | `finance_payables.method`: como a pessoa vai pagar, ou pagou, o que deve. Voltar apaga só isso. |

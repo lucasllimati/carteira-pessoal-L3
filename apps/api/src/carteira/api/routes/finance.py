@@ -473,6 +473,10 @@ class TransactionOut(BaseModel):
     invoice: date | None
     # Quando aconteceu de verdade, se a pessoa disse; não muda total.
     reference_on: date | None
+    # O que a pessoa quer rever depois, o dia (se disse) e quem tem a ver com ele.
+    reminder: str | None
+    reminder_on: date | None
+    related: list[str]
 
 
 def transaction_out(item: tx_cases.TransactionView) -> TransactionOut:
@@ -507,6 +511,9 @@ def transaction_out(item: tx_cases.TransactionView) -> TransactionOut:
         else None,
         invoice=item.invoice,
         reference_on=item.reference_on,
+        reminder=item.reminder,
+        reminder_on=item.reminder_on,
+        related=list(item.related),
     )
 
 

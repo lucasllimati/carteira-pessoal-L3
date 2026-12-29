@@ -375,3 +375,48 @@ def test_the_withdrawal_that_paid_the_invoice_pays_its_purchases(api: TestClient
     assert paid_bill.status_code in {200, 201, 204}, paid_bill.text
     assert back
     assert told(api, "2027-01") == [("Resgate", "Cinema", "60.00"), ("before", "Mercado", "40.00")]
+
+
+def test_one_choice_pays_the_whole_invoice(api: TestClient) -> None:
+    account = sign_up(api)
+    made = api.post(
+        "/finance/accounts",
+        json={
+            "name": "Azul",
+            "institution": "outra",
+            "opening_date": "2026-01-01",
+            "kind": "credit_card",
+            "currency": "BRL",
+            "closing_day": 8,
+            "due_day": 15,
+        },
+        headers=WEB,
+    )
+    assert made.status_code == 201, made.text
+    card = made.json()["id"]
+    game = spend(api, card, "-40.00", "Jogo", "Lazer", day="2026-12-10")
+    book = spend(api, card, "-60.00", "Livro", "Lazer", day="2026-12-20")
+    spend(api, card, "-9.00", "Lanche", "Lazer", day="2026-12-02")  # fatura de dezembro
+    salary = spend(api, account, "500.00", "Salario", SALARY, day="2026-12-20")
+    old = spend(api, account, "500.00", "Antigo", SALARY, day="2026-10-20")
+    url = f"/finance/cards/{card}/invoice/paid-by?month=2027-01"
+    before = flow(api)
+
+    found = api.get(url, headers=WEB).json()
+    assert (found["purchases"], found["chosen"], found["chosen_id"]) == (2, 0, None)
+    assert choose(api, game, salary) == 204
+    found = api.get(url, headers=WEB).json()
+    assert (found["chosen"], found["chosen_id"]) == (1, None)  # uma só: não é a fatura toda
+
+    assert api.put(url, json={"income_id": salary}, headers=WEB).status_code == 204
+    found = api.get(url, headers=WEB).json()
+    assert (found["chosen"], found["chosen_id"]) == (2, salary)
+    assert [(f["source_id"], f["amount"]) for f in found["flows"]] == [(salary, "100.00")]
+    assert flow(api) == before
+
+    assert api.put(url, json={"income_id": old}, headers=WEB).status_code == 409
+    assert api.put(url, json={"income_id": None}, headers=WEB).status_code == 204
+    paid_by = api.get(f"/finance/entries/{book}/paid-by", headers=WEB).json()
+    assert paid_by["chosen_id"] is None
+    wrong = f"/finance/cards/{account}/invoice/paid-by?month=2027-01"
+    assert api.get(wrong, headers=WEB).status_code == 404

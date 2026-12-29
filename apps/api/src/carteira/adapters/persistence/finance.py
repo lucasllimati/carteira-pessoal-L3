@@ -1395,6 +1395,21 @@ class FinanceRepository:
             )
         ).all()
 
+    def entries_to_remember(self, user_id: uuid.UUID) -> Sequence[FinanceTransactionRow]:
+        row = FinanceTransactionRow
+        return self._session.scalars(
+            select(row).where(row.user_id == user_id, row.reminder.is_not(None))
+        ).all()
+
+    def entries_with_people(self, user_id: uuid.UUID) -> Sequence[FinanceTransactionRow]:
+        """Do mais novo ao mais antigo."""
+        row = FinanceTransactionRow
+        return self._session.scalars(
+            select(row)
+            .where(row.user_id == user_id, row.related.is_not(None))
+            .order_by(row.posted_on.desc(), row.id)
+        ).all()
+
     def transactions_where(
         self,
         user_id: uuid.UUID,

@@ -16,6 +16,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
+from typing import Literal
 
 from carteira.adapters.persistence.models import FinancePayableRow, FinanceTransactionRow
 from carteira.application.finance.accounts import InvalidFinanceInputError
@@ -35,6 +36,7 @@ MAX_PAYABLES = 3000
 MAX_WHO = 60
 MAX_NOTE = 120
 MAX_DEBTS = 20
+type Method = Literal["pix", "cash", "card", "transfer", "other"]
 _ENTRIES = 30
 _RECENT = 10
 
@@ -46,6 +48,7 @@ class PayableInput:
     amount: Decimal
     bought_on: date | None
     remind_on: date | None = None
+    method: Method | None = None  # como vai pagar; só informa
 
 
 @dataclass(frozen=True, slots=True)
@@ -69,6 +72,7 @@ class PayableView:
     remind_on: date | None
     paid_on: date | None
     payment: TransactionView | None
+    method: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -96,6 +100,7 @@ def _view(
         remind_on=row.remind_on,
         paid_on=row.paid_on,
         payment=payment,
+        method=row.method,
     )
 
 
@@ -161,6 +166,7 @@ def _fill(fin: Finance, row: FinancePayableRow, data: PayableInput) -> None:
     row.who = fin.seal(WHO, who)
     row.note = fin.seal(NOTE, note) if note else None
     row.amount, row.bought_on, row.remind_on = data.amount, data.bought_on, data.remind_on
+    row.method = data.method
 
 
 def _add(fin: Finance, data: PayableInput) -> FinancePayableRow:
@@ -221,6 +227,7 @@ def _pay(
                 amount=row.amount - paid,
                 bought_on=row.bought_on,
                 remind_on=row.remind_on,
+                method=row.method,
             )
         )
         row.amount = paid
@@ -229,10 +236,17 @@ def _pay(
         entry.reference_on = row.bought_on
 
 
-def pay(fin: Finance, payable_id: uuid.UUID, payment_id: uuid.UUID | None, today: date) -> None:
-    """`payment_id` nulo: pago em dinheiro ou fora do app."""
+def pay(
+    fin: Finance,
+    payable_id: uuid.UUID,
+    payment_id: uuid.UUID | None,
+    today: date,
+    method: Method | None = None,
+) -> None:
+    """`payment_id` nulo: pago em dinheiro ou fora do app. `method` nulo: fica o que estava."""
     fin.repo.lock_user(fin.user_id)
     row = _open(fin, payable_id)
+    row.method = method or row.method
     if payment_id is None:
         row.paid_on = today
     else:

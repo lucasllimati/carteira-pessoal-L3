@@ -8,13 +8,15 @@ import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import {
   type Draft,
-  linkAmount,
+  canLink,
+  changeOf,
   type LinkDraft,
+  linkTo,
   MAX_LINKS,
   type MissingDraft,
-  moneyText,
   newMissing,
   sumsOf,
+  unlinkFrom,
 } from "@/lib/entry-editor";
 import { placeOf } from "@/lib/card-invoice";
 import { entryOf } from "@/lib/entry-name";
@@ -136,7 +138,8 @@ export function LinksSection({
   ].filter(({ other }) => !chosen.has(other.id));
   const stale = state.kind === "ready" && state.data.search !== typed.trim();
   const full = sums !== null && (sums.own === "0.00" || sums.own.startsWith("-"));
-  const listed = search !== "" ? found : full ? [] : all ? found : found.slice(0, FEW);
+  const listed =
+    search !== "" || all ? found : found.filter((f) => canLink(draft, f.other)).slice(0, FEW);
   /** Abre o formulário do que falta; a compra começa no cartão, se houver um. */
   function start(from: Draft, more: Partial<MissingDraft> = {}) {
     const card = out ? undefined : accounts.find((a) => a.kind === "credit_card");
@@ -166,6 +169,12 @@ export function LinksSection({
                       .filter(Boolean)
                       .join(" · ")}
                   </p>
+                  {link.payer && <p>Pagou o que {link.payer.person.who || "a pessoa"} devia.</p>}
+                  {out && changeOf(link) !== null && (
+                    <p className="text-muted">
+                      Os {money(changeOf(link) ?? "0.00")} a mais são troco: não ficam pendentes.
+                    </p>
+                  )}
                 </div>
                 <label className={`${LABEL} w-32`}>
                   <span>
@@ -185,7 +194,7 @@ export function LinksSection({
                 </label>
                 <button
                   type="button"
-                  onClick={() => set({ links: draft.links.filter((_, j) => j !== i) })}
+                  onClick={() => set(unlinkFrom(draft, i))}
                   className={ROW_LINK}
                 >
                   Tirar<span className="sr-only"> {name}</span>
@@ -383,15 +392,8 @@ export function LinksSection({
                     <span className="shrink-0 tabular-nums">{money(room)}</span>
                     <button
                       type="button"
-                      disabled={stale || full || draft.links.length >= MAX_LINKS}
-                      onClick={() =>
-                        set({
-                          links: [
-                            ...draft.links,
-                            { other, room, amount: moneyText(linkAmount(draft, room)) },
-                          ],
-                        })
-                      }
+                      disabled={stale || !canLink(draft, other) || draft.links.length >= MAX_LINKS}
+                      onClick={() => set(linkTo(draft, other, room))}
                       className={ROW_LINK}
                     >
                       Ligar<span className="sr-only"> {name}</span>
@@ -406,9 +408,11 @@ export function LinksSection({
               Ver mais {found.length - listed.length}
             </button>
           )}
-          {full && listed.length > 0 && (
+          {listed.some((f) => !canLink(draft, f.other)) && (
             <p className="text-muted text-xs">
-              O valor inteiro já está ligado ou dividido. Para ligar outro, diminua um deles.
+              {draft.people.length > 1
+                ? "Não deu para saber quem pagou. Escreva o nome da pessoa como aparece na entrada, ou diminua quanto ela deve."
+                : "O valor inteiro já está ligado. Para ligar outro, diminua um deles."}
             </p>
           )}
           {state.kind === "ready" && state.data.more && listed.length === found.length && (

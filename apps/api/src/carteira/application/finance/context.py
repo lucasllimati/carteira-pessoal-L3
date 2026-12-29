@@ -19,6 +19,8 @@ from carteira.domain.errors import DomainError
 DESCRIPTION = "finance_transactions.description"
 NOTE = "finance_transactions.note"
 TITLE = "finance_transactions.title"
+REMINDER = "finance_transactions.reminder"
+RELATED = "finance_transactions.related"
 PATTERN = "finance_rules.pattern"
 RULE_TITLE = "finance_rules.title"
 LAST4 = "finance_accounts.number_last4"

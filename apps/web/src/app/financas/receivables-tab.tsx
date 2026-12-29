@@ -24,16 +24,21 @@ import type { FinanceCategory } from "@/lib/finance";
 import { formatDate, formatMoney } from "@/lib/format";
 import { todayIso } from "@/lib/forms";
 import { count } from "@/lib/plural";
+import { whenFree } from "@/lib/when-free";
 import { placeOf } from "@/lib/card-invoice";
 import { entryOf } from "@/lib/entry-name";
+import { balanceOf } from "@/lib/payables";
 import { leftOf } from "@/lib/reconcile";
-import { chargeMessage, dueText, inputOf, LATER, reasonOf, remindText } from "@/lib/receivables";
+import { chargeMessage, dueText, inputOf, reasonOf, remindText } from "@/lib/receivables";
 
 import { EntryEditor } from "./entry-editor";
 import { EntryPicker } from "./entry-picker";
-import { PayablesCard } from "./payables-card";
+import { CardDebts } from "./card-debt";
+import { DebtsBalance } from "./debts-balance";
+import { PayableList } from "./payables-card";
 import { PayingCard } from "./paying-card";
 import { ReceivableForm } from "./receivable-form";
+import { LaterSelect } from "./reminders-tab";
 import type { Run } from "./run";
 import { SplitRules } from "./split-rules";
 import { SettlePanel, type SettleSource } from "./settle-panel";
@@ -41,7 +46,12 @@ import { SettlePanel, type SettleSource } from "./settle-panel";
 /** Acima de qualquer valor: a entrada do acerto pode ser maior que cada item. */
 const ANY_AMOUNT = "9999999999999.99";
 
-/** Quem está devendo, quanto e quando cobrar. O app só lembra: não fala com ninguém. */
+const loadBoth = async () => {
+  const receivables = await whenFree(api.getReceivables);
+  return { receivables, payables: await whenFree(api.getPayables) };
+};
+
+/** Os dois lados: quem te deve e a quem você deve, quanto e quando lembrar. O app só lembra: não fala com ninguém. */
 export function ReceivablesTab({
   accounts,
   categories,
@@ -53,7 +63,7 @@ export function ReceivablesTab({
   hidden: boolean;
   onChanged: () => Promise<void>;
 }) {
-  const { state, reload } = useResource(api.getReceivables);
+  const { state, reload } = useResource(loadBoth);
   if (state.kind === "loading") {
     return (
       <div role="status" className="bg-surface h-64 animate-pulse rounded-2xl">
@@ -62,24 +72,25 @@ export function ReceivablesTab({
     );
   }
   if (state.kind === "error") return <LoadError message={state.message} onRetry={reload} />;
+  const { receivables, payables } = state.data;
+  const changed = async () => {
+    await Promise.all([reload(), onChanged()]);
+  };
   return (
     <div className="flex flex-col gap-6">
+      {payables.open.length > 0 && receivables.open.length > 0 && (
+        <DebtsBalance balance={balanceOf(receivables.open, payables.open)} hidden={hidden} />
+      )}
       <ReceivableList
-        data={state.data}
+        data={receivables}
         accounts={accounts}
         categories={categories}
         hidden={hidden}
-        onChanged={async () => {
-          await Promise.all([reload(), onChanged()]);
-        }}
+        onChanged={changed}
       />
-      <PayablesCard accounts={accounts} hidden={hidden} onChanged={onChanged} />
-      <SplitRules
-        accounts={accounts}
-        onSplit={async () => {
-          await Promise.all([reload(), onChanged()]);
-        }}
-      />
+      <PayableList data={payables} accounts={accounts} hidden={hidden} onChanged={changed} />
+      <CardDebts accounts={accounts} hidden={hidden} />
+      <SplitRules accounts={accounts} onSplit={changed} />
     </div>
   );
 }
@@ -367,24 +378,11 @@ export function ReceivableList({
                           >
                             Mensagem pronta<span className="sr-only"> para {label}</span>
                           </button>
-                          <select
-                            aria-label={`Lembrar de novo de ${label}`}
-                            value=""
-                            disabled={busy}
-                            onChange={(e) =>
-                              void later(item, LATER[Number(e.target.value)].from(today))
-                            }
-                            className="border-line bg-surface focus-visible:outline-brand min-h-11 rounded-full border px-3 text-xs font-semibold focus-visible:outline-2 sm:min-h-8"
-                          >
-                            <option value="" disabled>
-                              Lembrar de novo
-                            </option>
-                            {LATER.map((option, index) => (
-                              <option key={option.label} value={index}>
-                                {option.label}
-                              </option>
-                            ))}
-                          </select>
+                          <LaterSelect
+                            label={`Lembrar de novo de ${label}`}
+                            busy={busy}
+                            onPick={(day) => void later(item, day)}
+                          />
                           {item.expense ? (
                             item.currency === "BRL" && (
                               <button

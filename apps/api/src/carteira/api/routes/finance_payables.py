@@ -44,6 +44,7 @@ class PayableIn(BaseModel):
     amount: Annotated[Decimal, Field(gt=0, max_digits=15, decimal_places=2)]
     bought_on: Day | None = None
     remind_on: Day | None = None
+    method: cases.Method | None = None
 
     def to_input(self) -> cases.PayableInput:
         return cases.PayableInput(**self.model_dump())
@@ -58,6 +59,7 @@ class PayableOut(BaseModel):
     remind_on: date | None
     paid_on: date | None
     payment: TransactionOut | None
+    method: str | None  # como vai pagar ou pagou
 
 
 class PayablesOut(BaseModel):
@@ -67,6 +69,7 @@ class PayablesOut(BaseModel):
 
 class PaidIn(BaseModel):
     payment_id: uuid.UUID | None = None
+    method: cases.Method | None = None
 
 
 def payable_out(item: cases.PayableView) -> PayableOut:
@@ -79,6 +82,7 @@ def payable_out(item: cases.PayableView) -> PayableOut:
         remind_on=item.remind_on,
         paid_on=item.paid_on,
         payment=transaction_out(item.payment) if item.payment else None,
+        method=item.method,
     )
 
 
@@ -129,7 +133,7 @@ def delete_payable(payable_id: uuid.UUID, fin: Fin) -> Response:
 @router.put("/{payable_id}/paid", status_code=_NO_CONTENT)
 def mark_paid(payable_id: uuid.UUID, body: PaidIn, fin: Fin, today: Today) -> Response:
     with finance_errors():
-        cases.pay(fin, payable_id, body.payment_id, today)
+        cases.pay(fin, payable_id, body.payment_id, today, body.method)
     return Response(status_code=_NO_CONTENT)
 
 

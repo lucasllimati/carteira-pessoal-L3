@@ -61,7 +61,7 @@ import { SettlePanel, type SettleSource } from "./settle-panel";
 import { ClearLinks } from "./clear-links";
 import { CategoryOptions } from "./category-options";
 import { ColumnPicker } from "./column-picker";
-import { EntriesSwitch } from "./entries-switch";
+import { EntriesSwitch, type EntriesView } from "./entries-switch";
 import { EntryEditor } from "./entry-editor";
 import { EntryTable } from "./entry-table";
 import type { TabName } from "./finance-view";
@@ -126,8 +126,7 @@ type Notice = {
 export function TransactionsTab({
   review,
   start,
-  onReview,
-  onIncomes,
+  onView,
   month,
   accounts,
   categories,
@@ -141,9 +140,8 @@ export function TransactionsTab({
   review: boolean;
   /** Os filtros de quem veio de um gráfico. */
   start?: Partial<Filters>;
-  onReview: (review: boolean) => void;
-  /** A visão por renda, que é outra tela. */
-  onIncomes: () => void;
+  /** As outras visões de Lançamentos; lembretes e por renda são outras telas. */
+  onView: (view: EntriesView) => void;
   month: string;
   accounts: api.FinanceAccount[];
   categories: FinanceCategory[];
@@ -196,6 +194,7 @@ export function TransactionsTab({
     filters.max,
     filters.installments,
     filters.others,
+    filters.reminder,
     filters.bank,
     filters.source,
     filters.subcategory,
@@ -325,7 +324,10 @@ export function TransactionsTab({
     ...new Set(
       [...people.owes.values()]
         .flatMap((d) => d.map((x) => x.who))
-        .concat([...people.paid.values()]),
+        .concat(
+          [...people.paid.values()],
+          all.flatMap((item) => item.related),
+        ),
     ),
   ]
     .filter((name): name is string => Boolean(name))
@@ -363,6 +365,15 @@ export function TransactionsTab({
         similar: patch.category_id ? { id: item.id, category: patch.category_id } : undefined,
       });
   };
+  /** O lembrete escrito na tabela: o dia, se havia, continua. */
+  const remind = (item: api.FinanceTransaction, text: string) =>
+    run(() =>
+      text.trim()
+        ? api.setReminder(item.id, text.trim(), item.reminder_on)
+        : api.clearReminder(item.id),
+    ).then((ok) => {
+      if (ok) setNotice({ ok: true, text: `${entryOf(item).name}: lembrete salvo.` });
+    });
   const undo = async (items: api.EntryFields[]) => {
     if (await run(() => api.setEntryFields(items))) setNotice({ ok: true, text: "Desfeito." });
   };
@@ -396,11 +407,11 @@ export function TransactionsTab({
       });
     });
   };
-  const show = (next: boolean) => {
+  const show = (next: EntriesView) => {
     setKept(NONE);
     setPicked(null);
     setNotice(null);
-    onReview(next);
+    onView(next);
   };
   const toggle = (id: string) =>
     setPicked((old) => {
@@ -482,11 +493,7 @@ export function TransactionsTab({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <EntriesSwitch
-          view={review ? "review" : "all"}
-          onView={(view) => (view === "incomes" ? onIncomes() : show(view === "review"))}
-          pending={pending.size}
-        />
+        <EntriesSwitch view={review ? "review" : "all"} onView={show} pending={pending.size} />
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 max-sm:w-full">
           <button
             type="button"
@@ -922,6 +929,7 @@ export function TransactionsTab({
                 }}
                 onOpen={(id, links) => setOpen({ kind: "one", id, links })}
                 onEdit={(item, patch) => void edit(item, patch)}
+                onRemind={(item, text) => void remind(item, text)}
                 hints={review ? hints : null}
                 onAccept={(item, hint) => void accept([{ item, hint }])}
               />

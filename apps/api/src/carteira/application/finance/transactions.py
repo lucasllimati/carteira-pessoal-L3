@@ -9,6 +9,7 @@
   da mesma moeda) não contam como gasto nem receita.
 """
 
+import json
 import uuid
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
@@ -37,6 +38,8 @@ from carteira.application.finance.context import (
     DESCRIPTION,
     NOTE,
     PATTERN,
+    RELATED,
+    REMINDER,
     RULE_TITLE,
     TITLE,
     Finance,
@@ -93,6 +96,9 @@ class TransactionView:
     installment: tuple[int, int] | None = None  # (5, 10)
     invoice: date | None = None  # cartão: o mês em que a fatura desta compra vence
     reference_on: date | None = None  # quando aconteceu de verdade; só informa
+    reminder: str | None = None  # o que rever depois
+    reminder_on: date | None = None
+    related: tuple[str, ...] = ()  # quem tem a ver com ele; não divide nem cobra
 
 
 @dataclass(frozen=True, slots=True)
@@ -176,6 +182,10 @@ def set_invoice(fin: Finance, transaction_id: uuid.UUID, month: YearMonth | None
     fin.audit.record(fin.user_id, "finance.invoice_chosen", "fatura de uma compra")
 
 
+def related_of(fin: Finance, row: FinanceTransactionRow) -> tuple[str, ...]:
+    return tuple(json.loads(fin.open(RELATED, row.related))) if row.related else ()
+
+
 def view(
     fin: Finance,
     row: FinanceTransactionRow,
@@ -214,6 +224,9 @@ def view(
         else None,
         invoice=invoice,
         reference_on=row.reference_on,
+        reminder=fin.open(REMINDER, row.reminder) if row.reminder else None,
+        reminder_on=row.reminder_on,
+        related=related_of(fin, row),
     )
 
 

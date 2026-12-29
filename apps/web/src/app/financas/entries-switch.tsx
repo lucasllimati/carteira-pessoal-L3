@@ -2,9 +2,9 @@
 
 import { Segmented } from "@/components/segmented";
 
-export type EntriesView = "all" | "review" | "incomes";
+export type EntriesView = "all" | "review" | "reminders" | "incomes";
 
-/** Lançamentos de três jeitos: a lista, o que falta resolver e por renda. */
+/** Lançamentos de quatro jeitos: a lista, o que falta resolver, os lembretes e por renda. */
 export function EntriesSwitch({
   view,
   onView,
@@ -23,6 +23,7 @@ export function EntriesSwitch({
       options={[
         { value: "all", label: "Todos" },
         { value: "review", label: "Para resolver", count: pending },
+        { value: "reminders", label: "Lembretes" },
         { value: "incomes", label: "Por renda" },
       ]}
     />

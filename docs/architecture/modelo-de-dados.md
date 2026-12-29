@@ -607,6 +607,8 @@ Segundo nível, opcional, dentro de uma categoria (ADR 0043, desde a 0091). Apag
 | origin | VARCHAR(6) | não | P3 | `manual`, `ofx`, `table` (planilha, desde a 0021) ou `bank` (Open Finance, desde a 0094) |
 | dedupe_key | VARCHAR(64) | não | P3 | HMAC (chave da pessoa) de `origem                                | fitid | FITID`(ou o identificador da linha da planilha) ou de`origem | data | valor | descrição | ordem`; `origem`=`ofx`, `table`ou`manual`. Único por conta. OFX e planilha da mesma operação não se reconhecem |
 | own_share | NUMERIC(20,2) | sim | P2 | Gasto dividido: a parte da pessoa, sem sinal, menor que o valor (ADR 0039) |
+| reminder, reminder_on | BYTEA, DATE | sim | **P1, cifrado** | O que rever depois (cifrado) e o dia, se houver (desde a 0112) |
+| related | BYTEA | sim | **P1, cifrado** | Quem tem a ver com o lançamento, cifrado; não divide nem cobra (desde a 0112) |
 | paid_by_id | UUID | sim | P3 | Só no gasto: a renda que a pessoa disse que o pagou (FK composta; apagar a renda desfaz; ADR 0052, desde a 0102). Não muda total |
 | invoice_month | DATE | sim | P3 | Só no cartão: dia 1º do mês em que vence a fatura que a pessoa escolheu, a anterior ou a seguinte (ADR 0052, desde a 0104). Nulo = a do fechamento. Não muda o mês do gasto |
 | title | BYTEA | sim | **P1, cifrado** | O nome que a pessoa deu ("Aspirador"); a descrição do banco não muda (ADR 0040) |
@@ -810,6 +812,7 @@ O que a pessoa deve a alguém que comprou por ela, em reais, e o lançamento que
 | amount | NUMERIC(20,2) | não | P2 | Quanto deve, maior que zero; pago em partes, cada parte é uma linha |
 | bought_on | DATE | sim | P3 | O dia da compra |
 | remind_on | DATE | sim | P3 | Quando lembrar de pagar; nulo = sem lembrete |
+| method | VARCHAR(8) | sim | P3 | Como vai pagar, ou pagou: `pix`, `cash`, `card`, `transfer` ou `other`; só informa (desde a 0113) |
 | paid_on | DATE | sim | P3 | Quando pagou |
 | payment_id | UUID | sim | P3 | O lançamento que pagou (FK composta; apagar o lançamento só desfaz a ligação) |
 | created_at, updated_at | TIMESTAMPTZ | não | P3 | Auditoria |

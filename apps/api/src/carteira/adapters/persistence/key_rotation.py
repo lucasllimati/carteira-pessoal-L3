@@ -84,6 +84,8 @@ SEALED_COLUMNS: tuple[SealedColumn, ...] = (
     _sealed(FinanceTransactionRow, "description"),
     _sealed(FinanceTransactionRow, "note"),
     _sealed(FinanceTransactionRow, "title"),
+    _sealed(FinanceTransactionRow, "reminder"),
+    _sealed(FinanceTransactionRow, "related"),
     _sealed(FinanceForecastRow, "name"),
     _sealed(FinanceLoanRow, "name"),
     _sealed(FinanceRewardRow, "name"),

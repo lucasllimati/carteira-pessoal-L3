@@ -5,6 +5,7 @@ import { useId, useState } from "react";
 import { ROW_LINK } from "@/components/ui";
 import * as api from "@/lib/api";
 import { entryOf } from "@/lib/entry-name";
+import { reminderText } from "@/lib/entry-reminders";
 import type { FinanceCategory } from "@/lib/finance";
 import { formatDate, formatMoney, formatMonthLong } from "@/lib/format";
 import { count } from "@/lib/plural";
@@ -140,6 +141,16 @@ export function TransactionRow({
             <p className="text-sm break-words">
               {path}
               {split.length > 0 && ` · e também ${split.join(", ")}`}
+            </p>
+          )}
+          {(item.reminder || item.related.length > 0) && (
+            <p className="text-sm break-words">
+              {item.reminder && (
+                <span className="bg-mist mr-1.5 rounded-full px-2 py-0.5 text-xs font-medium">
+                  Lembrete: {reminderText(item)}
+                </span>
+              )}
+              {item.related.length > 0 && `com ${item.related.join(", ")}`}
             </p>
           )}
           {item.own_share !== null && (

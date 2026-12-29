@@ -243,6 +243,9 @@ def export_finance(fin: Finance) -> dict[str, Json]:
                 "subcategory_id": _plain(t.subcategory_id),
                 "is_fixed": t.is_fixed,
                 "reference_on": t.reference_on.isoformat() if t.reference_on else None,
+                "reminder": t.reminder,
+                "reminder_on": t.reminder_on.isoformat() if t.reminder_on else None,
+                "related": list(t.related),
                 "parts": [
                     {
                         "category_id": str(p.category_id),
@@ -375,6 +378,7 @@ def export_finance(fin: Finance) -> dict[str, Json]:
                 "amount": str(row.amount),
                 "bought_on": _plain(row.bought_on),
                 "remind_on": _plain(row.remind_on),
+                "method": row.method,
                 "paid_on": _plain(row.paid_on),
                 "payment_id": _plain(row.payment_id),
             }

@@ -27,7 +27,9 @@ import { ForecastTab } from "./forecast-tab";
 import { ImportTab } from "./import-tab";
 import { IncomeTab } from "./income-tab";
 import { LoansTab } from "./loans-tab";
+import type { EntriesView } from "./entries-switch";
 import { ReceivablesTab } from "./receivables-tab";
+import { RemindersTab } from "./reminders-tab";
 import { RulesTab } from "./rules-tab";
 import { type MonthView, SummaryTab } from "./summary-tab";
 import { TransactionsTab } from "./transactions-tab";
@@ -42,6 +44,7 @@ type Tab =
   | "transactions"
   | "reconcile" // Lançamentos, já em "Para resolver"
   | "incomes" // Lançamentos, por renda
+  | "reminders" // Lançamentos, os que têm lembrete
   | "receivables"
   | "budget"
   | "forecast"
@@ -78,7 +81,15 @@ const TABS: Record<Group, { value: Tab; label: string }[]> = {
   ],
 };
 /** Abas que não dependem do mês escolhido. */
-const NO_MONTH: Tab[] = ["loans", "warranties", "receivables"];
+const NO_MONTH: Tab[] = ["loans", "warranties", "receivables", "reminders"];
+/** Visões dentro de Lançamentos. */
+const INSIDE_ENTRIES: Tab[] = ["reconcile", "incomes", "reminders"];
+const ENTRIES_TAB = {
+  all: "transactions",
+  review: "reconcile",
+  incomes: "incomes",
+  reminders: "reminders",
+} as const satisfies Record<EntriesView, Tab>;
 const PANEL_ID = "painel-financas";
 const tabId = (tab: Tab) => `aba-financas-${tab}`;
 
@@ -112,8 +123,8 @@ export function FinanceView() {
     },
     [router],
   );
-  /** A aba acesa: "Para resolver" e "Por renda" ficam dentro de Lançamentos. */
-  const strip: Tab = tab === "reconcile" || tab === "incomes" ? "transactions" : tab;
+  /** A aba acesa: "Para resolver", "Lembretes" e "Por renda" ficam dentro de Lançamentos. */
+  const strip: Tab = INSIDE_ENTRIES.includes(tab) ? "transactions" : tab;
   const group: Group = TABS.setup.some((t) => t.value === tab) ? "setup" : "daily";
   const tabs = TABS[group];
   const [month, setMonth] = useState(() => currentMonth());
@@ -347,17 +358,25 @@ export function FinanceView() {
                 accounts={accounts.state.data}
                 categories={categories.state.data}
                 hidden={hidden}
-                onView={(view) => setTab(view === "review" ? "reconcile" : "transactions")}
+                onView={(view) => setTab(ENTRIES_TAB[view])}
               />
             )}
-            {strip === "transactions" && tab !== "incomes" && (
+            {tab === "reminders" && (
+              <RemindersTab
+                accounts={accounts.state.data}
+                categories={categories.state.data}
+                hidden={hidden}
+                onView={(view) => setTab(ENTRIES_TAB[view])}
+                onChanged={changed}
+              />
+            )}
+            {(tab === "transactions" || tab === "reconcile") && (
               // Sem a versão na chave: salvar não fecha a janela nem os filtros.
               <TransactionsTab
                 key={`${month}-${focus.count}`}
                 start={focus.filters}
                 review={tab === "reconcile"}
-                onReview={(review) => setTab(review ? "reconcile" : "transactions")}
-                onIncomes={() => setTab("incomes")}
+                onView={(view) => setTab(ENTRIES_TAB[view])}
                 month={month}
                 accounts={accounts.state.data}
                 categories={categories.state.data}

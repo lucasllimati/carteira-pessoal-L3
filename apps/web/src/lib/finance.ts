@@ -541,6 +541,7 @@ export const TAB_SLUGS = {
   lancamentos: "transactions",
   conciliar: "reconcile",
   rendas: "incomes",
+  lembretes: "reminders",
   receber: "receivables",
   orcamento: "budget",
   previsao: "forecast",
