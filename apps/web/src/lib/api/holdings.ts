@@ -231,6 +231,11 @@ export const addHoldingEntry = (id: string, input: HoldingEntryInput) =>
 /** Resgate total pelo valor que caiu na conta: acerta o saldo do dia e encerra. */
 export const redeemHolding = (id: string, input: { on: string; amount: string }) =>
   postJson<void>(`/holdings/${encodeURIComponent(id)}/redeem`, input);
+/** Divide uma caixinha em várias; o que não for dividido fica nela. */
+export const splitBox = (
+  id: string,
+  input: { total: string; parts: { name: string; amount: string }[] },
+) => postJson<void>(`/holdings/${encodeURIComponent(id)}/split`, input);
 export const deleteHoldingEntry = (id: string, entryId: string) =>
   request<void>(`/holdings/${encodeURIComponent(id)}/entries/${encodeURIComponent(entryId)}`, {
     method: "DELETE",

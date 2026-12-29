@@ -23,7 +23,7 @@ from carteira.application.finance.transactions import TransactionView, currencie
 from carteira.domain.calendar import YearMonth
 from carteira.domain.finance.accounts import AccountKind
 from carteira.domain.finance.box_uses import DAYS, Movement, suggest_uses
-from carteira.domain.finance.categories import ADJUSTMENT_CATEGORY
+from carteira.domain.finance.categories import NOT_SAVED
 from carteira.domain.finance.savings import BOX_TEXTS, find_box
 from carteira.domain.finance.text import normalize
 from carteira.domain.money import Currency
@@ -58,8 +58,8 @@ class BoxBook:
         }
         categories = fin.repo.categories(fin.user_id)
         self._neutral = {c.id for c in categories if c.is_neutral}
-        # Um ajuste de saldo que entra não é dinheiro que voltou da caixinha.
-        self._adjustments = {c.id for c in categories if c.name == ADJUSTMENT_CATEGORY}
+        # Um ajuste de saldo ou o dinheiro na corretora não é dinheiro que voltou da caixinha.
+        self._adjustments = {c.id for c in categories if c.name in NOT_SAVED}
 
     def _box(self, row: FinanceTransactionRow) -> bool:
         text = normalize(self._fin.open(DESCRIPTION, row.description))

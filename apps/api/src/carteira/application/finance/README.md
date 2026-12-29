@@ -25,6 +25,7 @@ Sempre da pessoa da sessão; recurso de outra pessoa = `FinanceNotFoundError` (4
 | `entry_changes.py` | O que mudou num lançamento, lido do que o gatilho do banco anotou (ADR 0055). |
 | `foreign_tax.py` | O IOF com a compra que o causou: no OK, recebe a categoria e o nome dela. |
 | `investment_matches.py` | Proventos, aportes e DARF contra o banco: o par é derivado, e o OK (`accept`) arruma categoria, nome e conferido e paga o DARF em aberto. |
+| `broker_credits.py` | O extrato da corretora (ADR 0058): categoria e subcategoria do que chega (`arrange_new`) e do que já estava (`arrange_existing`), os créditos ao lado dos proventos e o que não caiu (`broker_credits`), e o lançamento com o OK (`register`). |
 | `irpf_folder.py` | Comprovantes do ano de saúde, educação, previdência e da etiqueta "irpf", com o zip. Não diz o que é dedutível. |
 | `people.py` | Extrato por pessoa: gastou, pagou, falta e crédito, tudo derivado dos gastos divididos, das devoluções (com quem pagou) e dos avulsos. |
 | `splits.py` | Divisões de sempre: regra por loja ou cartão, aplicada ao importar (`split_new`) e, se a pessoa mandar, ao que já está lançado (`apply`). |

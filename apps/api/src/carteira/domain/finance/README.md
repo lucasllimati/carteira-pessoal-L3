@@ -13,6 +13,7 @@ Contas, cartões e gastos (plano [2026-11-23-finance-hub](../../../../../../docs
 | `duplicates.py` | Quando dois lançamentos são o mesmo (conta, valor, fonte e dia) e qual dos dois sai. |
 | `foreign_tax.py` | De qual compra é o IOF: conta, dias, faixa de valor e o nome da loja. |
 | `investment_matches.py` | Qual lançamento é o provento (um a um ou a soma do dia), o DARF (valor exato) ou o aporte (texto de corretora). |
+| `broker_credits.py` | O que cada linha do extrato da corretora diz (`read_credit`: provento, reembolso de ação alugada, aluguel, compra e venda, dinheiro da pessoa), a categoria e a subcategoria (`labels`) e o par com o provento lançado (`pair`), ADR 0058. |
 | `matching.py` | Qual gasto uma entrada devolve: sugere pelo que falta receber, pelo costume ou pelo valor, e diz quando a sobra é só troco. `suggest_sums`: até 3 entradas que somam o gasto ao centavo. |
 | `reimbursements.py` | Reembolso ligado ao gasto: `reimbursed_amount` diz quanto ligar, sem passar do que sobra de cada lado. |
 | `savings.py` | Caixinhas: os textos que os bancos usam para guardar e resgatar e de que lado cada um aparece. |

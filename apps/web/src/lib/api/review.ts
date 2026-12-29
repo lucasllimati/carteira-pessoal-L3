@@ -2,6 +2,7 @@
 import type { CurrencyCode } from "../format";
 import { id, jsonRequest, postJson, request } from "./client";
 import type { FinanceTransaction } from "./finance";
+import type { IncomeKind } from "./income";
 
 // --- Para resolver (Finanças) ------------------------------------------------------------
 
@@ -379,6 +380,47 @@ export const getInvestmentMatches = (month: string) =>
 /** Todos ou nenhum: arruma categoria, nome e conferido; o DARF em aberto fica pago. */
 export const acceptInvestmentMatches = (month: string, transaction_ids: string[]) =>
   jsonRequest<void>("/finance/investment-matches/accept", "POST", { month, transaction_ids });
+
+// --- O extrato da corretora e os proventos ------------------------------------------------
+
+export type BrokerCredit = {
+  transaction_id: string;
+  account_id: string;
+  ticker: string;
+  /** "outro" num reembolso: não deu para saber se era dividendo ou JCP. */
+  kind: IncomeKind;
+  /** Ação alugada: quem alugou devolveu o provento. */
+  reimbursement: boolean;
+  paid_on: string;
+  amount: string;
+  quantity: string | null;
+  status: "registered" | "different" | "estimated" | "missing";
+  /** O valor que está em Proventos. */
+  recorded: string | null;
+};
+export type AbsentIncome = {
+  ticker: string;
+  kind: IncomeKind;
+  reimbursement: boolean;
+  pay_date: string;
+  amount: string;
+  estimated: boolean;
+};
+export type BrokerCredits = {
+  credits: BrokerCredit[];
+  /** Está em Proventos e não apareceu no extrato. */
+  absent: AbsentIncome[];
+  /** O primeiro provento lido no extrato, no último ano. */
+  since: string | null;
+  /** Linhas reconhecidas e ainda sem categoria. */
+  loose: number;
+};
+export const getBrokerCredits = () => request<BrokerCredits>("/finance/broker-credits");
+/** Todos ou nenhum: lança o que falta e troca o estimado pelo valor que caiu. */
+export const registerBrokerCredits = (transaction_ids: string[]) =>
+  jsonRequest<{ done: number }>("/finance/broker-credits/register", "POST", { transaction_ids });
+export const arrangeBrokerEntries = () =>
+  jsonRequest<{ done: number }>("/finance/broker-credits/arrange", "POST");
 
 // --- Repetidos que já entraram -----------------------------------------------------------
 

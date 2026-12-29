@@ -15,6 +15,7 @@ import {
   ROW_LINK,
   SUBTITLE,
 } from "@/components/ui";
+import { usePortfolio } from "@/components/portfolio-provider";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import type { BankBoxes, BoxMoves, Holding, Objective } from "@/lib/api";
@@ -38,16 +39,22 @@ import { sumMoney } from "@/lib/decimal";
 import { formatDate, formatMoney, formatMonthLong, formatShare } from "@/lib/format";
 import { todayIso } from "@/lib/forms";
 import { objectiveView } from "@/lib/objectives";
+import { readOwn, writeOwn } from "@/lib/person-store";
 import { count } from "@/lib/plural";
 import { whenFree } from "@/lib/when-free";
 
 import { BoxBalanceForm, BoxForm } from "./box-form";
 import { BoxMovesList } from "./box-moves";
+import { BoxSplitForm } from "./box-split-form";
 
 type Open =
   | { kind: "edit"; box: Holding | null; start?: Partial<BoxDraft> }
   | { kind: "balance"; box: Holding; amount: string }
-  | { kind: "goal"; box: Holding };
+  | { kind: "goal"; box: Holding }
+  | { kind: "split"; box: Holding };
+
+/** "1": a pessoa cuida das caixinhas à mão, sem o total do banco. */
+const BY_HAND = "carteira-caixinhas-a-mao";
 
 const NO_MOVES: BoxMoves = { boxes: [], moves: [] };
 
@@ -72,6 +79,9 @@ export function BoxesCard({
   const load = useCallback(() => whenFree(api.getBankBoxes), []);
   const { state, reload } = useResource(load);
   const [open, setOpen] = useState<Open | null>(null);
+  const { session } = usePortfolio();
+  const email = session.kind === "signed-in" ? session.account.email : "";
+  const [byHand, setByHand] = useState(() => readOwn(BY_HAND, email) === "1");
   const bank = state.kind === "ready" ? state.data : [];
   const moves = useResource(loadMoves);
   const objectives = useResource(api.listObjectives);
@@ -92,6 +102,11 @@ export function BoxesCard({
           await Promise.all([onChanged(), moves.reload()]);
         }}
         bank={bank}
+        byHand={byHand}
+        onByHand={(value) => {
+          setByHand(value);
+          writeOwn(BY_HAND, email, value ? "1" : null);
+        }}
         hidden={hidden}
         onOpen={setOpen}
         onDetail={onDetail}
@@ -108,14 +123,17 @@ export function BoxesCard({
             ? `Atualizar ${open.box.name}`
             : open?.kind === "goal"
               ? `Meta de ${open.box.name}`
-              : open?.box
-                ? `Editar ${open.box.name}`
-                : "Nova caixinha"
+              : open?.kind === "split"
+                ? `Dividir ${open.box.name}`
+                : open?.box
+                  ? `Editar ${open.box.name}`
+                  : "Nova caixinha"
         }
       >
         {open?.kind === "balance" && (
           <BoxBalanceForm box={open.box} amount={open.amount} onSaved={done} />
         )}
+        {open?.kind === "split" && <BoxSplitForm box={open.box} onSaved={done} />}
         {open?.kind === "goal" && (
           <ObjectiveForm
             objective={goalOf(goals, open.box)}
@@ -139,6 +157,8 @@ export function BoxesSummary({
   moves = NO_MOVES,
   onMove = async () => {},
   bank,
+  byHand = false,
+  onByHand = () => {},
   hidden,
   onOpen,
   onDetail,
@@ -150,6 +170,9 @@ export function BoxesSummary({
   onMove?: (transaction: string, box: string) => Promise<void>;
   onDetail: (box: Holding) => void;
   bank: BankBoxes[];
+  /** Sem o total do banco na tela: a pessoa atualiza cada uma. */
+  byHand?: boolean;
+  onByHand?: (value: boolean) => void;
   hidden: boolean;
   onOpen: (open: Open) => void;
   onRead: () => Promise<void>;
@@ -213,8 +236,17 @@ export function BoxesSummary({
           acompanha em Renda fixa, dá para aproveitar o cadastro.
         </p>
       )}
-      {bank.length > 0 && (
+      {bank.length > 0 && byHand && (
+        <p className="text-muted flex flex-wrap items-center gap-x-3 text-sm">
+          Você cuida destas caixinhas à mão: o total do banco não aparece aqui.
+          <button type="button" onClick={() => onByHand(false)} className={`${ROW_LINK} -ml-3`}>
+            Comparar com o banco
+          </button>
+        </p>
+      )}
+      {bank.length > 0 && !byHand && (
         <BankTotals
+          onByHand={() => onByHand(true)}
           checks={checkRates(boxes, bank)}
           hidden={hidden}
           onRead={onRead}
@@ -299,6 +331,11 @@ function BoxRow({
             Atualizar saldo<span className="sr-only"> de {box.name}</span>
           </button>
         )}
+        {!hidden && (
+          <button type="button" onClick={() => onOpen({ kind: "split", box })} className={ROW_LINK}>
+            Dividir em caixinhas<span className="sr-only">: {box.name}</span>
+          </button>
+        )}
         <button type="button" onClick={() => onDetail(box)} className={ROW_LINK}>
           Ver histórico<span className="sr-only"> de {box.name}</span>
         </button>
@@ -315,8 +352,10 @@ function BankTotals({
   hidden,
   onRead,
   onOpen,
+  onByHand,
 }: {
   checks: RateCheck[];
+  onByHand: () => void;
   hidden: boolean;
   onRead: () => Promise<void>;
   onOpen: (open: Open) => void;
@@ -396,14 +435,14 @@ function BankTotals({
           {error}
         </p>
       )}
-      <button
-        type="button"
-        disabled={busy}
-        onClick={() => void run(onRead)}
-        className={`${ROW_LINK} self-start`}
-      >
-        {busy ? "Aguarde…" : "Ler o banco de novo"}
-      </button>
+      <div className="-ml-3 flex flex-wrap gap-x-2">
+        <button type="button" disabled={busy} onClick={() => void run(onRead)} className={ROW_LINK}>
+          {busy ? "Aguarde…" : "Ler o banco de novo"}
+        </button>
+        <button type="button" onClick={onByHand} className={ROW_LINK}>
+          Cuidar só à mão
+        </button>
+      </div>
     </section>
   );
 }

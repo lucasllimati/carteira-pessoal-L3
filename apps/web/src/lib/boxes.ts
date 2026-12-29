@@ -151,6 +151,41 @@ export function readBox(draft: BoxDraft, box: Holding | null): HoldingInput | st
   return { ...input, first_entry: { entry_date: todayIso(), kind: "deposit", amount } };
 }
 
+/** Uma caixinha nova na divisão, como a pessoa digita. */
+export type BoxPart = { name: string; amount: string };
+export const MAX_PARTS = 20;
+
+/** O que sobra na original, ou null se algum valor não dá para ler. */
+export function restOf(total: string, parts: BoxPart[]): string | null {
+  const whole = parseDecimalInput(total, 2);
+  const amounts = parts
+    .filter((part) => part.amount.trim())
+    .map((part) => parseDecimalInput(part.amount, 2));
+  if (whole === null || amounts.includes(null)) return null;
+  return subtractMoney(whole, sumMoney(amounts as string[]));
+}
+
+/** O pedido de divisão, ou a frase do que falta. Linha toda vazia não conta. */
+export function readSplit(total: string, parts: BoxPart[]) {
+  const whole = parseDecimalInput(total, 2);
+  if (whole === null || toCents(whole) <= BigInt(0))
+    return `Diga quanto há nela hoje (${DECIMAL_HINT}).`;
+  const found: BoxPart[] = [];
+  for (const part of parts) {
+    const name = part.name.trim();
+    if (!name && !part.amount.trim()) continue;
+    if (!name) return "Dê um nome a cada caixinha.";
+    const amount = parseDecimalInput(part.amount, 2);
+    if (amount === null || toCents(amount) <= BigInt(0))
+      return `Diga quanto vai para ${name} (${DECIMAL_HINT}).`;
+    found.push({ name, amount });
+  }
+  if (found.length === 0) return "Ponha pelo menos uma caixinha.";
+  const rest = subtractMoney(whole, sumMoney(found.map((part) => part.amount)));
+  if (rest.startsWith("-")) return "As caixinhas somam mais do que há nela.";
+  return { total: whole, parts: found };
+}
+
 export type Movement = { kind: "balance" | "deposit" | "withdrawal"; amount: string };
 
 /**
