@@ -15,6 +15,7 @@ const item: Payable = {
   remind_on: "2026-01-05",
   paid_on: null,
   payment: null,
+  method: null,
 };
 const shown = (open: Payable[], paid: Payable[] = [], hidden = false) =>
   renderToStaticMarkup(

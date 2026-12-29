@@ -58,6 +58,9 @@ const tx = (over: Partial<FinanceTransaction>) =>
     installment: null,
     invoice: null,
     reference_on: null,
+    reminder: null,
+    reminder_on: null,
+    related: [],
     ...over,
   }) as FinanceTransaction;
 const form = (entry: Entry | null, more: { onNext?: () => void; initial?: Partial<Draft> } = {}) =>
@@ -250,6 +253,7 @@ describe("referência e o que falta", () => {
           remind_on: null,
           paid_on: "2027-01-02",
           payment: null,
+          method: null,
         },
       ],
     });

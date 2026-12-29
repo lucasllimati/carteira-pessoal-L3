@@ -19,6 +19,7 @@ import { whenFree } from "@/lib/when-free";
 import type { TabName } from "./finance-view";
 import { CashOrInstallments } from "./cash-or-installments";
 import { InvoiceCheckCard } from "./invoice-check";
+import { InvoiceSource } from "./invoice-source";
 import { RewardsCard } from "./rewards-card";
 import { UpcomingInvoices } from "./upcoming-invoices";
 import { CARD, ROW_LINK } from "@/components/ui";
@@ -217,6 +218,15 @@ function Invoice({
       </section>
 
       {data.limit && <CardLimit limit={data.limit} currency={data.currency} hidden={hidden} />}
+
+      {data.currency === "BRL" && (
+        <InvoiceSource
+          key={`${card.id}-${month}`}
+          cardId={card.id}
+          month={month}
+          money={(value) => formatMoney(value, "BRL", hidden)}
+        />
+      )}
 
       <InvoiceCheckCard
         key={`conferir-${data.check?.bank_total ?? ""}-${hidden}`}

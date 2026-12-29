@@ -15,6 +15,7 @@ import {
   type Sort,
 } from "@/lib/entry-columns";
 import { entryOf } from "@/lib/entry-name";
+import { MAX_REMINDER } from "@/lib/entry-reminders";
 import { formatMoney } from "@/lib/format";
 import type { Hint } from "@/lib/reconcile";
 import { parseTags, tagError } from "@/lib/tags";
@@ -28,6 +29,7 @@ const WIDTH: Partial<Record<ColumnId, string>> = {
   bank: "min-w-48 max-w-80",
   note: "min-w-40 max-w-72",
   link: "min-w-32 max-w-64",
+  reminder: "min-w-36 max-w-64",
   account: "min-w-24 max-w-40",
 };
 
@@ -38,6 +40,9 @@ const HEAD = "bg-surface sticky top-0 z-[2] shadow-[inset_0_-1px_0_var(--color-l
 
 /** O que fica parado precisa de fundo: o resto da linha passa por baixo. */
 const fixedTone = (marked: boolean) => (marked ? "bg-mist" : "bg-surface group-hover:bg-mist");
+
+/** "Abrir" também: com todas as colunas ligadas, ele ficaria fora da tela. */
+const OPEN_FIXED = "sticky right-0 shadow-[inset_1px_0_0_var(--color-line)]";
 
 /** O que o app acha que é, numa frase curta para a coluna. */
 export function hintText(hint: Hint, accountName: (id: string) => string): string {
@@ -63,6 +68,7 @@ export function EntryTable({
   onMarkAll,
   onOpen,
   onEdit,
+  onRemind,
   hints,
   onAccept,
 }: {
@@ -80,6 +86,8 @@ export function EntryTable({
   /** `links`: já nas ligações dele. */
   onOpen: (id: string, links: boolean) => void;
   onEdit: (item: FinanceTransaction, patch: Partial<EntryFields>) => void;
+  /** Escreveu o lembrete na linha; vazio tira. */
+  onRemind: (item: FinanceTransaction, text: string) => void;
   /** Só em "Para resolver": a coluna "O app acha que é". */
   hints: ReadonlyMap<string, Hint> | null;
   onAccept: (item: FinanceTransaction, hint: Hint) => void;
@@ -112,7 +120,7 @@ export function EntryTable({
       <div
         // `relative`: o texto só para leitor de tela rola junto, em vez de alargar a página.
         // A altura é a da tela: as duas barras de rolagem e os títulos ficam sempre à mão.
-        className="bg-surface focus-visible:outline-brand relative max-h-[calc(100dvh-7rem)] scroll-pt-10 overflow-auto rounded-2xl focus-visible:outline-2 sm:scroll-pl-80 print:max-h-none"
+        className="bg-surface focus-visible:outline-brand relative max-h-[calc(100dvh-7rem)] scroll-pt-10 scroll-pr-24 overflow-auto rounded-2xl focus-visible:outline-2 sm:scroll-pl-80 print:max-h-none"
         role="region"
         aria-label="Tabela de lançamentos"
         tabIndex={0}
@@ -159,7 +167,10 @@ export function EntryTable({
                   </th>
                 );
               })}
-              <th scope="col" className={`${HEAD} px-2 py-2`}>
+              <th
+                scope="col"
+                className="bg-surface sticky top-0 right-0 z-[3] px-2 py-2 shadow-[inset_1px_-1px_0_var(--color-line)]"
+              >
                 <span className="sr-only">Abrir</span>
               </th>
             </tr>
@@ -219,11 +230,14 @@ export function EntryTable({
                         hidden={hidden}
                         busy={busy}
                         onEdit={(patch) => onEdit(item, patch)}
+                        onRemind={(text) => onRemind(item, text)}
                         onLinks={() => onOpen(item.id, true)}
                       />
                     </td>
                   ))}
-                  <td className="px-2 py-1.5">
+                  <td
+                    className={`${OPEN_FIXED} z-[1] px-1 py-1.5 ${fixedTone(marked.has(item.id))}`}
+                  >
                     <button
                       type="button"
                       onClick={() => onOpen(item.id, false)}
@@ -254,6 +268,7 @@ function Cell({
   hidden,
   busy,
   onEdit,
+  onRemind,
   onLinks,
 }: {
   id: ColumnId;
@@ -263,6 +278,7 @@ function Cell({
   hidden: boolean;
   busy: boolean;
   onEdit: (patch: Partial<EntryFields>) => void;
+  onRemind: (text: string) => void;
   onLinks: () => void;
 }) {
   const value = cellValue(id, item, context);
@@ -290,6 +306,18 @@ function Cell({
         busy={busy}
         check={(text) => tagError(parseTags(text))}
         onSave={(text) => onEdit({ tags: parseTags(text) })}
+      />
+    );
+  if (id === "reminder")
+    return (
+      <TextCell
+        label={`Lembrete de ${name}`}
+        text={value}
+        start={item.reminder ?? ""}
+        placeholder="Dividir, decidir"
+        maxLength={MAX_REMINDER}
+        busy={busy}
+        onSave={onRemind}
       />
     );
   if (id === "category" && item.transfer_id === null)

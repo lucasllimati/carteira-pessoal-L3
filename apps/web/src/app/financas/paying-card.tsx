@@ -2,8 +2,10 @@
 
 import { CARD, CARD_TITLE, KPI_1, KPI_3, KPI_LABEL, SUBTITLE } from "@/components/ui";
 import type { Receivables } from "@/lib/api";
-import { formatDate, formatMoney, toChartNumber } from "@/lib/format";
+import { formatDate, formatMoney } from "@/lib/format";
 import { byPerson, owedSince, totalsByCurrency, waitText } from "@/lib/receivables";
+
+import { PeopleBars } from "./people-bars";
 
 /** "Você está pagando pelos outros": quanto, há quanto tempo, quem, e o que já desistiu. */
 export function PayingCard({
@@ -23,7 +25,6 @@ export function PayingCard({
   const lost = totalsByCurrency(data.given_up);
   const oldest = owedSince(data.open);
   const people = byPerson(data.open);
-  const biggest = Math.max(...people.map((p) => toChartNumber(p.brl)), 0);
   const join = (list: typeof totals) =>
     list.map((t) => formatMoney(t.total, t.currency, hidden)).join(" + ");
   return (
@@ -60,26 +61,10 @@ export function PayingCard({
         </dl>
       )}
       {people.length > 1 && (
-        <ul aria-label="Total por pessoa" className="flex flex-col gap-3 text-sm">
-          {people.map((person) => (
-            <li key={person.who} className="flex flex-col gap-1">
-              <span className="flex justify-between gap-4">
-                <span className="min-w-0 break-words">{person.who}</span>
-                <strong className="shrink-0 font-semibold tabular-nums">
-                  {join(person.totals)}
-                </strong>
-              </span>
-              {!hidden && biggest > 0 && (
-                <span aria-hidden="true" className="bg-mist h-2 overflow-hidden rounded-full">
-                  <span
-                    className="bg-series-1 block h-full rounded-full"
-                    style={{ width: `${(toChartNumber(person.brl) / biggest) * 100}%` }}
-                  />
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
+        <PeopleBars
+          hidden={hidden}
+          people={people.map(({ who, brl, totals: own }) => ({ who, brl, text: join(own) }))}
+        />
       )}
       {children}
     </section>

@@ -4,6 +4,7 @@
   que ficou; e a ordem das rendas.
 - `PUT /finance/funding/order`: a ordem das rendas (vazia volta à do app).
 - `GET`/`PUT /finance/entries/{id}/paid-by`: a origem de um gasto e a escolha da pessoa.
+- `GET`/`PUT /finance/cards/{id}/invoice/paid-by?month=`: a origem da fatura inteira.
 - `PUT /finance/incomes/{id}/expenses`: vários gastos de uma renda, ou de um resgate, de uma vez.
 
 De outra pessoa = 404. Anti-CSRF no roteador inteiro.
@@ -70,6 +71,18 @@ class PaidByOut(BaseModel):
     invoice: str | None
 
 
+class InvoicePaidByOut(BaseModel):
+    chosen_id: uuid.UUID | None
+    chosen: int
+    purchases: int
+    flows: list[FlowOut]
+    options: list[TransactionOut]
+    withdrawal_ids: list[uuid.UUID]
+
+
+type Month = Annotated[str, Query(pattern=r"^\d{4}-\d{2}$")]
+
+
 def _flow_out(flow: Flow) -> FlowOut:
     return FlowOut(
         source=flow.source,
@@ -126,4 +139,25 @@ def choose(entry_id: uuid.UUID, body: PaidByIn, fin: Fin) -> Response:
 def attach(income_id: uuid.UUID, body: ExpensesIn, fin: Fin) -> Response:
     with finance_errors():
         funding.attach(fin, income_id, add=body.add, remove=body.remove)
+    return Response(status_code=_NO_CONTENT)
+
+
+@router.get("/cards/{card_id}/invoice/paid-by")
+def invoice_paid_by(card_id: uuid.UUID, fin: Fin, month: Month) -> InvoicePaidByOut:
+    with finance_errors():
+        found = funding.invoice_paid_by(fin, card_id, calendar_month(month))
+    return InvoicePaidByOut(
+        chosen_id=found.chosen_id,
+        chosen=found.chosen,
+        purchases=found.purchases,
+        flows=[_flow_out(f) for f in found.flows],
+        options=[transaction_out(t) for t in found.options],
+        withdrawal_ids=found.withdrawal_ids,
+    )
+
+
+@router.put("/cards/{card_id}/invoice/paid-by", status_code=_NO_CONTENT)
+def choose_invoice(card_id: uuid.UUID, body: PaidByIn, fin: Fin, month: Month) -> Response:
+    with finance_errors():
+        funding.choose_invoice(fin, card_id, calendar_month(month), body.income_id)
     return Response(status_code=_NO_CONTENT)

@@ -36,8 +36,10 @@ import { todayIso } from "@/lib/forms";
 import { count } from "@/lib/plural";
 import { RECEIPT_ACCEPT, receiptError } from "@/lib/receipts";
 
+import { CardDebt } from "./card-debt";
 import { EntryChanges } from "./entry-changes";
 import { DebtsSection } from "./entry-debts";
+import { RelatedPeople, ReminderFields } from "./entry-reminder";
 import { LinksSection } from "./entry-links";
 import { MoveField, PurposeField, purposesFor } from "./entry-purpose";
 import { PartsSection, PeopleSection } from "./entry-split";
@@ -78,6 +80,8 @@ export function EntryEditor({ id, ...common }: Common & { id: string | null }) {
     async () => ({
       entry: current === null ? null : await api.getEntry(current),
       subcategories: await api.listSubcategories(),
+      // Só sugere: sem eles, a pessoa digita o nome.
+      names: await api.getKnownPeople().catch((): string[] => []),
     }),
     [current],
   );
@@ -99,6 +103,7 @@ export function EntryEditor({ id, ...common }: Common & { id: string | null }) {
       saved={another !== null && current === null}
       entry={state.data.entry}
       subcategories={state.data.subcategories}
+      names={state.data.names}
       notice={notice}
       onReload={reload}
       onCreated={(created, text) => {
@@ -145,6 +150,7 @@ function Section({
 export function EntryForm({
   entry,
   subcategories,
+  names = [],
   accounts,
   categories,
   initial,
@@ -162,6 +168,8 @@ export function EntryForm({
 }: Common & {
   entry: api.Entry | null;
   subcategories: api.Subcategory[];
+  /** Os nomes já usados, para sugerir. */
+  names?: string[];
   notice: string | null;
   onReload: () => Promise<void>;
   /** Um novo foi gravado e a janela continua nele, com um recado. */
@@ -709,11 +717,31 @@ export function EntryForm({
               {links}
             </Section>
           )}
+          {billed && days && account && out && /^\d{4}-\d{2}-\d{2}$/.test(draft.posted_on) && (
+            <Section title="Dívida com o cartão" info={null} open>
+              <CardDebt
+                card={account}
+                month={shiftMonth(invoiceMonth(draft.posted_on, days), Number(shift))}
+                money={money}
+              />
+            </Section>
+          )}
           {item && out && item.currency === "BRL" && splits && (
-            <Section title="De onde saiu o dinheiro" info={null}>
+            <Section
+              title={isCard ? "Pagar só esta compra com outro dinheiro" : "De onde saiu o dinheiro"}
+              info={isCard ? "Exceção" : null}
+            >
               <PaidBySection id={item.id} money={money} />
             </Section>
           )}
+          <Section
+            title="Lembrete e pessoas"
+            info={[draft.reminder.trim(), ...draft.related].filter(Boolean).join(" · ") || null}
+            open={draft.reminder !== "" || draft.related.length > 0}
+          >
+            <ReminderFields draft={draft} set={set} />
+            <RelatedPeople draft={draft} set={set} names={names} />
+          </Section>
           <Section
             title="Data de referência, observação e comprovante"
             info={

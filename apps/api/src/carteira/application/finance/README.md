@@ -31,6 +31,7 @@ Sempre da pessoa da sessão; recurso de outra pessoa = `FinanceNotFoundError` (4
 | `splits.py` | Divisões de sempre: regra por loja ou cartão, aplicada ao importar (`split_new`) e, se a pessoa mandar, ao que já está lançado (`apply`). |
 | `receivables.py` | A receber: gasto dividido (valor derivado) e avulso, com quem deve, motivo e dia do lembrete; quem e motivo cifrados; teto `MAX_RECEIVABLES`. |
 | `payables.py` | A pagar: o que a pessoa deve a quem comprou por ela, o pagamento que quita (inteiro ou parte) e o que lembrar. O gasto é o pagamento. |
+| `entry_reminders.py` | Lembrete num lançamento (o que rever e quando) e as pessoas ligadas a ele. Não muda total nem divide. |
 | `settlement.py` | Acerto com a pessoa: `assign` (vários gastos de alguém), `settle` (uma entrada ou crédito paga vários), `cover_installments` (parcelas que chegam depois de a compra ser paga inteira) e os créditos; teto `MAX_CREDITS`. |
 | `funding.py` | De onde saiu o dinheiro: `month_funding` (que entrada pagou cada gasto), `set_order` (ordem das rendas), `paid_by` e `choose` (a origem de um gasto: renda ou resgate) e `attach` (vários gastos de uma vez). A compra no cartão conta no mês em que a fatura vence. |
 | `closing.py` | Saldo dia a dia, conferência com o banco (causas da diferença depois da última que bate), ajuste e mês fechado (ADR 0041). A trava do mês é `refuse_if_closed`, em `transactions.py`. |

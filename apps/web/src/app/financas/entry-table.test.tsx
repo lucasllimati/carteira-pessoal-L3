@@ -52,6 +52,7 @@ const table = (hidden: boolean, hints: Map<string, Hint> | null = null) =>
       onOpen={run}
       onEdit={run}
       hints={hints}
+      onRemind={vi.fn()}
       onAccept={run}
     />,
   );

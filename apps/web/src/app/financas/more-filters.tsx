@@ -6,7 +6,7 @@ import { countMore, type Filters, NO_MORE } from "@/lib/transaction-filters";
 
 const PICK = `${FIELD_BASE} min-w-0 max-sm:flex-1 max-sm:basis-36 sm:max-w-52`;
 
-/** Pessoa, ligação, faixa de valor, parcelados e parte de terceiros. */
+/** Pessoa, ligação, faixa de valor, parcelados, parte de terceiros e lembrete. */
 export function MoreFilters({
   filters,
   people,
@@ -63,6 +63,7 @@ export function MoreFilters({
           [
             ["installments", "Só parcelados"],
             ["others", "Só com parte de terceiros"],
+            ["reminder", "Só com lembrete"],
           ] as const
         ).map(([key, label]) => (
           <label key={key} className="flex min-h-11 items-center gap-2 px-1">

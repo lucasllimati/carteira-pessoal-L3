@@ -39,6 +39,7 @@ from carteira.api.routes.finance import (
 from carteira.api.routes.finance_payables import PayableOut, payable_out
 from carteira.application.finance import (
     editor,
+    entry_reminders,
     month_links,
     payables,
     receivables,
@@ -81,6 +82,7 @@ class PersonIn(BaseModel):
 class LinkIn(BaseModel):
     other_id: uuid.UUID
     amount: Positive | None = None
+    who: Annotated[str, Field(max_length=60)] | None = None  # quem pagou, na ligação nova
 
 
 class MissingIn(BaseModel):
@@ -110,6 +112,13 @@ class DebtIn(BaseModel):
     who: Annotated[str, Field(min_length=1, max_length=payables.MAX_WHO)] | None = None
     note: Annotated[str, Field(max_length=payables.MAX_NOTE)] | None = None
     bought_on: EntryDay | None = None
+
+
+class ReminderIn(BaseModel):
+    """Texto vazio tira o lembrete."""
+
+    text: str = Field(max_length=entry_reminders.MAX_REMINDER)
+    on: EntryDay | None = None
 
 
 class BaseIn(BaseModel):
@@ -142,6 +151,11 @@ class EntryIn(BaseModel):
     reference_on: EntryDay | None = None
     # Nulo = deixa como está.
     debts: Annotated[list[DebtIn], Field(max_length=payables.MAX_DEBTS)] | None = None
+    reminder: ReminderIn | None = None
+    # Vários com a mesma grafia contam uma vez: o teto de verdade é o do caso de uso.
+    related: Annotated[list[Annotated[str, Field(max_length=80)]], Field(max_length=20)] | None = (
+        None
+    )
 
     def details(self) -> editor.Details:
         return editor.Details(
@@ -160,12 +174,14 @@ class EntryIn(BaseModel):
             ],
             links=None
             if self.links is None
-            else [editor.LinkInput(item.other_id, item.amount) for item in self.links],
+            else [editor.LinkInput(item.other_id, item.amount, item.who) for item in self.links],
             missing=[editor.MissingEntry(**item.model_dump()) for item in self.missing],
             reference_on=self.reference_on,
             debts=None
             if self.debts is None
             else [payables.DebtInput(**item.model_dump()) for item in self.debts],
+            reminder=None if self.reminder is None else (self.reminder.text, self.reminder.on),
+            related=self.related,
         )
 
 

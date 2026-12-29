@@ -26,6 +26,8 @@ export type FinancePending = {
   toResolve: number;
   due: number;
   found: number;
+  /** Lançamentos com lembrete para hoje ou antes. */
+  remind: number;
   missing: readonly MissingBill[];
 };
 
@@ -76,8 +78,16 @@ function missingItem(bill: MissingBill): PendingItem {
   };
 }
 
-function financeItems({ toResolve, due, found, missing }: FinancePending): PendingItem[] {
+function financeItems({ toResolve, due, found, remind, missing }: FinancePending): PendingItem[] {
   const counted = [
+    {
+      id: "lembretes-de-lancamentos",
+      n: remind,
+      text: `${count(remind, "lançamento")} que você quis rever`,
+      detail: "O dia que você marcou chegou.",
+      href: "/financas?aba=lembretes",
+      action: "Rever",
+    },
     {
       id: "resolver",
       n: toResolve,

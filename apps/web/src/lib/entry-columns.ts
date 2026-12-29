@@ -6,6 +6,7 @@ import type { EntryFields, EntryLink, FinanceTransaction, Subcategory } from "./
 import { csvCell } from "./csv";
 import { sumMoney, subtractMoney, toCents } from "./decimal";
 import { entryOf } from "./entry-name";
+import { reminderText } from "./entry-reminders";
 import type { FinanceCategory } from "./finance";
 import { type CurrencyCode, formatDate, formatMonthLong } from "./format";
 import { missingOf, ownOf } from "./reconcile";
@@ -22,7 +23,8 @@ export const COLUMNS = [
   { id: "mine", label: "Minha parte", on: true, money: true },
   { id: "others", label: "Terceiros", on: true, money: true },
   { id: "link", label: "Vínculo", on: true },
-  { id: "person", label: "Pessoa", on: false },
+  { id: "person", label: "Pessoas", on: false },
+  { id: "reminder", label: "Lembrete", on: false },
   { id: "waiting", label: "Falta receber", on: false, money: true },
   { id: "refunded", label: "Devolução ligada", on: false, money: true },
   { id: "installment", label: "Parcela", on: false },
@@ -140,8 +142,13 @@ export function linkText(item: FinanceTransaction, link: EntryLink, context: Con
   return isOut(item) ? `Devolvido por ${name}` : `Paga ${name}`;
 }
 
+/** Quem deve, quem pagou e quem só está ligado a ele. */
 export function peopleIn(item: FinanceTransaction, people: People): string[] {
-  const names = [...(people.owes.get(item.id) ?? []).map((d) => d.who), people.paid.get(item.id)];
+  const names = [
+    ...(people.owes.get(item.id) ?? []).map((d) => d.who),
+    people.paid.get(item.id),
+    ...item.related,
+  ];
   return [...new Set(names.filter((name): name is string => Boolean(name)))];
 }
 
@@ -184,6 +191,8 @@ export function cellValue(id: ColumnId, item: FinanceTransaction, context: Conte
         .join(", ");
     case "person":
       return peopleIn(item, context.people).join(", ");
+    case "reminder":
+      return reminderText(item);
     case "installment":
       return item.installment ? `${item.installment.number} de ${item.installment.total}` : "";
     case "invoice":

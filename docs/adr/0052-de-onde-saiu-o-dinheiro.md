@@ -19,6 +19,7 @@ O caminho do dinheiro juntava todas as rendas num bolo e o repartia pelos gastos
 8. **O resgate paga primeiro** (2026-12-28, a pedido do dono): quem tira da caixinha tira para gastar. O resgate do valor da compra, perto do dia, já aparece ligado a ela sem confirmação (a mesma sugestão do ADR 0040); o que pagou a fatura cobre as compras dela; o resto dos resgates sai antes das rendas.
 9. **A compra no cartão sai do dinheiro do mês em que a fatura vence**, não do mês da compra. O gasto do Resumo e do orçamento continua no mês da compra. A tela diz quanto guardar para as próximas faturas, a ideia do YNAB de separar o dinheiro na hora da compra.
 10. **A fatura vem do dia do fechamento e a pessoa pode trocar pela vizinha** (`finance_transactions.invoice_month`, migração 0104): a loja às vezes manda a cobrança dias depois. Vale para a fatura, as próximas, as parcelas que faltam e o caminho do dinheiro. Só a anterior ou a seguinte; se a data da compra mudar para longe, a escolha deixa de valer.
+11. **Quem recebe a renda é a fatura** (2026-12-29, a pedido do dono): a compra no cartão é uma dívida com o cartão. A janela da compra mostra a fatura; a renda ou o resgate se escolhe uma vez, na fatura inteira (grava `paid_by_id` em cada compra dela). A escolha por compra continua, para a exceção. Compra que chega depois fica no automático até a pessoa escolher de novo, e a tela diz isso.
 
 ## Alternativas
 

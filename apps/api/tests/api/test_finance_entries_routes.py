@@ -499,3 +499,18 @@ def test_another_person_sees_and_changes_nothing(api: TestClient) -> None:
     assert save(api, own, category_id=home, subcategory_id=sub).status_code == 404
     link = [{"other_id": entry, "amount": None}]
     assert save(api, own, category_id=home, links=link).status_code == 404
+
+
+def test_who_owed_everything_paid_a_little_more(api: TestClient) -> None:
+    """79,90 pagos por alguém e 80,00 de volta: quita a dívida, e os 0,10 são troco."""
+    account = sign_up(api)
+    person = {"who": "Bia", "amount": "79.90", "remind_on": "2026-12-01"}
+    bill = create(api, {"base": base(account, "-79.90", "Internet"), "people": [person]})
+    pix = create(api, {"base": base(account, "80.00", "Pix de Bia")})
+    link = {"other_id": pix, "amount": "79.90", "who": "Bia"}
+    assert save(api, bill, links=[link], people=[]).status_code == 204
+
+    found = read(api, bill)
+    assert found["people"] == []
+    assert [x["amount"] for x in found["links"]] == ["79.90"]
+    assert api.get("/finance/receivables", headers=WEB).json()["open"] == []

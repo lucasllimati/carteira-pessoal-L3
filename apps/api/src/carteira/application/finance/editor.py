@@ -10,6 +10,7 @@
   é criada já ligada, no mesmo pedido. Se ela estava dentro de um pagamento de fatura, sai dele
   (`purchase_split.py`); se voltou só uma parte, o resto fica a receber da pessoa.
 - **O que ele paga:** as dívidas com alguém que o lançamento quita (`payables.set_debts`).
+- **Lembrete e pessoas ligadas:** o que rever depois e quem tem a ver (`entry_reminders.py`).
 - **Parcelado:** no cartão, entra a parcela digitada e as próximas são projetadas como as da
   fatura. Fora do cartão, vira um recorrente com fim.
 - **Vários de uma vez:** categoria, subcategoria, gasto fixo, etiquetas e conferido, todos ou
@@ -36,6 +37,7 @@ from carteira.application.finance.context import (
     FinanceConflictError,
     FinanceNotFoundError,
 )
+from carteira.application.finance.entry_reminders import put_related, put_reminder
 from carteira.application.finance.payables import (
     DebtInput,
     PayableView,
@@ -118,6 +120,9 @@ class Details:
     missing: Sequence[MissingEntry] = ()
     reference_on: date | None = None
     debts: Sequence[DebtInput] | None = None  # as que ele paga; nulo = deixa como está
+    # Nulo = deixa como está; texto vazio tira o lembrete.
+    reminder: tuple[str, date | None] | None = None
+    related: Sequence[str] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -248,6 +253,10 @@ def _save_details(fin: Finance, row: FinanceTransactionRow, data: Details) -> No
     fin.repo.set_parts(
         fin.user_id, row.id, [(p.category_id, p.subcategory_id, p.amount) for p in data.parts]
     )
+    if data.reminder is not None:
+        put_reminder(fin, row, *data.reminder)
+    if data.related is not None:
+        put_related(fin, row, data.related)
     if data.links is not None:
         _save_links(fin, row, data.links)
     _create_missing(fin, row, data.missing)

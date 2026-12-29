@@ -93,7 +93,7 @@ Por pessoa (não pela carteira de investimentos em uso). Contas e categorias sã
 | `settle-panel.test.tsx` | A pessoa do crédito, a lista e o vazio. |
 | `income-tab.tsx` | `IncomeTab`, Lançamentos → Por renda (`?aba=rendas`): os totais do mês e uma lista. Resgates e rendas da mesma categoria ficam numa linha que se abre nas entradas, e cada entrada no que pagou. "Está certo" confirma os gastos que estão pela ordem ("Está tudo certo", os do mês); "Escolher gastos" marca vários com a soma na tela; o rodapé diz quanto guardar para as próximas faturas. |
 | `income-tab.test.tsx` | Testes de marcação: grupos, conferido, valores ocultos e a soma da escolha. |
-| `entries-switch.tsx` | `EntriesSwitch`: Todos, Para resolver e Por renda. |
+| `entries-switch.tsx` | `EntriesSwitch`: Todos, Para resolver, Lembretes e Por renda. |
 | `source-list.tsx` | O que cada entrada pagou, guardou e deixou na conta, abaixo do desenho do caminho. |
 | `paid-by-section.tsx` | Na janela do gasto: de onde saiu o dinheiro e a escolha da renda ou do resgate, gravada na hora. |
 | `invoice-field.tsx` | `InvoiceField`: na janela da compra no cartão, a fatura em que ela cai e a troca pela vizinha, com aviso perto do fechamento. |
@@ -113,8 +113,17 @@ Por pessoa (não pela carteira de investimentos em uso). Contas e categorias sã
 | `receivable-form.tsx` | Formulário do lembrete: quem, quanto (só no avulso), descrição, datas, observações, todo mês e o gasto de que veio. |
 | `entry-purpose.tsx` | "O que é este dinheiro?": a pergunta que decide o que a janela do lançamento mostra, e a outra ponta do que só mudou de conta. |
 | `entry-debts.tsx` | "Paguei o que eu devia", na janela do lançamento: as compras de outra pessoa que este dinheiro paga, já anotadas ou novas. |
-| `payables-card.tsx` | "Você deve", na aba A receber e a pagar: anotar, lembrar, já paguei (ligando ao Pix) e desfazer. |
+| `payables-card.tsx` | "Você deve", na aba A receber e a pagar: total, por pessoa, como pagar, lembrar de novo, pagar uma ou todas (ligando ao Pix) e desfazer. |
 | `payables-card.test.tsx` | Testes de marcação de "Você deve": lista, total, valores ocultos e pago sem lançamento. |
+| `people-bars.tsx` | Total por pessoa com barras, igual no que te devem e no que você deve. |
+| `debts-balance.tsx` | Os dois lados juntos: te devem, você deve, o que sobra e quem está dos dois lados. |
+| `card-debt.tsx` | A compra no cartão como dívida: a fatura dela, na janela do lançamento, e as faturas a pagar em A receber e a pagar. |
+| `card-debt.test.tsx` | O que falta das faturas, a paga de fora e a fatura com escolhas diferentes. |
+| `invoice-source.tsx` | Em Cartões: a renda ou o resgate que paga a fatura inteira. |
+| `source-options.tsx` | As opções de "foi pago com", em resgates e rendas. |
+| `entry-reminder.tsx` | Na janela do lançamento: o lembrete (motivo e dia) e as pessoas ligadas. |
+| `reminders-tab.tsx` | Lançamentos, Lembretes (`?aba=lembretes`): para agora, mais adiante e sem dia; resolvido, lembrar de novo e abrir. |
+| `reminders-tab.test.tsx` | Testes de marcação da lista de lembretes. |
 | `entry-picker.tsx` | Escolher o lançamento de um valor a receber: o gasto de que veio ou a entrada que pagou, com busca. |
 | `payee-ranking.tsx` | "Para quem foi o dinheiro" em Lançamentos: gastos por loja ou pessoa. |
 | `saved-money.test.tsx` | Testes de marcação: caixinha que paga, guardado e investido, fatura num gasto só e a receber. |

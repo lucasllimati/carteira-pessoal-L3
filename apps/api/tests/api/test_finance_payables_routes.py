@@ -128,3 +128,14 @@ def test_only_an_expense_of_the_same_person_pays(api: TestClient) -> None:
     mine = add(api)
     assert pay(api, mine, pix).status_code == 404
     assert api.post("/finance/payables", headers=WEB, json={**DEBT, "who": " "}).status_code == 422
+
+
+def test_how_to_pay_is_kept_and_may_change_when_paying(api: TestClient) -> None:
+    sign_up(api)
+    debt = add(api, method="pix")
+    assert listed(api)["open"][0]["method"] == "pix"
+    body = {"payment_id": None, "method": "cash"}
+    assert api.put(f"/finance/payables/{debt}/paid", headers=WEB, json=body).status_code == 204
+    assert listed(api)["paid"][0]["method"] == "cash"
+    wrong = api.post("/finance/payables", headers=WEB, json={**DEBT, "method": "cheque"})
+    assert wrong.status_code == 422

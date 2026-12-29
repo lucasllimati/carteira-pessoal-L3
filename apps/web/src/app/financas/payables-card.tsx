@@ -3,7 +3,6 @@
 import { useState } from "react";
 
 import { useConfirm } from "@/components/confirm-dialog";
-import { LoadError } from "@/components/load-error";
 import { Modal } from "@/components/modal";
 import { MoneyInput } from "@/components/number-input";
 import { RevealGate } from "@/components/reveal-gate";
@@ -13,55 +12,29 @@ import {
   CARD,
   CARD_TITLE,
   FIELD,
+  KPI_1,
+  KPI_3,
+  KPI_LABEL,
   LABEL,
   ROW_ACTION,
   ROW_LINK,
   ROW_QUIET,
   SUBTITLE,
 } from "@/components/ui";
-import { useResource } from "@/components/use-resource";
 import { addDays } from "@/lib/agenda";
 import * as api from "@/lib/api";
 import { sumMoney } from "@/lib/decimal";
 import { entryOf } from "@/lib/entry-name";
 import { formatDate, formatMoney } from "@/lib/format";
 import { DECIMAL_HINT, parseDecimalInput, todayIso } from "@/lib/forms";
-import { whenFree } from "@/lib/when-free";
+import { coveredBy, methodLabel, METHODS, payableInput, samePerson } from "@/lib/payables";
+import { byPerson, waitText } from "@/lib/receivables";
 
 import { EntryPicker } from "./entry-picker";
+import { PeopleBars } from "./people-bars";
+import { LaterSelect } from "./reminders-tab";
 
-/** "Você deve": o que alguém comprou para a pessoa e ela ainda vai devolver. */
-export function PayablesCard({
-  accounts,
-  hidden,
-  onChanged,
-}: {
-  accounts: api.FinanceAccount[];
-  hidden: boolean;
-  onChanged: () => Promise<void>;
-}) {
-  const { state, reload } = useResource(load);
-  if (state.kind === "loading")
-    return (
-      <div role="status" className="bg-surface h-40 animate-pulse rounded-2xl">
-        <span className="sr-only">Carregando o que você deve…</span>
-      </div>
-    );
-  if (state.kind === "error") return <LoadError message={state.message} onRetry={reload} />;
-  return (
-    <PayableList
-      data={state.data}
-      accounts={accounts}
-      hidden={hidden}
-      onChanged={async () => {
-        await Promise.all([reload(), onChanged()]);
-      }}
-    />
-  );
-}
-
-const load = () => whenFree(api.getPayables);
-
+/** "Você deve": o que alguém comprou para a pessoa e ela ainda vai devolver, por pessoa. */
 export function PayableList({
   data,
   accounts,
@@ -75,11 +48,21 @@ export function PayableList({
 }) {
   const ask = useConfirm();
   const [editing, setEditing] = useState<string | null>(null);
-  const [paying, setPaying] = useState<api.Payable | null>(null);
+  const [paying, setPaying] = useState<api.Payable[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const today = todayIso();
   const total = sumMoney(data.open.map((item) => item.amount));
+  const people = byPerson(data.open.map((item) => ({ ...item, currency: "BRL" as const })));
+  const oldest = data.open
+    .flatMap((item) => item.bought_on ?? [])
+    .sort()
+    .at(0);
+  const next = data.open
+    .flatMap((item) => item.remind_on ?? [])
+    .sort()
+    .at(0);
+  const [method, setMethod] = useState<api.PayMethod>("cash");
 
   async function run(action: () => Promise<unknown>) {
     setBusy(true);
@@ -91,10 +74,19 @@ export function PayableList({
       setPaying(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Não deu certo.");
+      // Um pagamento de várias pode ter parado no meio: a lista mostra o que já valeu.
+      await onChanged();
     } finally {
       setBusy(false);
     }
   }
+
+  const payTotal = sumMoney((paying ?? []).map((item) => item.amount));
+  const startPaying = (items: api.Payable[]) => {
+    setError(null);
+    setMethod(items[0].method && items[0].method !== "pix" ? items[0].method : "cash");
+    setPaying(items);
+  };
 
   const form = (current: api.Payable | null) => (
     <PayableForm
@@ -109,34 +101,70 @@ export function PayableList({
 
   return (
     <section aria-labelledby="voce-deve" className={CARD}>
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 flex-1 basis-64">
           <h2 id="voce-deve" className={CARD_TITLE}>
             Você deve
           </h2>
+          {data.open.length > 0 && (
+            <p className={`${KPI_1} mt-1`}>{formatMoney(total, "BRL", hidden)}</p>
+          )}
           <p className={SUBTITLE}>
-            Alguém comprou para você? Anote aqui e, quando pagar, ligue ao Pix. O gasto conta uma
-            vez só, no pagamento.
+            {data.open.length > 0
+              ? "É o que alguém pagou por você. O gasto conta uma vez só, quando você pagar."
+              : "Alguém comprou para você? Anote aqui e, quando pagar, ligue ao Pix. O lembrete aparece aqui, na Agenda e no celular, se você ligou os avisos."}
           </p>
         </div>
-        {data.open.length > 0 && (
-          <p className="text-xl font-semibold tabular-nums">{formatMoney(total, "BRL", hidden)}</p>
+        {editing !== "new" && (
+          <button type="button" onClick={() => setEditing("new")} className={BTN_SECONDARY}>
+            Anotar o que devo
+          </button>
         )}
       </div>
+      {(oldest || next) && (
+        <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+          {oldest && (
+            <div>
+              <dt className={KPI_LABEL}>Devendo há</dt>
+              <dd className={KPI_3}>{waitText(oldest, today)}</dd>
+              <dd className="text-muted text-xs">desde {formatDate(oldest)}</dd>
+            </div>
+          )}
+          {next && (
+            <div>
+              <dt className={KPI_LABEL}>Próximo a pagar</dt>
+              <dd className={KPI_3}>{next <= today ? "Agora" : formatDate(next)}</dd>
+            </div>
+          )}
+        </dl>
+      )}
+      {people.length > 0 && data.open.length > 1 && (
+        <PeopleBars
+          hidden={hidden}
+          people={people.map(({ who, brl }) => {
+            const own = data.open.filter((item) => samePerson(item.who, who));
+            return {
+              who,
+              brl,
+              text: formatMoney(brl, "BRL", hidden),
+              action: own.length > 1 && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => startPaying(own)}
+                  className={ROW_LINK}
+                >
+                  Pagar tudo<span className="sr-only"> de {who}</span>
+                </button>
+              ),
+            };
+          })}
+        />
+      )}
       <p role="alert" className="text-loss text-sm empty:hidden">
         {paying === null ? (error ?? "") : ""}
       </p>
-      {editing === "new" ? (
-        form(null)
-      ) : (
-        <button
-          type="button"
-          onClick={() => setEditing("new")}
-          className={`${BTN_SECONDARY} self-start`}
-        >
-          Anotar o que devo
-        </button>
-      )}
+      {editing === "new" && form(null)}
       {data.open.length > 0 && (
         <ul aria-label="A pagar" className="divide-line divide-y">
           {data.open.map((item) => (
@@ -145,7 +173,11 @@ export function PayableList({
                 <div className="min-w-0">
                   <h3 className="font-semibold break-words">{item.who}</h3>
                   <p className="text-muted text-sm break-words">
-                    {[item.note, item.bought_on && `comprado em ${formatDate(item.bought_on)}`]
+                    {[
+                      item.note,
+                      item.bought_on && `comprado em ${formatDate(item.bought_on)}`,
+                      item.method && `pagar com ${methodLabel(item.method)}`,
+                    ]
                       .filter(Boolean)
                       .join(" · ")}
                   </p>
@@ -168,15 +200,24 @@ export function PayableList({
               {editing === item.id ? (
                 <RevealGate hidden={hidden}>{form(item)}</RevealGate>
               ) : (
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     disabled={busy}
-                    onClick={() => setPaying(item)}
+                    onClick={() => startPaying([item])}
                     className={ROW_ACTION}
                   >
                     Já paguei<span className="sr-only"> {item.who}</span>
                   </button>
+                  <LaterSelect
+                    label={`Lembrar de novo de pagar ${item.who}`}
+                    busy={busy}
+                    onPick={(day) =>
+                      void run(() =>
+                        api.updatePayable(item.id, payableInput(item, { remind_on: day })),
+                      )
+                    }
+                  />
                   <button
                     type="button"
                     disabled={busy}
@@ -222,7 +263,7 @@ export function PayableList({
                     {formatDate(item.paid_on ?? today)}
                     {item.payment
                       ? `, por ${entryOf(item.payment).name}`
-                      : ", sem lançamento ligado"}
+                      : `, sem lançamento ligado${item.method ? ` (${methodLabel(item.method)})` : ""}`}
                   </span>
                 </span>
                 <button
@@ -242,7 +283,9 @@ export function PayableList({
         {paying && (
           <div className="flex flex-col gap-4">
             <p className="text-muted text-sm">
-              Escolha o Pix que você mandou. Se for menos que o total, o resto continua a pagar.
+              {paying[0].who}: {formatMoney(payTotal, "BRL", hidden)}
+              {paying.length > 1 && ` em ${paying.length} anotações`}. Escolha o Pix que você
+              mandou. Se for menos que isso, o resto continua a pagar.
             </p>
             <p role="alert" className="text-loss text-sm empty:hidden">
               {error ?? ""}
@@ -250,24 +293,65 @@ export function PayableList({
             <EntryPicker
               accounts={accounts}
               side="payment"
-              amount={paying.amount}
-              near={paying.remind_on ?? today}
+              amount={payTotal}
+              near={paying[0].remind_on ?? today}
               hidden={hidden}
               busy={busy}
-              onPick={(entry) => void run(() => api.payPayable(paying.id, entry.id))}
+              onPick={(entry) =>
+                void run(async () => {
+                  for (const item of coveredBy(paying, entry.amount))
+                    await api.payPayable(item.id, entry.id);
+                })
+              }
             />
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void run(() => api.payPayable(paying.id, null))}
-              className={BTN_SECONDARY}
-            >
-              Paguei em dinheiro ou fora do app
-            </button>
+            <div className="border-line flex flex-wrap items-end gap-3 border-t pt-4">
+              <label className={LABEL}>
+                Não está nos lançamentos? Diga como pagou
+                <MethodSelect value={method} onChange={(value) => value && setMethod(value)} />
+              </label>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  void run(async () => {
+                    for (const item of paying) await api.payPayable(item.id, null, method);
+                  })
+                }
+                className={BTN_SECONDARY}
+              >
+                Marcar como pago
+              </button>
+            </div>
           </div>
         )}
       </Modal>
     </section>
+  );
+}
+
+function MethodSelect({
+  value,
+  empty,
+  onChange,
+}: {
+  value: api.PayMethod | null;
+  /** O texto de "ainda não sei"; sem ele, precisa escolher. */
+  empty?: string;
+  onChange: (value: api.PayMethod | null) => void;
+}) {
+  return (
+    <select
+      value={value ?? ""}
+      onChange={(e) => onChange((e.target.value || null) as api.PayMethod | null)}
+      className={FIELD}
+    >
+      {empty && <option value="">{empty}</option>}
+      {METHODS.map((m) => (
+        <option key={m.value} value={m.value}>
+          {m.label}
+        </option>
+      ))}
+    </select>
   );
 }
 
@@ -289,6 +373,7 @@ function PayableForm({
   const [remind, setRemind] = useState(
     current ? (current.remind_on ?? "") : addDays(todayIso(), 7),
   );
+  const [method, setMethod] = useState<api.PayMethod | null>(current ? current.method : "pix");
   const [error, setError] = useState<string | null>(null);
 
   function submit(event: React.FormEvent) {
@@ -304,6 +389,7 @@ function PayableForm({
       amount: value,
       bought_on: bought || null,
       remind_on: remind || null,
+      method,
     });
   }
 
@@ -356,6 +442,10 @@ function PayableForm({
             onChange={(e) => setRemind(e.target.value)}
             className={FIELD}
           />
+        </label>
+        <label className={LABEL}>
+          Como vai pagar (opcional)
+          <MethodSelect value={method} empty="Ainda não sei" onChange={setMethod} />
         </label>
       </div>
       <p role="alert" className="text-loss text-sm empty:hidden">

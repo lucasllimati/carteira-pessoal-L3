@@ -2,11 +2,14 @@ import { describe, expect, it } from "vitest";
 
 import type { FinanceTransaction } from "./api";
 import {
+  canLink,
+  changeOf,
   type Draft,
   draftOf,
   entryValue,
   installmentValues,
   linkAmount,
+  linkTo,
   missingProblem,
   missingRest,
   newMissing,
@@ -16,6 +19,7 @@ import {
   readDraft,
   type Ready,
   sumsOf,
+  unlinkFrom,
   linkDebt,
   withPurpose,
 } from "./entry-editor";
@@ -277,6 +281,7 @@ describe("paguei o que eu devia", () => {
     remind_on: null,
     paid_on: null,
     payment: null,
+    method: null,
   };
   const start = draft({ amount: "50,00" });
   const owed = withPurpose(start, "owed", start, () => false);
@@ -309,5 +314,49 @@ describe("paguei o que eu devia", () => {
     const mine = withPurpose(saved, "mine", saved, () => false);
     expect(mine.debts).toEqual([]);
     expect(withPurpose(mine, "owed", saved, () => false).debts).toEqual(saved.debts);
+  });
+});
+
+describe("quem devia já pagou", () => {
+  const pix = tx({ id: "pix", amount: "80.00", description: "Transferencia recebida BIA SOUZA" });
+  const owed = draft({
+    amount: "79,90",
+    purpose: "people",
+    split: "value",
+    people: [person("Bía", "79,90")],
+  });
+
+  it("a entrada quita a dívida inteira, com os centavos a mais de troco", () => {
+    expect(canLink(owed, pix)).toBe(true);
+    const paid = { ...owed, ...linkTo(owed, pix, "80.00") };
+    expect(paid.people).toEqual([]);
+    expect(paid.links[0]).toMatchObject({ amount: "79,90" });
+    expect(changeOf(paid.links[0])).toBe("0.10");
+    expect(sumsOf(paid)?.own).toBe("0.00");
+    const { body } = ready(readDraft(paid, null));
+    expect(body.links).toEqual([{ other_id: "pix", amount: "79.90", who: "Bía" }]);
+    // Tirou a ligação: a dívida volta.
+    expect(unlinkFrom(paid, 0)).toMatchObject({
+      links: [],
+      people: [{ who: "Bía", value: "79,90" }],
+    });
+  });
+
+  it("pagou uma parte: deve o resto, e o que é da dona não muda", () => {
+    const two = draft({ people: [person("Bia"), person("Caio")] }); // 33,33 de cada
+    const part = { ...two, ...linkTo(two, pix, "20.00") };
+    expect(part.people.map((p) => [p.who, p.value])).toEqual([
+      ["Bia", "13,33"],
+      ["Caio", "33,33"],
+    ]);
+    expect(sumsOf(part)?.own).toBe("33.34");
+    expect(changeOf({ ...part.links[0], room: "200.00" })).toBeNull();
+  });
+
+  it("não adivinha entre duas pessoas sem o nome na entrada", () => {
+    const other = tx({ amount: "50.00", description: "PIX RECEBIDO" });
+    const two = draft({ withMe: false, people: [person("Bia"), person("Caio")] });
+    expect(canLink(two, other)).toBe(false);
+    expect(canLink(owed, other)).toBe(true); // uma pessoa só: é dela
   });
 });

@@ -50,3 +50,21 @@ export const choosePaidBy = (entryId: string, income_id: string | null) =>
   jsonRequest<void>(`/finance/entries/${id(entryId)}/paid-by`, "PUT", {
     income_id,
   });
+
+/** O mesmo, para todas as compras de uma fatura. */
+export type InvoicePaidBy = {
+  /** A mesma em todas as compras; senão, `null`. */
+  chosen_id: string | null;
+  /** Quantas compras têm escolha. */
+  chosen: number;
+  purchases: number;
+  flows: FundingFlow[];
+  options: FinanceTransaction[];
+  withdrawal_ids: string[];
+};
+const invoiceUrl = (cardId: string, month: string) =>
+  `/finance/cards/${id(cardId)}/invoice/paid-by?month=${encodeURIComponent(month)}`;
+export const getInvoicePaidBy = (cardId: string, month: string) =>
+  request<InvoicePaidBy>(invoiceUrl(cardId, month));
+export const chooseInvoicePaidBy = (cardId: string, month: string, income_id: string | null) =>
+  jsonRequest<void>(invoiceUrl(cardId, month), "PUT", { income_id });

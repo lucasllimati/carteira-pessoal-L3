@@ -27,6 +27,8 @@ const tx = (over: Partial<FinanceTransaction>) =>
     transfer_id: null,
     category_id: null,
     tags: [],
+    reminder: null,
+    related: [],
     parts: [],
     ...over,
   }) as FinanceTransaction;

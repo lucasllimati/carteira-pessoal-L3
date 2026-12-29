@@ -1335,6 +1335,9 @@ class FinanceTransactionRow(_Timestamps, Base):
             name="own_share_of_expense",
         ),
         CheckConstraint(
+            "reminder_on IS NULL OR reminder IS NOT NULL", name="reminder_day_of_reminder"
+        ),
+        CheckConstraint(
             "category_source IS NULL OR category_source IN ('rule', 'manual', 'auto')",
             name="category_source_valid",
         ),
@@ -1391,6 +1394,11 @@ class FinanceTransactionRow(_Timestamps, Base):
     invoice_month: Mapped[date | None] = mapped_column(Date)
     # Quando aconteceu de verdade, se não foi no dia do banco. Só informa: não muda total.
     reference_on: Mapped[date | None] = mapped_column(Date)
+    # O que a pessoa quer rever depois e, se ela disse, o dia. Só lembra: não muda total.
+    reminder: Mapped[bytes | None] = mapped_column(LargeBinary)
+    reminder_on: Mapped[date | None] = mapped_column(Date)
+    # Quem tem a ver com o lançamento (lista de nomes em JSON, cifrada). Não divide nem cobra.
+    related: Mapped[bytes | None] = mapped_column(LargeBinary)
     # Só na linha que compensa uma compra separada de um pagamento de fatura: a compra e o
     # pagamento. Sem um dos dois, ela some junto (CASCADE).
     split_purchase_id: Mapped[uuid.UUID | None] = mapped_column()
@@ -1534,6 +1542,10 @@ class FinancePayableRow(_Timestamps, Base):
         Index(None, "user_id", "payment_id"),
         CheckConstraint("amount > 0", name="amount_positive"),
         CheckConstraint("payment_id IS NULL OR paid_on IS NOT NULL", name="payment_of_paid"),
+        CheckConstraint(
+            "method IS NULL OR method IN ('pix', 'cash', 'card', 'transfer', 'other')",
+            name="method_valid",
+        ),
         ForeignKeyConstraint(
             ["user_id", "payment_id"],
             ["finance_transactions.user_id", "finance_transactions.id"],
@@ -1548,6 +1560,8 @@ class FinancePayableRow(_Timestamps, Base):
     amount: Mapped[Decimal] = mapped_column(Numeric(20, 2))
     bought_on: Mapped[date | None] = mapped_column(Date)
     remind_on: Mapped[date | None] = mapped_column(Date)  # nulo = sem lembrete
+    # Como vai pagar ou pagou; só informa.
+    method: Mapped[str | None] = mapped_column(String(8))
     paid_on: Mapped[date | None] = mapped_column(Date)
     payment_id: Mapped[uuid.UUID | None] = mapped_column()
 
