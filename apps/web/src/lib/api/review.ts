@@ -379,3 +379,17 @@ export const getInvestmentMatches = (month: string) =>
 /** Todos ou nenhum: arruma categoria, nome e conferido; o DARF em aberto fica pago. */
 export const acceptInvestmentMatches = (month: string, transaction_ids: string[]) =>
   jsonRequest<void>("/finance/investment-matches/accept", "POST", { month, transaction_ids });
+
+// --- Repetidos que já entraram -----------------------------------------------------------
+
+/** `drop` é o que dá para apagar; o que veio de arquivo fica. */
+export type RepeatedPair = { keep: FinanceTransaction; drop: FinanceTransaction };
+export const listRepeated = (month: string) =>
+  request<RepeatedPair[]>(`/finance/duplicates?month=${encodeURIComponent(month)}`);
+const pairIds = (pair: RepeatedPair) => ({ keep_id: pair.keep.id, drop_id: pair.drop.id });
+/** Apaga o repetido; o que fica recebe a categoria, o nome e a observação que só ele tinha. */
+export const dropRepeated = (pair: RepeatedPair) =>
+  jsonRequest<void>("/finance/duplicates/drop", "POST", pairIds(pair));
+/** São diferentes: os dois ficam conferidos e o aviso não volta. */
+export const keepRepeated = (pair: RepeatedPair) =>
+  jsonRequest<void>("/finance/duplicates/keep", "POST", pairIds(pair));

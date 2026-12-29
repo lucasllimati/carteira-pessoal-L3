@@ -49,6 +49,8 @@ Por pessoa (não pela carteira de investimentos em uso). Contas e categorias sã
 | `warranties-tab.tsx` | Aba Garantias (`?aba=garantias`): o que comprou, até quando a garantia vale e a nota (PDF ou foto, até 2 MB, cifrada). |
 | `transaction-row.tsx` | A linha de Lançamentos: categoria na hora, "Aplicar a parecidos", a pergunta do app em "Para resolver" e a caixa de marcar. |
 | `hint-note.tsx` | A pergunta do app (transferência, devolução, soma de devoluções ou categoria) e o que o "Sim" faz. |
+| `repeated-card.tsx` | "Parecem repetidos", em Para resolver: o que fica, o que sai e "São diferentes". |
+| `repeated-card.test.tsx` | O que cada lado mostra, sem pares e valores ocultos. |
 | `review-head.tsx` | "Para resolver" (`?aba=conciliar`): quanto falta, a fila um por um, as categorias reconhecidas e os outros meses. |
 | `review-cards.tsx` | Em "Para resolver": renda por origem, falta receber e devoluções já ligadas (editar abre o gasto nas devoluções dele, para mudar o valor, tirar ou ligar outra; desfazer solta). |
 | `review.test.tsx` | Testes de "Para resolver", da linha, da mudança de vários, das caixinhas e do aviso no Resumo. |

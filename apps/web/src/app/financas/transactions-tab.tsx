@@ -69,6 +69,7 @@ import { MoreFilters } from "./more-filters";
 import { PayeeRanking } from "./payee-ranking";
 import { RecurringEntries } from "./recurring-entries";
 import { SavedFilters } from "./saved-filters";
+import { RepeatedCard } from "./repeated-card";
 import { LinkedReimbursements, MonthIncome, Receivables } from "./review-cards";
 import { ReviewHead } from "./review-head";
 import type { Run } from "./run";
@@ -518,6 +519,13 @@ export function TransactionsTab({
             onStart={() => setOpen({ kind: "queue", id: null, done: NONE })}
             onAccept={(found) => void run(() => api.acceptGuesses(found))}
             onMonth={onMonth}
+          />
+          <RepeatedCard
+            key={`repeated-${month}-${version}`}
+            month={month}
+            hidden={hidden}
+            busy={busy}
+            run={run}
           />
           <SavingsCard month={month} hidden={hidden} busy={busy} run={run} />
         </>
