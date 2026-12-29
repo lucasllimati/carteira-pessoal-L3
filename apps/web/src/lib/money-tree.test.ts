@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { FinanceTransaction, FundingFlow } from "./api";
-import { hasPath } from "./money-path";
+import { hasPath, withRefunds } from "./money-path";
 import { choose, type Column, moneyTree, NO_CHOICE, type TreeData, treeLayout } from "./money-tree";
 
 const flow = (
@@ -138,4 +138,17 @@ describe("o caminho que se abre", () => {
     expect(sum(ribbons[1].map((r) => r.startSize))).toBeCloseTo(bands[1][0].size);
     expect(sum(ribbons[1].map((r) => r.endSize))).toBeCloseTo(sum(bands[2].map((b) => b.size)));
   });
+});
+
+it("o reembolso ligado entra como origem do gasto que ele pagou", () => {
+  const flows = withRefunds({
+    flows: [flow("income", "s", "expense", "m", "20.00", "1")],
+    returned: [{ income_id: "pix", expense_id: "1", category_id: "m", amount: "79.90" }],
+  });
+  const { columns } = moneyTree(data(flows, [entry("1", "m", null)]), NO_CHOICE);
+  expect(told(columns[0])).toEqual([
+    ["Reembolsos", "79.90"],
+    ["Salário", "20.00"],
+  ]);
+  expect(told(columns[1])).toEqual([["Mercado", "99.90"]]);
 });

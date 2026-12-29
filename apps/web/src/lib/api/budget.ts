@@ -143,6 +143,24 @@ export const getFinanceInsights = (month: string) =>
   request<FinanceInsights>(`/finance/insights?month=${encodeURIComponent(month)}`);
 
 /** O que já está comprometido em cada fatura a partir do mês. */
+/** `transfer`: o banco diz só "transferência". `other`: o texto não diz. */
+export type PaymentWay = "card" | "pix" | "transfer" | "boleto" | "debit" | "cash" | "other";
+/** Por onde saiu o dinheiro do mês, em reais. */
+export type PaymentWays = {
+  /** Somam o gasto do mês; `installments`: do total, o que é parcela. */
+  spent: {
+    way: PaymentWay;
+    account_id: string;
+    total: string;
+    installments: string;
+    count: number;
+  }[];
+  /** Investido ou guardado, e o que voltou: não é gasto. */
+  saved: { account_id: string; category_id: string; saved: string; returned: string }[];
+};
+export const getPaymentWays = (month: string) =>
+  request<PaymentWays>(`/finance/payment-ways?month=${encodeURIComponent(month)}`);
+
 export type UpcomingInvoice = {
   month: string;
   due: string;

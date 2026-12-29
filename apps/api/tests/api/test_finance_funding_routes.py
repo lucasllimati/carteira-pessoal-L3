@@ -215,7 +215,8 @@ def test_the_withdrawal_pays_first_and_can_be_chosen(api: TestClient) -> None:
     ]
     entry = paid(api, rent)
     assert {o["description"] for o in entry["options"]} == {"Salario", "Resgate A", "Resgate B"}
-    assert set(entry["withdrawal_ids"]) == {match, other}
+    groups = {g["kind"]: set(g["ids"]) for g in entry["groups"]}
+    assert groups["taken"] == {match, other}
     assert (entry["chosen_id"], entry["invoice"]) == (None, None)
 
     # Trocar de resgate, depois para o salário, e voltar ao automático.
@@ -420,3 +421,44 @@ def test_one_choice_pays_the_whole_invoice(api: TestClient) -> None:
     assert paid_by["chosen_id"] is None
     wrong = f"/finance/cards/{account}/invoice/paid-by?month=2027-01"
     assert api.get(wrong, headers=WEB).status_code == 404
+
+
+def test_what_was_returned_comes_apart_from_the_flows(api: TestClient) -> None:
+    account = sign_up(api)
+    bill = spend(api, account, "-79.90", "Internet", "Contas da casa", day="2026-12-07")
+    pix = spend(api, account, "80.00", "Pix de Bia", None, day="2026-12-07")
+    assert flow(api, "2026-12")[1] == "79.90"
+    linked = api.put(
+        f"/finance/entries/{bill}",
+        json={"category_id": categories(api)["Contas da casa"], "links": [{"other_id": pix}]},
+        headers=WEB,
+    )
+    assert linked.status_code == 204, linked.text
+    assert flow(api, "2026-12")[1] == "0.00"  # era todo de outra pessoa
+    body = api.get("/finance/funding?month=2026-12", headers=WEB).json()
+    assert [(r["income_id"], r["expense_id"], r["amount"]) for r in body["returned"]] == [
+        (pix, bill, "79.90")
+    ]
+    assert {bill, pix} <= {t["id"] for t in body["transactions"]}
+    assert bill not in {f["target_id"] for f in body["flows"]}
+    assert api.get("/finance/funding?month=2026-11", headers=WEB).json()["returned"] == []
+
+
+def test_a_card_refund_shows_in_the_month_of_the_invoice(api: TestClient) -> None:
+    account = sign_up(api)
+    card = new_card(api, closing_day=28, due_day=5)
+    gym = spend(api, card, "-120.00", "Academia", "Lazer", day="2026-11-10")
+    pix = spend(api, account, "70.00", "Pix de Bia", None, day="2026-11-12")
+    linked = api.put(
+        f"/finance/entries/{gym}",
+        json={"category_id": categories(api)["Lazer"], "links": [{"other_id": pix}]},
+        headers=WEB,
+    )
+    assert linked.status_code == 204, linked.text
+
+    def returned(month: str) -> list[str]:
+        body = api.get(f"/finance/funding?month={month}", headers=WEB).json()
+        return [r["amount"] for r in body["returned"]]
+
+    assert returned("2026-11") == []
+    assert returned("2026-12") == ["70.00"]

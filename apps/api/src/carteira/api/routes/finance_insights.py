@@ -2,6 +2,8 @@
 
 - `GET /finance/insights?month=AAAA-MM`: para que serve cada gasto, as subcategorias e o
   gasto acumulado do mês contra o normal.
+- `GET /finance/payment-ways?month=AAAA-MM`: por onde saiu o dinheiro (cartão, Pix, boleto) e o
+  que foi investido.
 - `GET /finance/cards/{id}/upcoming?month=AAAA-MM`: o que já está comprometido nas próximas
   faturas do cartão (alheio = 404).
 - `POST /finance/budgets/move`: passa orçamento de uma categoria para outra, só naquele mês.
@@ -29,6 +31,8 @@ from carteira.api.routes.finance import (
 from carteira.application.finance.budgets import move_budget
 from carteira.application.finance.cards import upcoming_invoices
 from carteira.application.finance.insights import month_insights
+from carteira.application.finance.payment_ways import month_payment_ways
+from carteira.domain.finance.payment_way import PaymentWay
 
 router = APIRouter(prefix="/finance", tags=["finanças"], dependencies=[Depends(require_web_client)])
 
@@ -90,6 +94,53 @@ def insights(fin: Fin, today: Today, month: Month) -> InsightsOut:
                 for d in found.pace.days
             ],
         ),
+    )
+
+
+class WayOut(BaseModel):
+    way: PaymentWay
+    account_id: uuid.UUID
+    total: str
+    installments: str
+    count: int
+
+
+class SavedOut(BaseModel):
+    account_id: uuid.UUID
+    category_id: uuid.UUID
+    saved: str
+    returned: str
+
+
+class PaymentWaysOut(BaseModel):
+    spent: list[WayOut]
+    saved: list[SavedOut]
+
+
+@router.get("/payment-ways")
+def payment_ways(fin: Fin, gate: Gate, month: Month) -> PaymentWaysOut:
+    with finance_slot(gate, fin.user_id), finance_errors():
+        found = month_payment_ways(fin, calendar_month(month))
+    return PaymentWaysOut(
+        spent=[
+            WayOut(
+                way=w.way,
+                account_id=w.account_id,
+                total=f"{w.total:.2f}",
+                installments=f"{w.installments:.2f}",
+                count=w.count,
+            )
+            for w in found.spent
+        ],
+        saved=[
+            SavedOut(
+                account_id=s.account_id,
+                category_id=s.category_id,
+                saved=f"{s.saved:.2f}",
+                returned=f"{s.returned:.2f}",
+            )
+            for s in found.saved
+        ],
     )
 
 

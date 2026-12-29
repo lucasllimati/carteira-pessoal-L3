@@ -5,7 +5,7 @@ from collections import defaultdict
 from datetime import date
 from decimal import Decimal
 
-from carteira.domain.finance.funding import Flow, Piece, allocate, default_rank, net
+from carteira.domain.finance.funding import Flow, Piece, allocate, default_rank, income_group, net
 
 NAMES: dict[uuid.UUID | None, str] = {None: "-"}
 
@@ -120,6 +120,20 @@ def test_a_refund_lowers_its_own_category() -> None:
 
 
 def test_the_order_of_who_did_not_touch_it() -> None:
-    ranked = ["Reembolsos", "Salário", "Pró-labore", "Rendimentos", None, "Lucros da empresa"]
-    mixed = [ranked[i] for i in (5, 1, 4, 0, 2, 3)]
+    ranked = ["Reembolsos", "Salário", "Pró-labore", "Freelas", None, "Lucros da empresa"]
+    ranked.append("Rendimentos")  # reinvestido: só paga se faltar o resto
+    mixed = [ranked[i] for i in (6, 5, 1, 4, 0, 2, 3)]
     assert sorted(mixed, key=default_rank) == ranked
+
+
+def test_income_groups_come_from_the_category_name() -> None:
+    names = {
+        "Pró-labore": "main",
+        "13º, férias e bônus": "main",
+        "Lucros e dividendos da empresa": "profit",
+        "Rendimentos": "yield",
+        "Dividendos": "yield",
+        "Dívidas recebidas": "other",
+        None: "other",
+    }
+    assert {name: income_group(name).value for name in names} == names

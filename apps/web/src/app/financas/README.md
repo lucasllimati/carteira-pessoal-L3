@@ -21,6 +21,8 @@ Por pessoa (não pela carteira de investimentos em uso). Contas e categorias sã
 | `spending-explorer.tsx` | "Para onde foi cada real": rosca e lista do gasto por categoria, no mês ou em 12 meses; tocar abre as subcategorias e o mês a mês da categoria, e a subcategoria leva aos lançamentos. |
 | `spending-explorer.test.tsx` | Todas as categorias, dentro de uma e valores ocultos. |
 | `nature-card.tsx` | Quanto do gasto é essencial e quanto é escolha. |
+| `payment-ways-card.tsx` | No Resumo: por onde saiu o dinheiro (cada cartão, com à vista e parcelas, Pix, boleto) e o investido. |
+| `payment-ways-card.test.tsx` | Forma, banco, parcelas, investido e valores ocultos. |
 | `insights.test.tsx` | Testes de marcação dos cartões de gráficos, das próximas faturas, do custo por ano e de remanejar. |
 | `daily-allowance.tsx` | "Quanto dá para gastar por dia" no Resumo do mês em curso (ideia B1): `DailyAllowanceCard` lê os recorrentes, a previsão, o plano de aporte e as faturas do mês; `DailyAllowanceView` mostra o valor, até quando vale, o aviso de dinheiro em conta que não cobre o que vence, o que falta cadastrar e "Ver a conta". Sem receita conhecida, não aparece. |
 | `daily-allowance.test.tsx` | Testes de marcação: o valor e a conta, último dia, mês sem sobra, o que falta cadastrar, dinheiro curto e valores ocultos. |
@@ -120,7 +122,8 @@ Por pessoa (não pela carteira de investimentos em uso). Contas e categorias sã
 | `card-debt.tsx` | A compra no cartão como dívida: a fatura dela, na janela do lançamento, e as faturas a pagar em A receber e a pagar. |
 | `card-debt.test.tsx` | O que falta das faturas, a paga de fora e a fatura com escolhas diferentes. |
 | `invoice-source.tsx` | Em Cartões: a renda ou o resgate que paga a fatura inteira. |
-| `source-options.tsx` | As opções de "foi pago com", em resgates e rendas. |
+| `source-options.tsx` | As opções de "foi pago com": renda principal, lucros, resgates, outras e rendimentos. |
+| `source-options.test.tsx` | Os grupos, na ordem que a API manda. |
 | `entry-reminder.tsx` | Na janela do lançamento: o lembrete (motivo e dia) e as pessoas ligadas. |
 | `reminders-tab.tsx` | Lançamentos, Lembretes (`?aba=lembretes`): para agora, mais adiante e sem dia; resolvido, lembrar de novo e abrir. |
 | `reminders-tab.test.tsx` | Testes de marcação da lista de lembretes. |

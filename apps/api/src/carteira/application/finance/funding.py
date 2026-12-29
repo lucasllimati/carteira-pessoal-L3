@@ -33,10 +33,32 @@ from carteira.domain.calendar import YearMonth
 from carteira.domain.finance.accounts import AccountKind
 from carteira.domain.finance.cards import billed_on, invoice_of
 from carteira.domain.finance.categories import NOT_SAVED, OWED_CATEGORY, CategoryKind
-from carteira.domain.finance.funding import Flow, Piece, SourceKind, allocate, default_rank, net
+from carteira.domain.finance.funding import (
+    Flow,
+    Piece,
+    SourceGroup,
+    SourceKind,
+    allocate,
+    default_rank,
+    income_group,
+    net,
+)
 from carteira.domain.money import Currency
 
+type Groups = dict[SourceGroup, list[uuid.UUID]]
+
 _UNSET = 1000  # quem não tem lugar na ordem da pessoa vem depois de quem tem
+
+
+@dataclass(frozen=True, slots=True)
+class Returned:
+    """O que devolveram de um gasto deste mês: já está fora de `flows`, que é só a parte da
+    pessoa."""
+
+    income_id: uuid.UUID
+    expense_id: uuid.UUID
+    category_id: uuid.UUID | None  # a do gasto
+    amount: Decimal
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,6 +67,7 @@ class Funding:
     order: list[uuid.UUID]  # as categorias de renda, na ordem de gastar
     transactions: list[TransactionView]  # os que aparecem nas ligações
     later: Decimal  # compras deste mês no cartão que só se pagam numa fatura depois dele
+    returned: list[Returned]
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,7 +75,7 @@ class PaidBy:
     chosen_id: uuid.UUID | None
     flows: list[Flow]  # só os deste gasto
     options: list[TransactionView]  # as entradas e os resgates que a pessoa pode escolher
-    withdrawal_ids: list[uuid.UUID]  # dos `options`, os que são resgate
+    groups: Groups  # os `options` por tipo
     invoice: YearMonth | None  # compra no cartão: o mês em que a fatura vence
 
 
@@ -63,7 +86,7 @@ class InvoicePaidBy:
     purchases: int
     flows: list[Flow]  # um total por origem
     options: list[TransactionView]
-    withdrawal_ids: list[uuid.UUID]
+    groups: Groups
 
 
 class _Book:
@@ -207,8 +230,32 @@ def _views(fin: Finance, ids: set[uuid.UUID]) -> list[TransactionView]:
 
 def month_funding(fin: Finance, month: YearMonth) -> Funding:
     book, flows, later = _read(fin, month)
+    returned = _returned(fin, book, month)
     ids = {key for f in flows for key in (f.source_id, f.target_id) if key is not None}
-    return Funding(flows, book.order(), _views(fin, ids), later)
+    ids |= {key for r in returned for key in (r.income_id, r.expense_id)}
+    return Funding(flows, book.order(), _views(fin, ids), later, returned)
+
+
+def _returned(fin: Finance, book: _Book, month: YearMonth) -> list[Returned]:
+    """As devoluções ligadas aos gastos pagos neste mês (no cartão, os da fatura)."""
+    links = fin.repo.reimbursements(fin.user_id)
+    if not links:
+        return []
+    neutral = {key for key, row in book.categories.items() if row.is_neutral}
+    paid = {
+        row.id: row.category_id
+        for row in fin.repo.transactions(
+            fin.user_id, start=month.shift(-3).first_day(), end=month.last_day()
+        )
+        if row.account_id in book.accounts
+        and row.category_id not in neutral
+        and book.pay_month(row) == month
+    }
+    return [
+        Returned(link.income_id, link.expense_id, paid[link.expense_id], link.amount)
+        for link in links
+        if link.expense_id in paid
+    ]
 
 
 def set_order(fin: Finance, category_ids: Sequence[uuid.UUID]) -> None:
@@ -285,11 +332,12 @@ def paid_by(fin: Finance, expense_id: uuid.UUID) -> PaidBy:
         options.add(chosen)
         if row.id in uses:
             withdrawals.append(chosen)
+    views = _views(fin, options)
     return PaidBy(
         chosen,
         [f for f in flows if f.target_id == row.id],
-        _views(fin, options),
-        withdrawals,
+        views,
+        _groups(book, views, withdrawals),
         month if row.account_id in book.cards else None,
     )
 
@@ -314,6 +362,18 @@ def _options(
         elif _is_income(book, r) and r.amount + linked.get(r.id, 0) > 0:
             options.add(r.id)
     return options, withdrawals
+
+
+def _groups(
+    book: _Book, options: Sequence[TransactionView], withdrawals: Collection[uuid.UUID]
+) -> Groups:
+    found: Groups = {group: [] for group in SourceGroup}
+    for item in options:
+        row = book.categories.get(item.category_id) if item.category_id else None
+        taken = item.id in withdrawals
+        group = SourceGroup.TAKEN if taken else income_group(row.name if row else None)
+        found[group].append(item.id)
+    return {group: ids for group, ids in found.items() if ids}
 
 
 def _purchases(
@@ -355,13 +415,14 @@ def invoice_paid_by(fin: Finance, card_id: uuid.UUID, month: YearMonth) -> Invoi
             before = totals.get(key)
             totals[key] = replace(flow, amount=flow.amount + (before.amount if before else 0))
     options |= {f.source_id for f in totals.values() if f.source_id is not None}
+    views = _views(fin, options)
     return InvoicePaidBy(
         same,
         sum(1 for pick in picks if pick is not None),
         len(rows),
         list(totals.values()),
-        _views(fin, options),
-        withdrawals,
+        views,
+        _groups(book, views, withdrawals),
     )
 
 

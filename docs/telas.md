@@ -250,8 +250,10 @@ O mês fica escolhido no topo. As abas se dividem em **Dia a dia** e **Configura
 - **Avisos para conferir:** todos num lugar só, com a quantidade. Cobrança repetida ou mais cara, gasto fora do padrão, fatura contando duas vezes, transferência entre suas contas, extrato faltando, quanto te devem e tarifas do ano. Toque para abrir.
 - **Um gráfico por vez**, no seletor:
   - **Caminho:** de cada renda até o que ela pagou. Toque num nome e ele se abre: renda, categoria, subcategoria e lançamentos. O rastro em cima volta, e "Ver lançamentos" leva à lista já filtrada. A lista por escrito e a ordem das rendas ficam embaixo.
+  - No Caminho, o dinheiro que alguém devolveu e você ligou a um gasto aparece como **Reembolsos**, apontando para o gasto que ele pagou, também no cartão. Ali o gasto aparece inteiro; nos totais do mês continua valendo só a sua parte.
   - **Cascata:** do que entrou, menos cada gasto, até o que sobrou.
   - **Categorias:** para onde foi cada real, no mês ou em 12 meses; gastos por categoria e subcategoria, em horas de trabalho se você quiser; essencial × escolha.
+  - **Cartão, Pix e investido:** por onde saiu o dinheiro do mês: cartão de crédito (cada cartão com o banco, à vista e parcelas), Pix, transferência, boleto, débito, dinheiro e o que o banco não diz. Ao lado, o que foi investido ou guardado e o que voltou em resgates, que não contam como gasto.
   - **Contra o normal:** o ritmo do mês, dia a dia, e cada categoria contra a sua média.
   - **6 meses:** receitas e gastos mês a mês, com as médias.
 - **Quanto dá para gastar por dia** até o fim do mês.
@@ -282,6 +284,7 @@ O mês fica escolhido no topo. As abas se dividem em **Dia a dia** e **Configura
   - Quando o dinheiro só mudou de conta, o app liga ao outro lado do extrato ou o cria, e nada conta como gasto nem renda.
 - **Salvar e lançar outro:** o próximo já vem com a mesma conta, data e tipo.
 - Cada lançamento aceita categoria, subcategoria, etiquetas, várias partes, quem deve, devoluções, comprovante e fatura.
+- **De onde saiu o dinheiro:** as opções vêm separadas em renda principal (salário e pró-labore), lucros da empresa, resgates, outras entradas e rendimentos. No automático, os rendimentos só pagam um gasto se faltar todo o resto: o app entende que você os reinveste.
 - **Compra no cartão:** a janela mostra a **Dívida com o cartão**: em que fatura ela cai, quando vence e quanto falta pagar. A renda ou o resgate se escolhe na fatura inteira, em Cartões. Para uma compra só, use **Pagar só esta compra com outro dinheiro**.
 - **Data de referência** (opcional): quando aconteceu de verdade. Aparece na linha, na tabela, na busca e no CSV, e não muda o mês em que conta.
 - **Quem devia já pagou?** Em "Já me devolveram", toque em **Ligar** na entrada da pessoa: ela abate o que essa pessoa devia, que sai da lista. Pagou uns centavos a mais? São troco. Tirar a ligação devolve a dívida.

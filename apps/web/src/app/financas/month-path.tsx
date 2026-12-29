@@ -7,9 +7,10 @@ import { Modal } from "@/components/modal";
 import { BTN_PRIMARY, CARD, ROW_LINK } from "@/components/ui";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
+import { sumMoney } from "@/lib/decimal";
 import type { FinanceCategory } from "@/lib/finance";
 import { moveInOrder, sourceUses } from "@/lib/funding";
-import { hasPath } from "@/lib/money-path";
+import { hasPath, withRefunds } from "@/lib/money-path";
 import { whenFree } from "@/lib/when-free";
 
 import type { OpenEntries } from "./finance-view";
@@ -46,7 +47,9 @@ export function MonthPath({
     );
   if (state.kind === "error") return <LoadError message={state.message} onRetry={reload} />;
   const names = new Map(categories.map((c) => [c.id, c.name]));
-  if (!hasPath(state.data.flows))
+  const flows = withRefunds(state.data);
+  const back = sumMoney(state.data.returned.map((item) => item.amount));
+  if (!hasPath(flows))
     return (
       <p className={`${CARD} text-muted text-sm`}>
         O caminho aparece quando o mês tem uma entrada e um gasto.
@@ -56,12 +59,13 @@ export function MonthPath({
   const shown = state.data.order.filter((id) => used.has(id));
   return (
     <MoneyPathCard
-      data={{ ...state.data, categories: names }}
+      data={{ ...state.data, flows, categories: names }}
+      refunds={state.data.returned.length > 0 ? back : null}
       hidden={hidden}
       onEntries={onEntries}
     >
       <SourceList
-        uses={sourceUses(state.data)}
+        uses={sourceUses({ ...state.data, flows })}
         hidden={hidden}
         onOrder={shown.length > 1 ? () => setOrdering(true) : undefined}
       />
