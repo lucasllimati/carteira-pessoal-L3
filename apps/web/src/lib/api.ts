@@ -27,6 +27,7 @@ export * from "./api/finance";
 export * from "./api/holdings";
 export * from "./api/imports";
 export * from "./api/income";
+export * from "./api/payables";
 export * from "./api/planning";
 export * from "./api/portfolio";
 export * from "./api/funding";

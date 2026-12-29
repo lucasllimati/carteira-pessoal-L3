@@ -37,6 +37,7 @@ import { count } from "@/lib/plural";
 import { RECEIPT_ACCEPT, receiptError } from "@/lib/receipts";
 
 import { EntryChanges } from "./entry-changes";
+import { DebtsSection } from "./entry-debts";
 import { LinksSection } from "./entry-links";
 import { MoveField, PurposeField, purposesFor } from "./entry-purpose";
 import { PartsSection, PeopleSection } from "./entry-split";
@@ -522,6 +523,11 @@ export function EntryForm({
               />
             </div>
           )}
+          {splits && (subcategory?.help || category?.help) && (
+            <p className="text-muted -mt-2 text-sm">
+              {subcategory?.help ? `${subcategory.name}: ${subcategory.help}` : category?.help}
+            </p>
+          )}
           {suggested !== null && draft.category_id === suggested && (
             <p className="text-muted -mt-2 text-sm">
               Categoria sugerida pelo app. Confira antes de salvar.
@@ -582,6 +588,7 @@ export function EntryForm({
                   unnamed={entry?.people.length === 0 ? (item?.own_share ?? null) : null}
                 />
               )}
+              {draft.purpose === "owed" && <DebtsSection draft={draft} set={set} money={money} />}
               {draft.purpose === "refund" && links}
             </div>
           )}

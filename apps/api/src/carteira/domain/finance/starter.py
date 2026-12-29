@@ -8,7 +8,7 @@ import re
 from dataclasses import dataclass
 from typing import NamedTuple
 
-from carteira.domain.finance.categories import CategoryKind
+from carteira.domain.finance.categories import BROKER_CATEGORY, LOAN_CATEGORY, CategoryKind
 from carteira.domain.finance.guess import payee
 from carteira.domain.finance.nature import Nature
 
@@ -183,6 +183,20 @@ _EXPENSES: dict[str, tuple[_Item, ...]] = {
         _Item("Impostos da empresa", "SIMPLES NACIONAL", _FEES),
         _Item("Transporte e refeição do trabalho", "", _BASE),
     ),
+    "Custos de investimentos": (
+        _Item("Corretagem e custódia", "CORRETAGEM|CUSTODIA|EMOLUMENTOS", _FEES),
+        _Item("Taxa do aluguel de ações", "BTC", _FEES),
+        _Item("Câmbio e remessa", "CAMBIO|REMESSA|IOF", _FEES),
+        _Item("Análises e relatórios", "", Nature.GROWTH),
+        _Item("Custos do imóvel alugado", "", _FEES),
+        _Item("Juros da corretora", "JUROS|MULTA", _FEES),
+    ),
+    BROKER_CATEGORY: (
+        _Item("Subscrição", "SUBSCRICAO"),
+        _Item("Compra e venda de ativos", ""),
+        _Item("Dinheiro que entrou ou saiu", ""),
+    ),
+    LOAN_CATEGORY: (_Item("Devolvi o que peguei"),),
 }
 _INCOMES: dict[str, tuple[_Item, ...]] = {
     "Salário": (
@@ -200,9 +214,31 @@ _INCOMES: dict[str, tuple[_Item, ...]] = {
         _Item("Férias", "FERIAS"),
         _Item("Bônus e PLR", "PLR"),
     ),
-    "Rendimentos": (_Item("Conta e caixinha", "RENDIMENTOS?"), _Item("Juros recebidos", "JUROS")),
+    "Rendimentos": (
+        _Item("Rendimentos de FII", r"RENDIMENTOS? (?:DE CLIENTES? )?[A-Z]{4}11"),
+        _Item("Dividendos", "DIVIDENDOS?"),
+        _Item("JCP", r"JCP|JUROS (?:S/|SOBRE)(?: O)? ?CAPITAL"),
+        _Item("Aluguel de ações", "BTC"),
+        _Item("Reembolso de ação alugada", "REEMBOLSO DE EVENTO"),
+        _Item("Renda fixa e Tesouro", "TESOURO|CDB|LCI|LCA|DEBENTURES?"),
+        _Item("Proventos do exterior", ""),
+        _Item("Conta e caixinha", "RENDIMENTOS?"),
+        _Item("Juros recebidos", "JUROS"),
+    ),
+    "Aluguéis recebidos": (
+        _Item("Temporada", "AIRBNB|BOOKING"),
+        _Item("Imóvel residencial", ""),
+        _Item("Imóvel comercial", ""),
+        _Item("Garagem e outros", ""),
+    ),
     "Venda de bens": (_Item("Veículo", ""), _Item("Coisas usadas", "OLX|ENJOEI")),
     "Aposentadoria e pensão": (_Item("INSS", "INSS"), _Item("Pensão", "PENSAO")),
+    BROKER_CATEGORY: (
+        _Item("Compra e venda de ativos", ""),
+        _Item("Dinheiro que entrou ou saiu", ""),
+        _Item("Amortização e resgate", "AMORTIZACAO|RESGATE"),
+    ),
+    LOAN_CATEGORY: (_Item("De uma pessoa"), _Item("De banco ou financeira", "EMPRESTIMO")),
 }
 
 

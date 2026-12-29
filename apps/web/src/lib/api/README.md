@@ -21,6 +21,7 @@ As telas importam de `@/lib/api`, que junta tudo. Tipo ou chamada nova entra no 
 | `planning.ts` | Metas, classes, objetivos, aportes, limites, patrimônio e FGTS. |
 | `portfolio.ts` | Carteiras, posições, vendas e classes. |
 | `review.ts` | Para resolver: conciliação, a receber, caixinhas e fechamento. |
+| `payables.ts` | A pagar: o que a pessoa deve a alguém e o lançamento que pagou. |
 | `funding.ts` | De onde saiu o dinheiro: as ligações do mês, a ordem das rendas, a origem de um gasto e vários gastos de uma renda. |
 | `links.ts` | Fatura contando como gasto e movimentos do extrato para as caixinhas. |
 | `tax.ts` | Apuração mensal, declaração anual e datas do ano. |

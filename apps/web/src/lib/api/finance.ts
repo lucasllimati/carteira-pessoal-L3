@@ -1,5 +1,6 @@
 /** Contas, lançamentos, categorias, regras, extratos e comprovantes. */
 import type { CurrencyCode } from "../format";
+import type { EntryDebt, Payable } from "./payables";
 import { type ExportedFile, id, jsonRequest, postJson, request, send } from "./client";
 
 // --- Finanças (ADR 0014) ---------------------------------------------------------
@@ -135,6 +136,8 @@ export type Entry = {
   people: EntryPerson[];
   /** Compra separada de uma fatura: o pagamento de que ela saiu. */
   payment: FinanceTransaction | null;
+  /** O que a pessoa devia e este lançamento pagou. */
+  debts: Payable[];
   /** A regra que vale nele, mesmo quando a pessoa escolheu outra categoria. */
   rule: FinanceRule | null;
 };
@@ -171,6 +174,8 @@ export type EntryInput = {
   links: { other_id: string; amount: string | null }[] | null;
   missing: MissingEntry[];
   reference_on: string | null;
+  /** As dívidas que ele paga; `null`: deixa como está. */
+  debts: EntryDebt[] | null;
 };
 export type EntryRepeat =
   | { kind: "installments"; count: number; number: number }
@@ -235,6 +240,8 @@ export type Subcategory = {
   /** `null`: a da categoria. */
   nature: import("../finance").Nature | null;
   is_fixed: boolean;
+  /** Quando usar; sem texto na que a pessoa criou. */
+  help?: string | null;
 };
 export type SubcategoryInput = Pick<Subcategory, "name" | "nature" | "is_fixed">;
 export const listSubcategories = () => request<Subcategory[]>("/finance/subcategories");
@@ -252,6 +259,7 @@ export type StarterItem = {
   is_fixed: boolean;
   has_category: boolean;
   owned: boolean;
+  help?: string | null;
 };
 export const getStarter = () => request<StarterItem[]>("/finance/starter");
 /** `fill`: põe a subcategoria no que já está no app, só onde falta. */

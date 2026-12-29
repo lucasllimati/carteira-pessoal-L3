@@ -26,6 +26,8 @@ export type FinanceCategory = {
   neutral: boolean;
   /** Só nas de gasto; `null` = não definida. */
   nature?: Nature | null;
+  /** Quando usar; sem texto na que a pessoa criou. */
+  help?: string | null;
 };
 
 export type CategoryTotal = {

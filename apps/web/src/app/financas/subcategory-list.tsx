@@ -23,6 +23,7 @@ export function CategoryDetails({
   const expense = category.kind === "expense";
   return (
     <div className="bg-mist flex flex-col gap-4 rounded-xl p-3">
+      {category.help && <p className="text-muted">{category.help}</p>}
       {expense && (
         <label className="flex flex-wrap items-center gap-2 font-medium">
           Para que serve
@@ -113,6 +114,7 @@ function SubcategoryRow({
     );
   return (
     <li className="flex flex-wrap items-center gap-2">
+      {item.help && <p className="text-muted order-last basis-full text-xs">{item.help}</p>}
       <form
         className="flex min-w-0 flex-1 basis-48 items-center gap-1"
         onSubmit={(event) => {

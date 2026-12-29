@@ -28,6 +28,7 @@ const HREF = {
   maturity: "/renda-fixa",
   recurring: "/financas?aba=lancamentos",
   receivable: "/financas?aba=receber",
+  payable: "/financas?aba=receber",
   tax: "/imposto?aba=irpf",
 } as const;
 

@@ -2,7 +2,15 @@
  * O lançamento por inteiro (ADR 0043): o que está no formulário, as contas ao vivo e o corpo
  * do pedido. Tudo em string decimal e centavos (`decimal.ts`), nunca `number`.
  */
-import type { Entry, EntryInput, EntryRepeat, FinanceTransaction, MissingEntry } from "./api";
+import type {
+  Entry,
+  EntryDebt,
+  EntryInput,
+  EntryRepeat,
+  FinanceTransaction,
+  MissingEntry,
+  Payable,
+} from "./api";
 import { fromCents, percentOfMoney, subtractMoney, sumMoney, toCents } from "./decimal";
 import { entryOf } from "./entry-name";
 import { DECIMAL_HINT, parseDecimalInput } from "./forms";
@@ -14,6 +22,7 @@ export const OWN_MONEY = "own";
 export const MAX_PARTS = 10;
 export const MAX_PEOPLE = 20;
 export const MAX_LINKS = 30;
+export const MAX_DEBTS = 20;
 
 export type PartDraft = { category_id: string; subcategory_id: string; amount: string };
 /** `value`: o valor ou a porcentagem digitada, conforme o modo. */
@@ -37,13 +46,22 @@ export type MissingDraft = {
   rest: "mine" | "owed";
   remind_on: string;
 };
+/** Uma compra de outra pessoa que este dinheiro paga; `id` nulo: ainda não anotada. */
+export type DebtDraft = {
+  id: string | null;
+  who: string;
+  note: string;
+  bought_on: string;
+  /** Vazio numa compra só = o valor inteiro. */
+  amount: string;
+};
 export type SplitMode = "equal" | "value" | "percent";
 
 /**
- * O que é este dinheiro: da pessoa, dividido com alguém, devolução, só mudou de conta ou
- * pagamento de fatura. Decide o que a janela mostra e o que vale ao salvar.
+ * O que é este dinheiro: da pessoa, dividido com alguém, pagamento do que ela devia, devolução,
+ * só mudou de conta ou pagamento de fatura. Decide o que a janela mostra e o que vale ao salvar.
  */
-export type Purpose = "mine" | "people" | "refund" | "moved" | "card";
+export type Purpose = "mine" | "people" | "owed" | "refund" | "moved" | "card";
 
 export type Draft = {
   purpose: Purpose;
@@ -71,6 +89,7 @@ export type Draft = {
   /** O que está sendo preenchido agora. */
   missing: MissingDraft | null;
   reference_on: string;
+  debts: DebtDraft[];
   repeat: "once" | EntryRepeat["kind"];
   count: string;
   number: string;
@@ -108,6 +127,7 @@ export function newDraft(start: Pick<Draft, "account_id" | "posted_on"> & Partia
     created: [],
     missing: null,
     reference_on: "",
+    debts: [],
     repeat: "once",
     count: "2",
     number: "1",
@@ -117,13 +137,15 @@ export function newDraft(start: Pick<Draft, "account_id" | "posted_on"> & Partia
   };
 }
 
-export function draftOf({ transaction: item, links, people }: Entry): Draft {
+export function draftOf({ transaction: item, links, people, debts }: Entry): Draft {
   const out = item.amount.startsWith("-");
   const tied = links.length > 0;
   const purpose = out
-    ? tied || people.length > 0 || item.own_share !== null
-      ? "people"
-      : "mine"
+    ? debts.length > 0
+      ? "owed"
+      : tied || people.length > 0 || item.own_share !== null
+        ? "people"
+        : "mine"
     : tied
       ? "refund"
       : "mine";
@@ -142,6 +164,13 @@ export function draftOf({ transaction: item, links, people }: Entry): Draft {
     tags: item.tags.join(", "),
     reconciled: item.reconciled,
     reference_on: item.reference_on ?? "",
+    debts: debts.map((debt) => ({
+      id: debt.id,
+      who: debt.who,
+      note: debt.note ?? "",
+      bought_on: debt.bought_on ?? "",
+      amount: moneyText(debt.amount),
+    })),
     parts: item.parts.map((part) => ({
       category_id: part.category_id,
       subcategory_id: part.subcategory_id ?? "",
@@ -183,6 +212,7 @@ export function withPurpose(
     people: purpose !== "people" ? [] : draft.people.length > 0 ? draft.people : start.people,
     links: !shared ? [] : draft.links.length > 0 ? draft.links : start.links,
     created: shared ? draft.created : [],
+    debts: purpose !== "owed" ? [] : start.debts.length > 0 ? start.debts : [newDebt()],
   };
 }
 
@@ -266,6 +296,64 @@ export function sumsOf(draft: Draft): Sums | null {
     parts,
     rest: subtractMoney(value, parts),
   };
+}
+
+export const newDebt = (): DebtDraft => ({
+  id: null,
+  who: "",
+  note: "",
+  bought_on: "",
+  amount: "",
+});
+const blankDebt = (debt: DebtDraft) =>
+  debt.id === null && !debt.who.trim() && !debt.note.trim() && !debt.amount.trim();
+
+/** O que deste pagamento ainda não tem dívida, em decimal; `null` = nada. */
+export function debtsLeft(draft: Draft): string | null {
+  const total = typed(draft.amount);
+  if (!isPositive(total)) return null;
+  const left = subtractMoney(total, known(draft.debts.map((debt) => typed(debt.amount))));
+  return toCents(left) > ZERO ? left : null;
+}
+
+/** Junta uma dívida já anotada, com o que cabe no pagamento; a linha em branco dá lugar a ela. */
+export function linkDebt(draft: Draft, item: Payable): DebtDraft[] {
+  const debts = draft.debts.filter((debt) => !blankDebt(debt));
+  const left = debtsLeft({ ...draft, debts });
+  const amount = left !== null && toCents(left) < toCents(item.amount) ? left : item.amount;
+  return [
+    ...debts,
+    {
+      id: item.id,
+      who: item.who,
+      note: item.note ?? "",
+      bought_on: item.bought_on ?? "",
+      amount: moneyText(amount),
+    },
+  ];
+}
+
+/** As dívidas para gravar, ou a frase do que falta. */
+function debtsBody(draft: Draft): EntryDebt[] | string {
+  if (draft.purpose !== "owed") return [];
+  const debts = draft.debts.length > 1 ? draft.debts.filter((d) => !blankDebt(d)) : draft.debts;
+  if (debts.length === 0) return "Diga que compra este dinheiro pagou.";
+  if (debts.some((debt) => debt.id === null && !debt.who.trim()))
+    return "Diga quem comprou para você.";
+  const total = typed(draft.amount) ?? "0.00";
+  // Uma compra só, sem valor: é o pagamento inteiro.
+  const amounts = debts.map((debt) =>
+    debts.length === 1 && !debt.amount.trim() ? total : typed(debt.amount),
+  );
+  if (amounts.some((amount) => !isPositive(amount))) return "Diga quanto foi cada compra.";
+  if (toCents(known(amounts)) > toCents(total)) return "As compras somam mais que o pagamento.";
+  return debts.map((debt, i) => ({
+    id: debt.id,
+    who: debt.id === null ? debt.who.trim() : null,
+    note: debt.id === null ? debt.note.trim() || null : null,
+    bought_on: debt.id === null ? debt.bought_on || null : null,
+    amount: amounts[i] ?? "0.00",
+  }));
 }
 
 /** O formulário do outro lado que falta, com o que já se sabe. */
@@ -420,6 +508,9 @@ export function readDraft(
       ? "As pessoas e as devoluções somam mais que o gasto."
       : "As ligações somam mais que o lançamento.";
 
+  const debts = debtsBody(draft);
+  if (typeof debts === "string") return debts;
+
   const repeat = saved === null ? repeatOf(draft) : null;
   if (typeof repeat === "string") return repeat;
 
@@ -470,6 +561,14 @@ export function readDraft(
         : null,
       missing,
       reference_on: draft.reference_on || null,
+      debts:
+        saved === null
+          ? debts.length > 0
+            ? debts
+            : null
+          : same(draft.debts, saved.draft.debts)
+            ? null
+            : debts,
     },
   };
 }

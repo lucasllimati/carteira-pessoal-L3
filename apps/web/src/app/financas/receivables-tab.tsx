@@ -24,12 +24,14 @@ import type { FinanceCategory } from "@/lib/finance";
 import { formatDate, formatMoney } from "@/lib/format";
 import { todayIso } from "@/lib/forms";
 import { count } from "@/lib/plural";
+import { placeOf } from "@/lib/card-invoice";
 import { entryOf } from "@/lib/entry-name";
 import { leftOf } from "@/lib/reconcile";
 import { chargeMessage, dueText, inputOf, LATER, reasonOf, remindText } from "@/lib/receivables";
 
 import { EntryEditor } from "./entry-editor";
 import { EntryPicker } from "./entry-picker";
+import { PayablesCard } from "./payables-card";
 import { PayingCard } from "./paying-card";
 import { ReceivableForm } from "./receivable-form";
 import type { Run } from "./run";
@@ -71,6 +73,7 @@ export function ReceivablesTab({
           await Promise.all([reload(), onChanged()]);
         }}
       />
+      <PayablesCard accounts={accounts} hidden={hidden} onChanged={onChanged} />
       <SplitRules
         accounts={accounts}
         onSplit={async () => {
@@ -275,6 +278,7 @@ export function ReceivableList({
                             (item.note
                               ? `de ${entryOf(item.expense).name}, em ${formatDate(item.expense.posted_on)}`
                               : `pago em ${formatDate(item.expense.posted_on)}`),
+                          item.expense && placeOf(item.expense, accounts),
                           item.lent_on && `emprestado em ${formatDate(item.lent_on)}`,
                           item.monthly && "todo mês",
                         ]
@@ -594,6 +598,7 @@ export function ReceivableList({
               {error ?? ""}
             </p>
             <EntryPicker
+              accounts={accounts}
               side={linking.side}
               amount={linking.item.amount}
               near={linking.side === "income" ? today : linking.item.since}
@@ -623,6 +628,7 @@ export function ReceivableList({
         <RevealGate hidden={hidden}>
           {settling === "pick" ? (
             <EntryPicker
+              accounts={accounts}
               side="income"
               amount={ANY_AMOUNT}
               near={today}

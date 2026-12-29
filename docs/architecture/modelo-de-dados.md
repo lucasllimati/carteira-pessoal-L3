@@ -99,6 +99,7 @@ erDiagram
     finance_transactions ||--o{ finance_attachments : "comprova"
     finance_transactions ||--o{ finance_reimbursements : "devolve ou é devolvido"
     finance_transactions ||--o{ finance_receivables : "falta receber"
+    finance_transactions ||--o{ finance_payables : "paga"
     finance_transactions ||--o{ finance_income_credits : "adianta"
     finance_transactions ||--o{ finance_transaction_parts : "separa em categorias"
     finance_categories ||--o{ finance_subcategories : "detalha"
@@ -795,6 +796,22 @@ Dinheiro a receber de alguém e o dia de cobrar (ADR 0040, desde a 0088). Com `e
 | lent_on | DATE | sim | P3 | Avulso: quando o dinheiro saiu (desde a 0095) |
 | due_on | DATE | sim | P3 | Até quando combinaram de pagar (desde a 0095) |
 | income_id | UUID | sim | P3 | A entrada que quitou o avulso (FK composta; apagar a entrada só desfaz a ligação; desde a 0095) |
+| created_at, updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
+
+### `finance_payables`
+
+O que a pessoa deve a alguém que comprou por ela, em reais, e o lançamento que pagou (desde a 0111). Anotar não muda os totais: o gasto é o pagamento.
+
+| Coluna | Tipo | Nulo | Classificação | Descrição |
+| --- | --- | --- | --- | --- |
+| id / user_id | UUID | não | P3 | Identificador e dono (FK, cascade) |
+| who | BYTEA | não | **P1, cifrado** | A quem deve (nome de terceiro) |
+| note | BYTEA | sim | **P1, cifrado** | O que foi comprado |
+| amount | NUMERIC(20,2) | não | P2 | Quanto deve, maior que zero; pago em partes, cada parte é uma linha |
+| bought_on | DATE | sim | P3 | O dia da compra |
+| remind_on | DATE | sim | P3 | Quando lembrar de pagar; nulo = sem lembrete |
+| paid_on | DATE | sim | P3 | Quando pagou |
+| payment_id | UUID | sim | P3 | O lançamento que pagou (FK composta; apagar o lançamento só desfaz a ligação) |
 | created_at, updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
 
 ### `finance_income_credits`

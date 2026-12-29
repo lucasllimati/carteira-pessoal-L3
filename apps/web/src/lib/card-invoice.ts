@@ -1,5 +1,7 @@
 /** Em que fatura cai uma compra no cartão (a mesma regra de `domain/finance/cards.py`). */
+import type { FinanceAccount, FinanceTransaction } from "./api";
 import { shiftMonth } from "./finance";
+import { formatMonthLong } from "./format";
 
 export type CardDays = { closing_day: number; due_day: number };
 /** A fatura do dia do fechamento, a de antes ou a de depois. */
@@ -53,4 +55,17 @@ export function shiftOf(posted: string, invoice: string | null, days: CardDays):
   const own = invoiceMonth(posted, days);
   const month = invoice.slice(0, 7);
   return month === shiftMonth(own, 1) ? "1" : month === shiftMonth(own, -1) ? "-1" : "0";
+}
+
+/** Onde o lançamento está: a conta ou, no cartão, também a fatura. */
+export function placeOf(
+  item: Pick<FinanceTransaction, "account_id" | "invoice" | "posted_on">,
+  accounts: FinanceAccount[],
+): string | null {
+  const account = accounts.find((a) => a.id === item.account_id);
+  if (!account) return null;
+  const days = account.kind === "credit_card" ? daysOf(account) : null;
+  // `invoice` só vem quando a pessoa trocou de fatura; sem ele, vale o dia da compra.
+  const month = item.invoice ?? (days && invoiceMonth(item.posted_on, days));
+  return month ? `${account.name}, fatura de ${formatMonthLong(month.slice(0, 7))}` : account.name;
 }

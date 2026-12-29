@@ -9,6 +9,7 @@
 - **O outro lado que falta:** a compra que o dinheiro devolveu (ou a entrada que devolveu o gasto)
   é criada já ligada, no mesmo pedido. Se ela estava dentro de um pagamento de fatura, sai dele
   (`purchase_split.py`); se voltou só uma parte, o resto fica a receber da pessoa.
+- **O que ele paga:** as dívidas com alguém que o lançamento quita (`payables.set_debts`).
 - **Parcelado:** no cartão, entra a parcela digitada e as próximas são projetadas como as da
   fatura. Fora do cartão, vira um recorrente com fim.
 - **Vários de uma vez:** categoria, subcategoria, gasto fixo, etiquetas e conferido, todos ou
@@ -34,6 +35,13 @@ from carteira.application.finance.context import (
     Finance,
     FinanceConflictError,
     FinanceNotFoundError,
+)
+from carteira.application.finance.payables import (
+    DebtInput,
+    PayableView,
+    check_payment,
+    paid_by,
+    set_debts,
 )
 from carteira.application.finance.purchase_split import separate
 from carteira.application.finance.receivables import PersonShare, people_of, split_people
@@ -109,6 +117,7 @@ class Details:
     links: Sequence[LinkInput] | None = None
     missing: Sequence[MissingEntry] = ()
     reference_on: date | None = None
+    debts: Sequence[DebtInput] | None = None  # as que ele paga; nulo = deixa como está
 
 
 @dataclass(frozen=True, slots=True)
@@ -138,6 +147,7 @@ class EntryView:
     links: list[LinkView]
     people: list[PersonShare]
     payment: TransactionView | None = None  # o pagamento de fatura de que esta compra saiu
+    debts: Sequence[PayableView] = ()  # o que a pessoa devia e este lançamento pagou
     rule: Rule | None = None  # a que vale neste lançamento, escolhida a categoria à mão ou não
 
 
@@ -182,6 +192,7 @@ def entry(fin: Finance, transaction_id: uuid.UUID) -> EntryView:
         ],
         people_of(fin, row.id),
         view(fin, payment, money[payment.account_id], linked) if payment else None,
+        paid_by(fin, row.id),
         None
         if row.transfer_id is not None
         else pick(
@@ -242,6 +253,9 @@ def _save_details(fin: Finance, row: FinanceTransactionRow, data: Details) -> No
     _create_missing(fin, row, data.missing)
     if data.people is not None:
         split_people(fin, row.id, data.people)
+    if data.debts is not None:
+        set_debts(fin, row, data.debts)
+    check_payment(fin, row)
 
 
 def _save_links(fin: Finance, row: FinanceTransactionRow, wanted: Sequence[LinkInput]) -> None:

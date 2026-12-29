@@ -5,6 +5,7 @@ import { useCallback, useEffect, useId, useState } from "react";
 import { FIELD, LABEL, ROW_LINK } from "@/components/ui";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
+import { placeOf } from "@/lib/card-invoice";
 import { entryOf } from "@/lib/entry-name";
 import { formatDate, formatMoney } from "@/lib/format";
 import { whenFree } from "@/lib/when-free";
@@ -12,19 +13,41 @@ import { whenFree } from "@/lib/when-free";
 /** Quanto espera depois da última tecla para buscar. */
 const TYPING_MS = 350;
 
-/** Escolher o lançamento de um valor a receber: o gasto de que veio ou a entrada que pagou. */
+const WORDS = {
+  income: {
+    ask: "Qual entrada pagou?",
+    none: "Nenhuma entrada em reais, ainda sem ligação, cabe neste valor.",
+    list: "Entradas para escolher",
+  },
+  expense: {
+    ask: "De qual gasto veio?",
+    none: "Nenhum gasto em reais comporta este valor.",
+    list: "Gastos para escolher",
+  },
+  payment: {
+    ask: "Qual saída pagou?",
+    none: "Nenhuma saída em reais para escolher.",
+    list: "Saídas para escolher",
+  },
+};
+
+/** Escolher o lançamento de um valor a receber: o gasto de que veio, a entrada que pagou ou a saída que
+ * quitou o que a pessoa devia. */
 export function EntryPicker({
   side,
   amount,
   near,
+  accounts = [],
   hidden,
   busy,
   onPick,
 }: {
-  side: "expense" | "income";
+  side: "expense" | "income" | "payment";
   /** Texto decimal: só aparece o que cabe neste valor. */
   amount: string;
   near: string;
+  /** Para dizer a conta, ou o cartão e a fatura. */
+  accounts?: api.FinanceAccount[];
   hidden: boolean;
   busy: boolean;
   onPick: (item: api.FinanceTransaction) => void;
@@ -37,16 +60,21 @@ export function EntryPicker({
     return () => clearTimeout(timer);
   }, [typed]);
   const load = useCallback(
-    () => whenFree(() => api.getReceivableEntries(side, amount, near, search)),
+    () =>
+      whenFree(() =>
+        side === "payment"
+          ? api.getPaymentEntries(amount, near, search)
+          : api.getReceivableEntries(side, amount, near, search),
+      ),
     [side, amount, near, search],
   );
   const { state, reload } = useResource(load);
-  const paid = side === "income";
+  const words = WORDS[side];
 
   return (
     <div className="flex flex-col gap-3">
       <label htmlFor={key} className={LABEL}>
-        {paid ? "Qual entrada pagou?" : "De qual gasto veio?"}
+        {words.ask}
         <input
           id={key}
           type="search"
@@ -74,16 +102,12 @@ export function EntryPicker({
       )}
       {state.kind === "ready" && state.data.length === 0 && (
         <p className="text-muted text-sm">
-          {search !== ""
-            ? "Nada com esse nome ou valor."
-            : paid
-              ? "Nenhuma entrada em reais, ainda sem ligação, cabe neste valor."
-              : "Nenhum gasto em reais comporta este valor."}
+          {search !== "" ? "Nada com esse nome ou valor." : words.none}
         </p>
       )}
       {state.kind === "ready" && state.data.length > 0 && (
         <ul
-          aria-label={paid ? "Entradas para escolher" : "Gastos para escolher"}
+          aria-label={words.list}
           // Rola com o teclado também.
           tabIndex={0}
           className="divide-line focus-visible:outline-brand max-h-64 divide-y overflow-y-auto focus-visible:outline-2"
@@ -95,7 +119,9 @@ export function EntryPicker({
                 <div className="min-w-0 flex-1">
                   <p className="font-medium break-words">{name}</p>
                   <p className="text-muted">
-                    {[formatDate(item.posted_on), how].filter(Boolean).join(" · ")}
+                    {[formatDate(item.posted_on), placeOf(item, accounts), how]
+                      .filter(Boolean)
+                      .join(" · ")}
                   </p>
                 </div>
                 <span className="shrink-0 tabular-nums">
