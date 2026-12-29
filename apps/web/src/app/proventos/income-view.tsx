@@ -430,6 +430,8 @@ function IncomeDashboard({
         <>
           <OutlookCard
             outlook={shown.outlook}
+            thisMonth={shown.this_month}
+            checked={shown.checked}
             events={shown.events}
             announced={data.announced}
             currency={currency}
@@ -473,7 +475,9 @@ function IncomeDashboard({
             <HistoryCard
               events={shown.events}
               announced={currency === "BRL" ? data.announced : []}
-              outlook={shown.outlook.filter((m) => m.currency === currency)}
+              outlook={[...shown.this_month, ...shown.outlook].filter(
+                (m) => m.currency === currency,
+              )}
               tickers={shown.tickers}
               currency={currency}
               hidden={hidden}

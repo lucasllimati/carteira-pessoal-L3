@@ -103,7 +103,7 @@ O mesmo texto em palavras simples fica no "?" das telas (`apps/web/src/lib/gloss
 | Ganho total | Resultado das posições + lucro nas vendas + proventos recebidos | `gainSteps` (`lib/insights.ts`), "De onde veio o ganho" |
 | Ganho da bolsa no mês / no período | Variação do valor de mercado, vendas e proventos, sem o dinheiro novo, a partir do primeiro fechamento | `GET /portfolio/returns` (`gain`) |
 | Ganho com preço e vendas | O ganho do ano sem os proventos, que aparecem à parte | `lib/annual-report.ts` (`result`) |
-| Rentabilidade | Ganho em %, ponderado no tempo (mês a mês, encadeado); "Bolsa" ou "Bolsa + renda fixa" | `GET /portfolio/returns` (ADR 0015) |
+| Rentabilidade | Ganho em %, ponderado no tempo (mês a mês, encadeado); "Minha carteira" (só a bolsa) ou com a renda fixa | `GET /portfolio/returns` (ADR 0015) |
 | Dinheiro novo | Na bolsa, compras − vendas no período; o aporte do mês (abaixo do plano) soma a renda fixa | `contributed` da série de valor |
 | Patrimônio líquido | Investimentos, reserva e contas − faturas em aberto; hoje a mercado, no mês a mês com a bolsa pelo custo | `NetWorthPoint`, `/patrimonio` |
 | Média de proventos por mês | Proventos dos 12 meses fechados ÷ meses fechados desde o primeiro provento (no máximo 12) | `average_months` (`domain/income.py`) |

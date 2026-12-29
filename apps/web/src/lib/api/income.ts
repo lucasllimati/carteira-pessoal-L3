@@ -32,7 +32,48 @@ export type IncomeOutlookMonth = {
   recorded: string;
   estimated: string;
   announced: string;
+  /** Normal: por ativo, o que já é certo ou, sem isso, o costume (ADR 0057). */
   expected: string;
+  /** Pessimista. */
+  low: string;
+  /** Fora do padrão: não entra nas somas. */
+  eventual: string;
+  assets: IncomeOutlookAsset[];
+};
+
+/** Como a projeção foi feita, por cota: líquido, em cotas de hoje. */
+export type IncomeProjectionBasis = {
+  basis: "last_year" | "once" | "recent" | "eventual";
+  normal: string;
+  low: string;
+  eventual: string;
+  /** Mês (AAAA-MM) em que pagou o menor valor. */
+  low_month: string | null;
+};
+export type IncomeOutlookAsset = {
+  ticker: string;
+  currency: CurrencyCode;
+  quantity: string;
+  recorded: string;
+  estimated: string;
+  announced: string;
+  expected: string;
+  low: string;
+  eventual: string;
+  /** A projeção pura, antes de o certo tomar o lugar dela. */
+  projected: string;
+  projected_low: string;
+  per_share: IncomeProjectionBasis | null;
+};
+
+/** Um mês fechado: o que se teria projetado na véspera dele e o que caiu. */
+export type IncomeCheckedMonth = {
+  month: string;
+  currency: CurrencyCode;
+  projected: string;
+  low: string;
+  received: string;
+  assets: { ticker: string; projected: string; low: string; received: string }[];
 };
 
 export type IncomeEventItem = {
@@ -50,6 +91,8 @@ export type IncomeEventItem = {
   gross_amount: string | null;
   /** Por cota (ADR 0023 e 0025): o total acompanha a posição na data com. */
   per_share: string | null;
+  /** Quanto pagou por cota, líquido e em cotas de hoje; nulo sem as cotas da época. */
+  per_unit: string | null;
   /** Provento de ação alugada, repassado por quem a pegou emprestada. */
   reimbursement: boolean;
   import_file_name: string | null;
@@ -82,7 +125,11 @@ export type IncomeOverview = {
     /** Classe do ativo, ou o id da criada pela pessoa; também do já vendido. */
     class_key?: string | null;
   }[];
+  /** Os próximos 12 meses. */
   outlook: IncomeOutlookMonth[];
+  /** O que ainda falta cair no mês em curso. */
+  this_month: IncomeOutlookMonth[];
+  checked: IncomeCheckedMonth[];
   events: IncomeEventItem[];
   announced: IncomeAnnounced[];
 };

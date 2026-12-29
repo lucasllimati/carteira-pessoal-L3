@@ -15,6 +15,7 @@ const event = (over: Partial<IncomeEventItem>): IncomeEventItem => ({
   source: "auto",
   gross_amount: null,
   per_share: null,
+  per_unit: null,
   reimbursement: false,
   import_file_name: null,
   created_at: "2026-03-02T00:00:00Z",

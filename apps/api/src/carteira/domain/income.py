@@ -18,8 +18,7 @@ O total é por cota vezes a posição no fim da data com (`per_share_amount`) e 
 """
 
 import uuid
-from collections import defaultdict
-from collections.abc import Collection, Iterable, Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import ROUND_HALF_EVEN, Decimal, localcontext
@@ -219,97 +218,6 @@ def yield_on_cost(income: Money, cost: Money) -> Decimal | None:
         return None
     with localcontext(DOMAIN_DECIMAL_CONTEXT):
         return income.amount / cost.amount * _HUNDRED
-
-
-@dataclass(frozen=True, slots=True)
-class OutlookMonth:
-    month: YearMonth
-    recorded: Money  # real (manual ou do arquivo) com pagamento nesse mês
-    estimated: Money  # estimado pela posição na data com que já passou (anúncio da B3)
-    announced: Money  # anúncio com a data com por vir, pela quantidade de hoje
-    expected: Money  # por ativo, o maior entre a soma dos três e o do mesmo mês no último ano
-
-
-type _Key = tuple[Currency, str, YearMonth]
-
-
-def _upcoming(
-    events: Iterable[IncomeEvent], today: date, currencies: set[Currency]
-) -> dict[_Key, Decimal]:
-    found: dict[_Key, Decimal] = defaultdict(Decimal)
-    for item in events:
-        if item.pay_date > today:
-            currency = item.amount.currency
-            currencies.add(currency)
-            month = YearMonth.from_date(item.pay_date)
-            found[(currency, item.ticker, month)] += item.amount.amount
-    return found
-
-
-def _sum(values: Iterable[Decimal]) -> Decimal:
-    return sum(values, Decimal(0))
-
-
-def income_outlook(
-    events: Iterable[IncomeEvent],
-    held: Collection[str],
-    today: date,
-    *,
-    estimated: Iterable[IncomeEvent] = (),
-    announced: Iterable[IncomeEvent] = (),
-    repeat: Iterable[IncomeEvent] | None = None,
-) -> dict[Currency, list[OutlookMonth]]:
-    """Os próximos 12 meses, a partir do que vem, em três partes separadas: o **real**
-    registrado (`events`, manual ou do arquivo), o **estimado** pela posição na data com
-    (`estimated`) e o **anunciado** com a data com por vir (`announced`, pela quantidade
-    de hoje). O esperado é, para cada ativo **ainda na carteira**, o maior entre a soma
-    das três partes no mês e o que ele pagou no mesmo mês do calendário no último ano
-    (real ou estimado). `repeat` é esse último ano já pelas cotas de hoje
-    (`income_shares.at_today_shares`); sem ele, vale o recebido. É uma referência ("se
-    repetir"), não uma promessa: não considera compras, vendas futuras nem mudança de
-    política de distribuição. A soma das três partes é a ponta de baixo da faixa e o
-    esperado, a de cima."""
-    events, estimated = list(events), list(estimated)
-    first = YearMonth.from_date(today).next()
-    months = [first.shift(i) for i in range(_WINDOW_MONTHS)]
-    year_ago = today.replace(year=today.year - 1, day=min(today.day, 28))
-    currencies: set[Currency] = set()
-    parts = (
-        _upcoming(events, today, currencies),
-        _upcoming(estimated, today, currencies),
-        _upcoming(announced, today, currencies),
-    )
-    repeated: dict[tuple[Currency, str, int], Decimal] = defaultdict(Decimal)
-    for item in [*events, *estimated]:
-        currencies.add(item.amount.currency)
-    for item in [*events, *estimated] if repeat is None else repeat:
-        if year_ago < item.pay_date <= today and item.ticker in held:
-            month = YearMonth.from_date(item.pay_date).month
-            repeated[(item.amount.currency, item.ticker, month)] += item.amount.amount
-    with localcontext(DOMAIN_DECIMAL_CONTEXT):
-        result: dict[Currency, list[OutlookMonth]] = {}
-        for currency in sorted(currencies, key=lambda c: c.value):
-            keys = [*repeated, *(key for part in parts for key in part)]
-            tickers = sorted({t for c, t, _ in keys if c is currency})
-            rows = []
-            for m in months:
-                found = [
-                    [part.get((currency, t, m), Decimal(0)) for part in parts] for t in tickers
-                ]
-                expected = _sum(
-                    max(_sum(values), repeated.get((currency, t, m.month), Decimal(0)))
-                    for t, values in zip(tickers, found, strict=True)
-                )
-                recorded, estimated_sum, announced_sum = (
-                    Money(_sum(values[i] for values in found), currency) for i in range(len(parts))
-                )
-                rows.append(
-                    OutlookMonth(
-                        m, recorded, estimated_sum, announced_sum, Money(expected, currency)
-                    )
-                )
-            result[currency] = rows
-    return result
 
 
 _CENT = Decimal("0.01")

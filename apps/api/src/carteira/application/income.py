@@ -39,10 +39,8 @@ from carteira.domain.income import (
     IncomeEvent,
     IncomeKind,
     IncomeSummary,
-    OutlookMonth,
     income_by_month,
     income_by_ticker,
-    income_outlook,
     income_summary,
     per_share_amount,
     window_end,
@@ -50,6 +48,15 @@ from carteira.domain.income import (
     yield_on_cost,
 )
 from carteira.domain.income_estimates import Estimate, covered
+from carteira.domain.income_projection import (
+    Projection,
+    Upcoming,
+    check_days,
+    histories,
+    project_income,
+)
+from carteira.domain.income_shares import held_units, per_unit
+from carteira.domain.ledger import LedgerEntry
 from carteira.domain.money import Currency, Money
 from carteira.domain.portfolio.position import quantities_at
 from carteira.domain.ticker_alias import resolve
@@ -144,7 +151,6 @@ class IncomeOverview:
     summaries: dict[Currency, IncomeSummary]
     months: list[MonthIncome]
     tickers: list[TickerIncome]
-    outlook: dict[Currency, list[OutlookMonth]]  # próximos 12 meses
 
 
 def list_income(
@@ -167,22 +173,40 @@ def list_income(
     ]
 
 
+def load_projection(
+    known: Upcoming,
+    entries: Sequence[LedgerEntry],
+    quantities: Mapping[str, Decimal],
+    today: date,
+) -> dict[Currency, Projection]:
+    """A projeção dos proventos (ADR 0057) com a conferência dos 12 meses fechados.
+    `known`: tudo o que está lançado e estimado, também o que já caiu, e o anunciado."""
+    events = [*known.recorded, *known.estimated]
+    history = histories(events, per_unit(events, entries), quantities, today)
+    return project_income(
+        history,
+        known,
+        quantities,
+        today,
+        received=events,
+        held_at=held_units(entries, check_days(history, today)),
+    )
+
+
 def income_overview(
     recorded: Sequence[IncomeEvent],
     cost_by_ticker: Mapping[str, Money],
     today: date,
     *,
     estimated: Sequence[IncomeEvent] = (),
-    announced: Sequence[IncomeEvent] = (),
     groups: Mapping[str, str] | None = None,
     rescaled: Sequence[IncomeEvent] | None = None,
 ) -> IncomeOverview:
     """Indicadores por moeda, série mensal do primeiro provento até hoje e ranking, com os
-    proventos registrados (real e estimado). Os anunciados com a data com por vir entram
-    só na projeção, separados do real e do estimado. `groups` (código → principal, ADR
+    proventos registrados (real e estimado). `groups` (código → principal, ADR
     0029): no ranking, o direito ou recibo conta com o principal, com o detalhe em
     `parts`; o yield on cost é o do grupo sobre o custo do principal. `rescaled`: os
-    proventos pelas cotas de hoje (`at_today_shares`), base do yield on cost e da projeção;
+    proventos pelas cotas de hoje (`at_today_shares`), base do yield on cost;
     sem ele, vale o recebido."""
     events = [*recorded, *estimated]
     current_events = events if rescaled is None else rescaled
@@ -222,12 +246,8 @@ def income_overview(
         for (ticker, currency), total in totals.items()
     ]
     tickers.sort(key=lambda item: (item.last_12_months.amount, item.total.amount), reverse=True)
-    held = {ticker for ticker, cost in cost_by_ticker.items() if cost.amount > 0}
-    outlook = income_outlook(
-        recorded, held, today, estimated=estimated, announced=announced, repeat=current_events
-    )
     summaries = income_summary(recorded, today, estimated=estimated)
-    return IncomeOverview(summaries, months, tickers, outlook)
+    return IncomeOverview(summaries, months, tickers)
 
 
 def _last_month(events: Sequence[IncomeEvent], currency: Currency) -> YearMonth:

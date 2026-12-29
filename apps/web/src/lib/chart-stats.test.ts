@@ -5,7 +5,6 @@ import {
   budgetStats,
   cashflowStats,
   gainStats,
-  outlookParts,
   periodChange,
   returnStats,
   tradeStats,
@@ -191,25 +190,6 @@ describe("returnStats", () => {
 
   it("sem meses não há estatística", () => {
     expect(returnStats([])).toBeNull();
-  });
-});
-
-describe("outlookParts", () => {
-  it("soma o real, o estimado e o anunciado sem misturar", () => {
-    const months = [
-      { recorded: "8.00", estimated: "5.00", announced: "0.00" },
-      { recorded: "0.00", estimated: "0.00", announced: "12.35" },
-    ];
-
-    expect(outlookParts(months)).toEqual({
-      recorded: "8.00",
-      estimated: "5.00",
-      announced: "12.35",
-    });
-  });
-
-  it("sem meses, tudo zero", () => {
-    expect(outlookParts([])).toEqual({ recorded: "0.00", estimated: "0.00", announced: "0.00" });
   });
 });
 

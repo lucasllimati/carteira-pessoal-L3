@@ -23,6 +23,8 @@ export type FinanceAccount = {
   due_day: number | null;
   credit_limit: string | null;
   payment_account_id: string | null;
+  /** `bank`: ligada ao Open Finance; `bank_off`: já foi; `file`: extrato importado. */
+  source: "bank" | "bank_off" | "file" | "manual";
 };
 
 export type FinanceAccountInput = {

@@ -49,7 +49,7 @@ import { Segmented } from "./segmented";
 // paleta categórica validada. Selic e IFIX usam o tom escuro (claro, no tema escuro) do
 // índice mais próximo, CDI e IPCA: os dois verdes que sobram se confundem com a carteira.
 const SERIES: { key: api.ReturnsBenchmark; name: string; color: string }[] = [
-  { key: "portfolio", name: "Bolsa", color: "var(--series-1)" },
+  { key: "portfolio", name: "Minha carteira", color: "var(--series-1)" },
   { key: "cdi", name: "CDI", color: "var(--cat-1)" },
   { key: "selic", name: "Selic", color: "color-mix(in oklab, var(--cat-1) 45%, var(--ink))" },
   { key: "ipca", name: "IPCA", color: "var(--cat-2)" },
@@ -86,7 +86,7 @@ const MONTHS = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "
  * (sem elas o valor de cada dia seria o custo). Oculto, somem o gráfico e os números.
  * Em reais, quem tem dólar escolhe entre só os reais e a carteira inteira (o dólar pela
  * PTAX de venda de cada dia, ADR 0019); começa na carteira inteira. A série principal é a
- * "Bolsa"; com "Bolsa + renda fixa", soma os investimentos acompanhados pelo valor (fora a
+ * "Minha carteira"; com "Bolsa + renda fixa", soma os investimentos acompanhados pelo valor (fora a
  * reserva), que rendem no dia do saldo informado.
  *
  * Com `ticker` (tela do ativo), a série principal é só esse ativo, na moeda dele, contra os
@@ -159,7 +159,7 @@ export function ReturnsCard({
                 ? `Só ${classNameOf(only)}, contra os índices.`
                 : fixedIncome
                   ? "A bolsa com a renda fixa, contra os índices."
-                  : "Só o que está na bolsa, contra os índices."}
+                  : "A linha Minha carteira é só o que você tem na bolsa, contra os índices."}
           </p>
         </div>
         {ticker === null && only === null && (
@@ -168,7 +168,7 @@ export function ReturnsCard({
             value={fixedIncome ? "both" : "stocks"}
             onChange={(next) => setFixedIncome(next === "both")}
             options={[
-              { value: "stocks", label: "Bolsa" },
+              { value: "stocks", label: "Só a bolsa" },
               { value: "both", label: "Bolsa + renda fixa" },
             ]}
           />
@@ -228,7 +228,7 @@ function ReturnsBody({
   onOnlyReais,
 }: {
   load: () => Promise<api.PortfolioReturns>;
-  /** Nome da série principal no lugar de "Bolsa": o código do ativo ou a classe filtrada. */
+  /** Nome da série principal no lugar de "Minha carteira": o código do ativo ou a classe filtrada. */
   mainName: string | null;
   hidden: boolean;
   compared: api.ReturnsBenchmark[];
@@ -296,7 +296,7 @@ function ReturnsBody({
       : mainName
         ? { ...s, name: mainName }
         : data.with_holdings
-          ? { ...s, name: "Bolsa + renda fixa" }
+          ? { ...s, name: "Minha carteira + renda fixa" }
           : s,
   );
   const shown = available.filter((s) => s.key === "portfolio" || compared.includes(s.key));
@@ -549,7 +549,7 @@ export function YearTable({
   const indexes = series.filter(
     (s) => s.key !== "portfolio" && rows.some((r) => r.indexes[s.key] !== undefined),
   );
-  const main = series.find((s) => s.key === "portfolio")?.name ?? "Bolsa";
+  const main = series.find((s) => s.key === "portfolio")?.name ?? "Minha carteira";
   if (rows.length === 0 || indexes.length === 0) return null;
   return (
     <div className="flex flex-col gap-2">

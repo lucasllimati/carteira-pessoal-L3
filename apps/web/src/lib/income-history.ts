@@ -2,8 +2,9 @@
  * "Histórico mês a mês" dos proventos: uma linha por ano, ativo, classe ou tipo, com total,
  * média por mês e os destaques. Tudo na moeda da tela e em centavos.
  */
-import type { IncomeAnnounced, IncomeKind, IncomeOutlookMonth } from "./api";
+import type { IncomeAnnounced, IncomeKind, IncomeOutlookAsset, IncomeOutlookMonth } from "./api";
 import { divideMoney, fromCents, percentOf, toCents } from "./decimal";
+import { NOTHING, projectedPart, type ProjectionMode } from "./income-projection";
 
 export type HistoryScope = "received" | "forecast" | "all";
 export type HistoryBy = "year" | "ticker" | "class" | "kind";
@@ -15,6 +16,19 @@ export type HistoryPayment = {
   kind: IncomeKind;
   classKey: string;
   amount: string;
+  /** Por cota, líquido e em cotas de hoje; nulo sem as cotas ou num recibo do grupo. */
+  perUnit?: string | null;
+};
+
+/** O que um ativo ainda deve pagar num mês, além do que já é certo (esse vem nos pagamentos). */
+export type HistoryProjection = {
+  month: string;
+  ticker: string;
+  classKey: string;
+  amount: string;
+  /** Fora do padrão: aparece, mas não soma. */
+  eventual: string;
+  asset: IncomeOutlookAsset;
 };
 
 export type HistoryFilters = {
@@ -32,8 +46,11 @@ export type HistoryCell = {
   /** Quanto do valor ainda não caiu. */
   forecast: string;
   payments: HistoryPayment[];
-  /** Parte projetada pelo costume, sem ativo definido. */
+  /** Parte projetada, aberta por ativo em `projections`. */
   expected: string;
+  /** Eventuais do mês, fora do valor. */
+  eventual: string;
+  projections: HistoryProjection[];
 };
 export type HistoryRow = {
   key: string;
@@ -84,6 +101,23 @@ export function announcedPayments(
   });
 }
 
+/** A projeção de cada ativo e mês, no ritmo escolhido. */
+export function projectedIncome(
+  outlook: readonly IncomeOutlookMonth[],
+  mode: ProjectionMode,
+  mainOf: (ticker: string) => string,
+  classOf: (ticker: string) => string,
+): HistoryProjection[] {
+  return outlook.flatMap(({ month, assets }) =>
+    assets.flatMap((asset) => {
+      const amount = projectedPart(asset, mode);
+      if (amount === NOTHING && asset.eventual === NOTHING) return [];
+      const ticker = mainOf(asset.ticker);
+      return { month, ticker, classKey: classOf(ticker), amount, eventual: asset.eventual, asset };
+    }),
+  );
+}
+
 /** Meses de `from` a `to`, inclusive (AAAA-MM). */
 function monthsBetween(from: string, to: string): string[] {
   const found: string[] = [];
@@ -102,12 +136,26 @@ const rowKey: Record<HistoryBy, (p: HistoryPayment) => string> = {
   kind: (p) => p.kind,
 };
 
-type Sum = { received: bigint; upcoming: bigint; expected: bigint; payments: HistoryPayment[] };
-const empty = (): Sum => ({ received: ZERO, upcoming: ZERO, expected: ZERO, payments: [] });
+type Sum = {
+  received: bigint;
+  upcoming: bigint;
+  expected: bigint;
+  eventual: bigint;
+  payments: HistoryPayment[];
+  projections: HistoryProjection[];
+};
+const empty = (): Sum => ({
+  received: ZERO,
+  upcoming: ZERO,
+  expected: ZERO,
+  eventual: ZERO,
+  payments: [],
+  projections: [],
+});
 
 export function incomeHistory(
   payments: readonly HistoryPayment[],
-  outlook: readonly IncomeOutlookMonth[],
+  projections: readonly HistoryProjection[],
   filters: HistoryFilters,
   today: string,
 ): HistoryTable {
@@ -139,19 +187,22 @@ export function incomeHistory(
     else cell.upcoming += toCents(p.amount);
     cell.payments.push(p);
   }
-  // A projeção é da carteira inteira: não dá para dizer de qual ativo ela é.
-  const filtered = filters.ticker ?? filters.classKey ?? filters.kind;
-  if (by === "year" && scope !== "received" && filtered === null) {
-    for (const month of outlook) {
-      // `expected` já inclui o lançado, o estimado e o anunciado, que entram pelos pagamentos.
-      const expected =
-        toCents(month.expected) -
-        toCents(month.recorded) -
-        toCents(month.estimated) -
-        toCents(month.announced);
-      if (expected > ZERO) {
-        sumOf(month.month.slice(0, 4), month.month.slice(5, 7)).expected += expected;
+  // A projeção junta dividendo e JCP: não dá para separar por tipo.
+  if (scope !== "received" && by !== "kind" && filters.kind === null) {
+    for (const p of projections) {
+      const year = p.month.slice(0, 4);
+      if (
+        (filters.ticker !== null && p.ticker !== filters.ticker) ||
+        (filters.classKey !== null && p.classKey !== filters.classKey) ||
+        (by !== "year" && byMonths && year !== filters.year)
+      ) {
+        continue;
       }
+      const row = by === "year" ? year : by === "ticker" ? p.ticker : p.classKey;
+      const cell = sumOf(row, byMonths ? p.month.slice(5, 7) : year);
+      cell.expected += toCents(p.amount);
+      cell.eventual += toCents(p.eventual);
+      cell.projections.push(p);
     }
   }
 
@@ -192,12 +243,14 @@ export function incomeHistory(
       key,
       cells: columns.map((column) => {
         const cell = cells.get(column);
-        if (!cell || amountOf(cell) === ZERO) return null;
+        if (!cell || amountOf(cell) + cell.eventual === ZERO) return null;
         return {
           amount: fromCents(amountOf(cell)),
           forecast: fromCents(cell.upcoming + cell.expected),
           expected: fromCents(cell.expected),
+          eventual: fromCents(cell.eventual),
           payments: cell.payments,
+          projections: cell.projections,
         };
       }),
       total: fromCents(total),
@@ -214,7 +267,9 @@ export function incomeHistory(
       sum.received += cell.received;
       sum.upcoming += cell.upcoming;
       sum.expected += cell.expected;
+      sum.eventual += cell.eventual;
       sum.payments.push(...cell.payments);
+      sum.projections.push(...cell.projections);
       together.set(column, sum);
     }
   }
@@ -338,6 +393,8 @@ export function incomeEvolution(payments: readonly HistoryPayment[], today: stri
   };
 }
 
+/** `total`: o que caiu na conta. `unit`: por cota, em cotas de hoje. */
+export type PaymentMeasure = "total" | "unit";
 export type PaidOnce = { day: string; ticker: string; amount: string };
 export type LastPayments = {
   ticker: string | null;
@@ -348,13 +405,38 @@ export type LastPayments = {
   max: PaidOnce;
   /** O último contra a média, em %. */
   lastVsAverage: string | null;
+  /** Do mais antigo para o mais novo, para desenhar a evolução. */
+  paid: PaidOnce[];
 };
 
-function summarize(ticker: string | null, newest: readonly PaidOnce[]): LastPayments {
-  const total = newest.reduce((sum, p) => sum + toCents(p.amount), ZERO);
-  const average = divideMoney(fromCents(total), newest.length);
+const UNIT_PLACES = 8;
+/** Valor por cota (até 8 casas) em inteiro exato. */
+function toUnits(value: string): bigint {
+  const [whole, fraction = ""] = value.split(".");
+  return BigInt(whole + fraction.slice(0, UNIT_PLACES).padEnd(UNIT_PLACES, "0"));
+}
+function fromUnits(value: bigint): string {
+  const digits = value.toString().padStart(UNIT_PLACES + 1, "0");
+  return `${digits.slice(0, -UNIT_PLACES)}.${digits.slice(-UNIT_PLACES)}`;
+}
+const SCALE = {
+  total: { parse: toCents, text: fromCents },
+  unit: { parse: toUnits, text: fromUnits },
+};
+
+function summarize(
+  ticker: string | null,
+  newest: readonly PaidOnce[],
+  measure: PaymentMeasure,
+): LastPayments {
+  const { parse, text } = SCALE[measure];
+  const total = newest.reduce((sum, p) => sum + parse(p.amount), ZERO);
+  const average =
+    measure === "total"
+      ? divideMoney(fromCents(total), newest.length)
+      : text(total / BigInt(newest.length));
   const pick = (better: (a: bigint, b: bigint) => boolean) =>
-    newest.reduce((best, p) => (better(toCents(p.amount), toCents(best.amount)) ? p : best));
+    newest.reduce((best, p) => (better(parse(p.amount), parse(best.amount)) ? p : best));
   return {
     ticker,
     count: newest.length,
@@ -362,37 +444,51 @@ function summarize(ticker: string | null, newest: readonly PaidOnce[]): LastPaym
     average,
     min: pick((a, b) => a < b),
     max: pick((a, b) => a > b),
-    lastVsAverage: changeOf(toCents(newest[0].amount), toCents(average)),
+    lastVsAverage: changeOf(parse(newest[0].amount), parse(average)),
+    paid: [...newest].reverse(),
   };
 }
 
 /**
  * Os últimos `count` pagamentos que já caíram: juntos e por ativo. O que o mesmo ativo pagou
- * no mesmo dia (dividendo e JCP, ou duas corretoras) é um pagamento só.
+ * no mesmo dia (dividendo e JCP, ou duas corretoras) é um pagamento só. Por cota, fica de fora
+ * (`unknown`) o pagamento em que as cotas da época não são conhecidas.
  */
 export function lastPayments(
   payments: readonly HistoryPayment[],
   count: number,
   today: string,
-): { all: LastPayments | null; tickers: LastPayments[] } {
+  measure: PaymentMeasure = "total",
+): { all: LastPayments | null; tickers: LastPayments[]; unknown: number } {
+  const { parse, text } = SCALE[measure];
   const once = new Map<string, PaidOnce>();
-  for (const { day, ticker, amount } of payments) {
+  let unknown = 0;
+  for (const payment of payments) {
+    const { day, ticker } = payment;
     if (day > today) continue;
+    const amount = measure === "total" ? payment.amount : (payment.perUnit ?? null);
+    if (amount === null) {
+      unknown += 1;
+      continue;
+    }
     const key = `${day}|${ticker}`;
     const same = once.get(key);
     once.set(key, {
       day,
       ticker,
-      amount: same ? fromCents(toCents(same.amount) + toCents(amount)) : amount,
+      amount: same ? text(parse(same.amount) + parse(amount)) : amount,
     });
   }
   const newest = [...once.values()].sort(
     (a, b) => b.day.localeCompare(a.day) || a.ticker.localeCompare(b.ticker),
   );
-  if (newest.length === 0) return { all: null, tickers: [] };
+  if (newest.length === 0) return { all: null, tickers: [], unknown };
   const byTicker = Map.groupBy(newest, (p) => p.ticker);
   return {
-    all: summarize(null, newest.slice(0, count)),
-    tickers: [...byTicker].map(([ticker, paid]) => summarize(ticker, paid.slice(0, count))),
+    all: summarize(null, newest.slice(0, count), measure),
+    tickers: [...byTicker].map(([ticker, paid]) =>
+      summarize(ticker, paid.slice(0, count), measure),
+    ),
+    unknown,
   };
 }

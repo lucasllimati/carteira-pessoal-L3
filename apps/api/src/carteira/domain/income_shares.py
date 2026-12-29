@@ -1,8 +1,8 @@
 """Os proventos passados refeitos com as cotas de hoje (D12).
 
 Quem comprou no meio do ano recebeu, nos primeiros meses, por menos cotas do que tem agora;
-quem vendeu parte, por mais. Para dizer quanto a carteira **de hoje** rende (DY, YoC e a
-projeção "se repetir"), cada pagamento vira:
+quem vendeu parte, por mais. Para dizer quanto a carteira **de hoje** rende (DY e YoC), cada
+pagamento vira:
 
     valor de hoje = valor recebido x cotas de hoje ÷ cotas que receberam
 
@@ -17,7 +17,7 @@ projeção "se repetir"), cada pagamento vira:
 """
 
 from collections import defaultdict
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from decimal import Decimal, localcontext
@@ -64,41 +64,97 @@ def _ratios(
     return found
 
 
+def _payments(events: Iterable[IncomeEvent]) -> dict[tuple[object, ...], list[IncomeEvent]]:
+    """Um pagamento pode vir em uma linha por corretora: mesma data, tipo e data com."""
+    found: defaultdict[tuple[object, ...], list[IncomeEvent]] = defaultdict(list)
+    for event in events:
+        key = (event.ticker, event.amount.currency, event.pay_date, event.kind, event.ex_date)
+        found[key].append(event)
+    return found
+
+
+class _Units:
+    """Quantas cotas, na medida de hoje, receberam cada pagamento ou havia numa data."""
+
+    def __init__(
+        self,
+        entries: Iterable[LedgerEntry],
+        payments: Iterable[list[IncomeEvent]] = (),
+        days: Iterable[tuple[str, date]] = (),
+    ) -> None:
+        entries = list(entries)
+        wanted = {(lines[0].ticker, _basis(lines[0])) for lines in payments} | set(days)
+        wanted |= {
+            (e.ticker, e.event_date - _DAY)
+            for e in entries
+            if isinstance(e, CorporateEvent) and e.kind in _RATIO_KINDS
+        }
+        self._held = quantities_at(entries, wanted)
+        with localcontext(DOMAIN_DECIMAL_CONTEXT):
+            self._ratios = _ratios(entries, self._held)
+
+    def received(self, lines: list[IncomeEvent]) -> Decimal:
+        """As informadas no provento; sem elas, as do ledger. Zero = não dá para saber."""
+        first, quantities = lines[0], [line.quantity for line in lines]
+        if all(q is not None for q in quantities):
+            then = sum((q for q in quantities if q is not None), Decimal(0))
+        else:
+            then = self._held.get((first.ticker, _basis(first)), Decimal(0))
+        return self._today(first.ticker, _basis(first), then)
+
+    def held(self, ticker: str, day: date) -> Decimal:
+        return self._today(ticker, day, self._held.get((ticker, day), Decimal(0)))
+
+    def _today(self, ticker: str, day: date, quantity: Decimal) -> Decimal:
+        for ratio in self._ratios.get(ticker, ()):
+            if ratio.day > day:
+                quantity *= ratio.factor
+        return quantity
+
+
+def held_units(
+    entries: Iterable[LedgerEntry], days: Collection[tuple[str, date]]
+) -> dict[tuple[str, date], Decimal]:
+    """Cotas no fim de cada data, na medida de hoje (100 antes de um desdobro de 1 para 2 são
+    200); ausente = sem posição."""
+    units = _Units(entries, days=days)
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        found = {(ticker, day): units.held(ticker, day) for ticker, day in days}
+    return {key: quantity for key, quantity in found.items() if quantity > 0}
+
+
+def per_unit(events: Sequence[IncomeEvent], entries: Iterable[LedgerEntry]) -> list[Decimal | None]:
+    """Quanto cada linha pagou por cota, líquido e em cotas de hoje, na ordem de `events`; somar
+    as linhas do mesmo pagamento dá o total por cota dele. `None` = cotas desconhecidas."""
+    payments = _payments(events)
+    units = _Units(entries, payments.values())
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        totals = {key: units.received(lines) for key, lines in payments.items()}
+        return [
+            event.amount.amount / then if then > 0 else None
+            for event in events
+            for then in [
+                totals[
+                    (event.ticker, event.amount.currency, event.pay_date, event.kind, event.ex_date)
+                ]
+            ]
+        ]
+
+
 def at_today_shares(
     events: Iterable[IncomeEvent], entries: Iterable[LedgerEntry], now: Mapping[str, Decimal]
 ) -> list[IncomeEvent]:
     """Os proventos recorrentes, um por pagamento, pelas cotas de hoje (`now`)."""
-    entries = list(entries)
-    payments: defaultdict[tuple[object, ...], list[IncomeEvent]] = defaultdict(list)
-    for event in events:
-        if event.kind in RECURRING_INCOME:
-            key = (event.ticker, event.amount.currency, event.pay_date, event.kind, event.ex_date)
-            payments[key].append(event)
-    wanted = {(lines[0].ticker, _basis(lines[0])) for lines in payments.values()}
-    wanted |= {
-        (e.ticker, e.event_date - _DAY)
-        for e in entries
-        if isinstance(e, CorporateEvent) and e.kind in _RATIO_KINDS
-    }
-    held = quantities_at(entries, wanted)
+    payments = _payments(event for event in events if event.kind in RECURRING_INCOME)
+    units = _Units(entries, payments.values())
     result: list[IncomeEvent] = []
     with localcontext(DOMAIN_DECIMAL_CONTEXT):
-        ratios = _ratios(entries, held)
         for lines in payments.values():
             first = lines[0]
-            basis = _basis(first)
-            quantities = [line.quantity for line in lines]
-            then = (
-                sum((q for q in quantities if q is not None), Decimal(0))
-                if all(q is not None for q in quantities)
-                else held.get((first.ticker, basis), Decimal(0))
-            )
+            then = units.received(lines)
             if first.ticker not in now or then <= 0:
                 result.extend(lines)
                 continue
-            for ratio in ratios.get(first.ticker, ()):
-                if ratio.day > basis:
-                    then *= ratio.factor
             total = sum((line.amount.amount for line in lines), Decimal(0))
             amount = per_share_amount(total / then, now[first.ticker])
             if amount > 0:

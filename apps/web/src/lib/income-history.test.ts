@@ -6,7 +6,9 @@ import {
   incomeEvolution,
   incomeHistory,
   lastPayments,
+  projectedIncome,
 } from "./income-history";
+import { outlookAsset, outlookMonth } from "./income-projection-fixture";
 
 const pay = (
   day: string,
@@ -24,23 +26,15 @@ const PAYMENTS = [
 ];
 const OUTLOOK = [
   // Abril já tem os 30,00 lançados: só os 10,00 a mais são projeção.
-  {
-    month: "2026-04",
-    currency: "BRL" as const,
-    recorded: "30.00",
-    estimated: "0.00",
-    announced: "0.00",
-    expected: "40.00",
-  },
-  {
-    month: "2026-05",
-    currency: "BRL" as const,
-    recorded: "0.00",
-    estimated: "0.00",
-    announced: "0.00",
-    expected: "45.00",
-  },
+  outlookMonth(
+    "2026-04",
+    outlookAsset({ recorded: "30.00", expected: "40.00", low: "35.00", eventual: "7.00" }),
+  ),
+  outlookMonth("2026-05", outlookAsset({ ticker: "HGLG11", expected: "45.00", low: "25.00" })),
 ];
+const classOf = (ticker: string) => (ticker === "HGLG11" ? "fiis" : "acoes");
+const projected = (mode: "normal" | "low" = "normal") =>
+  projectedIncome(OUTLOOK, mode, (ticker) => ticker, classOf);
 const ALL: HistoryFilters = {
   scope: "all",
   by: "year",
@@ -50,7 +44,7 @@ const ALL: HistoryFilters = {
   kind: null,
 };
 const table = (over: Partial<HistoryFilters> = {}) =>
-  incomeHistory(PAYMENTS, OUTLOOK, { ...ALL, ...over }, "2026-03-15");
+  incomeHistory(PAYMENTS, projected(), { ...ALL, ...over }, "2026-03-15");
 const brief = (rows: { key: string; total: string; average: string | null }[]) =>
   rows.map((r) => [r.key, r.total, r.average]);
 
@@ -85,11 +79,19 @@ describe("incomeHistory", () => {
     expect(brief(every.rows)[0]).toEqual(["HGLG11", "90.00", "22.50"]);
   });
 
-  it("filtra por classe, tipo e ativo, sem a projeção, que é da carteira toda", () => {
-    expect(table({ classKey: "fiis" }).footer.total).toBe("90.00");
+  it("filtra por classe e ativo com a projeção; por tipo, sem ela", () => {
+    expect(table({ classKey: "fiis" }).footer.total).toBe("135.00");
+    expect(table({ ticker: "ITSA4" }).footer.total).toBe("120.00");
     expect(table({ kind: "dividendo" }).footer.total).toBe("110.00");
-    expect(table({ ticker: "ITSA4" }).footer.total).toBe("110.00");
-    expect(table({ by: "class" }).rows.map((r) => r.key)).toEqual(["acoes", "fiis"]);
+    expect(table({ by: "class" }).rows.map((r) => r.key)).toEqual(["fiis", "acoes"]);
+    const may = table({ by: "ticker" }).rows.find((r) => r.key === "HGLG11")!.cells[4];
+    expect(may).toMatchObject({ amount: "45.00", projections: [{ ticker: "HGLG11" }] });
+  });
+
+  it("a pessimista troca só o que é projeção, e o eventual fica fora da soma", () => {
+    const low = incomeHistory(PAYMENTS, projected("low"), ALL, "2026-03-15");
+    expect(low.rows[0]).toMatchObject({ total: "130.00", forecast: "60.00" });
+    expect(low.rows[0].cells[3]).toMatchObject({ amount: "35.00", eventual: "7.00" });
   });
 
   it("destaca o melhor mês e conta os meses sem provento", () => {
@@ -160,5 +162,23 @@ describe("lastPayments", () => {
       pay("2026-03-01", "ITSA4", "2.00", { kind: "jcp" }),
     ];
     expect(lastPayments(paid, 6, "2026-03-15").all).toMatchObject({ count: 1, average: "3.00" });
+  });
+
+  it("por cota, compara o ativo com ele mesmo e avisa o que ficou de fora", () => {
+    const paid = [
+      pay("2026-01-10", "HGLG11", "110.00", { perUnit: "1.1" }),
+      pay("2026-02-10", "HGLG11", "240.00", { perUnit: "0.8" }),
+      pay("2026-02-10", "ITSA4", "9.00", { perUnit: null }),
+    ];
+    const found = lastPayments(paid, 12, "2026-03-15", "unit");
+    expect(found.unknown).toBe(1);
+    expect(found.tickers).toHaveLength(1);
+    expect(found.tickers[0]).toMatchObject({
+      average: "0.95000000",
+      min: { amount: "0.8", day: "2026-02-10" },
+      max: { amount: "1.1" },
+      lastVsAverage: "-15.79",
+      paid: [{ day: "2026-01-10" }, { day: "2026-02-10" }],
+    });
   });
 });

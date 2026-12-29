@@ -60,3 +60,4 @@ Use a skill `adr` para criar novos registros.
 | [0054](0054-pessoas-e-fatura-conferida.md) | Extrato por pessoa (quem pagou cada devolução), divisão de sempre (`finance_split_rules`) e fatura conferida com o banco (`finance_invoice_checks`), migração 0106 | Aceito |
 | [0055](0055-historico-do-lancamento.md) | Histórico do lançamento por gatilho no banco (`finance_entry_changes`), migração 0107 | Aceito |
 | [0056](0056-conta-em-dolar.md) | Conta em dólar com saldo, sem prender compra a conversão (`dollar_conversions`), migração 0108 | Aceito |
+| [0057](0057-projecao-dos-proventos.md) | Projeção dos proventos por ativo: normal, pessimista e eventual, o certo no lugar da projeção e a conferência com o que caiu | Aceito |

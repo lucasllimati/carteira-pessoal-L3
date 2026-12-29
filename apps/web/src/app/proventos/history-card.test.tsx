@@ -21,6 +21,7 @@ const event = (pay_date: string, ticker: string, amount: string): IncomeEventIte
   source: "manual",
   gross_amount: null,
   per_share: null,
+  per_unit: null,
   reimbursement: false,
   import_file_name: null,
   created_at: "2026-01-01T00:00:00Z",
@@ -70,7 +71,7 @@ describe("HistoryCard", () => {
   it("compara com o ano anterior e resume os últimos pagamentos", () => {
     const html = markup();
     expect(html).toContain("+50,00%"); // fevereiro: 60 contra 40
-    expect(html).toContain("Últimos 3 pagamentos");
+    expect(html).toContain("Últimos 12 pagamentos de cada ativo");
   });
 
   it("com os valores ocultos, nenhum número aparece", () => {

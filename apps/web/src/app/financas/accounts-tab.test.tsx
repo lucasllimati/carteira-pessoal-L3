@@ -23,6 +23,7 @@ const account: FinanceAccount = {
   due_day: null,
   credit_limit: null,
   payment_account_id: null,
+  source: "manual",
 };
 
 function render(overrides: Partial<FinanceAccount> = {}, hidden = false) {
@@ -43,6 +44,17 @@ describe("AccountCard", () => {
     expect(html).toContain("Conta principal");
     expect(html).toContain("2.500,50");
     expect(html).toContain("text-2xl");
+  });
+
+  it("diz de onde vem a conta e só deixa apagar a que não está ligada ao banco", () => {
+    expect(render()).toContain("Manual");
+    expect(render()).toContain("Apagar Conta principal");
+    expect(render({ source: "file" })).toContain("Arquivo");
+    expect(render({ source: "bank_off" })).toContain("Apagar Conta principal");
+    const linked = render({ source: "bank" });
+    expect(linked).toContain("Open Finance");
+    expect(linked).toContain("desligue antes na aba Bancos");
+    expect(linked).not.toContain("Apagar Conta principal");
   });
 
   it("concorda o plural dos lançamentos", () => {
