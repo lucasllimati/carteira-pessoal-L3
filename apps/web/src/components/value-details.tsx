@@ -80,7 +80,8 @@ export function ValueDetails({
   return (
     <span
       ref={root}
-      className="inline-block"
+      // `relative`: o texto para leitor de tela não escapa da tabela que rola.
+      className="relative inline-block"
       onPointerEnter={(event) => {
         if (event.pointerType === "mouse" && !open) show();
       }}
