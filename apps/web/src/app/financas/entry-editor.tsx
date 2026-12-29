@@ -523,6 +523,11 @@ export function EntryForm({
               />
             </div>
           )}
+          {splits && (subcategory?.help || category?.help) && (
+            <p className="text-muted -mt-2 text-sm">
+              {subcategory?.help ? `${subcategory.name}: ${subcategory.help}` : category?.help}
+            </p>
+          )}
           {suggested !== null && draft.category_id === suggested && (
             <p className="text-muted -mt-2 text-sm">
               Categoria sugerida pelo app. Confira antes de salvar.

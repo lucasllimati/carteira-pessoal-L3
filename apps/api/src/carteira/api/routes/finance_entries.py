@@ -53,6 +53,7 @@ from carteira.application.finance.transactions import (
 )
 from carteira.domain.finance.cards import MAX_INSTALLMENTS, MIN_INSTALLMENTS
 from carteira.domain.finance.categories import CategoryKind
+from carteira.domain.finance.guide import subcategory_help
 from carteira.domain.finance.nature import Nature
 
 router = APIRouter(prefix="/finance", tags=["finanças"], dependencies=[Depends(require_web_client)])
@@ -391,6 +392,7 @@ class SubcategoryOut(BaseModel):
     name: str
     nature: str | None
     is_fixed: bool
+    help: str | None  # quando usar; nulo na que a pessoa criou
 
 
 class NatureIn(BaseModel):
@@ -400,6 +402,7 @@ class NatureIn(BaseModel):
 @router.get("/subcategories")
 def list_subcategories(fin: Fin) -> list[SubcategoryOut]:
     with finance_errors():
+        helps = subcategories.helps(fin)
         return [
             SubcategoryOut(
                 id=row.id,
@@ -407,6 +410,7 @@ def list_subcategories(fin: Fin) -> list[SubcategoryOut]:
                 name=row.name,
                 nature=row.nature,
                 is_fixed=row.is_fixed,
+                help=helps.get(row.id),
             )
             for row in subcategories.list_subcategories(fin)
         ]
@@ -444,6 +448,7 @@ class StarterOut(StarterKey):
     is_fixed: bool
     has_category: bool  # falsa: escolher cria também a categoria
     owned: bool
+    help: str | None  # quando usar
 
 
 class StarterIn(BaseModel):
@@ -467,6 +472,7 @@ def list_starters(fin: Fin) -> list[StarterOut]:
                 is_fixed=view.item.is_fixed,
                 has_category=view.has_category,
                 owned=view.owned,
+                help=subcategory_help(view.item.kind, view.item.category, view.item.name),
             )
             for view in starter.list_starters(fin)
         ]

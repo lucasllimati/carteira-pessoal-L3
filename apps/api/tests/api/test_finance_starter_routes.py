@@ -59,6 +59,26 @@ def test_a_new_category_comes_with_its_subcategory(api: TestClient) -> None:
     assert made["nature"] == "essential"
 
 
+def test_borrowed_money_and_the_broker_never_count_in_the_totals(api: TestClient) -> None:
+    sign_up(api)
+    loan = {"kind": "income", "category": "Dinheiro emprestado", "name": "De uma pessoa"}
+    rights = {"kind": "expense", "category": "Movimento da corretora", "name": "Subscrição"}
+    assert post(api, loan, rights).json()["created"] == 2
+    made = {
+        c["name"]: c
+        for c in api.get("/finance/categories", headers=WEB).json()
+        if c["name"] in {loan["category"], rights["category"]}
+    }
+    assert [c["neutral"] for c in made.values()] == [True, True]
+    assert made["Dinheiro emprestado"]["help"].startswith("Dinheiro que você pegou")
+    [sub] = [
+        s
+        for s in api.get("/finance/subcategories", headers=WEB).json()
+        if s["name"] == "Subscrição"
+    ]
+    assert "é investimento" in sub["help"]
+
+
 def test_what_the_person_wrote_with_another_case_is_the_same(api: TestClient) -> None:
     sign_up(api)
     subcategory(api, "Cuidados pessoais", "CABELEIREIRO E BARBEIRO")

@@ -28,8 +28,14 @@ ADJUSTMENT_CATEGORY = "Ajuste de saldo"
 # renda. Separada das caixinhas, para o envio do banco e a chegada lá não se anularem.
 BROKER_CATEGORY = "Movimento da corretora"
 
+# O valor que alguém emprestou à pessoa e que ela vai devolver: entra e sai sem ser renda nem gasto.
+LOAN_CATEGORY = "Dinheiro emprestado"
+
+# Sempre criadas fora dos totais.
+NEUTRAL_CATEGORIES = frozenset({BROKER_CATEGORY, LOAN_CATEGORY})
+
 # Fora dos totais, mas não é dinheiro guardado nem que voltou de uma caixinha.
-NOT_SAVED = frozenset({ADJUSTMENT_CATEGORY, BROKER_CATEGORY})
+NOT_SAVED = frozenset({ADJUSTMENT_CATEGORY, BROKER_CATEGORY, LOAN_CATEGORY})
 
 _EXPENSES = (
     "Moradia",

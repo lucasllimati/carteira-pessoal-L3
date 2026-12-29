@@ -13,7 +13,11 @@ from dataclasses import dataclass
 from datetime import date
 
 from carteira.adapters.persistence.models import FinanceTransactionRow
-from carteira.application.finance.accounts import create_category, ensure_categories
+from carteira.application.finance.accounts import (
+    create_category,
+    ensure_categories,
+    set_category_neutral,
+)
 from carteira.application.finance.automatic import MONTHS
 from carteira.application.finance.context import DESCRIPTION, Finance, FinanceNotFoundError
 from carteira.application.finance.subcategories import (
@@ -22,7 +26,7 @@ from carteira.application.finance.subcategories import (
     set_nature,
 )
 from carteira.domain.calendar import YearMonth
-from carteira.domain.finance.categories import CategoryKind
+from carteira.domain.finance.categories import NEUTRAL_CATEGORIES, CategoryKind
 from carteira.domain.finance.starter import STARTERS, Starter, by_words
 from carteira.domain.finance.text import normalize
 
@@ -75,6 +79,8 @@ def create_starters(fin: Finance, keys: Sequence[Key]) -> int:
             category = categories[where] = create_category(fin, item.kind, item.category)
             if item.nature is not None:
                 set_nature(fin, category, item.nature)
+            if item.category in NEUTRAL_CATEGORIES:
+                set_category_neutral(fin, category, neutral=True)
         if (category, normalize(item.name)) in subs:
             continue
         create_subcategory(fin, category, SubcategoryInput(item.name, item.nature, item.is_fixed))

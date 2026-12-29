@@ -319,6 +319,7 @@ O que você comprou, até quando vale a garantia e a nota.
 
 - Contas com a etiqueta de origem: **Open Finance**, **arquivo** ou **manual**. A ligada ao banco não pode ser apagada por engano.
 - Categorias, subcategorias e o que não conta nos totais.
+- Cada categoria e subcategoria pronta diz **quando usar**, aqui, em "Subcategorias prontas" e no lançamento. O guia completo é [categorias.md](categorias.md).
 
 ### Importar extrato
 

@@ -70,6 +70,7 @@ from carteira.domain.calendar import YearMonth
 from carteira.domain.errors import DomainError
 from carteira.domain.finance.accounts import AccountKind, Institution
 from carteira.domain.finance.categories import CategoryKind
+from carteira.domain.finance.guide import category_help
 from carteira.domain.finance.rules import Rule
 from carteira.domain.finance.trends import Comparison, Lifestyle
 from carteira.domain.money import Currency
@@ -331,6 +332,7 @@ class CategoryOut(BaseModel):
     fallback: bool
     neutral: bool  # fora dos totais de gasto e receita
     nature: str | None  # para que serve o gasto (essencial, estilo de vida…)
+    help: str | None  # quando usar; nulo na que a pessoa criou
 
 
 @router.get("/categories")
@@ -344,6 +346,7 @@ def list_categories(fin: Fin) -> list[CategoryOut]:
                 fallback=c.fallback,
                 neutral=c.neutral,
                 nature=c.nature,
+                help=category_help(c.kind, c.name),
             )
             for c in account_cases.list_categories(fin)
         ]

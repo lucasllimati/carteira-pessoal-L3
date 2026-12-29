@@ -20,6 +20,7 @@ from carteira.application.finance.context import (
 )
 from carteira.application.limits import require_room
 from carteira.domain.finance.categories import CategoryKind
+from carteira.domain.finance.guide import subcategory_help
 from carteira.domain.finance.nature import Nature
 
 MAX_SUBCATEGORIES = 300
@@ -35,6 +36,17 @@ class SubcategoryInput:
 
 def list_subcategories(fin: Finance) -> list[FinanceSubcategoryRow]:
     return list(fin.repo.subcategories(fin.user_id))
+
+
+def helps(fin: Finance) -> dict[uuid.UUID, str]:
+    """Quando usar cada uma, pelo nome; a que a pessoa inventou não entra."""
+    categories = {c.id: c for c in fin.repo.categories(fin.user_id)}
+    found = {}
+    for row in fin.repo.subcategories(fin.user_id):
+        category = categories[row.category_id]
+        if text := subcategory_help(CategoryKind(category.kind), category.name, row.name):
+            found[row.id] = text
+    return found
 
 
 def _fill(fin: Finance, row: FinanceSubcategoryRow, data: SubcategoryInput) -> None:

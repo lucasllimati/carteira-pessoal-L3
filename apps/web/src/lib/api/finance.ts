@@ -240,6 +240,8 @@ export type Subcategory = {
   /** `null`: a da categoria. */
   nature: import("../finance").Nature | null;
   is_fixed: boolean;
+  /** Quando usar; sem texto na que a pessoa criou. */
+  help?: string | null;
 };
 export type SubcategoryInput = Pick<Subcategory, "name" | "nature" | "is_fixed">;
 export const listSubcategories = () => request<Subcategory[]>("/finance/subcategories");
@@ -257,6 +259,7 @@ export type StarterItem = {
   is_fixed: boolean;
   has_category: boolean;
   owned: boolean;
+  help?: string | null;
 };
 export const getStarter = () => request<StarterItem[]>("/finance/starter");
 /** `fill`: põe a subcategoria no que já está no app, só onde falta. */

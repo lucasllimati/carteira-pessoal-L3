@@ -26,6 +26,7 @@ Contas, cartões e gastos (plano [2026-11-23-finance-hub](../../../../../../docs
 | `nature.py` | Para que serve um gasto (essencial, estilo de vida, estudo, doação, tarifa, a receber) e a natureza das categorias padrão. |
 | `typed.py` | O lançamento digitado que já é a linha do extrato (mesmo valor, até 3 dias; parcela pelo número) e a parcela digitada da mesma compra. |
 | `guess.py` | A categoria que um lançamento parece ter: o costume da pessoa ou uma palavra conhecida no nome de quem recebeu. `History.always` só responde quando a escolha foi sempre a mesma. |
+| `guide.py` | `GUIDE`: quando usar cada categoria e subcategoria, o texto da tela e de `docs/categorias.md` (`category_help`, `subcategory_help`). |
 | `budget.py` | Orçamento e gasto (F3): `budget_for` (a exceção do mês vale no lugar do padrão), `status_of` (aviso a partir de 80%, estourado só acima de 100%) e `budget_lines` (orçado, gasto, quanto falta e % usado; estorno maior que o gasto conta como nada; gasto sem orçamento em linha à parte). `carried_over`: a sobra acumulada, sem levar estouro adiante. |
 | `pace.py` | Gasto acumulado dia a dia contra o normal: média de até 6 meses fechados, no mínimo 2. |
 | `budget_groups.py` | Grupos do orçamento por % da receita (estilo AUVP): `group_report` (meta = % da receita do mês em centavos com arredondamento bancário; sem receita, só o gasto; gasto do grupo = soma do gasto das categorias; situação pela mesma regra do orçamento por categoria; soma das % e gasto fora dos grupos). Puro, só `Decimal`. |

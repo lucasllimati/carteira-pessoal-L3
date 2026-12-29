@@ -7,7 +7,15 @@ import pytest
 from carteira.domain.finance.categories import DEFAULT_CATEGORIES, CategoryKind
 from carteira.domain.finance.starter import STARTERS, by_words
 
-_NEW = {"Filhos", "Dívidas e empréstimos", "Trabalho", "Aposentadoria e pensão"}
+_NEW = {
+    "Filhos",
+    "Dívidas e empréstimos",
+    "Trabalho",
+    "Aposentadoria e pensão",
+    "Custos de investimentos",
+    "Movimento da corretora",
+    "Dinheiro emprestado",
+}
 
 
 def test_names_fit_the_column_and_do_not_repeat() -> None:
@@ -41,3 +49,18 @@ def test_the_word_only_counts_inside_its_category(
     category: str, text: str, expected: str | None
 ) -> None:
     assert by_words(CategoryKind.EXPENSE, category, text) == expected
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("RENDIMENTOS DE CLIENTES HGLG11 S/ 160", "Rendimentos de FII"),
+        ("DIVIDENDOS DE CLIENTES ITSA4", "Dividendos"),
+        ("JUROS S/ CAPITAL DE CLIENTES ITSA4", "JCP"),
+        ("TAXA DE REMUNERACAO BTC ITSA", "Aluguel de ações"),
+        ("RENDIMENTO DA CONTA", "Conta e caixinha"),
+        ("JUROS TESOURO SELIC", "Renda fixa e Tesouro"),
+    ],
+)
+def test_each_investment_income_has_its_own_place(text: str, expected: str) -> None:
+    assert by_words(CategoryKind.INCOME, "Rendimentos", text) == expected

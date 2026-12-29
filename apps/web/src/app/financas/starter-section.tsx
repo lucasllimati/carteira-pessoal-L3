@@ -107,17 +107,20 @@ export function StarterForm({
             </legend>
             <div className="grid gap-x-4 sm:grid-cols-2">
               {group.items.map((item) => (
-                <label key={item.name} className="flex min-h-9 items-center gap-2">
+                <label key={item.name} className="flex min-h-9 items-start gap-2">
                   <input
                     type="checkbox"
                     disabled={item.owned || busy}
                     checked={item.owned || chosen.has(starterKey(item))}
                     onChange={(event) => change([starterKey(item)], event.target.checked)}
-                    className="accent-brand size-4 shrink-0"
+                    className="accent-brand mt-1.5 size-4 shrink-0"
                   />
-                  <span>
+                  <span className="min-w-0 py-1">
                     {item.name}
                     {item.owned && <span className="text-muted"> · já tem</span>}
+                    {item.help && (
+                      <span className="text-muted block text-xs break-words">{item.help}</span>
+                    )}
                   </span>
                 </label>
               ))}

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { daysOf, invoiceMonth, mayShift, shiftOf } from "./card-invoice";
+import type { FinanceAccount } from "./api";
+import { daysOf, invoiceMonth, mayShift, placeOf, shiftOf } from "./card-invoice";
 
 const card = { closing_day: 28, due_day: 5 };
 
@@ -33,4 +34,17 @@ describe("em que fatura cai a compra", () => {
   it("sem as duas datas, não há fatura a calcular", () => {
     expect(daysOf({ closing_day: 28, due_day: null })).toBeNull();
   });
+});
+
+it("onde o lançamento está: no cartão, a fatura do dia da compra ou a escolhida", () => {
+  const card = { id: "c", name: "Cartão", kind: "credit_card", closing_day: 5, due_day: 12 };
+  const accounts = [
+    card,
+    { ...card, id: "a", name: "Conta", kind: "checking" },
+  ] as FinanceAccount[];
+  const at = (account_id: string, invoice: string | null = null) =>
+    placeOf({ account_id, posted_on: "2026-11-20", invoice }, accounts);
+  expect(at("c")).toBe("Cartão, fatura de dezembro de 2026");
+  expect(at("c", "2027-01-01")).toBe("Cartão, fatura de janeiro de 2027");
+  expect([at("a"), at("x")]).toEqual(["Conta", null]);
 });

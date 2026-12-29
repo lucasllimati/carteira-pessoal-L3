@@ -38,7 +38,7 @@ const IN: Option[] = [
   {
     value: "moved",
     title: "Veio de outra conta minha",
-    text: "Saque da corretora, resgate ou transferência. Não é renda nova.",
+    text: "Saque da corretora, resgate, transferência ou dinheiro emprestado. Não é renda nova.",
   },
 ];
 const CARD_IN: Option[] = [
