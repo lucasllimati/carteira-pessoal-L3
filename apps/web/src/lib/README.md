@@ -57,7 +57,7 @@
 | `settlement.test.ts` | Testes de `settlement.ts`. |
 | `card-invoice.ts` | Em que fatura cai a compra (`invoiceMonth`), se está perto do fechamento (`mayShift`) e a escolha da pessoa (`shiftOf`). |
 | `card-invoice.test.ts` | Testes de `card-invoice.ts`. |
-| `by-income.ts` | Conciliar por renda: os cartões com os gastos em grupos (`incomeCards`) e a lista para escolher (`choicesFor`). |
+| `by-income.ts` | Conciliar por renda: as entradas com os gastos em grupos (`incomeCards`), as parecidas juntas (`incomeGroups`) e a lista para escolher (`choicesFor`). |
 | `by-income.test.ts` | Testes de `by-income.ts`. |
 | `funding.ts` | De onde saiu o dinheiro por escrito: o que cada entrada pagou (`sourceUses`) e a troca na ordem (`moveInOrder`). |
 | `funding.test.ts` | Testes de `funding.ts`. |

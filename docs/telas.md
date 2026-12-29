@@ -269,6 +269,9 @@ O mês fica escolhido no topo. As abas se dividem em **Dia a dia** e **Configura
 - **Filtros:** período, entradas ou saídas, banco, conta, fonte (Open Finance, extrato, planilha ou à mão), categoria, subcategoria, pessoa, vínculo e valor.
 - **Limpar vínculos do mês:** solta devoluções, transferências e de onde saiu o dinheiro, para você refazer. Nome, categoria, subcategoria e o resto ficam.
 - **Todos, Para resolver e Por renda.**
+- **Por renda:** os totais do mês e uma linha por tipo de entrada (resgates, salário, rendimentos). Toque para ver cada entrada e o que ela pagou.
+  - **Está certo** confere uma entrada; **Está tudo certo** confere o mês todo de uma vez.
+  - **Escolher gastos** troca o que cada entrada pagou, e **Mudar a ordem** diz qual renda paga primeiro.
 - Na **tabela**, os títulos ficam parados no alto e a descrição à esquerda enquanto você rola; as duas barras de rolagem ficam sempre na tela.
 - **O que é este dinheiro?** É a pergunta da janela do lançamento, e só aparece o que serve para a resposta:
   - **Saída:** gasto meu; paguei por alguém ou dividi; paguei o que eu devia; foi para outra conta minha (guardei, investi); paguei a fatura do cartão.

@@ -91,7 +91,7 @@ Por pessoa (não pela carteira de investimentos em uso). Contas e categorias sã
 | `split-rules.tsx` | Divisões de sempre: criar, editar, apagar e usar nos gastos que já estão lançados, com a contagem antes. |
 | `settle-panel.tsx` | Acerto com a pessoa: marcar o que um Pix (ou crédito) paga, parcela ou compra toda, a soma e o que é a sobra; lança na hora o que a pessoa devia. |
 | `settle-panel.test.tsx` | A pessoa do crédito, a lista e o vazio. |
-| `income-tab.tsx` | `IncomeTab`, Lançamentos → Por renda (`?aba=rendas`): um cartão por entrada do mês com o que ela pagou, por cartão de crédito, categoria e guardado. "Está certo" confirma os gastos que estão pela ordem; "Escolher gastos" marca vários com a soma na tela, nas rendas e nos resgates; o aviso do topo diz quanto guardar para as próximas faturas. |
+| `income-tab.tsx` | `IncomeTab`, Lançamentos → Por renda (`?aba=rendas`): os totais do mês e uma lista. Resgates e rendas da mesma categoria ficam numa linha que se abre nas entradas, e cada entrada no que pagou. "Está certo" confirma os gastos que estão pela ordem ("Está tudo certo", os do mês); "Escolher gastos" marca vários com a soma na tela; o rodapé diz quanto guardar para as próximas faturas. |
 | `income-tab.test.tsx` | Testes de marcação: grupos, conferido, valores ocultos e a soma da escolha. |
 | `entries-switch.tsx` | `EntriesSwitch`: Todos, Para resolver e Por renda. |
 | `source-list.tsx` | O que cada entrada pagou, guardou e deixou na conta, abaixo do desenho do caminho. |
