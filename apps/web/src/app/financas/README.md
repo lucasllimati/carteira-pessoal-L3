@@ -23,6 +23,7 @@ Por pessoa (não pela carteira de investimentos em uso). Contas e categorias sã
 | `nature-card.tsx` | Quanto do gasto é essencial e quanto é escolha. |
 | `payment-ways-card.tsx` | No Resumo: por onde saiu o dinheiro (cada cartão, com à vista e parcelas, Pix, boleto) e o investido. |
 | `payment-ways-card.test.tsx` | Forma, banco, parcelas, investido e valores ocultos. |
+| `way-entries.tsx` | Os lançamentos de cada forma, para dizer se foi Pix, boleto ou outra: um a um ou todos. |
 | `insights.test.tsx` | Testes de marcação dos cartões de gráficos, das próximas faturas, do custo por ano e de remanejar. |
 | `daily-allowance.tsx` | "Quanto dá para gastar por dia" no Resumo do mês em curso (ideia B1): `DailyAllowanceCard` lê os recorrentes, a previsão, o plano de aporte e as faturas do mês; `DailyAllowanceView` mostra o valor, até quando vale, o aviso de dinheiro em conta que não cobre o que vence, o que falta cadastrar e "Ver a conta". Sem receita conhecida, não aparece. |
 | `daily-allowance.test.tsx` | Testes de marcação: o valor e a conta, último dia, mês sem sobra, o que falta cadastrar, dinheiro curto e valores ocultos. |

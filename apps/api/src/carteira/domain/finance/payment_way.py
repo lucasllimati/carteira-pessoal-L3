@@ -17,6 +17,7 @@ class PaymentWay(StrEnum):
     BOLETO = "boleto"
     DEBIT = "debit"
     CASH = "cash"
+    FEE = "fee"  # tarifa, imposto ou juros: o banco cobrou, ninguém escolheu a forma
     OTHER = "other"
 
 
@@ -24,9 +25,14 @@ _WORDS = (
     (PaymentWay.PIX, re.compile(r"\bpix\b")),
     (PaymentWay.BOLETO, re.compile(r"\b(boletos?|pagamento de titulo|cod(igo)? de barras)\b")),
     (PaymentWay.CASH, re.compile(r"\bsaques?\b")),
-    (PaymentWay.DEBIT, re.compile(r"\b(debito|compra (no )?cartao|cartao de debito)\b")),
+    (PaymentWay.DEBIT, re.compile(r"\b(compra (no |com )?(debito|cartao)|cartao de debito)\b")),
     (PaymentWay.TRANSFER, re.compile(r"\b(transferencia|transf|ted|doc)\b")),
+    (PaymentWay.FEE, re.compile(r"\b(iof|irrf|imposto|tarifa|taxa|juros|anuidade)\b")),
 )
+
+
+# O que a pessoa pode dizer: o cartão de crédito vem da conta.
+CHOSEN_WAYS = frozenset(PaymentWay) - {PaymentWay.CARD, PaymentWay.OTHER}
 
 
 def payment_way(description: str) -> PaymentWay:

@@ -45,6 +45,7 @@ from carteira.application.finance.payables import (
     paid_by,
     set_debts,
 )
+from carteira.application.finance.payment_ways import put_paid_with
 from carteira.application.finance.purchase_split import separate
 from carteira.application.finance.receivables import PersonShare, people_of, split_people
 from carteira.application.finance.reconciliation import link_reimbursement, unlink_reimbursement
@@ -65,6 +66,7 @@ from carteira.domain.calendar import YearMonth
 from carteira.domain.finance.accounts import AccountKind
 from carteira.domain.finance.cards import MAX_INSTALLMENTS, MIN_INSTALLMENTS
 from carteira.domain.finance.categories import CategoryKind
+from carteira.domain.finance.payment_way import PaymentWay
 from carteira.domain.finance.rules import Rule, pick
 from carteira.domain.finance.text import normalize
 
@@ -123,6 +125,8 @@ class Details:
     # Nulo = deixa como está; texto vazio tira o lembrete.
     reminder: tuple[str, date | None] | None = None
     related: Sequence[str] | None = None
+    # Falso = deixa como está; nulo = a do texto do banco.
+    paid_with: PaymentWay | Literal[False] | None = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -257,6 +261,8 @@ def _save_details(fin: Finance, row: FinanceTransactionRow, data: Details) -> No
         put_reminder(fin, row, *data.reminder)
     if data.related is not None:
         put_related(fin, row, data.related)
+    if data.paid_with is not False:
+        put_paid_with(fin, row, data.paid_with)
     if data.links is not None:
         _save_links(fin, row, data.links)
     _create_missing(fin, row, data.missing)

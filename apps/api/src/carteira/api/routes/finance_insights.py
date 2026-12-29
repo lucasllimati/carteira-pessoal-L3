@@ -4,6 +4,7 @@
   gasto acumulado do mês contra o normal.
 - `GET /finance/payment-ways?month=AAAA-MM`: por onde saiu o dinheiro (cartão, Pix, boleto) e o
   que foi investido.
+- `PUT /finance/payment-ways`: a pessoa diz a forma de um ou mais lançamentos.
 - `GET /finance/cards/{id}/upcoming?month=AAAA-MM`: o que já está comprometido nas próximas
   faturas do cartão (alheio = 404).
 - `POST /finance/budgets/move`: passa orçamento de uma categoria para outra, só naquele mês.
@@ -31,7 +32,7 @@ from carteira.api.routes.finance import (
 from carteira.application.finance.budgets import move_budget
 from carteira.application.finance.cards import upcoming_invoices
 from carteira.application.finance.insights import month_insights
-from carteira.application.finance.payment_ways import month_payment_ways
+from carteira.application.finance.payment_ways import choose_way, month_payment_ways
 from carteira.domain.finance.payment_way import PaymentWay
 
 router = APIRouter(prefix="/finance", tags=["finanças"], dependencies=[Depends(require_web_client)])
@@ -97,17 +98,32 @@ def insights(fin: Fin, today: Today, month: Month) -> InsightsOut:
     )
 
 
+class WayEntryOut(BaseModel):
+    id: uuid.UUID
+    description: str
+    title: str | None
+    posted_on: date
+    amount: str
+    chosen: PaymentWay | None
+
+
+class PaidWithIn(BaseModel):
+    ids: list[uuid.UUID] = Field(min_length=1, max_length=500)
+    way: PaymentWay | None  # nulo = a do texto do banco
+
+
 class WayOut(BaseModel):
     way: PaymentWay
     account_id: uuid.UUID
     total: str
     installments: str
     count: int
+    entries: list[WayEntryOut]
 
 
 class SavedOut(BaseModel):
     account_id: uuid.UUID
-    category_id: uuid.UUID
+    category_id: uuid.UUID | None  # nulo: foi para a corretora `account_id`
     saved: str
     returned: str
 
@@ -129,6 +145,17 @@ def payment_ways(fin: Fin, gate: Gate, month: Month) -> PaymentWaysOut:
                 total=f"{w.total:.2f}",
                 installments=f"{w.installments:.2f}",
                 count=w.count,
+                entries=[
+                    WayEntryOut(
+                        id=e.id,
+                        description=e.description,
+                        title=e.title,
+                        posted_on=e.posted_on,
+                        amount=f"{e.amount:.2f}",
+                        chosen=e.chosen,
+                    )
+                    for e in w.entries
+                ],
             )
             for w in found.spent
         ],
@@ -142,6 +169,13 @@ def payment_ways(fin: Fin, gate: Gate, month: Month) -> PaymentWaysOut:
             for s in found.saved
         ],
     )
+
+
+@router.put("/payment-ways", status_code=status.HTTP_204_NO_CONTENT)
+def set_payment_way(body: PaidWithIn, fin: Fin) -> Response:
+    with finance_errors():
+        choose_way(fin, body.ids, body.way)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 class UpcomingOut(BaseModel):

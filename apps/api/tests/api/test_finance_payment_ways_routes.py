@@ -51,3 +51,75 @@ def test_the_ways_add_up_to_the_month_and_savings_stay_apart(api: TestClient) ->
     assert len(rows) == 2
     assert flow(api, "2026-12")[1] == "140.00"  # a soma é o gasto do Resumo
     assert [(s["saved"], s["returned"]) for s in found["saved"]] == [("200.00", "80.00")]
+
+
+def test_the_person_says_how_it_was_paid(api: TestClient) -> None:
+    account = sign_up(api)
+    day = "2026-12-10"
+    one = spend(api, account, "-50.00", "Pagamento efetuado|LOJA", "Mercado", day=day)
+    two = spend(api, account, "-30.00", "Pagamento efetuado|ESCOLA", "Mercado", day=day)
+
+    def put(ids: list[str], way: str | None) -> int:
+        body = {"ids": ids, "way": way}
+        return api.put("/finance/payment-ways", json=body, headers=WEB).status_code
+
+    def seen() -> dict[str, str]:
+        return {w["way"]: w["total"] for w in ways(api)["spent"]}
+
+    assert seen() == {"other": "80.00"}
+    assert put([one, two], "boleto") == 204
+    assert seen() == {"boleto": "80.00"}
+    assert ways(api)["spent"][0]["entries"][0]["chosen"] == "boleto"
+    assert put([two], None) == 204
+    assert seen() == {"boleto": "50.00", "other": "30.00"}
+    assert flow(api, "2026-12")[1] == "80.00"  # a forma não muda o gasto
+
+    def edit(**extra: str) -> int:
+        return api.put(f"/finance/entries/{two}", json=extra, headers=WEB).status_code
+
+    assert edit(paid_with="pix") == 204
+    assert edit() == 204  # sem o campo, fica como está
+    assert "pix" in seen()
+    assert edit(paid_with="auto") == 204
+    assert "pix" not in seen()
+    assert put([one], "card") == 422
+    assert put([one, account], "pix") == 404
+
+    sign_up(api, "outra@example.com")
+    assert put([one], "pix") == 404
+
+
+def test_money_sent_to_the_broker_is_invested(api: TestClient) -> None:
+    account = sign_up(api)
+
+    def another(name: str, institution: str) -> str:
+        body = {
+            "name": name,
+            "institution": institution,
+            "kind": "checking",
+            "currency": "BRL",
+            "opening_balance": "0.00",
+            "opening_date": "2026-01-01",
+        }
+        found: str = api.post("/finance/accounts", json=body, headers=WEB).json()["id"]
+        return found
+
+    def move(source: str, target: str, value: str, day: str, arrives: str) -> None:
+        out = spend(api, source, f"-{value}", "Transferencia", None, day=day)
+        inn = spend(api, target, value, "Transferencia", None, day=arrives)
+        body = {"outgoing": out, "incoming": inn}
+        linked = api.post("/finance/transfers", json=body, headers=WEB)
+        assert linked.status_code == 201, linked.text
+
+    broker, other, bank = another("Corretora", "rico"), another("XP", "xp"), another("B", "inter")
+    move(account, broker, "700.00", "2026-12-30", "2027-01-02")  # chega no mês seguinte
+    move(broker, account, "50.00", "2026-12-11", "2026-12-11")
+    move(account, bank, "90.00", "2026-12-12", "2026-12-12")  # entre bancos: não é investir
+    move(broker, other, "40.00", "2026-12-13", "2026-12-13")  # já estava investido
+    assert ways(api) == {
+        "spent": [],
+        "saved": [
+            {"account_id": broker, "category_id": None, "saved": "700.00", "returned": "50.00"}
+        ],
+    }
+    assert ways(api, "2027-01")["saved"] == []

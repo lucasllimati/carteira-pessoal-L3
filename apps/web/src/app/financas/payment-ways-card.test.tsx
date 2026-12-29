@@ -7,8 +7,24 @@ import { PaymentWaysList } from "./payment-ways-card";
 
 const data: PaymentWays = {
   spent: [
-    { way: "card", account_id: "c", total: "75.00", installments: "25.00", count: 2 },
-    { way: "pix", account_id: "a", total: "25.00", installments: "0.00", count: 1 },
+    { way: "card", account_id: "c", total: "75.00", installments: "25.00", count: 2, entries: [] },
+    {
+      way: "pix",
+      account_id: "a",
+      total: "25.00",
+      installments: "0.00",
+      count: 1,
+      entries: [
+        {
+          id: "1",
+          description: "Pagamento efetuado|Loja",
+          title: null,
+          posted_on: "2026-12-07",
+          amount: "-25.00",
+          chosen: "pix",
+        },
+      ],
+    },
   ],
   saved: [{ account_id: "a", category_id: "x", saved: "500.00", returned: "40.00" }],
 };
@@ -16,6 +32,8 @@ const shown = (hidden: boolean) =>
   renderToStaticMarkup(
     <PaymentWaysList
       data={data}
+      month="2026-12"
+      onChanged={async () => undefined}
       accounts={[{ id: "c", name: "Roxo", institution: "nubank" } as FinanceAccount]}
       categories={[]}
       hidden={hidden}
@@ -34,4 +52,10 @@ it("mostra a forma, o banco do cartão, as parcelas e o investido à parte", () 
 
 it("com os valores ocultos, nem o valor nem a parte aparecem", () => {
   expect(shown(true)).not.toMatch(/75|100,00|500,00/);
+});
+
+it("deixa trocar a forma de cada lançamento fora do cartão", () => {
+  const text = shown(false);
+  expect(text.match(/Ver e trocar a forma/g)).toHaveLength(1);
+  expect(text).toMatch(/07\/12\/2026 · -?R\$ 25,00.*Automático.*Pix.*Boleto/);
 });

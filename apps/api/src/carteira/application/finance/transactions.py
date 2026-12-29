@@ -99,6 +99,7 @@ class TransactionView:
     reminder: str | None = None  # o que rever depois
     reminder_on: date | None = None
     related: tuple[str, ...] = ()  # quem tem a ver com ele; não divide nem cobra
+    paid_with: str | None = None  # a forma que a pessoa disse; nulo = a do texto do banco
 
 
 @dataclass(frozen=True, slots=True)
@@ -226,6 +227,7 @@ def view(
         reference_on=row.reference_on,
         reminder=fin.open(REMINDER, row.reminder) if row.reminder else None,
         reminder_on=row.reminder_on,
+        paid_with=row.paid_with,
         related=related_of(fin, row),
     )
 

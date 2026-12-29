@@ -36,6 +36,7 @@ const item = (part: Partial<FinanceTransaction>): FinanceTransaction => ({
   installment: null,
   invoice: null,
   reference_on: null,
+  paid_with: null,
   reminder: null,
   reminder_on: null,
   related: [],

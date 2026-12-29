@@ -1,5 +1,6 @@
 /** Contas, lançamentos, categorias, regras, extratos e comprovantes. */
 import type { CurrencyCode } from "../format";
+import type { PaymentWay } from "./budget";
 import type { EntryDebt, Payable } from "./payables";
 import { type ExportedFile, id, jsonRequest, postJson, request, send } from "./client";
 
@@ -99,6 +100,8 @@ export type FinanceTransaction = {
   /** O que a pessoa quer rever depois e, se disse, o dia. */
   reminder: string | null;
   reminder_on: string | null;
+  /** A forma de pagamento que a pessoa disse; `null` = a do texto do banco. */
+  paid_with: PaymentWay | null;
   /** Quem tem a ver com ele: só marca, não divide nem cobra. */
   related: string[];
 };
@@ -185,6 +188,8 @@ export type EntryInput = {
   /** Texto vazio tira o lembrete; `null` deixa como está. */
   reminder: { text: string; on: string | null } | null;
   related: string[] | null;
+  /** "auto" volta à do texto do banco; `null` deixa como está. */
+  paid_with: PaymentWay | "auto" | null;
 };
 export type EntryRepeat =
   | { kind: "installments"; count: number; number: number }

@@ -56,6 +56,7 @@ from carteira.domain.finance.cards import MAX_INSTALLMENTS, MIN_INSTALLMENTS
 from carteira.domain.finance.categories import CategoryKind
 from carteira.domain.finance.guide import subcategory_help
 from carteira.domain.finance.nature import Nature
+from carteira.domain.finance.payment_way import PaymentWay
 
 router = APIRouter(prefix="/finance", tags=["finanças"], dependencies=[Depends(require_web_client)])
 
@@ -157,6 +158,9 @@ class EntryIn(BaseModel):
         None
     )
 
+    # "auto" volta à do texto do banco; nulo = deixa como está.
+    paid_with: PaymentWay | Literal["auto"] | None = None
+
     def details(self) -> editor.Details:
         return editor.Details(
             title=self.title,
@@ -182,6 +186,9 @@ class EntryIn(BaseModel):
             else [payables.DebtInput(**item.model_dump()) for item in self.debts],
             reminder=None if self.reminder is None else (self.reminder.text, self.reminder.on),
             related=self.related,
+            paid_with=False
+            if self.paid_with is None
+            else (None if self.paid_with == "auto" else self.paid_with),
         )
 
 

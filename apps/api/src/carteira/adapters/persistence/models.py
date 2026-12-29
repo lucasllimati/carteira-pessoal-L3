@@ -1338,6 +1338,11 @@ class FinanceTransactionRow(_Timestamps, Base):
             "reminder_on IS NULL OR reminder IS NOT NULL", name="reminder_day_of_reminder"
         ),
         CheckConstraint(
+            "paid_with IS NULL OR paid_with IN "
+            "('pix', 'transfer', 'boleto', 'debit', 'cash', 'fee')",
+            name="paid_with_valid",
+        ),
+        CheckConstraint(
             "category_source IS NULL OR category_source IN ('rule', 'manual', 'auto')",
             name="category_source_valid",
         ),
@@ -1399,6 +1404,8 @@ class FinanceTransactionRow(_Timestamps, Base):
     reminder_on: Mapped[date | None] = mapped_column(Date)
     # Quem tem a ver com o lançamento (lista de nomes em JSON, cifrada). Não divide nem cobra.
     related: Mapped[bytes | None] = mapped_column(LargeBinary)
+    # A forma de pagamento que a pessoa disse; nulo = a que o texto do banco conta.
+    paid_with: Mapped[str | None] = mapped_column(String(8))
     # Só na linha que compensa uma compra separada de um pagamento de fatura: a compra e o
     # pagamento. Sem um dos dois, ela some junto (CASCADE).
     split_purchase_id: Mapped[uuid.UUID | None] = mapped_column()

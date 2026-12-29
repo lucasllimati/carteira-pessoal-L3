@@ -54,6 +54,7 @@ comprou algo para você não entra aqui.
 | Taxa de custódia, corretagem à parte, câmbio | Custos de investimentos | Sim, como gasto |
 | Corretagem que já veio na nota | Nenhuma: já está no custo do ativo | Não |
 | DARF da venda de ações | Impostos e taxas → Imposto de renda | Sim, como gasto |
+| Aplicação ou resgate de RDB, CDB ou caixinha | Foi para (ou veio de) outra conta minha → a categoria do investimento e a subcategoria | Não |
 | Sacou da corretora para a sua conta | Veio de outra conta minha | Não: já contou quando rendeu |
 
 ## Outras dúvidas comuns

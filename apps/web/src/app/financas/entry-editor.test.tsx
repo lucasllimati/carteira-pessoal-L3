@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 import type { Entry, FinanceAccount, FinanceTransaction, Subcategory } from "@/lib/api";
-import { type Draft, newDraft } from "@/lib/entry-editor";
+import { newDraft } from "@/lib/entry-editor";
 import type { FinanceCategory } from "@/lib/finance";
 
 import { EntryForm } from "./entry-editor";
@@ -58,12 +58,13 @@ const tx = (over: Partial<FinanceTransaction>) =>
     installment: null,
     invoice: null,
     reference_on: null,
+    paid_with: null,
     reminder: null,
     reminder_on: null,
     related: [],
     ...over,
   }) as FinanceTransaction;
-const form = (entry: Entry | null, more: { onNext?: () => void; initial?: Partial<Draft> } = {}) =>
+const form = (entry: Entry | null, more: Partial<React.ComponentProps<typeof EntryForm>> = {}) =>
   text(
     <EntryForm
       entry={entry}
@@ -234,6 +235,22 @@ describe("referência e o que falta", () => {
     expect(shown).not.toContain("Subcategoria (opcional)");
     expect(form(null, { initial: { purpose: "card" } })).toContain("Qual cartão?");
     expect(form(null, { initial: { account_id: "c" } })).not.toContain("Paguei a fatura do cartão");
+  });
+
+  it("aplicação e resgate: escolhe a categoria fora dos totais e a subcategoria", () => {
+    const neutral = { id: "rdb", name: "Investimentos", kind: "expense", neutral: true };
+    const start = { purpose: "moved", category_id: "rdb", subcategory_id: "s1" } as const;
+    for (const direction of ["out", "in"] as const) {
+      const shown = form(null, {
+        initial: { ...start, direction },
+        categories: [neutral as never],
+        subcategories: [{ id: "s1", category_id: "rdb", name: "RDB do banco" } as never],
+      });
+      expect(shown).toContain("Investimentos");
+      expect(shown).toContain("Subcategoria (opcional)");
+      expect(shown).toContain("RDB do banco");
+      expect(shown).toContain("+ Nova categoria de investimento");
+    }
   });
 
   it("paguei o que eu devia: pede quem comprou e mantém a categoria do gasto", () => {
