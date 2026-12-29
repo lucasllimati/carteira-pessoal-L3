@@ -69,6 +69,7 @@ import { MoreFilters } from "./more-filters";
 import { PayeeRanking } from "./payee-ranking";
 import { RecurringEntries } from "./recurring-entries";
 import { SavedFilters } from "./saved-filters";
+import { ForeignTaxCard } from "./foreign-tax-card";
 import { RepeatedCard } from "./repeated-card";
 import { LinkedReimbursements, MonthIncome, Receivables } from "./review-cards";
 import { ReviewHead } from "./review-head";
@@ -522,6 +523,13 @@ export function TransactionsTab({
           />
           <RepeatedCard
             key={`repeated-${month}-${version}`}
+            month={month}
+            hidden={hidden}
+            busy={busy}
+            run={run}
+          />
+          <ForeignTaxCard
+            key={`iof-${month}-${version}`}
             month={month}
             hidden={hidden}
             busy={busy}

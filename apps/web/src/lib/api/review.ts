@@ -405,3 +405,12 @@ export type EntryChange = {
 };
 export const listEntryChanges = (id: string) =>
   request<EntryChange[]>(`/finance/transactions/${encodeURIComponent(id)}/changes`);
+
+// --- O IOF junto da compra no exterior ---------------------------------------------------
+
+export type PurchaseTax = { tax: FinanceTransaction; purchase: FinanceTransaction };
+export const listForeignTaxes = (month: string) =>
+  request<PurchaseTax[]>(`/finance/foreign-tax?month=${encodeURIComponent(month)}`);
+/** `together`: o IOF recebe a categoria e o nome da compra; senão, só fica conferido. */
+export const answerForeignTax = (month: string, tax_id: string, together: boolean) =>
+  jsonRequest<void>("/finance/foreign-tax", "POST", { month, tax_id, together });

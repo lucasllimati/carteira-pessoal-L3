@@ -13,6 +13,7 @@ const limit: TagLimit = {
   ends_on: "2026-07-31",
   spent: "800.00",
   left: "200.00",
+  owed: [],
 };
 const html = (item: TagLimit, hidden = false) =>
   renderToStaticMarkup(
@@ -37,6 +38,13 @@ describe("teto por etiqueta", () => {
     const text = html(limit, true);
     expect(text).not.toContain("200,00");
     expect(text).not.toContain("width");
+  });
+
+  it("diz quem ainda deve", () => {
+    const owed = [{ who: "Bia", amount: "35.00" }];
+    expect(html(limit)).not.toContain("te devem");
+    expect(html({ ...limit, owed })).toMatch(/Ainda te devem: Bia .*35,00/);
+    expect(html({ ...limit, owed }, true)).not.toContain("35,00");
   });
 
   it("limita a barra e escreve prazos abertos", () => {
