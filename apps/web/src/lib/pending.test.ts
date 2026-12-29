@@ -10,10 +10,21 @@ const nothing: PendingSources = {
   sources: [],
   reminders: [],
   newFiles: 0,
+  staleBoxes: [],
   finance: { toResolve: 0, due: 0, found: 0, missing: [] },
 };
 
 describe("pendências num lugar só", () => {
+  it("caixinha sem saldo novo há tempo pede a atualização", () => {
+    const stale = [{ id: "b", name: "Cofrinho", as_of: "2026-10-01" }];
+    const [group] = pendingGroups({ ...nothing, staleBoxes: stale }, false);
+    expect(group.items[0]).toMatchObject({
+      text: "Atualizar o saldo de Cofrinho",
+      detail: "Você informou o último em 01/10/2026.",
+      href: "/renda-fixa#caixinhas",
+    });
+  });
+
   it("investimento vencido e ainda aberto pede o resgate", () => {
     const [group] = pendingGroups(
       {

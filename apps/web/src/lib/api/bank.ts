@@ -69,6 +69,7 @@ export const unlinkBank = (linkId: string) =>
 
 /** O total das caixinhas na última leitura, por taxa: o banco não diz o nome delas. */
 export type BankBoxes = {
+  bank: string;
   /** % do CDI; nulo = o banco não disse. */
   cdi_pct: string | null;
   gross: string;

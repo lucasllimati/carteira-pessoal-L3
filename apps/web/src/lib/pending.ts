@@ -36,6 +36,8 @@ export type PendingSources = {
   sources: readonly Freshness[];
   reminders: readonly Reminder[];
   newFiles: number;
+  /** Caixinhas sem saldo novo há mais de um mês. */
+  staleBoxes: readonly { id: string; name: string; as_of: string | null }[];
   finance: FinancePending;
 };
 
@@ -144,6 +146,13 @@ export function pendingGroups(found: PendingSources, hidden: boolean): PendingGr
             ]
           : []),
         ...assets,
+        ...found.staleBoxes.map((box) => ({
+          id: `box:${box.id}`,
+          text: `Atualizar o saldo de ${box.name}`,
+          detail: box.as_of ? `Você informou o último em ${formatDate(box.as_of)}.` : undefined,
+          href: "/renda-fixa#caixinhas",
+          action: "Atualizar",
+        })),
       ],
     },
     { id: "financas", title: "Finanças", items: financeItems(found.finance) },

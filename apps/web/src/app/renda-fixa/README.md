@@ -7,6 +7,8 @@
 | `boxes-card.tsx` | Caixinhas e cofrinhos, por banco: valor de hoje pela taxa, quanto rendeu, atualizar saldo, ver o histórico (a mesma janela dos investimentos) e editar. O total do Nubank por taxa vira caixinha num toque ("Acompanhar como caixinha"), já com taxa e valor. |
 | `boxes-card.test.tsx` | Valor, comparação com o banco e modo oculto. |
 | `box-form.tsx` | Criar, editar ou aproveitar um investimento como caixinha, e atualizar o saldo separando o que entrou do que rendeu. |
+| `box-moves.tsx` | O que o extrato mostra de caixinha e ainda não entrou em nenhuma; a pessoa escolhe qual. |
+| `box-moves.test.tsx` | Caixinhas oferecidas e modo oculto. |
 | `fgc-card.tsx` | Cobertura do FGC por banco emissor, o que passa do limite, o que fica fora e o que o app não sabe classificar (`lib/fgc.ts`); com os valores ocultos, não diz quem passou nem ordena por valor. Cartão no padrão (`p-5 sm:p-6`). |
 | `pension-card.tsx` | Previdência: aportes do ano, quanto do PGBL ainda abate e as alíquotas por aporte. Só aparece com um plano cadastrado. |
 | `maturity-card.tsx` | "Quando o dinheiro volta": colunas por ano de vencimento, empilhadas por indexador, e o saldo por prazo (`lib/maturity-ladder.ts`). |

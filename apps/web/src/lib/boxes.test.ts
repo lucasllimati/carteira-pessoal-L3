@@ -10,6 +10,7 @@ import {
   readBalance,
   readBox,
   seenOn,
+  staleBoxes,
   valueToday,
 } from "./boxes";
 
@@ -30,6 +31,7 @@ const box = (changes: Partial<Holding> = {}): Holding =>
     ...changes,
   }) as Holding;
 const bank = (cdi_pct: string | null, gross: string): BankBoxes => ({
+  bank: "Nubank",
   cdi_pct,
   gross,
   net: gross,
@@ -68,6 +70,17 @@ describe("caixinhas", () => {
       { institution: "Nubank", total: "2020.00" },
       { institution: "BTG Pactual", total: "1010.00" },
     ]);
+  });
+
+  it("avisa da que está há mais de 30 dias sem saldo novo", () => {
+    const boxes = [box({ as_of: "2026-11-27" }), box({ id: "x", as_of: "2026-11-28" })];
+    expect(staleBoxes(boxes, "2026-12-28").map((b) => b.id)).toEqual([boxes[0].id]);
+  });
+
+  it("cada banco com as suas: BTG e BTG Pactual são o mesmo", () => {
+    const btg = { ...bank("100", "1010.00"), bank: "BTG Pactual" };
+    const [check] = checkRates([box({ institution: "BTG" }), box({ id: "n" })], [btg]);
+    expect(check).toMatchObject({ mine: "1010.00", matches: true });
   });
 
   it("o dia da leitura é o de São Paulo", () => {

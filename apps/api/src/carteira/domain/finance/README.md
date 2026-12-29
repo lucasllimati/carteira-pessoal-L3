@@ -11,6 +11,7 @@ Contas, cartões e gastos (plano [2026-11-23-finance-hub](../../../../../../docs
 | `matching.py` | Qual gasto uma entrada devolve: sugere pelo que falta receber, pelo costume ou pelo valor, e diz quando a sobra é só troco. `suggest_sums`: até 3 entradas que somam o gasto ao centavo. |
 | `reimbursements.py` | Reembolso ligado ao gasto: `reimbursed_amount` diz quanto ligar, sem passar do que sobra de cada lado. |
 | `savings.py` | Caixinhas: os textos que os bancos usam para guardar e resgatar e de que lado cada um aparece. |
+| `bill_payments.py` | Que texto ou categoria é de pagamento de fatura. |
 | `box_uses.py` | Que compras um resgate pagou: soma exata primeiro, depois a parecida, perto da data. |
 | `funding.py` | De onde saiu o dinheiro: as escolhas, os palpites, os resgates, a ordem das rendas, o guardado e o que ficou. |
 | `balance_check.py` | Por que o saldo não bate: repetido, tipo trocado, só à mão, só na outra conta, dias vazios e saldo inicial. |

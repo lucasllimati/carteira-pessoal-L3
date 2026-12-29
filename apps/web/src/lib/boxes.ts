@@ -1,4 +1,5 @@
 /** Caixinhas (ADR 0053): o valor de hoje pela taxa e a conta com o total do banco. */
+import { addDays } from "./agenda";
 import type { BankBoxes, Holding, HoldingInput } from "./api";
 import { subtractMoney, sumMoney, toCents } from "./decimal";
 import { DECIMAL_HINT, parseDecimalInput, todayIso } from "./forms";
@@ -29,8 +30,19 @@ export const rateText = (rate: string | null) =>
 export const yieldToday = (box: Holding) =>
   sumMoney([box.yield_amount, subtractMoney(valueToday(box), box.current_value)]);
 
-/** O total que o banco manda é só o do Nubank; sem banco no cadastro, vale como dele. */
-const inNubank = (box: Holding) => !box.institution || /^nu\b|nubank/i.test(box.institution.trim());
+/** Depois disto, o valor é mais estimativa do que saldo. */
+export const STALE_DAYS = 30;
+export const isStale = (box: Holding, today: string) =>
+  box.as_of !== null && box.as_of < addDays(today, -STALE_DAYS);
+export const staleBoxes = (holdings: Holding[], today: string) =>
+  boxesOf(holdings).filter((box) => isStale(box, today));
+
+/** Sem banco no cadastro, vale como do Nubank. "BTG" e "BTG Pactual" são o mesmo. */
+function inBank(box: Holding, bank: string) {
+  const mine = box.institution?.trim().toLowerCase() || "nubank";
+  const other = bank.toLowerCase();
+  return mine === other || other.startsWith(`${mine} `) || mine.startsWith(`${other} `);
+}
 
 export type BoxGroup = { institution: string; total: string; boxes: Holding[] };
 
@@ -65,10 +77,10 @@ export type RateCheck = {
 /** Centavos de diferença são do arredondamento da estimativa. */
 const CLOSE = BigInt(100);
 
-/** Cada taxa do banco contra as caixinhas do Nubank com a mesma taxa. */
+/** Cada taxa do banco contra as caixinhas do mesmo banco e taxa. */
 export function checkRates(boxes: Holding[], bank: BankBoxes[]): RateCheck[] {
   return bank.map((group) => {
-    const same = boxes.filter((box) => inNubank(box) && cdiOf(box) === group.cdi_pct);
+    const same = boxes.filter((box) => inBank(box, group.bank) && cdiOf(box) === group.cdi_pct);
     const mine = sumMoney(same.map(valueToday));
     const gap = subtractMoney(group.gross, mine);
     const cents = toCents(gap);
@@ -104,7 +116,7 @@ export function draftOfBox(box: Holding | null): BoxDraft {
 
 /** Uma nova a partir do que o banco mostra e ainda não está em nenhuma. */
 export const draftFromBank = (check: RateCheck): Partial<BoxDraft> => ({
-  institution: "Nubank",
+  institution: check.bank.bank,
   rate: check.bank.cdi_pct?.replace(".", ",") ?? "",
   balance: check.gap.replace(".", ","),
 });

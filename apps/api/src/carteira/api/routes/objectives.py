@@ -1,7 +1,7 @@
 """Objetivos com nome e prazo (viagem, carro, entrada do imóvel), em reais.
 
-O progresso é calculado na tela: o saldo da conta ligada ou o valor guardado informado.
-Sempre da pessoa da sessão; objetivo ou conta de outra pessoa = 404.
+O progresso é calculado na tela: o saldo da conta ou da caixinha ligada, ou o valor informado.
+Sempre da pessoa da sessão; objetivo, conta ou caixinha de outra pessoa = 404.
 """
 
 import uuid
@@ -15,11 +15,19 @@ from pydantic import BaseModel, Field
 from carteira.adapters.persistence.models import ObjectiveRow
 from carteira.adapters.persistence.repositories import (
     AuditRepository,
+    HoldingRepository,
     LedgerRepository,
     ReserveRepository,
 )
-from carteira.api.deps import CurrentUserId, audit, person_ledger, require_web_client, reserve
-from carteira.application.holdings import clean_text, looks_like_account
+from carteira.api.deps import (
+    CurrentUserId,
+    DbSession,
+    audit,
+    person_ledger,
+    require_web_client,
+    reserve,
+)
+from carteira.application.holdings import HoldingView, clean_text, list_holdings, looks_like_account
 from carteira.domain.errors import InvalidTransactionError
 from carteira.domain.money import Currency
 
@@ -43,6 +51,7 @@ class ObjectiveIn(BaseModel):
     saved: Decimal = Field(default=Decimal(0), ge=0, max_digits=15, decimal_places=2)
     target_month: str | None = Field(default=None, pattern=_MONTH)
     account_id: uuid.UUID | None = None
+    holding_id: uuid.UUID | None = None  # uma caixinha
 
 
 class ObjectiveOut(BaseModel):
@@ -52,6 +61,8 @@ class ObjectiveOut(BaseModel):
     saved: str
     target_month: str | None
     account_id: uuid.UUID | None
+    holding_id: uuid.UUID | None
+    box: str | None  # o nome da caixinha; com ela, `saved` é o saldo dela
 
 
 class CreatedOut(BaseModel):
@@ -77,6 +88,14 @@ def _values(body: ObjectiveIn, user_id: uuid.UUID, repo: ReserveRepository) -> d
                 status.HTTP_422_UNPROCESSABLE_CONTENT,
                 "Dá para acompanhar só uma conta em reais que não seja cartão.",
             )
+    if body.holding_id is not None:
+        if body.account_id is not None:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                "O objetivo acompanha uma conta ou uma caixinha, não as duas.",
+            )
+        if repo.box(user_id, body.holding_id) is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Caixinha não encontrada.")
     month = None if body.target_month is None else date.fromisoformat(f"{body.target_month}-01")
     return {
         "name": name,
@@ -84,6 +103,7 @@ def _values(body: ObjectiveIn, user_id: uuid.UUID, repo: ReserveRepository) -> d
         "saved": body.saved,
         "target_month": month,
         "account_id": body.account_id,
+        "holding_id": body.holding_id,
     }
 
 
@@ -98,18 +118,32 @@ def _row(repo: ReserveRepository, user_id: uuid.UUID, raw: str) -> ObjectiveRow:
     return row
 
 
+def _saved(row: ObjectiveRow, box: HoldingView | None) -> Decimal:
+    return row.saved if box is None else box.summary.current_value.amount
+
+
 @router.get("")
-def list_objectives(user_id: CurrentUserId, repo: Objectives) -> list[ObjectiveOut]:
+def list_objectives(user_id: CurrentUserId, repo: Objectives, db: DbSession) -> list[ObjectiveOut]:
+    rows = repo.objectives(user_id)
+    # Em qualquer carteira da pessoa; só lê os investimentos se algum objetivo usa caixinha.
+    boxes = (
+        {view.id: view for view in list_holdings(HoldingRepository(db, None), user_id)}
+        if any(row.holding_id for row in rows)
+        else {}
+    )
+    linked = {row.id: boxes[row.holding_id] for row in rows if row.holding_id in boxes}
     return [
         ObjectiveOut(
             id=row.id,
             name=row.name,
             target=f"{row.target:.2f}",
-            saved=f"{row.saved:.2f}",
+            saved=f"{_saved(row, linked.get(row.id)):.2f}",
             target_month=None if row.target_month is None else row.target_month.isoformat()[:7],
             account_id=row.account_id,
+            holding_id=row.holding_id,
+            box=linked[row.id].name if row.id in linked else None,
         )
-        for row in repo.objectives(user_id)
+        for row in rows
     ]
 
 

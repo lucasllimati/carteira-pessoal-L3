@@ -10,6 +10,8 @@ const objective = (extra: Partial<Objective> = {}): Objective => ({
   saved: "2000.00",
   target_month: "2027-06",
   account_id: null,
+  holding_id: null,
+  box: null,
   ...extra,
 });
 const accounts = [{ id: "a1", name: "Caixinha", balance: "5000.00" }];
@@ -34,6 +36,12 @@ describe("objectiveView", () => {
   });
 
   it("conta ligada ainda não carregada não inventa progresso", () => {
+    const box = objective({ holding_id: "h1", box: "Viagem", saved: "700.00" });
+    expect(objectiveView(box, accounts, "2026-12-05")).toMatchObject({
+      account: "Viagem",
+      current: "700.00",
+      unknown: false,
+    });
     const view = objectiveView(objective({ account_id: "zz" }), accounts, "2026-12-05");
 
     expect(view.unknown).toBe(true);

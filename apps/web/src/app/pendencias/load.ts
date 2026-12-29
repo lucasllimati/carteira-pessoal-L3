@@ -3,6 +3,7 @@ import { loadNextDays } from "@/app/agenda/load";
 import { checkSources, loadSources } from "@/app/em-dia/load";
 import { buildAgenda } from "@/lib/agenda";
 import * as api from "@/lib/api";
+import { staleBoxes } from "@/lib/boxes";
 import { dailyEvents, eventReminders } from "@/lib/daily-events";
 import { shiftMonth } from "@/lib/finance";
 import { todayIso } from "@/lib/forms";
@@ -108,6 +109,7 @@ export function buildPending(
         ...reminders(found.reasons, found.warranties, today),
       ],
       finance: found.finance,
+      staleBoxes: staleBoxes(found.sources?.holdings ?? [], today),
       newFiles: found.inbox?.kind === "open" ? found.inbox.files.length : 0,
     },
     hidden,

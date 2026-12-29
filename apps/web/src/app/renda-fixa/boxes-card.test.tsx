@@ -18,6 +18,7 @@ const box = {
   projection: { value_today: "1010.00", at_maturity: null, annual_pct: null },
 } as Holding;
 const bank: BankBoxes = {
+  bank: "Nubank",
   cdi_pct: "100",
   gross: "1500.00",
   net: "1480.00",
@@ -43,7 +44,7 @@ describe("cartão das caixinhas", () => {
   it("mostra o valor de hoje, a descrição e o que falta para bater com o banco", () => {
     const text = shown([box], [bank]);
     expect(text).toMatch(/Viagem R\$\s1\.010,00 Passagens de julho/);
-    expect(text).toMatch(/você informou R\$\s1\.000,00 em 01\/12\/2026/);
+    expect(text).toMatch(/R\$\s1\.000,00 sem a estimativa, último saldo em 01\/12\/2026/);
     expect(text).toMatch(/3 depósitos.*faltam R\$\s490,00.*Usar este saldo em Viagem/);
   });
 

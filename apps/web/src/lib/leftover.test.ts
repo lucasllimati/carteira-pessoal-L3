@@ -16,6 +16,8 @@ const objective = (id: string, target: string, target_month: string | null, save
   target_month,
   saved,
   account_id: null,
+  holding_id: null,
+  box: null,
 });
 const BASE: Parameters<typeof leftoverPlan>[0] = {
   leftover: "1000.00",

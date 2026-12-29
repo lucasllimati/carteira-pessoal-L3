@@ -4,13 +4,14 @@ import { sumMoney, toCents } from "./decimal";
 import { parseDecimalInput } from "./forms";
 import { goalProgress } from "./goals";
 
-/** Contas que contam em mais de um objetivo: o saldo aparece inteiro em cada um. */
+/** Contas e caixinhas que contam em mais de um objetivo: o saldo aparece inteiro em cada um. */
 export function sharedAccounts(objectives: Objective[]): Set<string> {
   const seen = new Set<string>();
   const shared = new Set<string>();
-  for (const { account_id } of objectives) {
-    if (account_id === null) continue;
-    (seen.has(account_id) ? shared : seen).add(account_id);
+  for (const { account_id, holding_id } of objectives) {
+    const source = account_id ?? holding_id;
+    if (source === null) continue;
+    (seen.has(source) ? shared : seen).add(source);
   }
   return shared;
 }
@@ -28,7 +29,7 @@ export function objectiveView(
   return {
     ...goalProgress(current, objective.target, objective.target_month, today),
     current,
-    account: linked?.name ?? null,
+    account: linked?.name ?? objective.box,
     unknown,
   };
 }

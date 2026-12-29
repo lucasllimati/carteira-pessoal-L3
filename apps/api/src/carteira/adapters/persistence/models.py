@@ -1193,6 +1193,7 @@ class FinanceBankBoxRow(_Timestamps, Base):
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    bank: Mapped[str] = mapped_column(String(60), server_default="Nubank")
     # % do CDI; nulo = o banco não disse ou é outro indexador.
     cdi_pct: Mapped[Decimal | None] = mapped_column(Numeric(9, 4))
     gross: Mapped[Decimal] = mapped_column(Numeric(20, 2))
@@ -2252,6 +2253,12 @@ class ObjectiveRow(_Timestamps, Base):
             ["finance_accounts.user_id", "finance_accounts.id"],
             ondelete="SET NULL (account_id)",
         ),
+        ForeignKeyConstraint(
+            ["user_id", "holding_id"],
+            ["holdings.user_id", "holdings.id"],
+            ondelete="SET NULL (holding_id)",
+        ),
+        CheckConstraint("account_id IS NULL OR holding_id IS NULL", name="one_source"),
         CheckConstraint("target > 0", name="target_positive"),
         CheckConstraint("saved >= 0", name="saved_not_negative"),
         CheckConstraint(
@@ -2267,6 +2274,7 @@ class ObjectiveRow(_Timestamps, Base):
     saved: Mapped[Decimal] = mapped_column(Numeric(20, 2))
     target_month: Mapped[date | None] = mapped_column(Date)
     account_id: Mapped[uuid.UUID | None] = mapped_column()
+    holding_id: Mapped[uuid.UUID | None] = mapped_column()  # a caixinha que o objetivo acompanha
 
 
 class SimulatorScenarioRow(_Timestamps, Base):

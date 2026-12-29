@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from "react";
 
+import { ObjectiveForm } from "@/app/objetivos/objective-form";
 import { SignedMoney } from "@/components/finance";
 import { Modal } from "@/components/modal";
 import {
@@ -16,7 +17,7 @@ import {
 } from "@/components/ui";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
-import type { BankBoxes, Holding } from "@/lib/api";
+import type { BankBoxes, BoxMoves, Holding, Objective } from "@/lib/api";
 import {
   type BoxDraft,
   boxesOf,
@@ -25,22 +26,34 @@ import {
   checkRates,
   draftFromBank,
   groupBoxes,
+  isStale,
   type RateCheck,
   rateText,
   seenOn,
+  STALE_DAYS,
   valueToday,
   yieldToday,
 } from "@/lib/boxes";
 import { sumMoney } from "@/lib/decimal";
-import { formatDate, formatMoney } from "@/lib/format";
+import { formatDate, formatMoney, formatMonthLong, formatShare } from "@/lib/format";
+import { todayIso } from "@/lib/forms";
+import { objectiveView } from "@/lib/objectives";
 import { count } from "@/lib/plural";
 import { whenFree } from "@/lib/when-free";
 
 import { BoxBalanceForm, BoxForm } from "./box-form";
+import { BoxMovesList } from "./box-moves";
 
 type Open =
   | { kind: "edit"; box: Holding | null; start?: Partial<BoxDraft> }
-  | { kind: "balance"; box: Holding; amount: string };
+  | { kind: "balance"; box: Holding; amount: string }
+  | { kind: "goal"; box: Holding };
+
+const NO_MOVES: BoxMoves = { boxes: [], moves: [] };
+
+const loadMoves = () => whenFree(api.getBoxMoves);
+const goalOf = (goals: Objective[], box: Holding) =>
+  goals.find((goal) => goal.holding_id === box.id);
 
 /** As caixinhas da pessoa, com o valor de hoje pela taxa, e o total que o banco mostra. */
 export function BoxesCard({
@@ -60,22 +73,31 @@ export function BoxesCard({
   const { state, reload } = useResource(load);
   const [open, setOpen] = useState<Open | null>(null);
   const bank = state.kind === "ready" ? state.data : [];
+  const moves = useResource(loadMoves);
+  const objectives = useResource(api.listObjectives);
+  const goals = objectives.state.kind === "ready" ? objectives.state.data : [];
   const close = () => setOpen(null);
   const done = async () => {
-    await onChanged();
+    await Promise.all([onChanged(), moves.reload(), objectives.reload()]);
     close();
   };
   return (
     <>
       <BoxesSummary
         boxes={boxesOf(holdings)}
+        goals={goals}
+        moves={moves.state.kind === "ready" ? moves.state.data : NO_MOVES}
+        onMove={async (transaction, box) => {
+          await api.applyBoxMove(transaction, box);
+          await Promise.all([onChanged(), moves.reload()]);
+        }}
         bank={bank}
         hidden={hidden}
         onOpen={setOpen}
         onDetail={onDetail}
         onRead={async () => {
           await api.syncBanks(false);
-          await reload();
+          await Promise.all([reload(), moves.reload()]);
         }}
       />
       <Modal
@@ -84,13 +106,24 @@ export function BoxesCard({
         title={
           open?.kind === "balance"
             ? `Atualizar ${open.box.name}`
-            : open?.box
-              ? `Editar ${open.box.name}`
-              : "Nova caixinha"
+            : open?.kind === "goal"
+              ? `Meta de ${open.box.name}`
+              : open?.box
+                ? `Editar ${open.box.name}`
+                : "Nova caixinha"
         }
       >
         {open?.kind === "balance" && (
           <BoxBalanceForm box={open.box} amount={open.amount} onSaved={done} />
+        )}
+        {open?.kind === "goal" && (
+          <ObjectiveForm
+            objective={goalOf(goals, open.box)}
+            start={{ name: open.box.name.slice(0, 60), box: open.box.id }}
+            accounts={[]}
+            boxes={boxesOf(holdings)}
+            onSaved={done}
+          />
         )}
         {open?.kind === "edit" && (
           <BoxForm box={open.box} existing={canBeBox(holdings)} start={open.start} onSaved={done} />
@@ -102,6 +135,9 @@ export function BoxesCard({
 
 export function BoxesSummary({
   boxes,
+  goals = [],
+  moves = NO_MOVES,
+  onMove = async () => {},
   bank,
   hidden,
   onOpen,
@@ -109,6 +145,9 @@ export function BoxesSummary({
   onRead,
 }: {
   boxes: Holding[];
+  goals?: Objective[];
+  moves?: BoxMoves;
+  onMove?: (transaction: string, box: string) => Promise<void>;
   onDetail: (box: Holding) => void;
   bank: BankBoxes[];
   hidden: boolean;
@@ -156,6 +195,7 @@ export function BoxesSummary({
                   <BoxRow
                     key={box.id}
                     box={box}
+                    goal={goalOf(goals, box)}
                     hidden={hidden}
                     onOpen={onOpen}
                     onDetail={onDetail}
@@ -166,6 +206,7 @@ export function BoxesSummary({
           ))}
         </>
       )}
+      <BoxMovesList found={moves} hidden={hidden} onApply={onMove} />
       {boxes.length === 0 && bank.length === 0 && (
         <p className={NOTICE}>
           Nenhuma ainda. Crie a primeira com o valor que o app do banco mostra hoje. Se você já a
@@ -187,15 +228,19 @@ export function BoxesSummary({
 /** Uma caixinha, como um investimento: quanto vale, quanto rendeu e o que dá para fazer. */
 function BoxRow({
   box,
+  goal,
   hidden,
   onOpen,
   onDetail,
 }: {
   box: Holding;
+  goal?: Objective;
   hidden: boolean;
   onOpen: (open: Open) => void;
   onDetail: (box: Holding) => void;
 }) {
+  const today = todayIso();
+  const progress = goal && objectiveView(goal, [], today);
   const money = (value: string) => formatMoney(value, "BRL", hidden);
   return (
     <li className="flex flex-col gap-1 py-3 text-sm">
@@ -215,14 +260,36 @@ function BoxRow({
             rateText(cdiOf(box)),
             box.is_emergency_reserve && "reserva de emergência",
             box.as_of
-              ? `você informou ${money(box.current_value)} em ${formatDate(box.as_of)}`
+              ? `${money(box.current_value)} sem a estimativa, último saldo em ${formatDate(box.as_of)}`
               : `começou com ${money(box.current_value)}`,
           ]
             .filter((part) => part !== false)
             .join(" · ")}
         </span>
       </p>
+      {isStale(box, today) && (
+        <p className={NOTICE}>
+          Sem saldo novo há mais de {STALE_DAYS} dias. Confira no app do banco e atualize.
+        </p>
+      )}
+      {goal && progress && (
+        <p>
+          Meta de {money(goal.target)}: {formatShare(progress.pct, hidden)}
+          {!hidden &&
+            (progress.reached
+              ? " · ✓ alcançada"
+              : progress.perMonth === null
+                ? ` · faltam ${money(progress.missing)}`
+                : ` · guarde ${money(progress.perMonth)} por mês até ${formatMonthLong(goal.target_month!)}`)}
+        </p>
+      )}
       <div className="-ml-3 flex flex-wrap gap-x-2">
+        {!hidden && (
+          <button type="button" onClick={() => onOpen({ kind: "goal", box })} className={ROW_LINK}>
+            {goal ? "Mudar meta" : "Criar meta"}
+            <span className="sr-only"> de {box.name}</span>
+          </button>
+        )}
         {!hidden && (
           <button
             type="button"
@@ -254,6 +321,7 @@ function BankTotals({
   onRead: () => Promise<void>;
   onOpen: (open: Open) => void;
 }) {
+  const onlyNubank = checks.every((check) => check.bank.bank === "Nubank");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const money = (value: string) => formatMoney(value, "BRL", hidden);
@@ -272,18 +340,19 @@ function BankTotals({
     <section aria-labelledby="no-nubank" className="bg-mist flex flex-col gap-3 rounded-xl p-4">
       <div>
         <h3 id="no-nubank" className="font-semibold">
-          No Nubank, em {formatDate(seenOn(checks[0].bank))}
+          {onlyNubank ? "No Nubank" : "Nos bancos"}, em {formatDate(seenOn(checks[0].bank))}
         </h3>
         <p className="text-muted text-sm">
           O banco manda o total por taxa, sem o nome da caixinha. Para acompanhar, dê um nome ao que
-          é seu. Um CDB comum do Nubank entra junto.
+          é seu. No Nubank, um CDB comum entra junto.
         </p>
       </div>
       <ul className="flex flex-col gap-3 text-sm">
         {checks.map((check) => (
-          <li key={check.bank.cdi_pct ?? "none"}>
+          <li key={`${check.bank.bank}-${check.bank.cdi_pct ?? "none"}`}>
             <div className="flex items-baseline justify-between gap-3">
               <span className="font-medium">
+                {!onlyNubank && `${check.bank.bank}, `}
                 {rateText(check.bank.cdi_pct)}
                 <span className="text-muted font-normal">
                   {" "}
