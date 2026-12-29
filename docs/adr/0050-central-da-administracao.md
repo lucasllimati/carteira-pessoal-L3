@@ -18,11 +18,11 @@ A Administração mostrava contas, convites, backup e acessos, mas não dizia se
 
 ## Alternativas consideradas
 
-| Alternativa | Por que não |
-| --- | --- |
+| Alternativa                                 | Por que não                                                                                      |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------ |
 | Prometheus e Grafana, ou um serviço de fora | Mais programas ligados no computador, ou dados indo para terceiros, para um app de uso familiar. |
-| Guardar cada pedido no banco | Vira um histórico de uso de cada pessoa e cresce sem parar. |
-| Mostrar o log na tela | O texto do log pode trazer mais do que se quer mostrar. |
+| Guardar cada pedido no banco                | Vira um histórico de uso de cada pessoa e cresce sem parar.                                      |
+| Mostrar o log na tela                       | O texto do log pode trazer mais do que se quer mostrar.                                          |
 
 ## Consequências
 

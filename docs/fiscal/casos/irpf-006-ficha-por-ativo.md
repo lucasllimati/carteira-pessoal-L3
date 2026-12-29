@@ -8,15 +8,15 @@
 
 Os mesmos lançamentos e proventos do caso irpf-003, mais o cadastro de ITSA4 com o CNPJ `11.222.333/0001-81` (sintético) e a razão social "Holding Exemplo S.A.". HGLG11 sem cadastro.
 
-| data | ativo | operação | quantidade | valor |
-| --- | --- | --- | --- | --- |
-| 10/03/2024 | ITSA4 | compra | 1.000 | R$ 10,00 + R$ 5,00 de custos |
-| 15/12/2024 | ITSA4 | dividendo | | R$ 99,00 |
-| 12/05/2025 | ITSA4 | venda | 500 | R$ 12,00 |
-| 14/09/2025 | HGLG11 | compra | 10 | R$ 160,00 |
-| 15/07/2025 e 16/07/2025 | BBAS3 | compra e venda | 100 | R$ 25,00 e R$ 24,00 |
-| 2025 | ITSA4 | dividendos R$ 50,00 e JCP R$ 8,50 | | |
-| 2025 | HGLG11 | rendimento R$ 11,00 | | |
+| data                    | ativo  | operação                          | quantidade | valor                        |
+| ----------------------- | ------ | --------------------------------- | ---------- | ---------------------------- |
+| 10/03/2024              | ITSA4  | compra                            | 1.000      | R$ 10,00 + R$ 5,00 de custos |
+| 15/12/2024              | ITSA4  | dividendo                         |            | R$ 99,00                     |
+| 12/05/2025              | ITSA4  | venda                             | 500        | R$ 12,00                     |
+| 14/09/2025              | HGLG11 | compra                            | 10         | R$ 160,00                    |
+| 15/07/2025 e 16/07/2025 | BBAS3  | compra e venda                    | 100        | R$ 25,00 e R$ 24,00          |
+| 2025                    | ITSA4  | dividendos R$ 50,00 e JCP R$ 8,50 |            |                              |
+| 2025                    | HGLG11 | rendimento R$ 11,00               |            |                              |
 
 ## Cálculo
 

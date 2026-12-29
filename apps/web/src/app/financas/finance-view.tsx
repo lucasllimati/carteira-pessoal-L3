@@ -62,7 +62,7 @@ const TABS: Record<Group, { value: Tab; label: string }[]> = {
     { value: "summary", label: "Resumo" },
     { value: "balance", label: "Saldo" },
     { value: "transactions", label: "Lançamentos" },
-    { value: "receivables", label: "A receber" },
+    { value: "receivables", label: "A receber e a pagar" },
     { value: "budget", label: "Orçamento" },
     { value: "cards", label: "Cartões" },
     { value: "forecast", label: "Previsão" },

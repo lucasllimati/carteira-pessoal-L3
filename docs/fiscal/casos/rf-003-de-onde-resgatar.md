@@ -22,12 +22,12 @@
 
 R$ 1.000,00 aplicados e R$ 1.100,00 hoje em cada um.
 
-| Situação | IR | Mordida | Ordem |
-| --- | --- | --- | --- |
-| LCI isenta, 100 dias | R$ 0,00 | 0% | 1º |
-| CDB, 800 dias (15%) | R$ 15,00 | 1,36% | 2º |
-| CDB, 170 dias (22,5%) | R$ 22,50 | 2,05% | 3º; em 11 dias cai R$ 2,50 (20%) |
-| LCI da reserva | R$ 0,00 | 0% | 4º (sempre por último) |
+| Situação              | IR       | Mordida | Ordem                            |
+| --------------------- | -------- | ------- | -------------------------------- |
+| LCI isenta, 100 dias  | R$ 0,00  | 0%      | 1º                               |
+| CDB, 800 dias (15%)   | R$ 15,00 | 1,36%   | 2º                               |
+| CDB, 170 dias (22,5%) | R$ 22,50 | 2,05%   | 3º; em 11 dias cai R$ 2,50 (20%) |
+| LCI da reserva        | R$ 0,00  | 0%      | 4º (sempre por último)           |
 
 - Pedindo R$ 1.642,50: os R$ 1.100,00 da LCI e metade do CDB de 800 dias (R$ 550,00 brutos, R$ 7,50 de IR, R$ 542,50 líquidos).
 - Pedindo R$ 1.500,00 só com a LCI: faltam R$ 400,00.

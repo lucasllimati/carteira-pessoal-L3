@@ -37,6 +37,7 @@ import { count } from "@/lib/plural";
 import { RECEIPT_ACCEPT, receiptError } from "@/lib/receipts";
 
 import { EntryChanges } from "./entry-changes";
+import { DebtsSection } from "./entry-debts";
 import { LinksSection } from "./entry-links";
 import { MoveField, PurposeField, purposesFor } from "./entry-purpose";
 import { PartsSection, PeopleSection } from "./entry-split";
@@ -582,6 +583,7 @@ export function EntryForm({
                   unnamed={entry?.people.length === 0 ? (item?.own_share ?? null) : null}
                 />
               )}
+              {draft.purpose === "owed" && <DebtsSection draft={draft} set={set} money={money} />}
               {draft.purpose === "refund" && links}
             </div>
           )}

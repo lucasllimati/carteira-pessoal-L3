@@ -19,12 +19,12 @@ Posições, preço médio, IR e séries de valor são refeitos do ledger a cada 
 
 ## Alternativas consideradas
 
-| Alternativa | Por que não |
-| --- | --- |
-| Calcular o total na leitura, sem gravar | Toda soma de proventos (resumo, DY, análise, IRPF) lê `amount` no banco; mudaria muitas consultas e o desempenho delas. |
-| Refazer também os do extrato | É o que o banco pagou; mudar sozinho esconderia um lançamento faltando. Melhor avisar. |
-| Aviso depois de editar, com botão "recalcular" | Mais um passo para a pessoa; o pedido foi que o passado corrigido valesse sozinho dali para frente. |
-| Converter os antigos só com total | Sem a data com não há como saber quantas cotas renderam; adivinhar seria pior. |
+| Alternativa                                    | Por que não                                                                                                             |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Calcular o total na leitura, sem gravar        | Toda soma de proventos (resumo, DY, análise, IRPF) lê `amount` no banco; mudaria muitas consultas e o desempenho delas. |
+| Refazer também os do extrato                   | É o que o banco pagou; mudar sozinho esconderia um lançamento faltando. Melhor avisar.                                  |
+| Aviso depois de editar, com botão "recalcular" | Mais um passo para a pessoa; o pedido foi que o passado corrigido valesse sozinho dali para frente.                     |
+| Converter os antigos só com total              | Sem a data com não há como saber quantas cotas renderam; adivinhar seria pior.                                          |
 
 ## Consequências
 

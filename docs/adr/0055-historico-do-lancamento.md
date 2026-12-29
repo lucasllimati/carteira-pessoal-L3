@@ -16,10 +16,10 @@ Um lançamento muda por muitos caminhos: a janela dele, a edição de vários, a
 
 ## Alternativas
 
-| Alternativa | Por que não |
-| --- | --- |
+| Alternativa                | Por que não                         |
+| -------------------------- | ----------------------------------- |
 | Anotar em cada caso de uso | São muitos, e o próximo esqueceria. |
-| Eventos do SQLAlchemy | Não veem as alterações em lote. |
+| Eventos do SQLAlchemy      | Não veem as alterações em lote.     |
 
 ## Consequências
 

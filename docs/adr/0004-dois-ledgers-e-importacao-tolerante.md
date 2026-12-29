@@ -29,14 +29,14 @@
 
 ## Alternativas consideradas
 
-| Alternativa | Por que não |
-| --- | --- |
-| Renda fixa como negociação (quantidade × PU) | Exige PU diário e indexador para valorizar; a pessoa só sabe o saldo no app do banco. Saldo informado é o dado que existe. |
-| Calcular o rendimento da renda fixa (CDI, IPCA) | Precisa de séries de índices e das regras de cada título; fica para depois, como comparação. |
-| Reserva como classe de ativo | Misturaria a reserva nas metas e no plano de aporte. Uma marca permite reserva em qualquer classe (conta, CDB, Tesouro Selic). |
-| Ignorar liquidações da Movimentação (só Negociação) | Era o comportamento anterior; deixava a carteira vazia para quem só tem o extrato. |
-| Recusar o extrato inteiro se algo não fecha | O extrato quase sempre começa no meio do histórico; nada entraria. |
-| Deduzir a data do pregão (liquidação − D+2) | Exigiria calendário de feriados e varia no tempo; a data de liquidação fica documentada como limitação. |
+| Alternativa                                         | Por que não                                                                                                                    |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Renda fixa como negociação (quantidade × PU)        | Exige PU diário e indexador para valorizar; a pessoa só sabe o saldo no app do banco. Saldo informado é o dado que existe.     |
+| Calcular o rendimento da renda fixa (CDI, IPCA)     | Precisa de séries de índices e das regras de cada título; fica para depois, como comparação.                                   |
+| Reserva como classe de ativo                        | Misturaria a reserva nas metas e no plano de aporte. Uma marca permite reserva em qualquer classe (conta, CDB, Tesouro Selic). |
+| Ignorar liquidações da Movimentação (só Negociação) | Era o comportamento anterior; deixava a carteira vazia para quem só tem o extrato.                                             |
+| Recusar o extrato inteiro se algo não fecha         | O extrato quase sempre começa no meio do histórico; nada entraria.                                                             |
+| Deduzir a data do pregão (liquidação − D+2)         | Exigiria calendário de feriados e varia no tempo; a data de liquidação fica documentada como limitação.                        |
 
 ## Consequências
 

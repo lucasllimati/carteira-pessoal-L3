@@ -14,10 +14,10 @@ Alguns valores não são cifrados, e sim guardados como HMAC: as chaves que evit
 
 Por isso a chave desses HMACs fica **fixa**: é a `APP_HASH_KEY`. Vazia, ela é a própria `APP_MASTER_KEY` (como sempre foi). Na primeira troca, você copia o valor atual da mestra para a `APP_HASH_KEY`, e ela não muda mais.
 
-| Chave | O que protege | Muda na troca? |
-| --- | --- | --- |
-| `APP_MASTER_KEY` | As DEKs e, por elas, os campos cifrados | Sim |
-| `APP_HASH_KEY` | HMACs (deduplicação, número da conta, códigos de recuperação, assinatura dos backups) | Não |
+| Chave            | O que protege                                                                         | Muda na troca? |
+| ---------------- | ------------------------------------------------------------------------------------- | -------------- |
+| `APP_MASTER_KEY` | As DEKs e, por elas, os campos cifrados                                               | Sim            |
+| `APP_HASH_KEY`   | HMACs (deduplicação, número da conta, códigos de recuperação, assinatura dos backups) | Não            |
 
 Sem `APP_HASH_KEY`, o comando recusa a troca. Se rodasse, os HMACs passariam a usar a chave nova: importações duplicadas, códigos de recuperação recusados e backups antigos rejeitados.
 

@@ -7,10 +7,10 @@
 
 ## Entrada
 
-| data | operação | ativo | valor | resultado |
-| --- | --- | --- | --- | --- |
-| 05/08/2026 | venda | ITSA4 (ação) | R$ 10.000,00 | resultado R$ 1.000,00 |
-| 06/08/2026 | venda | ABCB1 (direito comprado por R$ 12.000,00) | R$ 15.000,00 | resultado R$ 3.000,00 |
+| data       | operação | ativo                                     | valor        | resultado             |
+| ---------- | -------- | ----------------------------------------- | ------------ | --------------------- |
+| 05/08/2026 | venda    | ITSA4 (ação)                              | R$ 10.000,00 | resultado R$ 1.000,00 |
+| 06/08/2026 | venda    | ABCB1 (direito comprado por R$ 12.000,00) | R$ 15.000,00 | resultado R$ 3.000,00 |
 
 ## Cálculo
 

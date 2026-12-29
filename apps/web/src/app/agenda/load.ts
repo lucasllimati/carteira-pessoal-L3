@@ -93,17 +93,27 @@ export async function loadAgenda(
   const projection = finished(bills).then(() =>
     whenFree(() => api.getForecastProjection(currentMonth())),
   );
-  const [invoices, income, forecast, holdings, lending, recurring, receivables, yearDates] =
-    await Promise.allSettled([
-      bills,
-      api.getIncome(),
-      projection,
-      api.listHoldings(),
-      api.getLending(),
-      loadRecurring(ahead, accounts, addDays(todayIso(), days)),
-      whenFree(api.getReceivables),
-      api.getYearDates(),
-    ]);
+  const [
+    invoices,
+    income,
+    forecast,
+    holdings,
+    lending,
+    recurring,
+    receivables,
+    payables,
+    yearDates,
+  ] = await Promise.allSettled([
+    bills,
+    api.getIncome(),
+    projection,
+    api.listHoldings(),
+    api.getLending(),
+    loadRecurring(ahead, accounts, addDays(todayIso(), days)),
+    whenFree(api.getReceivables),
+    whenFree(api.getPayables),
+    api.getYearDates(),
+  ]);
   const results = [
     invoices,
     income,
@@ -112,6 +122,7 @@ export async function loadAgenda(
     lending,
     recurring,
     receivables,
+    payables,
     yearDates,
   ];
   // Sem sessão ou sem servidor, a tela inteira trata (login ou aviso).
@@ -131,6 +142,7 @@ export async function loadAgenda(
     "aluguéis",
     "recorrentes",
     "dinheiro a receber",
+    "dinheiro a pagar",
     "datas do imposto de renda",
   ];
   return {
@@ -149,6 +161,12 @@ export async function loadAgenda(
       receivables.status === "fulfilled"
         ? receivables.value.open.flatMap(({ id, who, remind_on, amount, currency }) =>
             id && who && remind_on ? [{ id, who, remind_on, amount, currency }] : [],
+          )
+        : [],
+    payables:
+      payables.status === "fulfilled"
+        ? payables.value.open.flatMap(({ id, who, remind_on, amount }) =>
+            remind_on ? [{ id, who, remind_on, amount }] : [],
           )
         : [],
     yearDates: yearDates.status === "fulfilled" ? yearDates.value : null,

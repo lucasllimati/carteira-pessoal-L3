@@ -58,13 +58,13 @@
 
 ## Alternativas consideradas
 
-| Alternativa | Por que não |
-| --- | --- |
-| Calcular o líquido (IR regressivo e IOF) | Regra fiscal sem fonte documentada no projeto; fica para quando houver (regra do CLAUDE.md). |
-| Premissa do CDI pela meta Selic ou pelo Focus | Outra fonte externa; a média recente do CDI guardado já existe e é transparente. |
-| JSON do site do Tesouro Direto | Rota não documentada, protegida contra robôs e instável; o CSV do Tesouro Transparente é dado aberto oficial. |
-| Guardar os preços do Tesouro no banco | Só o preço do dia importa; cache em memória por dia basta e não cria tabela global nova. |
-| Trocar o valor atual (patrimônio) pelo preço do Tesouro | Misturaria um dado que depende do opt-in no patrimônio e nas metas; fica como informação no detalhe. |
+| Alternativa                                             | Por que não                                                                                                   |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Calcular o líquido (IR regressivo e IOF)                | Regra fiscal sem fonte documentada no projeto; fica para quando houver (regra do CLAUDE.md).                  |
+| Premissa do CDI pela meta Selic ou pelo Focus           | Outra fonte externa; a média recente do CDI guardado já existe e é transparente.                              |
+| JSON do site do Tesouro Direto                          | Rota não documentada, protegida contra robôs e instável; o CSV do Tesouro Transparente é dado aberto oficial. |
+| Guardar os preços do Tesouro no banco                   | Só o preço do dia importa; cache em memória por dia basta e não cria tabela global nova.                      |
+| Trocar o valor atual (patrimônio) pelo preço do Tesouro | Misturaria um dado que depende do opt-in no patrimônio e nas metas; fica como informação no detalhe.          |
 
 ## Consequências
 

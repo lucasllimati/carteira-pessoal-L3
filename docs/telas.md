@@ -263,7 +263,7 @@ O mês fica escolhido no topo. As abas se dividem em **Dia a dia** e **Configura
 - **Todos, Para resolver e Por renda.**
 - Na **tabela**, os títulos ficam parados no alto e a descrição à esquerda enquanto você rola; as duas barras de rolagem ficam sempre na tela.
 - **O que é este dinheiro?** É a pergunta da janela do lançamento, e só aparece o que serve para a resposta:
-  - **Saída:** gasto meu; paguei por alguém ou dividi; foi para outra conta minha (guardei, investi); paguei a fatura do cartão.
+  - **Saída:** gasto meu; paguei por alguém ou dividi; paguei o que eu devia; foi para outra conta minha (guardei, investi); paguei a fatura do cartão.
   - **Entrada:** renda minha; devolução ou acerto; veio de outra conta minha (saque da corretora, resgate).
   - Quando o dinheiro só mudou de conta, o app liga ao outro lado do extrato ou o cria, e nada conta como gasto nem renda.
 - **Salvar e lançar outro:** o próximo já vem com a mesma conta, data e tipo.
@@ -276,10 +276,12 @@ O mês fica escolhido no topo. As abas se dividem em **Dia a dia** e **Configura
 - Mudar vários de uma vez, ligar lançamentos e ver o que mudou em cada um.
 - **Recorrentes do mês:** lançar, pular ou mudar o valor.
 
-### A receber
+### A receber e a pagar
 
 - Quem deve, quanto e quando cobrar, com mensagem pronta para copiar.
 - Acerto de várias dívidas com um Pix só e divisões de sempre.
+- O gasto ligado diz a conta ou, no cartão, também a fatura.
+- **Você deve:** o que alguém comprou para você, com o dia de lembrar. "Já paguei" liga ao Pix (ou marca como pago em dinheiro). Se pagou só uma parte, o resto continua na lista. O gasto conta uma vez só, no pagamento, e guarda o dia da compra.
 
 ### Orçamento
 

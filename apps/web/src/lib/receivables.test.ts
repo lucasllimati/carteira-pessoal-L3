@@ -128,3 +128,26 @@ it("na agenda, o lembrete passado fica em hoje e o arquivo não diz quem deve", 
   expect(file).toContain("SUMMARY:Cobrar dinheiro a receber\r\n");
   expect(file).not.toContain("Bia");
 });
+
+it("o que se deve a alguém sai do bolso, e o arquivo também não diz a quem", () => {
+  const { upcoming } = buildAgenda(
+    {
+      darfs: [],
+      invoices: [],
+      events: [],
+      announced: [],
+      payables: [{ id: "1", who: "Bia", remind_on: "2026-12-01", amount: "11.99" }],
+    },
+    TODAY,
+    60,
+  );
+  expect(upcoming[0]).toMatchObject({ title: "Pagar Bia", date: TODAY });
+  expect(isIncoming(upcoming[0])).toBe(false);
+  const file = toIcs(upcoming, {
+    stamp: "2026-12-26T10:00:00Z",
+    withValues: false,
+    format: () => "",
+  });
+  expect(file).toContain("SUMMARY:Pagar o que devo\r\n");
+  expect(file).not.toContain("Bia");
+});

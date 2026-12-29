@@ -37,13 +37,13 @@ converter um ponto de 2022 pela taxa de hoje inventaria ganho ou perda.
 
 ## Alternativas consideradas
 
-| Alternativa | Por que não |
-| --- | --- |
-| Converter pela PTAX de hoje | Inventa ganho ou perda no passado: um ponto antigo passaria a refletir o dólar de agora |
-| Dólar do Yahoo (`BRL=X`) | Depende do opt-in de cotações e não é taxa oficial (mesmo motivo da ADR 0016) |
-| Tabela com a série da PTAX | Mais uma tabela por uns milhares de pontos públicos; o cache em memória do provedor já cobre |
-| Somar só o valor de mercado e ignorar o câmbio dos fluxos | Um aporte em dólar com câmbio diferente viraria ganho ou perda |
-| Pular o dia sem PTAX | O fluxo do dia ficaria sem câmbio; o total sairia errado sem aviso |
+| Alternativa                                               | Por que não                                                                                  |
+| --------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Converter pela PTAX de hoje                               | Inventa ganho ou perda no passado: um ponto antigo passaria a refletir o dólar de agora      |
+| Dólar do Yahoo (`BRL=X`)                                  | Depende do opt-in de cotações e não é taxa oficial (mesmo motivo da ADR 0016)                |
+| Tabela com a série da PTAX                                | Mais uma tabela por uns milhares de pontos públicos; o cache em memória do provedor já cobre |
+| Somar só o valor de mercado e ignorar o câmbio dos fluxos | Um aporte em dólar com câmbio diferente viraria ganho ou perda                               |
+| Pular o dia sem PTAX                                      | O fluxo do dia ficaria sem câmbio; o total sairia errado sem aviso                           |
 
 ## Consequências
 

@@ -6,10 +6,10 @@
 
 ## Entrada
 
-| data | operação | valor | resultado |
-| --- | --- | --- | --- |
+| data       | operação             | valor        | resultado   |
+| ---------- | -------------------- | ------------ | ----------- |
 | 06/07/2026 | venda comum de ações | R$ 15.000,00 | R$ 1.000,00 |
-| 07/07/2026 | day trade de ações | R$ 6.000,00 | R$ 100,00 |
+| 07/07/2026 | day trade de ações   | R$ 6.000,00  | R$ 100,00   |
 
 ## Cálculo
 

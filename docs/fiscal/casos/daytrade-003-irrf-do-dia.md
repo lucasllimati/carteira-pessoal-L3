@@ -6,11 +6,11 @@
 
 ## Entrada
 
-| data | ativo | resultado do day trade |
-| --- | --- | --- |
-| 02/06/2026 | ITSA4 | R$ 200,00 |
-| 02/06/2026 | PETR4 | -R$ 50,00 |
-| 03/06/2026 | ITSA4 | -R$ 100,00 |
+| data       | ativo | resultado do day trade |
+| ---------- | ----- | ---------------------- |
+| 02/06/2026 | ITSA4 | R$ 200,00              |
+| 02/06/2026 | PETR4 | -R$ 50,00              |
+| 03/06/2026 | ITSA4 | -R$ 100,00             |
 
 ## Cálculo
 

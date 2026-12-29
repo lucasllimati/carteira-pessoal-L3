@@ -36,7 +36,15 @@ from carteira.api.routes.finance import (
     rule_out,
     transaction_out,
 )
-from carteira.application.finance import editor, month_links, receivables, starter, subcategories
+from carteira.api.routes.finance_payables import PayableOut, payable_out
+from carteira.application.finance import (
+    editor,
+    month_links,
+    payables,
+    receivables,
+    starter,
+    subcategories,
+)
 from carteira.application.finance.transactions import (
     MAX_DESCRIPTION,
     MAX_NOTE,
@@ -93,6 +101,16 @@ class MissingIn(BaseModel):
     payment_id: uuid.UUID | None = None
 
 
+class DebtIn(BaseModel):
+    """Uma compra de outra pessoa que este lançamento paga: já anotada (`id`) ou nova."""
+
+    amount: Positive
+    id: uuid.UUID | None = None
+    who: Annotated[str, Field(min_length=1, max_length=payables.MAX_WHO)] | None = None
+    note: Annotated[str, Field(max_length=payables.MAX_NOTE)] | None = None
+    bought_on: EntryDay | None = None
+
+
 class BaseIn(BaseModel):
     """O que só o lançamento à mão muda."""
 
@@ -121,6 +139,8 @@ class EntryIn(BaseModel):
     missing: list[MissingIn] = Field(default=[], max_length=editor.MAX_MISSING)
     # Quando aconteceu de verdade, se não foi no dia do lançamento.
     reference_on: EntryDay | None = None
+    # Nulo = deixa como está.
+    debts: Annotated[list[DebtIn], Field(max_length=payables.MAX_DEBTS)] | None = None
 
     def details(self) -> editor.Details:
         return editor.Details(
@@ -142,6 +162,9 @@ class EntryIn(BaseModel):
             else [editor.LinkInput(item.other_id, item.amount) for item in self.links],
             missing=[editor.MissingEntry(**item.model_dump()) for item in self.missing],
             reference_on=self.reference_on,
+            debts=None
+            if self.debts is None
+            else [payables.DebtInput(**item.model_dump()) for item in self.debts],
         )
 
 
@@ -183,6 +206,8 @@ class EntryOut(BaseModel):
     people: list[PersonOut]
     # Compra separada de uma fatura: o pagamento de que ela saiu.
     payment: TransactionOut | None
+    # O que a pessoa devia e este lançamento pagou.
+    debts: list[PayableOut]
     # A regra que vale nele: a tela mostra quando a escolha da pessoa é outra.
     rule: RuleOut | None
 
@@ -202,6 +227,7 @@ def get_entry(transaction_id: uuid.UUID, fin: Fin) -> EntryOut:
             for p in found.people
         ],
         payment=transaction_out(found.payment) if found.payment else None,
+        debts=[payable_out(item) for item in found.debts],
         rule=rule_out(found.rule) if found.rule else None,
     )
 

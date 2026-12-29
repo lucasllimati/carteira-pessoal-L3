@@ -71,21 +71,21 @@ Estrutura, qualidade, segurança de pipeline, configuração do Claude Code (ADR
 
 ## Primeiras prioridades, todas entregues
 
-| # | Ideia | Situação |
-| --- | --- | --- |
-| 1 | Eventos corporativos do extrato de Movimentação (desdobro, grupamento, bonificação, subscrição) | ✅ 2026-11-19 (ADR 0004); custo de bonificação e subscrição informado à mão |
-| 2 | IR mensal: termômetro dos R$ 20 mil e DARF | ✅ 2026-11-21 (ADR 0007) |
-| 3 | IRPF: Bens e Direitos prontos para copiar | ✅ 2026-11-21; exterior e renda fixa em 2026-12-18 |
-| 4 | Rentabilidade real contra CDI, IPCA, Ibovespa, dólar e S&P 500 | ✅ 2026-12-01, 2026-12-05 (ADR 0015) e carteira inteira em reais em 2026-12-08 (ADR 0019) |
-| 5 | Renda fixa e Tesouro com indexador e vencimento | ✅ Pelo valor informado (2026-11-19), vencimento e taxa em texto (2026-12-05), indexador com projeção na curva e preço do Tesouro Transparente (2026-12-08, ADR 0020) e líquido estimado com IR, IOF e a Lei 15.588/2026 (2026-12-19, ADR 0027) |
-| 6 | Patrimônio total em reais | ✅ 2026-12-04 (ADR 0016) |
-| 7 | Metas de patrimônio e renda passiva | ✅ 2026-12-04 |
-| 8 | Agenda de proventos a receber | ✅ 2026-12-04; anunciados na projeção em 2026-12-08 |
-| 9 | Notas de corretagem (PDF SINACOR) | ✅ 2026-12-04 (ADR 0017) |
-| 10 | Central financeira: OFX, categorias, cartões, orçamento | ✅ F1 2026-11-29, F2 2026-11-30, F3 2026-12-01 a 2026-12-07 |
-| 11 | Análise da carteira: concentração, setores, alertas | ✅ 2026-11-19 a 2026-12-06 |
-| 12 | Família e celular | Família ✅ 2026-12-05; manifesto e cartão "Instalar no celular" ✅ 2026-12-23; instalar no aparelho e avisos dependem de M6 |
-| 13 | Número mágico em níveis, como XP (pedido em 2026-12-11) | ✅ 2026-12-11: níveis, próximo degrau, marco redondo e meta automática; nível-alvo e próximo nível no "Tenho um valor para aportar" em 2026-12-19 |
+| #   | Ideia                                                                                           | Situação                                                                                                                                                                                                                                        |
+| --- | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Eventos corporativos do extrato de Movimentação (desdobro, grupamento, bonificação, subscrição) | ✅ 2026-11-19 (ADR 0004); custo de bonificação e subscrição informado à mão                                                                                                                                                                     |
+| 2   | IR mensal: termômetro dos R$ 20 mil e DARF                                                      | ✅ 2026-11-21 (ADR 0007)                                                                                                                                                                                                                        |
+| 3   | IRPF: Bens e Direitos prontos para copiar                                                       | ✅ 2026-11-21; exterior e renda fixa em 2026-12-18                                                                                                                                                                                              |
+| 4   | Rentabilidade real contra CDI, IPCA, Ibovespa, dólar e S&P 500                                  | ✅ 2026-12-01, 2026-12-05 (ADR 0015) e carteira inteira em reais em 2026-12-08 (ADR 0019)                                                                                                                                                       |
+| 5   | Renda fixa e Tesouro com indexador e vencimento                                                 | ✅ Pelo valor informado (2026-11-19), vencimento e taxa em texto (2026-12-05), indexador com projeção na curva e preço do Tesouro Transparente (2026-12-08, ADR 0020) e líquido estimado com IR, IOF e a Lei 15.588/2026 (2026-12-19, ADR 0027) |
+| 6   | Patrimônio total em reais                                                                       | ✅ 2026-12-04 (ADR 0016)                                                                                                                                                                                                                        |
+| 7   | Metas de patrimônio e renda passiva                                                             | ✅ 2026-12-04                                                                                                                                                                                                                                   |
+| 8   | Agenda de proventos a receber                                                                   | ✅ 2026-12-04; anunciados na projeção em 2026-12-08                                                                                                                                                                                             |
+| 9   | Notas de corretagem (PDF SINACOR)                                                               | ✅ 2026-12-04 (ADR 0017)                                                                                                                                                                                                                        |
+| 10  | Central financeira: OFX, categorias, cartões, orçamento                                         | ✅ F1 2026-11-29, F2 2026-11-30, F3 2026-12-01 a 2026-12-07                                                                                                                                                                                     |
+| 11  | Análise da carteira: concentração, setores, alertas                                             | ✅ 2026-11-19 a 2026-12-06                                                                                                                                                                                                                      |
+| 12  | Família e celular                                                                               | Família ✅ 2026-12-05; manifesto e cartão "Instalar no celular" ✅ 2026-12-23; instalar no aparelho e avisos dependem de M6                                                                                                                     |
+| 13  | Número mágico em níveis, como XP (pedido em 2026-12-11)                                         | ✅ 2026-12-11: níveis, próximo degrau, marco redondo e meta automática; nível-alvo e próximo nível no "Tenho um valor para aportar" em 2026-12-19                                                                                               |
 
 ### 13. Número mágico em níveis (XP)
 

@@ -43,12 +43,12 @@ endereço). Ler PDF no servidor é abrir, com uma biblioteca grande, um arquivo 
 
 ## Alternativas consideradas
 
-| Alternativa | Por que não |
-| --- | --- |
-| Ler o PDF no navegador | O arquivo não sairia do aparelho, mas pediria um leitor de PDF no pacote da web e um segundo jeito de extrair o desenho; o servidor teria de aceitar texto montado no cliente. O app já recebe os outros arquivos no servidor, que é da própria família. |
-| Ler dentro do processo da API | Um PDF malformado poderia esgotar memória ou CPU da API, e uma falha do leitor teria os segredos à mão. |
-| Guardar o PDF cifrado | Retenção de dado pessoal sem necessidade: o que desfazer precisa já fica nas tabelas. |
-| Serviço externo de PDF para texto | Mandaria a nota, com CPF, a terceiros. |
+| Alternativa                       | Por que não                                                                                                                                                                                                                                              |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ler o PDF no navegador            | O arquivo não sairia do aparelho, mas pediria um leitor de PDF no pacote da web e um segundo jeito de extrair o desenho; o servidor teria de aceitar texto montado no cliente. O app já recebe os outros arquivos no servidor, que é da própria família. |
+| Ler dentro do processo da API     | Um PDF malformado poderia esgotar memória ou CPU da API, e uma falha do leitor teria os segredos à mão.                                                                                                                                                  |
+| Guardar o PDF cifrado             | Retenção de dado pessoal sem necessidade: o que desfazer precisa já fica nas tabelas.                                                                                                                                                                    |
+| Serviço externo de PDF para texto | Mandaria a nota, com CPF, a terceiros.                                                                                                                                                                                                                   |
 
 ## Consequências
 

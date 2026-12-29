@@ -24,12 +24,12 @@
 
 ## Entrada (sintética)
 
-| data | movimento | valor |
-| --- | --- | --- |
-| 03/02/2025 | aporte (CDB) | R$ 1.000,00 |
+| data       | movimento       | valor       |
+| ---------- | --------------- | ----------- |
+| 03/02/2025 | aporte (CDB)    | R$ 1.000,00 |
 | 02/06/2025 | saldo informado | R$ 1.100,00 |
-| 01/08/2025 | resgate | R$ 300,00 |
-| 02/03/2026 | aporte | R$ 500,00 |
+| 01/08/2025 | resgate         | R$ 300,00   |
+| 02/03/2026 | aporte          | R$ 500,00   |
 
 ## Esperado
 

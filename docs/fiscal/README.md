@@ -10,12 +10,19 @@ Documentação de referência do motor de IR. A referência de trabalho resumida
 
 ```markdown
 # acoes-001: Venda abaixo de R$ 20 mil é isenta
+
 - Fonte: Lei 11.033/2004, art. 3º, I (link)
 - Vigência aplicável: ...
+
 ## Entrada
+
 | data | operação | ativo | qtd | preço | custos |
+
 ## Cálculo
+
 1. ...
+
 ## Esperado
+
 - IR devido: R$ 0,00 · prejuízo acumulado: ...
 ```

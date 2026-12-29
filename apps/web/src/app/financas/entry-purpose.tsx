@@ -17,6 +17,11 @@ const OUT: Option[] = [
     text: "Diga quem te deve. Só a sua parte conta.",
   },
   {
+    value: "owed",
+    title: "Paguei o que eu devia",
+    text: "Alguém comprou para mim e eu devolvi o dinheiro.",
+  },
+  {
     value: "moved",
     title: "Foi para outra conta minha",
     text: "Guardei, investi ou transferi. Não é gasto.",
@@ -45,7 +50,7 @@ const CARD_IN: Option[] = [
 /** O que cabe escolher: do cartão não sai dinheiro para outra conta. */
 export function purposesFor(direction: "in" | "out", isCard: boolean): Option[] {
   if (direction === "in") return isCard ? CARD_IN : IN;
-  return isCard ? OUT.filter((o) => o.value === "mine" || o.value === "people") : OUT;
+  return isCard ? OUT.filter((o) => ["mine", "people", "owed"].includes(o.value)) : OUT;
 }
 
 /** A primeira pergunta do lançamento: a resposta decide o que a janela mostra. */

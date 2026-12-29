@@ -7,10 +7,10 @@
 
 ## Entrada
 
-| data | operação | ativo | valor | nota aplicada | IRRF impresso na nota |
-| --- | --- | --- | --- | --- | --- |
-| 10/06/2026 | venda | ITSA4 (ação) | R$ 550,00 | sim | R$ 0,02 |
-| 11/06/2026 | venda | PETR4 (ação) | R$ 40.000,00 | não | — |
+| data       | operação | ativo        | valor        | nota aplicada | IRRF impresso na nota |
+| ---------- | -------- | ------------ | ------------ | ------------- | --------------------- |
+| 10/06/2026 | venda    | ITSA4 (ação) | R$ 550,00    | sim           | R$ 0,02               |
+| 11/06/2026 | venda    | PETR4 (ação) | R$ 40.000,00 | não           | —                     |
 
 ## Cálculo
 
@@ -24,10 +24,10 @@
 
 ## Variação: a dispensa da parte estimada olha o mês inteiro
 
-| data | operação | ativo | valor | nota aplicada | IRRF impresso na nota |
-| --- | --- | --- | --- | --- | --- |
-| 10/06/2026 | venda | ITSA4 (ação) | R$ 550,00 | sim | R$ 0,02 |
-| 11/06/2026 | venda | PETR4 (ação) | R$ 9.000,00 | não | — |
+| data       | operação | ativo        | valor       | nota aplicada | IRRF impresso na nota |
+| ---------- | -------- | ------------ | ----------- | ------------- | --------------------- |
+| 10/06/2026 | venda    | ITSA4 (ação) | R$ 550,00   | sim           | R$ 0,02               |
+| 11/06/2026 | venda    | PETR4 (ação) | R$ 9.000,00 | não           | —                     |
 
 A soma do mês (0,005% × R$ 9.550,00 = R$ 0,4775) não passa de R$ 1,00: a venda sem nota não tem estimativa. O que a nota mostra como descontado continua valendo: IRRF do mês R$ 0,02.
 
@@ -35,11 +35,11 @@ A soma do mês (0,005% × R$ 9.550,00 = R$ 0,4775) não passa de R$ 1,00: a vend
 
 Nota com três vendas de R$ 550,00, uma compra de R$ 1.000,00 e IRRF de R$ 0,08.
 
-| linha | parte exata | para baixo | com os centavos que sobram |
-| --- | --- | --- | --- |
-| venda 1 | R$ 0,02666… | R$ 0,02 | R$ 0,03 |
-| venda 2 | R$ 0,02666… | R$ 0,02 | R$ 0,03 |
-| venda 3 | R$ 0,02666… | R$ 0,02 | R$ 0,02 |
-| compra | — | — | não leva |
+| linha   | parte exata | para baixo | com os centavos que sobram |
+| ------- | ----------- | ---------- | -------------------------- |
+| venda 1 | R$ 0,02666… | R$ 0,02    | R$ 0,03                    |
+| venda 2 | R$ 0,02666… | R$ 0,02    | R$ 0,03                    |
+| venda 3 | R$ 0,02666… | R$ 0,02    | R$ 0,02                    |
+| compra  | —           | —          | não leva                   |
 
 Os dois centavos vão para as maiores frações e, no empate, na ordem da nota; a soma fecha em R$ 0,08. Linhas que a B3 juntou num lançamento somam as partes.

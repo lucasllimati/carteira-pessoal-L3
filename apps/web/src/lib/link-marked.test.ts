@@ -30,6 +30,7 @@ const entry = (transaction: FinanceTransaction): Entry => ({
   transaction,
   links: [],
   people: [],
+  debts: [],
   payment: null,
   rule: null,
 });

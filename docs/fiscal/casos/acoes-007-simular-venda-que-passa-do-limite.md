@@ -8,10 +8,10 @@ Nenhuma regra nova: a simulação "E se eu vender?" apura o mês sem a venda e c
 
 ## Entrada
 
-| data | operação | ativo | valor | resultado |
-| --- | --- | --- | --- | --- |
-| 02/12/2026 | venda feita | PETR4 (ação) | valor da venda R$ 15.000,00 | resultado R$ 1.000,00 |
-| 15/12/2026 | venda **simulada** | ITSA4 (ação) | valor da venda R$ 10.500,00 | resultado R$ 500,00 |
+| data       | operação           | ativo        | valor                       | resultado             |
+| ---------- | ------------------ | ------------ | --------------------------- | --------------------- |
+| 02/12/2026 | venda feita        | PETR4 (ação) | valor da venda R$ 15.000,00 | resultado R$ 1.000,00 |
+| 15/12/2026 | venda **simulada** | ITSA4 (ação) | valor da venda R$ 10.500,00 | resultado R$ 500,00   |
 
 ## Cálculo
 

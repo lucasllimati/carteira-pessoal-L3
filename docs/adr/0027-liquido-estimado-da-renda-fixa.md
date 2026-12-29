@@ -22,6 +22,7 @@
   - `flat` (lei nova: LCI, LCA, CRI, CRA ou LIG): cada aplicação até 31/12/2026 segue isenta (art. 38) e as de 2027 em diante pagam 5%.
 
   Vale só para renda fixa e Tesouro em reais. No Tesouro vale sempre a tabela regressiva, mesmo sem informar.
+
 - **Líquido estimado** (`domain/tax/fixed_income.py::net_estimate`) ao lado do bruto, hoje e no vencimento. É o IOF e o IR que seriam retidos num resgate total na data:
   - cada aplicação conta o prazo da própria data (`domain/holdings.py::cost_lots`);
   - o rendimento é rateado entre as aplicações pelo custo;
@@ -33,12 +34,12 @@
 
 ## Alternativas consideradas
 
-| Alternativa | Por que não |
-| --- | --- |
-| Deduzir o tipo pelo nome ("LCI ...") | Frágil, e não diz a data de emissão, que decide entre isento e 5%. |
+| Alternativa                                          | Por que não                                                                                                          |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Deduzir o tipo pelo nome ("LCI ...")                 | Frágil, e não diz a data de emissão, que decide entre isento e 5%.                                                   |
 | Decidir isento ou 5% pela data da primeira aplicação | Um título emitido até 2026 e comprado depois no secundário continua isento (art. 38). A pessoa sabe; o app não sabe. |
-| Prazo único pela primeira aplicação | Subestima o imposto dos aportes recentes. |
-| Calcular o líquido também no patrimônio e nas metas | Mistura estimativa com o valor informado; fica só no detalhe, como o preço do Tesouro. |
+| Prazo único pela primeira aplicação                  | Subestima o imposto dos aportes recentes.                                                                            |
+| Calcular o líquido também no patrimônio e nas metas  | Mistura estimativa com o valor informado; fica só no detalhe, como o preço do Tesouro.                               |
 
 ## Consequências
 

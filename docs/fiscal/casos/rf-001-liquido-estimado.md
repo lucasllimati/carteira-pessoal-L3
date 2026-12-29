@@ -28,6 +28,7 @@
   - lei nova (LCI, LCA, CRI, CRA ou LIG): cada aplicação até 31/12/2026 segue isenta e as de 2027 em diante pagam 5%.
 
   No Tesouro vale sempre a tabela regressiva. Sem tributação informada, não há líquido.
+
 - **Resgate total simulado na data** (hoje ou no vencimento): rendimento = bruto na curva − custo aplicado (o mesmo custo do caso irpf-007, com o resgate parcial proporcional).
 - **Prazo por aplicação:** cada aporte é um lote com a sua data. O rendimento é rateado entre os lotes pelo custo, e cada parte paga pelo prazo do seu lote, em dias corridos desde a aplicação.
 - **IOF:** só na tabela regressiva, antes do IR (rendimento × percentual do dia; resgate no mesmo dia conta como o 1º dia, 96%). O IR incide sobre o rendimento menos o IOF.
@@ -43,16 +44,16 @@
 
 ## Entrada e esperado (sintéticos)
 
-| Situação | Bruto | Custo e prazo | IOF | IR | Líquido |
-| --- | --- | --- | --- | --- | --- |
-| CDB, 363 dias | R$ 1.100,00 | R$ 1.000,00 | R$ 0,00 | R$ 17,50 (17,5%) | R$ 1.082,50 |
-| CDB, 10 dias | R$ 1.010,00 | R$ 1.000,00 | R$ 6,60 (66%) | R$ 0,76 ((10,00 − 6,60) × 22,5% = 0,765) | R$ 1.002,64 |
-| CDB, dois aportes de R$ 1.000 (800 e 100 dias) | R$ 2.200,00 | R$ 2.000,00 | R$ 0,00 | R$ 37,50 (R$ 15,00 + R$ 22,50) | R$ 2.162,50 |
-| LCI emitida em 2026, resgate em 2027 | R$ 1.100,00 | R$ 1.000,00 | R$ 0,00 | R$ 0,00 | R$ 1.100,00 |
-| LCA pela lei nova, aplicada em 2027 | R$ 1.100,00 | R$ 1.000,00 | R$ 0,00 | R$ 5,00 (5%) | R$ 1.095,00 |
-| LCA pela lei nova: R$ 1.000 em 31/12/2026 e R$ 1.000 em 2027 | R$ 2.100,00 | R$ 2.000,00 | R$ 0,00 | R$ 2,50 (5% sobre a metade de 2027) | R$ 2.097,50 |
-| CDB, R$ 1.000 com 100 dias e R$ 1.000 com 10 dias | R$ 2.020,00 | R$ 2.000,00 | R$ 6,60 (só o de 10 dias) | R$ 3,02 (2,25 + 0,765) | R$ 2.010,38 |
-| CDB no prejuízo | R$ 900,00 | R$ 1.000,00 | R$ 0,00 | R$ 0,00 | R$ 900,00 |
+| Situação                                                     | Bruto       | Custo e prazo | IOF                       | IR                                       | Líquido     |
+| ------------------------------------------------------------ | ----------- | ------------- | ------------------------- | ---------------------------------------- | ----------- |
+| CDB, 363 dias                                                | R$ 1.100,00 | R$ 1.000,00   | R$ 0,00                   | R$ 17,50 (17,5%)                         | R$ 1.082,50 |
+| CDB, 10 dias                                                 | R$ 1.010,00 | R$ 1.000,00   | R$ 6,60 (66%)             | R$ 0,76 ((10,00 − 6,60) × 22,5% = 0,765) | R$ 1.002,64 |
+| CDB, dois aportes de R$ 1.000 (800 e 100 dias)               | R$ 2.200,00 | R$ 2.000,00   | R$ 0,00                   | R$ 37,50 (R$ 15,00 + R$ 22,50)           | R$ 2.162,50 |
+| LCI emitida em 2026, resgate em 2027                         | R$ 1.100,00 | R$ 1.000,00   | R$ 0,00                   | R$ 0,00                                  | R$ 1.100,00 |
+| LCA pela lei nova, aplicada em 2027                          | R$ 1.100,00 | R$ 1.000,00   | R$ 0,00                   | R$ 5,00 (5%)                             | R$ 1.095,00 |
+| LCA pela lei nova: R$ 1.000 em 31/12/2026 e R$ 1.000 em 2027 | R$ 2.100,00 | R$ 2.000,00   | R$ 0,00                   | R$ 2,50 (5% sobre a metade de 2027)      | R$ 2.097,50 |
+| CDB, R$ 1.000 com 100 dias e R$ 1.000 com 10 dias            | R$ 2.020,00 | R$ 2.000,00   | R$ 6,60 (só o de 10 dias) | R$ 3,02 (2,25 + 0,765)                   | R$ 2.010,38 |
+| CDB no prejuízo                                              | R$ 900,00   | R$ 1.000,00   | R$ 0,00                   | R$ 0,00                                  | R$ 900,00   |
 
 - IOF: 29º dia = 3% (R$ 0,30 sobre R$ 10); no mesmo dia, 96%.
 - Fronteiras da tabela: 180 dias = 22,5%; 181 = 20%; 360 = 20%; 361 = 17,5%; 720 = 17,5%; 721 = 15%.

@@ -17,11 +17,11 @@ Assim o resultado do dia e a posição que sobra não dependem da ordem em que o
 
 ## Entrada (sintética)
 
-| data | operação | ativo | valor | PTAX venda |
-| --- | --- | --- | --- | --- |
-| 04/03/2024 | compra | VOO, 1 cota | US$ 100,00 | 5,00 |
-| 02/06/2025 | compra | VOO, 4 cotas | US$ 600,00 (US$ 150,00 cada) | 6,00 |
-| 02/06/2025 | venda | VOO, 3 cotas | US$ 480,00 (US$ 160,00 cada) | 6,00 |
+| data       | operação | ativo        | valor                        | PTAX venda |
+| ---------- | -------- | ------------ | ---------------------------- | ---------- |
+| 04/03/2024 | compra   | VOO, 1 cota  | US$ 100,00                   | 5,00       |
+| 02/06/2025 | compra   | VOO, 4 cotas | US$ 600,00 (US$ 150,00 cada) | 6,00       |
+| 02/06/2025 | venda    | VOO, 3 cotas | US$ 480,00 (US$ 160,00 cada) | 6,00       |
 
 ## Cálculo
 

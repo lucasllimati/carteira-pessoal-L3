@@ -7,6 +7,7 @@
 ## Contexto
 
 Até aqui cada pessoa tinha uma carteira só, implícita: todo dado de investimento era filtrado por `user_id`.
+
 - O dono quer carteiras de acompanhamento e simulação ao lado da carteira real.
 - O imposto de renda (ADR 0007) só faz sentido sobre o que a pessoa de fato tem e vende.
 - São 68 consultas por `user_id` nos repositórios, e o isolamento entre pessoas (recurso alheio = 404) não pode enfraquecer.
@@ -46,13 +47,13 @@ Até aqui cada pessoa tinha uma carteira só, implícita: todo dado de investime
 
 ## Alternativas consideradas
 
-| Alternativa | Por que não |
-| --- | --- |
+| Alternativa                                                               | Por que não                                                                                                                                                             |
+| ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Passar `portfolio_id` em cada chamada dos casos de uso e dos repositórios | Mudaria centenas de assinaturas para o mesmo efeito; um esquecimento vazaria dados entre carteiras sem erro de tipo. Com o repositório amarrado, esquecer é impossível. |
-| Carteira como "usuário filho" (uma conta por carteira) | Misturaria autenticação com organização de dados; classe do ativo, lista de acompanhamento e prejuízo do IR são da pessoa, não da carteira. |
-| Esquema ou banco por carteira | Custo operacional (migrações, conexões) desproporcional para um app familiar. |
-| Carteira ativa guardada no servidor (na sessão) | Duas abas não poderiam olhar carteiras diferentes; o header deixa a escolha no cliente, e o servidor só confere. |
-| IR somando todas as carteiras | As carteiras de acompanhamento e simulação não são patrimônio real; somar daria DARF errado. |
+| Carteira como "usuário filho" (uma conta por carteira)                    | Misturaria autenticação com organização de dados; classe do ativo, lista de acompanhamento e prejuízo do IR são da pessoa, não da carteira.                             |
+| Esquema ou banco por carteira                                             | Custo operacional (migrações, conexões) desproporcional para um app familiar.                                                                                           |
+| Carteira ativa guardada no servidor (na sessão)                           | Duas abas não poderiam olhar carteiras diferentes; o header deixa a escolha no cliente, e o servidor só confere.                                                        |
+| IR somando todas as carteiras                                             | As carteiras de acompanhamento e simulação não são patrimônio real; somar daria DARF errado.                                                                            |
 
 ## Consequências
 

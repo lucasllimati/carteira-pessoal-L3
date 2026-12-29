@@ -9,6 +9,7 @@
 O app precisava apurar o IR mensal das vendas em bolsa (termômetro dos R$ 20 mil, prejuízo a compensar, DARF) e montar o que vai para a declaração anual (Bens e Direitos, rendimentos, renda variável). As regras do projeto exigem fonte legal, vigência e caso documentado para cada regra fiscal, e proíbem editar à mão posição, preço médio e IR.
 
 As alíquotas, limites e códigos foram validados em 20/11/2026 nas fontes oficiais:
+
 - Lei 11.033/2004, Lei 8.668/1993, Lei 9.430/1996 e Lei 9.250/1995 (Planalto);
 - IN RFB 1.585/2015;
 - Perguntas e Respostas IRPF 2026 e a Ajuda do programa IRPF 2026.
@@ -16,6 +17,7 @@ As alíquotas, limites e códigos foram validados em 20/11/2026 nas fontes ofici
 A MP 1.303/2025 perdeu a vigência. A Lei 15.270/2025 não muda a apuração mensal.
 
 Restrições:
+
 - o histórico de muita gente vem do extrato de Movimentação da B3, que traz a data de **liquidação**, não a do pregão;
 - day trade era recusado pelo ledger (desde 12/2026 tem grupo próprio na apuração; dúvidas 5, 25 e 26);
 - o exterior segue a apuração anual da Lei 14.754/2023 e ainda depende da PTAX (dúvida 1).

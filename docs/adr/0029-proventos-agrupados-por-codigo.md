@@ -21,11 +21,11 @@
 
 ## Alternativas consideradas
 
-| Alternativa | Por que não |
-| --- | --- |
-| Usar a troca de código (ADR 0013) | Junta posição, preço médio e IR; o recibo é outro ativo até a conversão, e a troca alteraria o ledger. |
-| Só o agrupamento à mão | A pessoa teria de descobrir e cadastrar cada subscrição; a regra pela raiz resolve o caso comum sozinha. |
-| Somar também no extrato e no IRPF | O informe da B3 e a declaração usam o código original; mudar ali desalinha a conferência. |
+| Alternativa                       | Por que não                                                                                              |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Usar a troca de código (ADR 0013) | Junta posição, preço médio e IR; o recibo é outro ativo até a conversão, e a troca alteraria o ledger.   |
+| Só o agrupamento à mão            | A pessoa teria de descobrir e cadastrar cada subscrição; a regra pela raiz resolve o caso comum sozinha. |
+| Somar também no extrato e no IRPF | O informe da B3 e a declaração usam o código original; mudar ali desalinha a conferência.                |
 
 ## Consequências
 

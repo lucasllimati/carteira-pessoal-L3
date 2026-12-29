@@ -6,10 +6,10 @@
 
 ## Entrada
 
-| data | operação | ativo | valor | resultado |
-| --- | --- | --- | --- | --- |
-| 03/02/2026 | venda | ação | R$ 12.000,00 |  |
-| 04/02/2026 | venda | ação | R$ 12.000,00 |  |
+| data       | operação | ativo | valor        | resultado |
+| ---------- | -------- | ----- | ------------ | --------- |
+| 03/02/2026 | venda    | ação  | R$ 12.000,00 |           |
+| 04/02/2026 | venda    | ação  | R$ 12.000,00 |           |
 
 ## Cálculo
 

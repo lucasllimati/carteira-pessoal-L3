@@ -19,11 +19,11 @@ O dono pediu uma página do mês com patrimônio, proventos, metas e gastos, par
 
 ## Alternativas consideradas
 
-| Alternativa | Por que não |
-| --- | --- |
-| Liberar para quem já vê a carteira | Mostraria a evolução e as metas sem o dono escolher. |
-| Mandar por e-mail todo mês | O app não envia e-mail, e o relatório sairia do controle do dono. |
-| Guardar cada relatório pronto | Tirar o acesso teria de apagar cópias; calcular na hora garante que ele some. |
+| Alternativa                        | Por que não                                                                   |
+| ---------------------------------- | ----------------------------------------------------------------------------- |
+| Liberar para quem já vê a carteira | Mostraria a evolução e as metas sem o dono escolher.                          |
+| Mandar por e-mail todo mês         | O app não envia e-mail, e o relatório sairia do controle do dono.             |
+| Guardar cada relatório pronto      | Tirar o acesso teria de apagar cópias; calcular na hora garante que ele some. |
 
 ## Consequências
 

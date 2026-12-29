@@ -18,11 +18,11 @@
 
 ## Alternativas
 
-| Alternativa | Por que não |
-| --- | --- |
-| O maior entre o anunciado e a projeção | Um corte já anunciado continuaria escondido. |
-| Guardar cada projeção no banco | Exigiria migração e começaria vazio. Refeita, ela já nasce com 12 meses. |
-| Histórico público de cada ativo | Mais consultas para fora. O recebido já basta e é líquido de imposto. |
+| Alternativa                            | Por que não                                                              |
+| -------------------------------------- | ------------------------------------------------------------------------ |
+| O maior entre o anunciado e a projeção | Um corte já anunciado continuaria escondido.                             |
+| Guardar cada projeção no banco         | Exigiria migração e começaria vazio. Refeita, ela já nasce com 12 meses. |
+| Histórico público de cada ativo        | Mais consultas para fora. O recebido já basta e é líquido de imposto.    |
 
 ## Consequências
 

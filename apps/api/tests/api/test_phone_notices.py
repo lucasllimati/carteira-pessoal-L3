@@ -474,6 +474,22 @@ def test_the_day_to_collect_never_says_who(
     assert not any("Bia" in title for title in titles(session_factory))
 
 
+def test_the_day_to_pay_someone_never_says_who(
+    api: TestClient, push: FakePush, session_factory: sessionmaker[Session]
+) -> None:
+    sign_up(api)
+    turn_on(api)
+    debt = {"who": "Bia", "amount": "11.99", "remind_on": MORNING.date().isoformat()}
+    later = {**debt, "remind_on": (MORNING.date() + timedelta(days=9)).isoformat()}
+    for body in (debt, later, {**debt, "remind_on": None}):
+        assert api.post("/finance/payables", json=body, headers=WEB).status_code == 201
+
+    check(session_factory, push)
+
+    assert titles(session_factory).count("Lembrete: você tem dinheiro a devolver para alguém") == 1
+    assert not any("Bia" in title for title in titles(session_factory))
+
+
 def test_the_reminder_comes_back_every_week_until_it_is_solved(
     api: TestClient, session_factory: sessionmaker[Session], push: FakePush
 ) -> None:

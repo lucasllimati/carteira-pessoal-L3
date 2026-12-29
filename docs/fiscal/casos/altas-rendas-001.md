@@ -9,15 +9,15 @@
 
 ## Retenção mensal
 
-| Entrada | Esperado |
-| --- | --- |
-| AAAA paga R$ 30.000,00 em 05/03/2026 e R$ 25.000,00 em 20/03/2026 | março: total R$ 55.000,00, retenção estimada R$ 5.500,00 |
-| AAAA3 e AAAA4 pagam R$ 30.000,00 cada em maio de 2026 | uma empresa: total R$ 60.000,00, retenção R$ 6.000,00 |
-| Exatamente R$ 50.000,00 no mês | nada (o texto diz "superior a") |
-| R$ 40.000,00 de AAAA e R$ 40.000,00 de BBBB no mesmo mês | nada: cada empresa conta à parte |
-| R$ 90.000,00 em dezembro de 2025 | nada: a regra começa em 2026 |
-| R$ 50.000,25 | retenção R$ 5.000,03 (imposto para cima no meio centavo, dúvida 16) |
-| JCP ou rendimento de FII acima de R$ 50 mil | nada: fora do art. 6º-A |
+| Entrada                                                           | Esperado                                                            |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------- |
+| AAAA paga R$ 30.000,00 em 05/03/2026 e R$ 25.000,00 em 20/03/2026 | março: total R$ 55.000,00, retenção estimada R$ 5.500,00            |
+| AAAA3 e AAAA4 pagam R$ 30.000,00 cada em maio de 2026             | uma empresa: total R$ 60.000,00, retenção R$ 6.000,00               |
+| Exatamente R$ 50.000,00 no mês                                    | nada (o texto diz "superior a")                                     |
+| R$ 40.000,00 de AAAA e R$ 40.000,00 de BBBB no mesmo mês          | nada: cada empresa conta à parte                                    |
+| R$ 90.000,00 em dezembro de 2025                                  | nada: a regra começa em 2026                                        |
+| R$ 50.000,25                                                      | retenção R$ 5.000,03 (imposto para cima no meio centavo, dúvida 16) |
+| JCP ou rendimento de FII acima de R$ 50 mil                       | nada: fora do art. 6º-A                                             |
 
 ## IRPFM
 

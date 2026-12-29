@@ -1525,6 +1525,33 @@ class FinanceReceivableRow(_Timestamps, Base):
     income_id: Mapped[uuid.UUID | None] = mapped_column()
 
 
+class FinancePayableRow(_Timestamps, Base):
+    """O que a pessoa deve a alguém que comprou por ela, em reais, e o lançamento que pagou. Quem
+    e o motivo ficam cifrados. Apagar o lançamento deixa a dívida como paga, sem ligação."""
+
+    __tablename__ = "finance_payables"
+    __table_args__ = (
+        Index(None, "user_id", "payment_id"),
+        CheckConstraint("amount > 0", name="amount_positive"),
+        CheckConstraint("payment_id IS NULL OR paid_on IS NOT NULL", name="payment_of_paid"),
+        ForeignKeyConstraint(
+            ["user_id", "payment_id"],
+            ["finance_transactions.user_id", "finance_transactions.id"],
+            ondelete="SET NULL (payment_id)",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    who: Mapped[bytes] = mapped_column(LargeBinary)
+    note: Mapped[bytes | None] = mapped_column(LargeBinary)
+    amount: Mapped[Decimal] = mapped_column(Numeric(20, 2))
+    bought_on: Mapped[date | None] = mapped_column(Date)
+    remind_on: Mapped[date | None] = mapped_column(Date)  # nulo = sem lembrete
+    paid_on: Mapped[date | None] = mapped_column(Date)
+    payment_id: Mapped[uuid.UUID | None] = mapped_column()
+
+
 class FinanceIncomeCreditRow(_Timestamps, Base):
     """A parte de uma entrada que não é renda nem devolução de um gasto já lançado: o que alguém
     adiantou (crédito, `is_spent` falso) ou o que pagou um avulso (`receivable_id`). Os totais

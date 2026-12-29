@@ -11,6 +11,8 @@ from carteira.application.finance.context import Finance
 from carteira.application.finance.forecasts import list_forecasts
 from carteira.application.finance.imports import list_imports
 from carteira.application.finance.loans import loan_inputs
+from carteira.application.finance.payables import NOTE as PAYABLE_NOTE
+from carteira.application.finance.payables import WHO as PAYABLE_WHO
 from carteira.application.finance.receivables import DETAILS as RECEIVABLE_DETAILS
 from carteira.application.finance.receivables import NOTE as RECEIVABLE_NOTE
 from carteira.application.finance.receivables import WHO as RECEIVABLE_WHO
@@ -93,6 +95,7 @@ def export_finance(fin: Finance) -> dict[str, Json]:
         and not fin.repo.rewards(fin.user_id)
         and not fin.repo.warranties(fin.user_id)
         and not fin.repo.receivables(fin.user_id)
+        and not fin.repo.payables(fin.user_id)
         and not fin.repo.tag_limits(fin.user_id)
     ):
         return {
@@ -110,6 +113,7 @@ def export_finance(fin: Finance) -> dict[str, Json]:
             "warranties": [],
             "reimbursements": [],
             "receivables": [],
+            "payables": [],
             "income_credits": [],
             "split_rules": [],
             "invoice_checks": [],
@@ -363,6 +367,18 @@ def export_finance(fin: Finance) -> dict[str, Json]:
                 "income_id": _plain(row.income_id),
             }
             for row in fin.repo.receivables(fin.user_id)
+        ],
+        "payables": [
+            {
+                "who": fin.open(PAYABLE_WHO, row.who),
+                "note": fin.open(PAYABLE_NOTE, row.note) if row.note else None,
+                "amount": str(row.amount),
+                "bought_on": _plain(row.bought_on),
+                "remind_on": _plain(row.remind_on),
+                "paid_on": _plain(row.paid_on),
+                "payment_id": _plain(row.payment_id),
+            }
+            for row in fin.repo.payables(fin.user_id)
         ],
         "income_credits": [
             {

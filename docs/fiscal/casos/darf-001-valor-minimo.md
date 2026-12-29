@@ -6,10 +6,10 @@
 
 ## Entrada
 
-| data | operação | ativo | valor | resultado |
-| --- | --- | --- | --- | --- |
-| 09/09/2026 | venda | ação | R$ 21.000,00 | resultado R$ 50,00 |
-| 07/10/2026 | venda | ação | R$ 22.000,00 | resultado R$ 40,00 |
+| data       | operação | ativo | valor        | resultado          |
+| ---------- | -------- | ----- | ------------ | ------------------ |
+| 09/09/2026 | venda    | ação  | R$ 21.000,00 | resultado R$ 50,00 |
+| 07/10/2026 | venda    | ação  | R$ 22.000,00 | resultado R$ 40,00 |
 
 ## Cálculo
 

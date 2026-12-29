@@ -51,6 +51,7 @@ from carteira.adapters.persistence.models import (
     FinanceIncomeCreditRow,
     FinanceInvoiceCheckRow,
     FinanceLoanRow,
+    FinancePayableRow,
     FinanceReceivableRow,
     FinanceRecurringMonthRow,
     FinanceRecurringRow,
@@ -1538,6 +1539,24 @@ class FinanceRepository:
         self._session.flush()
 
     def delete_receivable(self, row: FinanceReceivableRow) -> None:
+        self._session.delete(row)
+        self._session.flush()
+
+    def payables(self, user_id: uuid.UUID) -> Sequence[FinancePayableRow]:
+        row = FinancePayableRow
+        return self._session.scalars(
+            select(row).where(row.user_id == user_id).order_by(row.created_at, row.id)
+        ).all()
+
+    def payable(self, user_id: uuid.UUID, payable_id: uuid.UUID) -> FinancePayableRow | None:
+        row = FinancePayableRow
+        return self._session.scalar(select(row).where(row.user_id == user_id, row.id == payable_id))
+
+    def add_payable(self, row: FinancePayableRow) -> None:
+        self._session.add(row)
+        self._session.flush()
+
+    def delete_payable(self, row: FinancePayableRow) -> None:
         self._session.delete(row)
         self._session.flush()
 

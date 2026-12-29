@@ -16,6 +16,7 @@ import {
   newMissing,
   sumsOf,
 } from "@/lib/entry-editor";
+import { placeOf } from "@/lib/card-invoice";
 import { entryOf } from "@/lib/entry-name";
 import type { FinanceCategory } from "@/lib/finance";
 import { formatDate } from "@/lib/format";
@@ -157,7 +158,13 @@ export function LinksSection({
                 <div className="min-w-0 flex-1 basis-48 text-sm">
                   <p className="font-medium break-words">{name}</p>
                   <p className="text-muted">
-                    {formatDate(link.other.posted_on)} · cabem até {money(link.room)}
+                    {[
+                      formatDate(link.other.posted_on),
+                      placeOf(link.other, accounts),
+                      `cabem até ${money(link.room)}`,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
                   </p>
                 </div>
                 <label className={`${LABEL} w-32`}>
@@ -363,7 +370,9 @@ export function LinksSection({
                     <div className="min-w-0 flex-1">
                       <p className="font-medium break-words">{name}</p>
                       <p className="text-muted">
-                        {[formatDate(other.posted_on), how].filter(Boolean).join(" · ")}
+                        {[formatDate(other.posted_on), placeOf(other, accounts), how]
+                          .filter(Boolean)
+                          .join(" · ")}
                       </p>
                       {reason && (
                         <span className="bg-gain/10 text-gain mt-0.5 inline-block rounded-full px-2 py-0.5 text-xs font-medium">

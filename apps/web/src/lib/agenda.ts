@@ -12,7 +12,7 @@ import { GROSS_NOTE } from "./fixed-income";
 import type { CurrencyCode } from "./format";
 
 export type AgendaKind =
-  "darf" | "invoice" | "income" | "maturity" | "recurring" | "receivable" | "tax";
+  "darf" | "invoice" | "income" | "maturity" | "recurring" | "receivable" | "payable" | "tax";
 
 export type AgendaItem = {
   id: string;
@@ -65,6 +65,8 @@ export type AgendaSources = {
     amount: string;
     currency: CurrencyCode;
   }[];
+  /** O que a pessoa deve a alguém, com o dia de pagar. */
+  payables?: { id: string; who: string; remind_on: string; amount: string }[];
   yearDates?: YearDates | null;
   /** `uncertain`: falta o custo de uma venda, e o valor pode mudar. */
   darfs: { month: string; due_date: string | null; darf: string; uncertain?: boolean }[];
@@ -105,6 +107,7 @@ export const AGENDA_KIND_LABEL: Record<AgendaKind, string> = {
   maturity: "Vencimentos",
   recurring: "Recorrentes",
   receivable: "A receber",
+  payable: "A pagar a alguém",
   tax: "Imposto de renda",
 };
 
@@ -228,6 +231,22 @@ function receivableItems(
   }));
 }
 
+function payableItems(
+  payables: NonNullable<AgendaSources["payables"]>,
+  today: string,
+): AgendaItem[] {
+  return payables.map((p) => ({
+    id: `payable-${p.id}`,
+    kind: "payable" as const,
+    date: p.remind_on < today ? today : p.remind_on,
+    title: `Pagar ${p.who}`,
+    amount: p.amount,
+    currency: "BRL",
+    estimated: false,
+    incoming: false,
+  }));
+}
+
 /** Informes e declaração. Sem o período divulgado pela Receita, a declaração não entra. */
 function taxItems(dates: YearDates | null | undefined): AgendaItem[] {
   if (!dates) return [];
@@ -299,6 +318,7 @@ export function buildAgenda(sources: AgendaSources, today: string, days: number)
     ...lendingItems(sources.lending ?? []),
     ...recurringItems(sources.recurring ?? []),
     ...receivableItems(sources.receivables ?? [], today),
+    ...payableItems(sources.payables ?? [], today),
     ...taxItems(sources.yearDates),
   ].sort((a, b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title));
   return {
@@ -430,8 +450,9 @@ export function toIcs(
     const arrives =
       collect || item.kind === "income" || (item.kind === "recurring" && isIncoming(item));
     // O calendário pode sincronizar com um serviço de fora: quem deve não vai no arquivo.
-    const title = collect ? "Cobrar dinheiro a receber" : item.title;
-    const due = arrives || item.kind === "tax" ? "" : " vence";
+    const pay = item.kind === "payable";
+    const title = collect ? "Cobrar dinheiro a receber" : pay ? "Pagar o que devo" : item.title;
+    const due = arrives || pay || item.kind === "tax" ? "" : " vence";
     // A nota do recorrente ("ainda não lançado") envelheceria no calendário depois do lançamento.
     const note = item.kind === "recurring" ? "recorrente" : (item.note ?? "estimado");
     const estimated = item.estimated ? ` (${note})` : "";

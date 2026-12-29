@@ -6,10 +6,10 @@
 
 ## Entrada
 
-| data | operação | valor | resultado |
-| --- | --- | --- | --- |
-| 05/01/2026 | day trade de ações | R$ 2.000,00 | R$ 100,00 |
-| 06/01/2026 | day trade de ações | R$ 2.000,00 | -R$ 200,00 |
+| data       | operação             | valor        | resultado   |
+| ---------- | -------------------- | ------------ | ----------- |
+| 05/01/2026 | day trade de ações   | R$ 2.000,00  | R$ 100,00   |
+| 06/01/2026 | day trade de ações   | R$ 2.000,00  | -R$ 200,00  |
 | 10/02/2026 | venda comum de ações | R$ 30.000,00 | R$ 1.000,00 |
 
 ## Cálculo

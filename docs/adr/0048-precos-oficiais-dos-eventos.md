@@ -23,10 +23,10 @@ O ADR 0031 trouxe a busca dos eventos que faltam, só pelo clique, e deixou os p
 
 ## Alternativas consideradas
 
-| Alternativa | Por que não |
-| --- | --- |
-| Gravar sem confirmação | O valor muda o preço médio e o imposto, e a corretora pode ter creditado outra quantidade. |
-| Ler o valor no PDF do comunicado | Cada empresa escreve de um jeito; um número errado entraria com cara de oficial. |
+| Alternativa                           | Por que não                                                                                               |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Gravar sem confirmação                | O valor muda o preço médio e o imposto, e a corretora pode ter creditado outra quantidade.                |
+| Ler o valor no PDF do comunicado      | Cada empresa escreve de um jeito; um número errado entraria com cara de oficial.                          |
 | Guardar o resultado da busca no banco | A B3 e o Yahoo já têm cache de uma hora no servidor, e um resultado guardado envelhece a cada lançamento. |
 
 ## Consequências

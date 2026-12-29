@@ -97,7 +97,7 @@ describe("lançamento por inteiro", () => {
   it("do banco: data, valor e conta só aparecem; não dá para excluir", () => {
     const item = tx({ installment: { number: 5, total: 10 }, invoice: "2026-12-01" });
     const shown = form(
-      { transaction: item, links: [], people: [], payment: null, rule: null },
+      { transaction: item, links: [], people: [], debts: [], payment: null, rule: null },
       { onNext: () => undefined },
     );
     expect(shown).toContain("SUPERMERCADO EXEMPLO 123");
@@ -116,6 +116,7 @@ describe("lançamento por inteiro", () => {
       }),
       links: [{ id: "k", other, amount: "20.00" }],
       people: [{ who: "Caio", amount: "30.00", remind_on: "2026-12-01", note: null }],
+      debts: [],
       payment: null,
       rule: null,
     });
@@ -127,7 +128,14 @@ describe("lançamento por inteiro", () => {
   it("a escolha diferente da regra oferece corrigir a regra", () => {
     const rule = { pattern: "PADARIA", category_id: "l" } as Entry["rule"];
     const shown = (category_id: string | null) =>
-      form({ transaction: tx({ category_id }), links: [], people: [], payment: null, rule });
+      form({
+        transaction: tx({ category_id }),
+        links: [],
+        people: [],
+        debts: [],
+        payment: null,
+        rule,
+      });
     expect(shown("m")).toMatch(/A regra “PADARIA” diz Lazer\. Mudar a regra para Mercado/);
     expect(shown("l")).not.toContain("A regra");
     expect(shown(null)).not.toContain("A regra");
@@ -138,6 +146,7 @@ describe("lançamento por inteiro", () => {
       transaction: tx({ transfer_id: "x" }),
       links: [],
       people: [],
+      debts: [],
       payment: null,
       rule: null,
     });
@@ -151,6 +160,7 @@ describe("lançamento por inteiro", () => {
         transaction: tx({ amount: "100.00", category_id: null, ...over }),
         links: [],
         people: [],
+        debts: [],
         payment: null,
         rule: null,
       });
@@ -182,7 +192,7 @@ it("a categoria de receita não tem para que serve nem gasto fixo", () => {
 
 describe("referência e o que falta", () => {
   it("data de referência e a fatura de que a compra saiu", () => {
-    const entry = { links: [], people: [], rule: null };
+    const entry = { links: [], people: [], debts: [], rule: null };
     const paid = tx({ id: "f", description: "FATURA CARTAO", posted_on: "2026-12-09" });
     const shown = form({ ...entry, transaction: tx({}), payment: paid });
     expect(shown).toContain("Data de referência (opcional)");
@@ -197,6 +207,7 @@ describe("referência e o que falta", () => {
       transaction: pix,
       links: [{ id: "l", other: bill, amount: "200.00" }],
       people: [],
+      debts: [],
       payment: null,
       rule: null,
     };
@@ -220,5 +231,28 @@ describe("referência e o que falta", () => {
     expect(shown).not.toContain("Subcategoria (opcional)");
     expect(form(null, { initial: { purpose: "card" } })).toContain("Qual cartão?");
     expect(form(null, { initial: { account_id: "c" } })).not.toContain("Paguei a fatura do cartão");
+  });
+
+  it("paguei o que eu devia: pede quem comprou e mantém a categoria do gasto", () => {
+    const paid = form({
+      ...entry,
+      transaction: tx({}),
+      debts: [
+        {
+          id: "d",
+          who: "Bia",
+          note: "Batata",
+          amount: "11.99",
+          bought_on: "2026-12-20",
+          remind_on: null,
+          paid_on: "2027-01-02",
+          payment: null,
+        },
+      ],
+    });
+    expect(paid).toContain("Batata · 20/12/2026");
+    expect(paid).toContain("Quanto deste pagamento");
+    expect(paid).toContain("Subcategoria (opcional)");
+    expect(paid).toContain("Não lance a compra também");
   });
 });

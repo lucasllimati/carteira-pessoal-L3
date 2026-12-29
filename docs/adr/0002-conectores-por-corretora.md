@@ -12,24 +12,24 @@ As corretoras e bancos em uso são **XP, Rico, Nubank (NuInvest + conta) e Nomad
 
 Implementar os conectores nesta ordem:
 
-| # | Conector | Cobre | Observação |
-| --- | --- | --- | --- |
-| 1 | **Excel da Área do Investidor B3** (negociação, movimentação, posição) | Todas as corretoras BR (XP, Rico, Nubank): compras, vendas, proventos, eventos, Tesouro | Base do MVP. Não traz corretagem/emolumentos |
-| 2 | **Template próprio CSV/XLSX** (BR e exterior) | Nomad e qualquer fonte sem conector, mais ajustes manuais | Garante cobertura total desde o MVP |
-| 3 | **OFX** | Conta Nubank e demais bancos (central financeira) | Padrão aberto; parser com `defusedxml` |
-| 4 | **Nota de corretagem SINACOR (PDF)** | XP e Rico (mesmo grupo e layout), Nubank/NuInvest (layout a confirmar) | Enriquece os lançamentos da B3 com taxas exatas para o preço médio |
-| 5 | **Extrato da Nomad** | Operações e dividendos no exterior com impostos retidos | Formato a definir com amostra real; até lá, template |
-| 6 | **Pluggy / Open Finance** (opt-in) | Sincronização automática de contas e investimentos | Fase 3, depois de validar os termos de uso pessoal |
+| #   | Conector                                                               | Cobre                                                                                   | Observação                                                         |
+| --- | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| 1   | **Excel da Área do Investidor B3** (negociação, movimentação, posição) | Todas as corretoras BR (XP, Rico, Nubank): compras, vendas, proventos, eventos, Tesouro | Base do MVP. Não traz corretagem/emolumentos                       |
+| 2   | **Template próprio CSV/XLSX** (BR e exterior)                          | Nomad e qualquer fonte sem conector, mais ajustes manuais                               | Garante cobertura total desde o MVP                                |
+| 3   | **OFX**                                                                | Conta Nubank e demais bancos (central financeira)                                       | Padrão aberto; parser com `defusedxml`                             |
+| 4   | **Nota de corretagem SINACOR (PDF)**                                   | XP e Rico (mesmo grupo e layout), Nubank/NuInvest (layout a confirmar)                  | Enriquece os lançamentos da B3 com taxas exatas para o preço médio |
+| 5   | **Extrato da Nomad**                                                   | Operações e dividendos no exterior com impostos retidos                                 | Formato a definir com amostra real; até lá, template               |
+| 6   | **Pluggy / Open Finance** (opt-in)                                     | Sincronização automática de contas e investimentos                                      | Fase 3, depois de validar os termos de uso pessoal                 |
 
 Regras comuns: idempotência por `dedupe_key`, fixtures só anonimizadas, um README por conector (skill `new-connector`).
 
 ## Alternativas consideradas
 
-| Alternativa | Por que não |
-| --- | --- |
+| Alternativa                       | Por que não                                                                                           |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | Começar pelas notas de corretagem | Cobrem só parte do histórico e exigem um parser por layout; a B3 cobre todas as corretoras de uma vez |
-| Só Pluggy | Depende de terceiro e do escopo de dados de investimento disponível; fica como opcional |
-| Scraping das corretoras | Viola termos de uso, é frágil e exigiria guardar credenciais |
+| Só Pluggy                         | Depende de terceiro e do escopo de dados de investimento disponível; fica como opcional               |
+| Scraping das corretoras           | Viola termos de uso, é frágil e exigiria guardar credenciais                                          |
 
 ## Consequências
 

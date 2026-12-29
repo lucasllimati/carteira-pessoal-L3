@@ -17,6 +17,9 @@ fatura, então a devolução era ligada à fatura inteira, sem data nem detalhe 
   devolução, outra conta minha ou fatura. O que não combina com a resposta sai do formulário.
 - **Só mudou de conta.** Liga no outro lado do extrato (até 3 dias) ou o cria, nos dois sentidos. O
   rendimento conta quando cai na corretora, não no saque.
+- **Paguei o que eu devia.** Alguém comprou para a pessoa: a dívida é anotada (antes, ou na hora
+  de lançar o Pix) e o pagamento a quita. A compra não é lançada: o gasto é o pagamento, com o dia
+  dela como referência. Fica fora: dinheiro emprestado, que é contrato em Dívidas.
 - **Data de referência.** Só informa; o mês em que conta é o da data do lançamento. Também põe as
   sugestões de ligação perto do dia certo.
 - **Menos lista.** Cinco sugestões primeiro, "Ver mais" para o resto.

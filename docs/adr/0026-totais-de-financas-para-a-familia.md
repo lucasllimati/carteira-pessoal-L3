@@ -17,12 +17,12 @@ A ADR 0018 deixou Finanças fora do compartilhamento e pôs como gatilho de revi
 
 ## Alternativas consideradas
 
-| Alternativa | Por que não |
-| --- | --- |
-| Liberar Finanças em todos os acessos | Quem já vê a carteira passaria a ver os gastos sem o dono escolher. |
-| Mostrar também os lançamentos | Expõe onde e com quem a pessoa gasta, e exigiria abrir a chave dela no pedido de outra. |
-| Editar a permissão num acesso existente | Mais uma rota de escrita com senha para algo raro; tirar e dar de novo já resolve. |
-| Entrar na soma da família (ADR 0021) | Aquela soma é de investimentos; contas e dívidas pedem outra tela. Fica para quando fizer falta. |
+| Alternativa                             | Por que não                                                                                      |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Liberar Finanças em todos os acessos    | Quem já vê a carteira passaria a ver os gastos sem o dono escolher.                              |
+| Mostrar também os lançamentos           | Expõe onde e com quem a pessoa gasta, e exigiria abrir a chave dela no pedido de outra.          |
+| Editar a permissão num acesso existente | Mais uma rota de escrita com senha para algo raro; tirar e dar de novo já resolve.               |
+| Entrar na soma da família (ADR 0021)    | Aquela soma é de investimentos; contas e dívidas pedem outra tela. Fica para quando fizer falta. |
 
 ## Consequências
 

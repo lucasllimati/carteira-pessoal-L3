@@ -7,6 +7,7 @@
 ## Contexto
 
 Hoje o login é senha (Argon2id) e, opcionalmente, o código TOTP (ADR 0008). A senha pode ser vazada ou digitada numa página falsa, e o código de 6 dígitos também é "pescável". Uma passkey (WebAuthn/FIDO2) é uma chave guardada no celular ou no computador:
+
 - só assina para o domínio certo, então resiste a phishing;
 - a pessoa confirma com a digital, o rosto ou o PIN do aparelho;
 - o servidor guarda só a chave pública.

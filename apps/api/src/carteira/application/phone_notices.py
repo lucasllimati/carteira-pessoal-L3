@@ -46,6 +46,7 @@ from carteira.application.finance.bank import check_consents
 from carteira.application.finance.cards import invoice
 from carteira.application.finance.cash import cash
 from carteira.application.finance.context import Finance
+from carteira.application.finance.payables import to_pay
 from carteira.application.finance.receivables import reminders
 from carteira.application.finance.recurring import month_occurrences, with_missing
 from carteira.application.finance.warranties import list_warranties
@@ -263,6 +264,25 @@ def _receivables(session: Session, keys: Keys, user_id: uuid.UUID, today: date) 
     return found
 
 
+def _payables(session: Session, keys: Keys, user_id: uuid.UUID, today: date) -> list[Notice]:
+    """Um por semana, até a pessoa pagar ou mudar o dia."""
+    fin = _finance(session, keys, user_id)
+    items = to_pay(fin, today)
+    if not items:
+        return []
+    listed = [f"{i.who}, {money(i.amount, Currency.BRL)}" for i in items[:_DETAIL_ITEMS]]
+    more = len(items) - len(listed)
+    year, week, _ = today.isocalendar()
+    return [
+        Notice(
+            f"payable:{year}-{week:02d}",
+            "Lembrete: você tem dinheiro a devolver para alguém",
+            "/financas?aba=receber",
+            _detail(fin, f"Pagar {'; '.join(listed)}{f' e mais {more}' if more else ''}"),
+        )
+    ]
+
+
 def _cash(session: Session, keys: Keys, user_id: uuid.UUID, today: date) -> list[Notice]:
     """Vai faltar dinheiro nos próximos dias, pelo que já está marcado."""
     fin = _finance(session, keys, user_id)
@@ -406,6 +426,7 @@ def due_notices(
         lambda: _invoices(session, keys, user_id, today),
         lambda: _warranties(session, keys, user_id, today),
         lambda: _receivables(session, keys, user_id, today),
+        lambda: _payables(session, keys, user_id, today),
         lambda: _cash(session, keys, user_id, today),
         lambda: _missing_bills(session, keys, user_id, today),
         lambda: _reasons(session, user_id, today),
