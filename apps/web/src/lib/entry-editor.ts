@@ -170,7 +170,7 @@ export function withPurpose(
   const counts = purpose !== "moved" && purpose !== "card";
   const shared = purpose === "people" || purpose === "refund";
   const fits = (category: string) =>
-    category === "" || (purpose !== "card" && neutral(category) !== counts);
+    category !== "" && purpose !== "card" && neutral(category) !== counts;
   const category = [draft, start].find((d) => fits(d.category_id));
   return {
     ...draft,

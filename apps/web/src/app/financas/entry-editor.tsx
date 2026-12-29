@@ -553,24 +553,6 @@ export function EntryForm({
               </Check>
             )}
           </div>
-
-          <label className={LABEL}>
-            Data de referência (opcional)
-            <input
-              type="date"
-              value={draft.reference_on}
-              onChange={(e) => set({ reference_on: e.target.value })}
-              aria-describedby={`${key}-referencia`}
-              className={`${FIELD} sm:w-52`}
-            />
-            <span id={`${key}-referencia`} className="text-muted font-normal">
-              Quando aconteceu de verdade. O mês em que conta continua o da data do lançamento.
-            </span>
-          </label>
-
-          <Check checked={draft.reconciled} onChange={(reconciled) => set({ reconciled })}>
-            Conferido com o banco
-          </Check>
         </div>
 
         <div className="border-line flex min-w-0 flex-col border-b">
@@ -726,13 +708,33 @@ export function EntryForm({
             </Section>
           )}
           <Section
-            title="Observação, etiquetas e comprovante"
+            title="Data de referência, observação e comprovante"
             info={
-              [draft.note.trim() && "Observação", draft.tags.trim()].filter(Boolean).join(" · ") ||
-              null
+              [
+                draft.reference_on && formatDate(draft.reference_on),
+                draft.note.trim() && "Observação",
+                draft.tags.trim(),
+                draft.reconciled && "Conferido",
+              ]
+                .filter(Boolean)
+                .join(" · ") || null
             }
-            open={draft.note !== "" || draft.tags !== ""}
+            open={draft.note !== "" || draft.tags !== "" || draft.reference_on !== ""}
           >
+            <label className={LABEL}>
+              Data de referência (opcional)
+              <input
+                type="date"
+                value={draft.reference_on}
+                onChange={(e) => set({ reference_on: e.target.value })}
+                aria-describedby={`${key}-referencia`}
+                className={`${FIELD} sm:w-52`}
+              />
+              <span id={`${key}-referencia`} className="text-muted font-normal">
+                Quando aconteceu de verdade. O mês em que conta continua o da data do lançamento.
+              </span>
+            </label>
+
             <label className={LABEL}>
               Observação
               <input
@@ -751,6 +753,9 @@ export function EntryForm({
                 className={FIELD}
               />
             </label>
+            <Check checked={draft.reconciled} onChange={(reconciled) => set({ reconciled })}>
+              Conferido com o banco
+            </Check>
             {item ? (
               <>
                 <TransactionReceipts item={item} />

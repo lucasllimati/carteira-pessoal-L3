@@ -134,7 +134,8 @@ export function LinksSection({
       : []),
   ].filter(({ other }) => !chosen.has(other.id));
   const stale = state.kind === "ready" && state.data.search !== typed.trim();
-  const listed = all || search !== "" ? found : found.slice(0, FEW);
+  const full = sums !== null && (sums.own === "0.00" || sums.own.startsWith("-"));
+  const listed = search !== "" ? found : full ? [] : all ? found : found.slice(0, FEW);
   /** Abre o formulário do que falta; a compra começa no cartão, se houver um. */
   function start(from: Draft, more: Partial<MissingDraft> = {}) {
     const card = out ? undefined : accounts.find((a) => a.kind === "credit_card");
@@ -144,7 +145,6 @@ export function LinksSection({
       missing: newMissing(from, { account_id: account_id ?? "", ...more }),
     });
   }
-  const full = sums !== null && (sums.own === "0.00" || sums.own.startsWith("-"));
 
   return (
     <>
@@ -348,7 +348,7 @@ export function LinksSection({
                   : "Nenhum gasto para ligar."}
             </p>
           )}
-          {found.length > 0 && (
+          {listed.length > 0 && (
             <ul
               aria-label={out ? "Entradas para ligar" : "Gastos para ligar"}
               aria-busy={stale}
@@ -392,12 +392,12 @@ export function LinksSection({
               })}
             </ul>
           )}
-          {listed.length < found.length && (
+          {!full && listed.length < found.length && (
             <button type="button" onClick={() => setAll(true)} className={`${ROW_LINK} self-start`}>
               Ver mais {found.length - listed.length}
             </button>
           )}
-          {full && draft.links.length > 0 && found.length > 0 && (
+          {full && listed.length > 0 && (
             <p className="text-muted text-xs">
               O valor inteiro já está ligado ou dividido. Para ligar outro, diminua um deles.
             </p>
