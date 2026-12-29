@@ -235,8 +235,11 @@ describe("referência e o que falta", () => {
 
   it("paguei o que eu devia: pede quem comprou e mantém a categoria do gasto", () => {
     const paid = form({
-      ...entry,
       transaction: tx({}),
+      links: [],
+      people: [],
+      payment: null,
+      rule: null,
       debts: [
         {
           id: "d",

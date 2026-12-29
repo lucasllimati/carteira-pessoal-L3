@@ -153,7 +153,6 @@ describe("o que vai no pedido", () => {
       links: [],
       people: [],
       debts: [],
-      debts: [],
       payment: null,
       rule: null,
     });
@@ -164,7 +163,14 @@ describe("o que vai no pedido", () => {
   it("valor novo à mão: refaz a divisão com ele", () => {
     const item = tx({ origin: "manual", description: "Jantar", own_share: "50.00" });
     const people = [{ who: "Bia", amount: "50.00", remind_on: "2026-12-01", note: null }];
-    const opened = draftOf({ transaction: item, links: [], people, payment: null, rule: null });
+    const opened = draftOf({
+      transaction: item,
+      links: [],
+      people,
+      debts: [],
+      payment: null,
+      rule: null,
+    });
     const saved = { item, draft: opened };
     expect(ready(readDraft(opened, saved)).body.people).toBeNull();
     expect(ready(readDraft({ ...opened, amount: "80" }, saved)).body.people).toHaveLength(1);
