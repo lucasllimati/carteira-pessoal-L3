@@ -16,7 +16,7 @@ import {
   PORTFOLIO_RESET_EVENT,
   setActivePortfolio,
 } from "@/lib/active-portfolio";
-import { hideOnOpen, markIdleSignOut } from "@/lib/privacy-prefs";
+import { hideOnOpen, markIdleSignOut, quotesOn, saveQuotesOn } from "@/lib/privacy-prefs";
 import { forgetOpened } from "@/lib/start-screen";
 import * as api from "@/lib/api";
 import type { Account, ImportResult, ImportSummary, Portfolio } from "@/lib/api";
@@ -147,6 +147,14 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
     if (openPrefsApplied.current) return;
     openPrefsApplied.current = true;
     if (hideOnOpen(email)) setHidden(true);
+    // Sair zera a escolha da aba; a da própria pessoa volta quando ela entra de novo (sem
+    // isso, o gráfico de mercado × aplicado passava a mostrar só o custo depois do login).
+    if (quotesRef.current) saveQuotesOn(email, true);
+    else if (quotesOn(email)) {
+      quotesRef.current = true;
+      setQuotesState(true);
+      writeFlag(QUOTES_KEY, true);
+    }
   }, []);
 
   /** Volta para a tela de login sem deixar nada da conta anterior na memória da página. */
@@ -434,6 +442,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
         quotesRef.current = enabled;
         setQuotesState(enabled);
         writeFlag(QUOTES_KEY, enabled);
+        if (session.kind === "signed-in") saveQuotesOn(session.account.email, enabled);
         void reload(enabled);
       },
       toggleHidden: () =>

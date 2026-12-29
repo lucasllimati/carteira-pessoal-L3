@@ -7,8 +7,10 @@ import {
   idleNoticePending,
   isIdle,
   markIdleSignOut,
+  quotesOn,
   saveHideOnOpen,
   saveIdleMinutes,
+  saveQuotesOn,
   sharedActivity,
   writeSharedActivity,
 } from "./privacy-prefs";
@@ -50,6 +52,15 @@ describe("preferências de privacidade", () => {
     expect(idleMinutes(BIA)).toBe(0);
     saveHideOnOpen(ANA, false);
     expect(hideOnOpen(ANA)).toBe(false);
+  });
+
+  it("as cotações ligadas voltam só para quem ligou", () => {
+    expect(quotesOn(ANA)).toBe(false);
+    saveQuotesOn(ANA, true);
+    expect(quotesOn(ANA)).toBe(true);
+    expect(quotesOn(BIA)).toBe(false);
+    saveQuotesOn(ANA, false);
+    expect(quotesOn(ANA)).toBe(false);
   });
 
   it("não guarda o e-mail: a chave leva só o resumo", () => {
