@@ -106,7 +106,14 @@ export type MovedMoney = {
   /** Os 12 meses até o escolhido, do mais antigo. */
   months: { month: string; stored: string; taken: string }[];
   /** Só do mês escolhido. */
-  categories: { category_id: string; stored: string; taken: string; count: number }[];
+  categories: {
+    /** `null`: transferido para a conta da corretora, `account_id`. */
+    category_id: string | null;
+    account_id: string | null;
+    stored: string;
+    taken: string;
+    count: number;
+  }[];
   total_stored: string;
   total_taken: string;
 };

@@ -7,18 +7,20 @@
   corretora entram aqui, no dia em que o dinheiro saiu ou voltou.
 - **Forma:** no cartão, a conta; no resto, a que a pessoa disse (`paid_with`); sem isso, em
   dinheiro vivo a conta, e nas outras o texto do banco (`domain/finance/payment_way.py`).
+- Quando o texto não diz e a pessoa já disse a forma de outro com o mesmo texto, vale a mesma.
 - O pagamento da fatura é transferência e não aparece: as compras dela já contaram.
 """
 
 import uuid
 from collections import defaultdict
-from collections.abc import Iterable, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 
 from carteira.adapters.persistence.models import FinanceTransactionRow
 from carteira.application.finance.accounts import InvalidFinanceInputError
+from carteira.application.finance.brokers import broker_moves
 from carteira.application.finance.context import (
     DESCRIPTION,
     TITLE,
@@ -29,8 +31,8 @@ from carteira.domain.calendar import YearMonth
 from carteira.domain.finance.accounts import AccountKind
 from carteira.domain.finance.cards import read_installment
 from carteira.domain.finance.categories import NOT_SAVED, OWED_CATEGORY, CategoryKind
-from carteira.domain.finance.investment_matches import is_broker
 from carteira.domain.finance.payment_way import CHOSEN_WAYS, PaymentWay, payment_way
+from carteira.domain.finance.rules import strip_numbers
 from carteira.domain.finance.text import normalize
 from carteira.domain.money import Currency
 
@@ -45,6 +47,7 @@ class WayEntry:
     posted_on: date
     amount: Decimal  # a parte da pessoa, com sinal
     chosen: PaymentWay | None
+    learned: bool  # veio de outro com o mesmo texto
 
 
 @dataclass(frozen=True, slots=True)
@@ -88,6 +91,7 @@ def month_payment_ways(fin: Finance, month: YearMonth) -> PaymentWays:
     }
     spent: dict[tuple[PaymentWay, uuid.UUID], Decimal] = defaultdict(Decimal)
     parts: dict[tuple[PaymentWay, uuid.UUID], Decimal] = defaultdict(Decimal)
+    taught, learned = _taught(fin), set[uuid.UUID]()
     # Um lançamento repartido em categorias vem em várias linhas: aqui ele é um só.
     values: dict[tuple[PaymentWay, uuid.UUID], dict[uuid.UUID, Decimal]] = defaultdict(
         lambda: defaultdict(Decimal)
@@ -108,14 +112,9 @@ def month_payment_ways(fin: Finance, month: YearMonth) -> PaymentWays:
             continue
         row, kind = rows[line.id], accounts[line.account_id]
         text = fin.open(DESCRIPTION, row.description)
-        if kind is AccountKind.CREDIT_CARD:
-            way = PaymentWay.CARD
-        elif row.paid_with is not None:
-            way = PaymentWay(row.paid_with)
-        elif kind is AccountKind.CASH:
-            way = PaymentWay.CASH
-        else:
-            way = payment_way(text)
+        way, known = _way_of(kind, row, text, taught)
+        if known:
+            learned.add(line.id)
         key = (way, line.account_id)
         spent[key] -= line.value
         values[key][line.id] += line.value
@@ -132,51 +131,58 @@ def month_payment_ways(fin: Finance, month: YearMonth) -> PaymentWays:
                 len(values[key]),
                 []
                 if key[0] is PaymentWay.CARD
-                else [_entry(fin, rows[k], value) for k, value in values[key].items()],
+                else [
+                    _entry(fin, rows[k], value, learned=k in learned)
+                    for k, value in values[key].items()
+                ],
             )
             for key, total in spent.items()
         ],
         [
             *(SavedTotal(*key, out, back) for key, (out, back) in saved.items()),
-            *_with_brokers(fin, rows.values()),
+            *_with_brokers(fin, month),
         ],
     )
 
 
-def _with_brokers(fin: Finance, rows: Iterable[FinanceTransactionRow]) -> list[SavedTotal]:
-    """O que foi para cada corretora e o que voltou. Conta o lado de cá; o de lá é o mesmo
-    dinheiro. Entre duas corretoras, nada saiu do investido."""
-    accounts = {a.id: a for a in fin.repo.accounts(fin.user_id)}
-    brokers = {
-        key
-        for key, a in accounts.items()
-        if a.kind != AccountKind.CREDIT_CARD.value and is_broker(a.institution, normalize(a.name))
-    }
-    moved = [
-        row
-        for row in rows
-        if row.transfer_id is not None
-        and row.account_id not in brokers
-        and accounts[row.account_id].kind != AccountKind.CREDIT_CARD.value
-    ]
-    groups = {row.transfer_id for row in moved if row.transfer_id is not None}
-    if not brokers or not groups:
-        return []
-    # O outro lado pode ter caído noutro mês: busca pela ligação, não pela data.
-    broker_of = {
-        row.transfer_id: row.account_id
-        for row in fin.repo.transactions_where(fin.user_id, transfer_ids=groups)
-        if row.account_id in brokers
-    }
+def _with_brokers(fin: Finance, month: YearMonth) -> list[SavedTotal]:
     totals: dict[uuid.UUID, list[Decimal]] = defaultdict(lambda: [_ZERO, _ZERO])
-    for row in moved:
-        broker = broker_of.get(row.transfer_id)
-        if broker is not None:
-            totals[broker][row.amount > 0] += abs(row.amount)
+    for broker, row in broker_moves(fin, month, month):
+        totals[broker][row.amount > 0] += abs(row.amount)
     return [SavedTotal(key, None, out, back) for key, (out, back) in totals.items()]
 
 
-def _entry(fin: Finance, row: FinanceTransactionRow, value: Decimal) -> WayEntry:
+def _key(text: str) -> str:
+    return strip_numbers(normalize(text))
+
+
+def _taught(fin: Finance) -> dict[str, PaymentWay]:
+    """O que a pessoa já disse, pelo texto do banco sem os números: vale a última vez."""
+    rows = sorted(fin.repo.entries_with_way(fin.user_id), key=lambda r: (r.posted_on, str(r.id)))
+    return {
+        _key(fin.open(DESCRIPTION, row.description)): PaymentWay(row.paid_with)
+        for row in rows
+        if row.paid_with is not None
+    }
+
+
+def _way_of(
+    kind: AccountKind, row: FinanceTransactionRow, text: str, taught: dict[str, PaymentWay]
+) -> tuple[PaymentWay, bool]:
+    """(a forma, se veio de outro lançamento com o mesmo texto)."""
+    if kind is AccountKind.CREDIT_CARD:
+        return PaymentWay.CARD, False
+    if row.paid_with is not None:
+        return PaymentWay(row.paid_with), False
+    if kind is AccountKind.CASH:
+        return PaymentWay.CASH, False
+    way = payment_way(text)
+    if way is PaymentWay.OTHER and _key(text) in taught:
+        return taught[_key(text)], True
+    return way, False
+
+
+def _entry(fin: Finance, row: FinanceTransactionRow, value: Decimal, *, learned: bool) -> WayEntry:
     return WayEntry(
         row.id,
         fin.open(DESCRIPTION, row.description),
@@ -184,6 +190,7 @@ def _entry(fin: Finance, row: FinanceTransactionRow, value: Decimal) -> WayEntry
         row.posted_on,
         value,
         PaymentWay(row.paid_with) if row.paid_with else None,
+        learned,
     )
 
 

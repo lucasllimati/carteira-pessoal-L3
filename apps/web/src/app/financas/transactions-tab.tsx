@@ -63,12 +63,12 @@ import { CategoryOptions } from "./category-options";
 import { ColumnPicker } from "./column-picker";
 import { EntriesSwitch, type EntriesView } from "./entries-switch";
 import { EntryEditor } from "./entry-editor";
+import { EntryInsights } from "./entry-insights";
 import { EntryTable } from "./entry-table";
 import type { TabName } from "./finance-view";
 import { acceptHint, acceptHints, HintNote } from "./hint-note";
 import { LinkMarked } from "./link-marked";
 import { MoreFilters } from "./more-filters";
-import { PayeeRanking } from "./payee-ranking";
 import { RecurringEntries } from "./recurring-entries";
 import { SavedFilters } from "./saved-filters";
 import { ForeignTaxCard } from "./foreign-tax-card";
@@ -310,14 +310,14 @@ export function TransactionsTab({
     links: linked ?? new Map(),
     boxed,
   };
-  const matching = all.filter((item) =>
+  const keep = (item: api.FinanceTransaction) =>
     matches(item, filters, {
       text: searchText(item, subcategories, people),
       people: peopleIn(item, people),
       linked: linked?.has(item.id),
       bank: bankOf.get(item.account_id),
-    }),
-  );
+    });
+  const matching = all.filter(keep);
   const shown = table ? sortEntries(matching, view.sort, context) : matching;
   const columns = view.columns.filter((c) => c.on).map((c) => c.id);
   const everyone = [
@@ -858,7 +858,18 @@ export function TransactionsTab({
                   É o movimento da conta: inclui caixinha, transferências e devoluções. O que é
                   renda e gasto de verdade está no Resumo.
                 </p>
-                <PayeeRanking items={shown} categories={categories} hidden={hidden} />
+                <EntryInsights
+                  items={matching}
+                  filters={filters}
+                  month={month}
+                  accounts={accounts}
+                  categories={categories}
+                  subcategories={subcategories}
+                  hidden={hidden}
+                  keep={keep}
+                  onFilter={(patch) => setFilters({ ...chosen, ...patch })}
+                  onPath={() => onOpen("summary")}
+                />
               </>
             )}
             {table && marked.length > 0 && (

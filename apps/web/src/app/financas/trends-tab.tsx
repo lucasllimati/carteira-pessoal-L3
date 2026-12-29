@@ -27,6 +27,7 @@ const SHORT_LIST = 8;
  */
 export function TrendsTab({
   month,
+  accounts,
   categories,
   hidden,
   onChanged,
@@ -34,6 +35,7 @@ export function TrendsTab({
   onEntries,
 }: {
   month: string;
+  accounts: api.FinanceAccount[];
   categories: FinanceCategory[];
   hidden: boolean;
   onChanged: () => Promise<void>;
@@ -80,6 +82,7 @@ export function TrendsTab({
       <MovedMoneyCard
         month={month}
         categories={categories}
+        accounts={accounts}
         totals={data.summary?.totals ?? []}
         hidden={hidden}
         onChanged={onChanged}

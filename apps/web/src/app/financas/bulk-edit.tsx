@@ -13,6 +13,7 @@ import { count } from "@/lib/plural";
 import { debtors } from "@/lib/settlement";
 import { parseTags, tagError } from "@/lib/tags";
 
+import { CategoryOptions } from "./category-options";
 import { SubcategoryField } from "./subcategory-field";
 
 type YesNo = "" | "yes" | "no";
@@ -56,7 +57,6 @@ export function BulkEdit({
   const [error, setError] = useState<string | null>(null);
   const cards = new Set(accounts.filter((a) => a.kind === "credit_card").map((a) => a.id));
   const kind = sharedKind(items, cards);
-  const options = categories.filter((c) => c.kind === kind);
 
   async function save() {
     const added = parseTags(tags);
@@ -119,11 +119,7 @@ export function BulkEdit({
                 className={FIELD}
               >
                 <option value="">Não mudar</option>
-                {options.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
+                <CategoryOptions categories={categories} kind={kind} />
               </select>
             </label>
             {subcategories.state.kind === "error" ? (

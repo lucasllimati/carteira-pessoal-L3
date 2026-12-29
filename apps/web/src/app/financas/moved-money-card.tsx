@@ -48,11 +48,18 @@ export function countedAsSpending(
 }
 
 /** Uma linha por nome: a mesma categoria costuma existir como gasto e como receita. */
-function byName(rows: api.MovedMoney["categories"], categories: FinanceCategory[]) {
+function byName(
+  rows: api.MovedMoney["categories"],
+  categories: FinanceCategory[],
+  accounts: readonly { id: string; name: string }[],
+) {
   const names = new Map(categories.map((c) => [c.id, c.name]));
   const found = new Map<string, { name: string; stored: string; taken: string }>();
   for (const row of rows) {
-    const name = names.get(row.category_id) ?? "Categoria";
+    const name =
+      row.category_id === null
+        ? `Corretora: ${accounts.find((a) => a.id === row.account_id)?.name ?? "conta apagada"}`
+        : (names.get(row.category_id) ?? "Categoria");
     const before = found.get(name);
     found.set(name, {
       name,
@@ -70,12 +77,14 @@ function byName(rows: api.MovedMoney["categories"], categories: FinanceCategory[
 export function MovedMoneyCard({
   month,
   categories,
+  accounts,
   totals,
   hidden,
   onChanged,
 }: {
   month: string;
   categories: FinanceCategory[];
+  accounts: readonly { id: string; name: string }[];
   totals: CategoryTotal[];
   hidden: boolean;
   onChanged: () => Promise<void>;
@@ -96,6 +105,7 @@ export function MovedMoneyCard({
       month={month}
       data={state.data}
       categories={categories}
+      accounts={accounts}
       counted={countedAsSpending(categories, totals)}
       hidden={hidden}
       busy={busy}
@@ -120,6 +130,7 @@ export function MovedMoney({
   month,
   data,
   categories,
+  accounts,
   counted,
   hidden,
   busy,
@@ -129,6 +140,7 @@ export function MovedMoney({
   month: string;
   data: api.MovedMoney;
   categories: FinanceCategory[];
+  accounts: readonly { id: string; name: string }[];
   counted: ReturnType<typeof countedAsSpending>;
   hidden: boolean;
   busy: boolean;
@@ -141,7 +153,7 @@ export function MovedMoney({
   const now = data.months[data.months.length - 1];
   const net = subtractMoney(now.stored, now.taken);
   const all = subtractMoney(data.total_stored, data.total_taken);
-  const rows = byName(data.categories, categories);
+  const rows = byName(data.categories, categories, accounts);
   // Começa no primeiro mês com movimento: meses vazios antes dele não dizem nada.
   const first = data.months.findIndex((m) => m.stored !== "0.00" || m.taken !== "0.00");
   const months = first < 0 ? [] : data.months.slice(first);
@@ -152,8 +164,8 @@ export function MovedMoney({
           Guardado e investido
         </h2>
         <p className={SUBTITLE}>
-          Caixinha e investimentos em {formatMonthLong(month)}. É dinheiro seu mudando de lugar: não
-          conta como gasto nem como renda.
+          Caixinha, investimentos e corretora em {formatMonthLong(month)}. É dinheiro seu mudando de
+          lugar: não conta como gasto nem como renda.
         </p>
       </div>
       {counted.map(({ category, total }) => (

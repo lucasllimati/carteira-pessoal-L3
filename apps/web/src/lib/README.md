@@ -71,8 +71,6 @@
 | `closing.test.ts` | Testes de `closing.ts`. |
 | `cash-ahead.ts` | O que resolveria a falta de dinheiro, em palavras. |
 | `cash-ahead.test.ts` | Testes de `cash-ahead.ts`. |
-| `payees.ts` | `payees`: gastos somados por loja ou pessoa, só a parte de quem usa. |
-| `payees.test.ts` | Junta o mesmo lugar e deixa fora transferência, caixinha e o que foi devolvido. |
 | `returns.test.ts` | Testes Vitest do começo do período (inclusive 29 de fevereiro), do índice em % e da grade ano × mês. |
 | `quarter.ts` | Revisão do trimestre: último trimestre fechado, os % dos meses juntos e o dinheiro do dia a dia dos três meses. E os proventos do trimestre e o dinheiro mês a mês. |
 | `quarter.test.ts` | Testes Vitest do trimestre, da conta composta e das somas em reais. |
@@ -196,6 +194,10 @@
 | `chart-table.test.ts` | Testes de `chart-table.ts`. |
 | `entry-editor.ts` | O formulário do lançamento por inteiro: partes, pessoas, ligações e parcelas em centavos, e o corpo do pedido (ou a frase do que falta). |
 | `entry-editor.test.ts` | Testes de `entry-editor.ts`. |
+| `entry-phrase.ts` | `withPhrase`: o que a API leu da frase, posto no formulário; `phraseNotes`: o que conferir. |
+| `entry-phrase.test.ts` | Conta incerta, cartão, categoria do outro tipo e avisos. |
+| `entry-insights.ts` | Os lançamentos filtrados em grupos e no tempo, com a parte da pessoa e o período anterior. |
+| `entry-insights.test.ts` | O que conta, partes, estorno, grupos, corte no dia de hoje e linha do tempo. |
 | `guess-columns.ts` | As colunas de uma planilha pelo nome do cabeçalho; a pessoa confere na prévia. |
 | `guess-columns.test.ts` | Testes de `guess-columns.ts`. |
 | `money-path.ts` | Os nós do caminho do dinheiro: de onde veio, para onde foi e as menores em "Outras". |

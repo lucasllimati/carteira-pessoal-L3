@@ -50,7 +50,10 @@ describe("Guardado e investido", () => {
   const month = (month: string, stored: string, taken: string) => ({ month, stored, taken });
   const data = {
     months: [month("2026-10", "500.00", "0.00"), month("2026-11", "300.00", "100.00")],
-    categories: [{ category_id: "g", stored: "300.00", taken: "0.00", count: 1 }],
+    categories: [
+      { category_id: "g", account_id: null, stored: "200.00", taken: "0.00", count: 1 },
+      { category_id: null, account_id: "r", stored: "100.00", taken: "0.00", count: 1 },
+    ],
     total_stored: "800.00",
     total_taken: "100.00",
   };
@@ -60,6 +63,7 @@ describe("Guardado e investido", () => {
         month="2026-11"
         data={data}
         categories={[category("g", "Guardado na caixinha", true)]}
+        accounts={[{ id: "r", name: "Rico" }]}
         counted={[{ category: category("i", "Investimentos"), total: "250.00" }]}
         hidden={hidden}
         busy={false}
@@ -70,6 +74,7 @@ describe("Guardado e investido", () => {
 
   it("mostra o mês, a diferença e o que ainda conta como gasto", () => {
     expect(show(false)).toMatch(/Guardou a mais R\$\s200,00/);
+    expect(show(false)).toMatch(/Corretora: Rico guardou R\$\s100,00/);
     expect(show(false)).toMatch(
       /“Investimentos” está contando como gasto \( ?R\$\s250,00 no mês\)/,
     );

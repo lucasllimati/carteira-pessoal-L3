@@ -129,7 +129,8 @@ class MovedMonthOut(BaseModel):
 
 
 class MovedCategoryOut(BaseModel):
-    category_id: uuid.UUID
+    category_id: uuid.UUID | None  # nulo: foi para a corretora `account_id`
+    account_id: uuid.UUID | None
     stored: str
     taken: str
     count: int
@@ -298,6 +299,7 @@ def moved_money(fin: Fin, month: Month) -> MovedMoneyOut:
         categories=[
             MovedCategoryOut(
                 category_id=c.category_id,
+                account_id=c.account_id,
                 stored=f"{c.stored:.2f}",
                 taken=f"{c.taken:.2f}",
                 count=c.count,

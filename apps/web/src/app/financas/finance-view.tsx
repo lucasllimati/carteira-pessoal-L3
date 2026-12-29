@@ -344,6 +344,7 @@ export function FinanceView() {
               <TrendsTab
                 key={`${month}-${version}`}
                 month={month}
+                accounts={accounts.state.data}
                 categories={categories.state.data}
                 hidden={hidden}
                 onChanged={changed}
