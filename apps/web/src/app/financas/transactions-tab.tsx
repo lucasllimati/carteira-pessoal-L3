@@ -4,18 +4,37 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { LoadError } from "@/components/load-error";
 import { Modal } from "@/components/modal";
+import { usePortfolio } from "@/components/portfolio-provider";
 import { RevealGate } from "@/components/reveal-gate";
+import { Segmented } from "@/components/segmented";
 import { ShowMore } from "@/components/show-more";
 import { useResource } from "@/components/use-resource";
+import { useWide } from "@/components/use-wide";
 import * as api from "@/lib/api";
+import {
+  type Context,
+  fieldsOf,
+  linksById,
+  markedSums,
+  peopleIn,
+  rangeOf,
+  readTable,
+  sortEntries,
+  TABLE_KEY,
+  tableCsv,
+  type TableChoice,
+} from "@/lib/entry-columns";
 import { entryOf } from "@/lib/entry-name";
 import type { FinanceCategory } from "@/lib/finance";
 import { formatDate, formatDay, formatMoney } from "@/lib/format";
+import { linkPlan, type LinkPlan, owedBy } from "@/lib/link-marked";
 import { firstPage, limitFor, remaining, showMore } from "@/lib/paging";
+import { readOwn, writeOwn } from "@/lib/person-store";
 import { count } from "@/lib/plural";
 import { leftOf } from "@/lib/reconcile";
 import {
   byCategory,
+  type Hint,
   hintsOf,
   looseIncome,
   monthMoney,
@@ -39,10 +58,14 @@ import { BoxUsesCard } from "./box-uses-card";
 import { BulkEdit } from "./bulk-edit";
 import { SettlePanel, type SettleSource } from "./settle-panel";
 import { CategoryOptions } from "./category-options";
+import { ColumnPicker } from "./column-picker";
 import { EntriesSwitch } from "./entries-switch";
 import { EntryEditor } from "./entry-editor";
+import { EntryTable } from "./entry-table";
 import type { TabName } from "./finance-view";
-import { acceptHint, HintNote } from "./hint-note";
+import { acceptHint, acceptHints, HintNote } from "./hint-note";
+import { LinkMarked } from "./link-marked";
+import { MoreFilters } from "./more-filters";
 import { PayeeRanking } from "./payee-ranking";
 import { RecurringEntries } from "./recurring-entries";
 import { SavedFilters } from "./saved-filters";
@@ -83,6 +106,15 @@ type Open =
 
 const NONE: ReadonlySet<string> = new Set();
 
+type Notice = {
+  ok: boolean;
+  text: string;
+  /** Como estavam os que acabaram de mudar. */
+  undo?: api.EntryFields[];
+  /** A categoria escolhida na tabela, para oferecer os parecidos. */
+  similar?: { id: string; category: string };
+};
+
 /**
  * Todos os lançamentos, de qualquer conta ou cartão, numa lista só. "Para resolver" mostra os do
  * mês que ainda não dizem o que são, com a pergunta do app em cada um e a fila um por um.
@@ -118,6 +150,17 @@ export function TransactionsTab({
   onMonth: (month: string) => void;
   onOpen: (tab: TabName) => void;
 }) {
+  const { session } = usePortfolio();
+  const email = session.kind === "signed-in" ? session.account.email : "";
+  const [view, setView] = useState<TableChoice>(() => readTable(readOwn(TABLE_KEY, email)));
+  const keepView = (patch: Partial<TableChoice>) => {
+    const next = { ...view, ...patch };
+    setView(next);
+    writeOwn(TABLE_KEY, email, JSON.stringify(next));
+  };
+  // No celular, as colunas não cabem: continua em lista.
+  const wide = useWide();
+  const table = wide && view.table;
   const [chosen, setFilters] = useState<Filters>({ ...NO_FILTERS, ...start });
   // "Para resolver" é sempre do mês e quase sempre sem categoria: esses filtros não aparecem lá.
   const filters = review
@@ -136,6 +179,12 @@ export function TransactionsTab({
     filters.year,
     filters.way,
     filters.day,
+    filters.person,
+    filters.link,
+    filters.min,
+    filters.max,
+    filters.installments,
+    filters.others,
     review,
     order,
   ].join("|");
@@ -161,13 +210,23 @@ export function TransactionsTab({
   // Extras da linha: se falharem, ela só diz menos.
   const subs = useResource(api.listSubcategories);
   const debts = useResource(loadPeople);
+  const needsLinks = table || filters.link !== undefined;
+  const loadLinks = useCallback(
+    async () =>
+      needsLinks ? linksById(await api.listEntryLinks(month, !review && chosen.year)) : null,
+    [needsLinks, month, review, chosen.year],
+  );
+  const links = useResource(loadLinks);
   const [open, setOpen] = useState<Open | null>(null);
   // Resolvidos na própria linha: ficam até a pessoa sair daqui, para "aplicar a parecidos".
   const [kept, setKept] = useState<ReadonlySet<string>>(NONE);
   const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
+  const [lastPick, setLastPick] = useState<string | null>(null);
   const [bulk, setBulk] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const [linking, setLinking] = useState<LinkPlan | null>(null);
   const [settling, setSettling] = useState<SettleSource | null>(null);
-  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
   const [busy, setBusy] = useState(false);
   const names = new Map(accounts.map((a) => [a.id, a.name]));
   const active = accounts.filter((a) => !a.archived);
@@ -179,6 +238,7 @@ export function TransactionsTab({
       box.reload(),
       subs.reload(),
       debts.reload(),
+      links.reload(),
       onChanged(),
     ]);
     setVersion((n) => n + 1);
@@ -222,9 +282,33 @@ export function TransactionsTab({
       : [];
   const subcategories = subs.state.kind === "ready" ? subs.state.data : [];
   const people = debts.state.kind === "ready" ? debts.state.data : NO_PEOPLE;
-  const shown = all.filter((item) =>
-    matches(item, filters, searchText(item, subcategories, people)),
+  const linked = links.state.kind === "ready" ? links.state.data : null;
+  const context: Context = {
+    accounts: names,
+    categories,
+    subcategories,
+    people,
+    links: linked ?? new Map(),
+    boxed,
+  };
+  const matching = all.filter((item) =>
+    matches(item, filters, {
+      text: searchText(item, subcategories, people),
+      people: peopleIn(item, people),
+      linked: linked?.has(item.id),
+    }),
   );
+  const shown = table ? sortEntries(matching, view.sort, context) : matching;
+  const columns = view.columns.filter((c) => c.on).map((c) => c.id);
+  const everyone = [
+    ...new Set(
+      [...people.owes.values()]
+        .flatMap((d) => d.map((x) => x.who))
+        .concat([...people.paid.values()]),
+    ),
+  ]
+    .filter((name): name is string => Boolean(name))
+    .sort((a, b) => a.localeCompare(b, "pt-BR"));
   const marked = picked ? shown.filter((item) => picked.has(item.id)) : [];
 
   // A fila anda depois de reler: o que uma regra resolveu junto não aparece de novo.
@@ -245,6 +329,52 @@ export function TransactionsTab({
         : undefined;
   const accountName = (id: string) => names.get(id) ?? "outra conta";
 
+  /** Uma mudança na linha da tabela, com o desfazer ao lado do aviso. */
+  const edit = async (item: api.FinanceTransaction, patch: Partial<api.EntryFields>) => {
+    const old = fieldsOf(item);
+    setKept((ids) => new Set([...ids, item.id]));
+    const ok = await run(() => api.setEntryFields([{ ...old, ...patch }]));
+    if (ok)
+      setNotice({
+        ok: true,
+        text: `${entryOf(item).name}: salvo.`,
+        undo: [old],
+        similar: patch.category_id ? { id: item.id, category: patch.category_id } : undefined,
+      });
+  };
+  const undo = async (items: api.EntryFields[]) => {
+    if (await run(() => api.setEntryFields(items))) setNotice({ ok: true, text: "Desfeito." });
+  };
+  const change = async (items: api.FinanceTransaction[], changes: api.SeveralChanges) => {
+    const old = items.map(fieldsOf);
+    const ok = await run(() =>
+      api.updateEntries(
+        items.map((item) => item.id),
+        changes,
+      ),
+    );
+    if (ok) setNotice({ ok: true, text: changedText(items.length), undo: old });
+  };
+  const accept = (found: { item: api.FinanceTransaction; hint: Hint }[]) =>
+    run(() => acceptHints(found)).then((ok) => {
+      if (ok) setPicked(null);
+    });
+  const link = () => {
+    const plan = linkPlan(marked);
+    if (typeof plan === "string") return setNotice({ ok: false, text: plan });
+    void run(async () => {
+      // Tudo já é de alguém em A receber: o acerto também cuida da sobra e das parcelas.
+      const owed = owedBy(plan, (await whenFree(api.getReceivables)).open);
+      if (owed === null || plan.transfer) return setLinking(plan);
+      setSettling({
+        body: { income_id: plan.anchor.id },
+        title: `${entryOf(plan.anchor).name}, em ${formatDate(plan.anchor.posted_on)}`,
+        amount: leftOf(plan.anchor),
+        who: null,
+        marked: owed,
+      });
+    });
+  };
   const show = (next: boolean) => {
     setKept(NONE);
     setPicked(null);
@@ -257,6 +387,12 @@ export function TransactionsTab({
       if (!now.delete(id)) now.add(id);
       return now;
     });
+  const mark = (id: string, range: boolean) => {
+    setLastPick(id);
+    if (!range) return toggle(id);
+    const ids = shown.slice(0, limit).map((item) => item.id);
+    setPicked((old) => new Set([...(old ?? []), ...rangeOf(ids, lastPick, id)]));
+  };
   const row = (item: api.FinanceTransaction) => (
     <TransactionRow
       key={item.id}
@@ -309,10 +445,13 @@ export function TransactionsTab({
         }));
 
   function download() {
-    const csv = transactionsCsv(shown, {
-      account: (id) => names.get(id) ?? "Conta",
-      category: (id) => (id === null ? "" : (kinds.get(id)?.name ?? "")),
-    });
+    // Na tabela, o arquivo sai como ela está: as mesmas colunas, na mesma ordem.
+    const csv = table
+      ? tableCsv(shown, columns, context)
+      : transactionsCsv(shown, {
+          account: (id) => names.get(id) ?? "Conta",
+          category: (id) => (id === null ? "" : (kinds.get(id)?.name ?? "")),
+        });
     saveFile({
       blob: new Blob([csv], { type: "text/csv;charset=utf-8" }),
       fileName: `lancamentos-${filters.year ? month.slice(0, 4) : month}.csv`,
@@ -341,6 +480,34 @@ export function TransactionsTab({
         className={`text-sm empty:hidden ${notice?.ok === false ? "text-loss" : "text-gain"}`}
       >
         {notice?.text ?? ""}
+        {notice?.undo && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void undo(notice.undo ?? [])}
+            className={`${ROW_LINK} ml-1`}
+          >
+            Desfazer
+          </button>
+        )}
+        {notice?.similar && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              const { id, category } = notice.similar ?? { id: "", category: "" };
+              void run(async () => {
+                const { recategorized } = await api.createRuleFrom(id, category);
+                return recategorized;
+              }).then((ok) => {
+                if (ok) setNotice({ ok: true, text: "Regra criada: vale para os parecidos." });
+              });
+            }}
+            className={ROW_LINK}
+          >
+            Usar a categoria nos parecidos
+          </button>
+        )}
       </p>
       {review && data && (
         <>
@@ -450,18 +617,26 @@ export function TransactionsTab({
               />
               Só os não conferidos
             </label>
-            <select
-              aria-label="Separar por"
-              value={order}
-              onChange={(e) => setOrder(e.target.value === "category" ? "category" : "day")}
-              className={PICK}
-            >
-              <option value="day">Por dia</option>
-              <option value="category">Por categoria</option>
-            </select>
+            {!table && (
+              <select
+                aria-label="Separar por"
+                value={order}
+                onChange={(e) => setOrder(e.target.value === "category" ? "category" : "day")}
+                className={PICK}
+              >
+                <option value="day">Por dia</option>
+                <option value="category">Por categoria</option>
+              </select>
+            )}
           </>
         )}
       </div>
+
+      <MoreFilters
+        filters={filters}
+        people={everyone}
+        onChange={(patch) => setFilters({ ...chosen, ...patch })}
+      />
 
       {filters.day && (
         <button
@@ -526,14 +701,34 @@ export function TransactionsTab({
                   </span>
                 ))}
               </p>
-              <div className="flex flex-wrap gap-x-4">
-                <button
-                  type="button"
-                  onClick={() => setPicked(picked ? null : new Set())}
-                  className={ROW_LINK}
-                >
-                  {picked ? "Cancelar" : "Mudar vários"}
-                </button>
+              <div className="flex flex-wrap items-center gap-x-4">
+                {wide && (
+                  <Segmented
+                    label="Como mostrar"
+                    value={table ? "table" : "list"}
+                    onChange={(value) => {
+                      setPicked(null);
+                      keepView({ table: value === "table" });
+                    }}
+                    options={[
+                      { value: "list", label: "Lista" },
+                      { value: "table", label: "Tabela" },
+                    ]}
+                  />
+                )}
+                {table ? (
+                  <button type="button" onClick={() => setPicking(true)} className={ROW_LINK}>
+                    Colunas
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setPicked(picked ? null : new Set())}
+                    className={ROW_LINK}
+                  >
+                    {picked ? "Cancelar" : "Mudar vários"}
+                  </button>
+                )}
                 {!review && (
                   <button type="button" disabled={hidden} onClick={download} className={ROW_LINK}>
                     Baixar CSV
@@ -550,7 +745,23 @@ export function TransactionsTab({
                 <PayeeRanking items={shown} categories={categories} hidden={hidden} />
               </>
             )}
-            {picked && (
+            {table && marked.length > 0 && (
+              <MarkedBar
+                items={marked}
+                hidden={hidden}
+                busy={busy}
+                hints={review ? hints : null}
+                onChange={() => setBulk(true)}
+                onLink={link}
+                onCheck={() => void change(marked, { reconciled: true })}
+                onAccept={accept}
+                onClear={() => setPicked(null)}
+              />
+            )}
+            {table && links.state.kind === "error" && (
+              <LoadError message={links.state.message} onRetry={links.reload} />
+            )}
+            {!table && picked && (
               <div
                 role="group"
                 aria-label="Mudar vários"
@@ -585,17 +796,39 @@ export function TransactionsTab({
                 )}
               </div>
             )}
-            <div className="bg-surface rounded-2xl">
-              {groups.map(({ key, title, info, items }) => (
-                <section key={key} aria-label={title}>
-                  <h2 className="border-line text-muted flex justify-between gap-4 border-b px-4 pt-4 pb-1.5 text-sm font-medium sm:px-5">
-                    <span className="min-w-0 break-words">{title}</span>
-                    {info && <span className="shrink-0 tabular-nums">{info}</span>}
-                  </h2>
-                  <ul className="divide-line divide-y">{items.map(row)}</ul>
-                </section>
-              ))}
-            </div>
+            {table ? (
+              <EntryTable
+                items={shown.slice(0, limit)}
+                columns={columns}
+                sort={view.sort}
+                onSort={(sort) => keepView({ sort })}
+                context={context}
+                hidden={hidden}
+                busy={busy}
+                marked={picked ?? NONE}
+                onMark={mark}
+                onMarkAll={() => {
+                  const ids = shown.slice(0, limit).map((item) => item.id);
+                  setPicked(ids.every((id) => picked?.has(id)) ? null : new Set(ids));
+                }}
+                onOpen={(id, links) => setOpen({ kind: "one", id, links })}
+                onEdit={(item, patch) => void edit(item, patch)}
+                hints={review ? hints : null}
+                onAccept={(item, hint) => void accept([{ item, hint }])}
+              />
+            ) : (
+              <div className="bg-surface rounded-2xl">
+                {groups.map(({ key, title, info, items }) => (
+                  <section key={key} aria-label={title}>
+                    <h2 className="border-line text-muted flex justify-between gap-4 border-b px-4 pt-4 pb-1.5 text-sm font-medium sm:px-5">
+                      <span className="min-w-0 break-words">{title}</span>
+                      {info && <span className="shrink-0 tabular-nums">{info}</span>}
+                    </h2>
+                    <ul className="divide-line divide-y">{items.map(row)}</ul>
+                  </section>
+                ))}
+              </div>
+            )}
             {shown.length > limit && (
               <>
                 <p className="text-muted text-center text-xs" aria-live="polite">
@@ -653,6 +886,14 @@ export function TransactionsTab({
                 key={`fila-${editing}`} // a do formulário, ao lado, já é o id
                 left={pending.size}
                 onSkip={() => setOpen({ ...open, id: null })}
+                onYes={
+                  current && hint && !busy
+                    ? () =>
+                        void run(() => acceptHint(current, hint)).then((ok) => {
+                          if (ok) next?.();
+                        })
+                    : undefined
+                }
               />
             )}
             {current && hint && !(hint.kind === "category" && hint.guess.category_id) && (
@@ -710,10 +951,33 @@ export function TransactionsTab({
             onDone={async (text) => {
               await refresh();
               setSettling(null);
+              setPicked(null);
               setNotice({ ok: true, text });
             }}
           />
         )}
+      </Modal>
+      <Modal open={linking !== null} onClose={() => setLinking(null)} title="Ligar os marcados">
+        {linking && (
+          <RevealGate hidden={hidden}>
+            <LinkMarked
+              plan={linking}
+              onDone={async (text) => {
+                await refresh();
+                setLinking(null);
+                setPicked(null);
+                setNotice({ ok: true, text });
+              }}
+            />
+          </RevealGate>
+        )}
+      </Modal>
+      <Modal open={picking} onClose={() => setPicking(false)} title="Colunas da tabela">
+        <ColumnPicker
+          columns={view.columns}
+          onChange={(columns) => keepView({ columns })}
+          onClose={() => setPicking(false)}
+        />
       </Modal>
       <Modal open={bulk} onClose={() => setBulk(false)} title="Mudar vários">
         {bulk && (
@@ -721,12 +985,13 @@ export function TransactionsTab({
             items={marked}
             accounts={accounts}
             categories={categories}
-            onSaved={async () => {
-              const text = `${count(marked.length, "lançamento mudado", "lançamentos mudados")}.`;
+            onSaved={async (canUndo) => {
+              const old = canUndo ? marked.map(fieldsOf) : undefined;
+              const text = changedText(marked.length);
               await refresh();
               setBulk(false);
               setPicked(null);
-              setNotice({ ok: true, text });
+              setNotice({ ok: true, text, undo: old });
             }}
           />
         )}
@@ -735,14 +1000,112 @@ export function TransactionsTab({
   );
 }
 
+const changedText = (n: number) => `${count(n, "lançamento mudado", "lançamentos mudados")}.`;
+
+/** Os marcados: a soma na hora e o que dá para fazer com todos. */
+function MarkedBar({
+  items,
+  hidden,
+  busy,
+  hints,
+  onChange,
+  onLink,
+  onCheck,
+  onAccept,
+  onClear,
+}: {
+  items: api.FinanceTransaction[];
+  hidden: boolean;
+  busy: boolean;
+  hints: ReadonlyMap<string, Hint> | null;
+  onChange: () => void;
+  onLink: () => void;
+  onCheck: () => void;
+  onAccept: (found: { item: api.FinanceTransaction; hint: Hint }[]) => void;
+  onClear: () => void;
+}) {
+  const known = items.flatMap((item) => {
+    const hint = hints?.get(item.id);
+    return hint ? [{ item, hint }] : [];
+  });
+  const many = items.length > MAX_BULK;
+  return (
+    <div
+      role="group"
+      aria-label="Marcados"
+      className="bg-surface border-line sticky top-20 z-10 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border p-3 text-sm shadow-sm"
+    >
+      <div role="status" className="min-w-0 flex-1 basis-64">
+        <p className="font-medium">{count(items.length, "marcado", "marcados")}</p>
+        {markedSums(items).map((sum) => (
+          <p key={sum.currency} className="text-muted tabular-nums">
+            {[
+              `saiu ${formatMoney(sum.out, sum.currency, hidden)}`,
+              `entrou ${formatMoney(sum.in, sum.currency, hidden)}`,
+              `minha parte ${formatMoney(sum.mine, sum.currency, hidden)}`,
+              `terceiros ${formatMoney(sum.others, sum.currency, hidden)}`,
+            ].join(" · ")}
+          </p>
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {known.length > 0 && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => onAccept(known)}
+            className={BTN_PRIMARY}
+          >
+            Aceitar {count(known.length, "sugestão", "sugestões")}
+          </button>
+        )}
+        <button type="button" disabled={busy || many} onClick={onChange} className={BTN_SECONDARY}>
+          Categoria, pessoa e mais
+        </button>
+        <button type="button" disabled={busy} onClick={onLink} className={BTN_SECONDARY}>
+          Ligar
+        </button>
+        <button type="button" disabled={busy || many} onClick={onCheck} className={BTN_SECONDARY}>
+          Conferido
+        </button>
+        <button type="button" onClick={onClear} className={ROW_LINK}>
+          Desmarcar
+        </button>
+      </div>
+      {many && <p className="text-muted w-full">Até {MAX_BULK} de cada vez: filtre antes.</p>}
+    </div>
+  );
+}
+
 /** Onde a pessoa está na fila; a cada um, o foco volta para o começo da janela. */
-function QueueStep({ left, onSkip }: { left: number; onSkip: () => void }) {
+function QueueStep({
+  left,
+  onSkip,
+  onYes,
+}: {
+  left: number;
+  onSkip: () => void;
+  /** Aceitar o que o app acha; sem isto, não há sugestão. */
+  onYes?: () => void;
+}) {
   const start = useRef<HTMLParagraphElement>(null);
   useEffect(() => start.current?.focus(), []);
+  useEffect(() => {
+    const press = (event: KeyboardEvent) => {
+      if (!event.altKey || event.ctrlKey || event.metaKey) return;
+      const act = { p: onSkip, s: onYes }[event.key.toLowerCase()];
+      if (!act) return;
+      event.preventDefault();
+      act();
+    };
+    window.addEventListener("keydown", press);
+    return () => window.removeEventListener("keydown", press);
+  }, [onSkip, onYes]);
   return (
     <div className="flex items-center justify-between gap-3 text-sm">
       <p ref={start} tabIndex={-1} className="text-muted outline-none">
         {left === 1 ? "Falta 1" : `Faltam ${left}`} para resolver
+        <span className="max-sm:hidden"> · Alt+S aceita a sugestão, Alt+P pula</span>
       </p>
       <button type="button" onClick={onSkip} className={ROW_LINK}>
         Pular este

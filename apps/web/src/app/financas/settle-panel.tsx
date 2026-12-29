@@ -18,6 +18,8 @@ export type SettleSource = {
   amount: string;
   /** Já se sabe de quem é (o crédito). */
   who: string | null;
+  /** Os itens que já vêm marcados. */
+  marked?: string[];
 };
 
 type Keep = "" | "credit" | "income";
@@ -52,9 +54,10 @@ export function SettleForm({
   const [who, setWho] = useState(
     () =>
       people.find((name) => name.toLowerCase() === source.who?.toLowerCase()) ??
-      (people.length === 1 ? people[0] : ""),
+      // Os já marcados podem ser de mais de uma pessoa: nenhum pode ficar escondido.
+      (people.length === 1 && !source.marked ? people[0] : ""),
   );
-  const [marked, setMarked] = useState<ReadonlySet<string>>(new Set());
+  const [marked, setMarked] = useState<ReadonlySet<string>>(() => new Set(source.marked));
   const [whole, setWhole] = useState<ReadonlySet<string>>(new Set());
   const [keep, setKeep] = useState<Keep>("");
   const [busy, setBusy] = useState(false);

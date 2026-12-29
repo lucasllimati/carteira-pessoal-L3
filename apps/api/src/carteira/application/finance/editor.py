@@ -10,13 +10,18 @@
   fatura. Fora do cartão, vira um recorrente com fim.
 - **Vários de uma vez:** categoria, subcategoria, gasto fixo, etiquetas e conferido, todos ou
   nenhum (`update_several`).
+- **Campos da tabela:** `set_fields` deixa cada um exatamente com o que veio: a edição na linha e
+  o desfazer, que manda o que havia antes.
+- **Ligações do período:** a que cada lançamento está ligado, para a tabela (`period_links`).
 - **Todo mês ou ano:** o lançamento já conta como o deste mês do recorrente.
 """
 
 import uuid
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass, replace
+from datetime import date
 from decimal import ROUND_DOWN, Decimal
+from typing import Literal
 
 from carteira.adapters.persistence.models import FinanceRecurringMonthRow, FinanceTransactionRow
 from carteira.application.finance.accounts import InvalidFinanceInputError, category_or_raise
@@ -267,6 +272,93 @@ def update_several(fin: Finance, ids: Collection[uuid.UUID], changes: Changes) -
         if changes.reconciled is not None:
             row.reconciled = changes.reconciled
     fin.audit.record(fin.user_id, "finance.entries_changed", f"{len(rows)} lançamentos")
+
+
+@dataclass(frozen=True, slots=True)
+class Fields:
+    """O que a tabela muda num lançamento, sempre todos os campos."""
+
+    id: uuid.UUID
+    category_id: uuid.UUID | None
+    category_source: str | None
+    subcategory_id: uuid.UUID | None
+    is_fixed: bool | None
+    reconciled: bool
+    tags: Sequence[str]
+    title: str | None
+
+
+def set_fields(fin: Finance, items: Sequence[Fields]) -> None:
+    """Todos ou nenhum. Não mexe em valor, data, ligação nem em quem deve."""
+    fin.repo.lock_user(fin.user_id)
+    rows = {row.id: row for row in fin.repo.transactions_by_ids(fin.user_id, {i.id for i in items})}
+    if len(rows) != len(items):
+        raise FinanceNotFoundError("Lançamento não encontrado.")
+    for category_id in {i.category_id for i in items if i.category_id is not None}:
+        category_or_raise(fin, category_id)
+    for item in items:
+        row = rows[item.id]
+        if item.category_id is not None and row.transfer_id is not None:
+            raise FinanceConflictError("Transferência não tem categoria: desfaça-a antes.")
+        if item.subcategory_id is not None:
+            require_in(fin, item.category_id, item.subcategory_id)
+        if item.category_id is None:
+            fin.repo.set_parts(fin.user_id, row.id, [])  # sem a do que sobra, não há partes
+        source = (item.category_source or "manual") if item.category_id else None
+        fin.repo.set_category(fin.user_id, [row.id], item.category_id, source)
+        set_title(fin, row.id, item.title)
+        row.subcategory_id = item.subcategory_id
+        row.is_fixed = item.is_fixed
+        row.reconciled = item.reconciled
+        row.tags = clean_tags(item.tags)
+    fin.audit.record(fin.user_id, "finance.entries_changed", f"{len(rows)} lançamentos")
+
+
+@dataclass(frozen=True, slots=True)
+class PeriodLink:
+    transaction_id: uuid.UUID
+    kind: Literal["transfer", "refund"]
+    other: TransactionView
+    amount: Decimal  # quanto da ligação, sem sinal
+
+
+def period_links(fin: Finance, start: date, end: date) -> list[PeriodLink]:
+    """O outro lado de cada lançamento do período, que pode ser de outro mês: a outra conta da
+    transferência ou o gasto e a entrada da devolução. Só decifra o que aparece."""
+    rows = {row.id: row for row in fin.repo.transactions(fin.user_id, start=start, end=end)}
+    groups = {row.transfer_id for row in rows.values() if row.transfer_id is not None}
+    pairs = [
+        (mine, other, link.amount)
+        for link in fin.repo.reimbursements(fin.user_id)
+        for mine, other in (
+            (link.expense_id, link.income_id),
+            (link.income_id, link.expense_id),
+        )
+        if mine in rows
+    ]
+    linked = fin.repo.transactions_by_ids(fin.user_id, {other for _, other, _ in pairs})
+    others = {row.id: row for row in linked}
+    moved = fin.repo.transactions_where(fin.user_id, transfer_ids=groups) if groups else []
+    money = currencies(fin)
+
+    def shown(row: FinanceTransactionRow) -> TransactionView:
+        return view(fin, row, money[row.account_id])
+
+    found = [
+        PeriodLink(mine, "refund", shown(others[other]), amount)
+        for mine, other, amount in pairs
+        if other in others
+    ]
+    sides: dict[uuid.UUID | None, list[FinanceTransactionRow]] = {}
+    for row in moved:
+        sides.setdefault(row.transfer_id, []).append(row)
+    found += [
+        PeriodLink(row.id, "transfer", shown(other), abs(other.amount))
+        for row in rows.values()
+        for other in sides.get(row.transfer_id, [])
+        if other.id != row.id
+    ]
+    return found
 
 
 def _check_category(

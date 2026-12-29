@@ -53,6 +53,11 @@ Por pessoa (não pela carteira de investimentos em uso). Contas e categorias sã
 | `review-cards.tsx` | Em "Para resolver": renda por origem, falta receber e devoluções já ligadas (editar abre o gasto nas devoluções dele, para mudar o valor, tirar ou ligar outra; desfazer solta). |
 | `review.test.tsx` | Testes de "Para resolver", da linha, da mudança de vários, das caixinhas e do aviso no Resumo. |
 | `bulk-edit.tsx` | "Mudar vários": categoria, subcategoria, etiquetas, gasto fixo e conferido, só o que for preenchido. |
+| `entry-table.tsx` | Lançamentos em tabela: colunas da pessoa, ordenar pelo título, edição na linha, Shift para marcar e as teclas da linha em foco. |
+| `entry-table.test.tsx` | A ordem das colunas, o olho, a coluna "O app acha que é" e aceitar várias sugestões sem repetir ligação. |
+| `column-picker.tsx` | Quais colunas aparecem e em que ordem (arrastar ou setas). |
+| `more-filters.tsx` | "Mais filtros": pessoa, vínculo, faixa de valor, parcelados e parte de terceiros. |
+| `link-marked.tsx` | "Ligar" os marcados: quanto vai em cada um antes de gravar, ou transferência entre contas. |
 | `category-options.tsx` | As categorias de um `<select>`. |
 | `category-options.test.tsx` | Um tipo só, a já escolhida e o estorno na entrada. |
 | `signed-money.tsx` | O valor com o sinal, também para o leitor de tela. |

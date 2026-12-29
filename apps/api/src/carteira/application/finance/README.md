@@ -25,7 +25,7 @@ Sempre da pessoa da sessão; recurso de outra pessoa = `FinanceNotFoundError` (4
 | `settlement.py` | Acerto com a pessoa: `assign` (vários gastos de alguém), `settle` (uma entrada ou crédito paga vários), `cover_installments` (parcelas que chegam depois de a compra ser paga inteira) e os créditos; teto `MAX_CREDITS`. |
 | `funding.py` | De onde saiu o dinheiro: `month_funding` (que entrada pagou cada gasto), `set_order` (ordem das rendas), `paid_by` e `choose` (a origem de um gasto: renda ou resgate) e `attach` (vários gastos de uma vez). A compra no cartão conta no mês em que a fatura vence. |
 | `closing.py` | Saldo dia a dia, conferência com o banco (causas da diferença depois da última que bate), ajuste e mês fechado (ADR 0041). A trava do mês é `refuse_if_closed`, em `transactions.py`. |
-| `editor.py` | Cria e edita um lançamento por inteiro, tudo ou nada: nome, categoria e partes, pessoas, ligações, parcelas e repetição; `update_several` muda vários de uma vez. |
+| `editor.py` | Cria e edita um lançamento por inteiro, tudo ou nada: nome, categoria e partes, pessoas, ligações, parcelas e repetição; `update_several` muda vários de uma vez, `set_fields` deixa cada um com os campos que vieram (tabela e desfazer) e `period_links` diz a que cada lançamento do período está ligado. |
 | `subcategories.py` | Subcategorias (opcionais, de uma categoria) e a natureza da categoria; teto `MAX_SUBCATEGORIES`. |
 | `cash.py` | O dinheiro da conta nos próximos dias (recorrentes, faturas e lançamentos futuros) e o dia em que falta. Nunca conta com o que os outros devem. |
 | `warranties.py` | Garantias e notas (ideia H12): prazo digitado, nome e nota cifrados, com as regras de arquivo dos comprovantes; teto `MAX_WARRANTIES`. |
