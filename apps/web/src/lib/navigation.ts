@@ -41,3 +41,12 @@ export function sectionTabs<T extends Destination>(
 ): readonly T[] | undefined {
   return sections.find((tabs) => tabs.some((tab) => tab.href === pathname));
 }
+
+/** No modo Essencial, saem as abas de análise fina; a que está aberta fica. */
+export function essentialTabs<T extends Destination>(
+  tabs: readonly T[],
+  pathname: string,
+  advanced: ReadonlySet<string>,
+): readonly T[] {
+  return tabs.filter((tab) => tab.href === pathname || !advanced.has(tab.href));
+}

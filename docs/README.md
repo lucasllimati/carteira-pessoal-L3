@@ -5,6 +5,7 @@ Comece por **[CONTEXTO-RAPIDO.md](CONTEXTO-RAPIDO.md)**: o que é, onde está ca
 | Item | Conteúdo | Atualize quando |
 | --- | --- | --- |
 | `CONTEXTO-RAPIDO.md` | Uma página para começar qualquer tarefa; no máximo 100 linhas | Mudar contrato, regra geral ou comando |
+| `telas.md` | Guia das telas: menus, abas e o que cada tela faz, em linguagem de quem usa | Criar ou mudar uma tela, aba ou função (o teste `screens-doc.test.ts` cobra as telas e abas) |
 | `fluxos` | Como cada área funciona de ponta a ponta, um arquivo por área | Mudar processo, pipeline, camada ou ferramenta |
 | `roadmap.md` | A lista única do que falta, em ordem | Concluir ou repriorizar uma entrega |
 | `entregas.md` | Histórico do que foi entregue por fase, até 2026-12-24 | Não atualizar: daí em diante, `CHANGELOG.md` |

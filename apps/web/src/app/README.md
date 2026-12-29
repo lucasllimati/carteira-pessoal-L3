@@ -28,6 +28,7 @@
 | `renda-fixa` | `/renda-fixa`, `/renda-fixa/comparador` | Renda fixa, Tesouro, fundos, cripto e saldo em conta, acompanhados pelo valor: por classe, com detalhe, aportes, resgates, saldo e encerramento ([README](renda-fixa/README.md)). |
 | `reserva` | `/reserva` | Reserva de emergência fora do patrimônio: valor, meta em meses de custo, rendimento por mês e onde está ([README](reserva/README.md)). |
 | `lancamentos` | `/lancamentos` | Compras e vendas por mês e extrato com busca, filtros, novo, editar e excluir manuais ([README](lancamentos/README.md)). |
+| `decisoes` | `/decisoes` | Diário de decisões: por que comprou, vendeu ou manteve, espera antes de agir e revisão ([README](decisoes/README.md)). |
 | `imposto` | `/imposto` | Imposto de renda: apuração mensal com DARF e o que vai para a declaração (IRPF) ([README](imposto/README.md)). |
 | `financas` | `/financas` | Finanças por pessoa: resumo, lançamentos, cartões, contas, importar, orçamento, previsão e regras ([README](financas/README.md)). |
 | `conta` | `/conta` | Conta e privacidade (LGPD): baixar meus dados, ver e desconectar aparelhos e apagar a conta ([README](conta/README.md)). Também **trocar senha**. |

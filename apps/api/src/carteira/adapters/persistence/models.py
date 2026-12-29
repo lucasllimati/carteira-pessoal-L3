@@ -464,11 +464,21 @@ class AssetProfileRow(_Timestamps, Base):
 
 
 class PurchaseReasonRow(_Timestamps, Base):
-    """Por que a pessoa comprou um ativo, e quando reler. Texto simples, como a anotação do
-    ativo: o servidor recusa número de conta, cartão e CPF."""
+    """Diário de decisões: por que a pessoa comprou, vendeu ou manteve um ativo, o que a faria
+    sair, e quando rever. Decisão em espera (`state = waiting`) só vale depois de `wait_until`.
+    Texto simples, como a anotação do ativo: o servidor recusa número de conta, cartão e CPF."""
 
     __tablename__ = "purchase_reasons"
-    __table_args__ = (Index(None, "user_id"),)
+    __table_args__ = (
+        Index(None, "user_id"),
+        CheckConstraint("action IN ('buy', 'sell', 'hold')", name="action_valid"),
+        CheckConstraint("state IN ('done', 'waiting', 'dropped')", name="state_valid"),
+        CheckConstraint("state <> 'waiting' OR wait_until IS NOT NULL", name="waiting_has_day"),
+        CheckConstraint(
+            "verdict IS NULL OR verdict IN ('right', 'partly', 'wrong')", name="verdict_valid"
+        ),
+        CheckConstraint("(verdict IS NULL) = (reviewed_on IS NULL)", name="review_complete"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
@@ -476,6 +486,13 @@ class PurchaseReasonRow(_Timestamps, Base):
     bought_on: Mapped[date] = mapped_column(Date)
     reason: Mapped[str] = mapped_column(String(500))
     reread_on: Mapped[date] = mapped_column(Date)
+    action: Mapped[str] = mapped_column(String(4), server_default="buy")
+    state: Mapped[str] = mapped_column(String(7), server_default="done")
+    wait_until: Mapped[date | None] = mapped_column(Date)
+    exit_rule: Mapped[str | None] = mapped_column(String(300))
+    verdict: Mapped[str | None] = mapped_column(String(6))
+    lesson: Mapped[str | None] = mapped_column(String(500))
+    reviewed_on: Mapped[date | None] = mapped_column(Date)
 
 
 class TickerAliasRow(_Timestamps, Base):

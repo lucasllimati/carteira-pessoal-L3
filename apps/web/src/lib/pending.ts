@@ -39,6 +39,8 @@ export type PendingSources = {
   /** Caixinhas sem saldo novo há mais de um mês. */
   staleBoxes: readonly { id: string; name: string; as_of: string | null }[];
   finance: FinancePending;
+  /** O que passa do limite de concentração que a pessoa definiu ("ITSA4 com 32%"). */
+  overLimit: readonly string[];
 };
 
 function overdueItem(item: AgendaItem, hidden: boolean): PendingItem {
@@ -146,6 +148,17 @@ export function pendingGroups(found: PendingSources, hidden: boolean): PendingGr
             ]
           : []),
         ...assets,
+        ...(found.overLimit.length > 0
+          ? [
+              {
+                id: "limites",
+                text: `${count(found.overLimit.length, "item", "itens")} acima do seu limite de concentração`,
+                detail: found.overLimit.join(", "),
+                href: "/analise/risco",
+                action: "Ver",
+              },
+            ]
+          : []),
         ...found.staleBoxes.map((box) => ({
           id: `box:${box.id}`,
           text: `Atualizar o saldo de ${box.name}`,

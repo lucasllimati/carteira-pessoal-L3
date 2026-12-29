@@ -1,5 +1,6 @@
 /** Lembretes sem valor nem dia certo: garantia perto de acabar e motivo de compra para reler. */
 import type { PurchaseReason, Warranty } from "./api";
+import { ACTION_VERB } from "./decisions";
 import { daysBetween } from "./day-count";
 import { formatDate } from "./format";
 import { count } from "./plural";
@@ -45,8 +46,13 @@ export function reminders(
       item.reread_on <= today
         ? {
             id: item.id,
-            text: `Hora de reler por que você comprou ${item.ticker}`,
-            href: `/ativo?codigo=${encodeURIComponent(item.ticker)}`,
+            text:
+              item.state === "waiting"
+                ? `A espera acabou: ainda quer ${ACTION_VERB[item.action]} ${item.ticker}?`
+                : item.state === "done" && item.action === "buy"
+                  ? `Hora de reler por que você comprou ${item.ticker}`
+                  : `Hora de rever a sua decisão sobre ${item.ticker}`,
+            href: "/decisoes",
           }
         : [],
     ),

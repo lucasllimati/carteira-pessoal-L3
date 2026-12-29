@@ -26,6 +26,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from carteira.adapters.connectors.pluggy.client import BankSource
 from carteira.adapters.persistence.db import transaction
 from carteira.adapters.persistence.finance import FinanceRepository
+from carteira.adapters.persistence.models import PurchaseReasonRow
 from carteira.adapters.persistence.phones import PhoneRepository
 from carteira.adapters.persistence.portfolios import PortfolioRepository
 from carteira.adapters.persistence.reasons import PurchaseReasonRepository
@@ -338,12 +339,20 @@ def _banks(
     return notices
 
 
+def _reason_text(row: PurchaseReasonRow) -> str:
+    if row.state == "waiting":
+        return f"A espera acabou: ainda quer decidir sobre {row.ticker}?"
+    if row.state == "done" and row.action == "buy":
+        return f"Hora de reler por que você comprou {row.ticker}"
+    return f"Hora de rever a sua decisão sobre {row.ticker}"
+
+
 def _reasons(session: Session, user_id: uuid.UUID, today: date) -> list[Notice]:
     return [
         Notice(
             f"reason:{row.id}:{row.reread_on}",
-            f"Hora de reler por que você comprou {row.ticker}",
-            f"/ativo?codigo={row.ticker}",
+            _reason_text(row),
+            "/decisoes",
         )
         for row in PurchaseReasonRepository(session).list_for(user_id)
         if row.reread_on <= today

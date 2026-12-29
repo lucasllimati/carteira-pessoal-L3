@@ -301,18 +301,37 @@ export const deleteCorporateEvent = (id: string) =>
 export const dropLoan = (saleId: string | null, purchaseId: string) =>
   postJson<void>("/trades/loan", { sale_id: saleId, purchase_id: purchaseId });
 
-// Por que comprei (H10): o motivo de cada compra e o dia de reler.
+// Diário de decisões (nasceu como "Por que comprei", H10): motivo, espera, revisão e resultado.
+export type DecisionAction = "buy" | "sell" | "hold";
+export type Verdict = "right" | "partly" | "wrong";
 export type PurchaseReason = {
   id: string;
   ticker: string;
   bought_on: string;
   reason: string;
   reread_on: string;
+  action: DecisionAction;
+  /** `waiting`: em espera até `wait_until`; `dropped`: desistiu. */
+  state: "done" | "waiting" | "dropped";
+  wait_until: string | null;
+  exit_rule: string | null;
+  verdict: Verdict | null;
+  lesson: string | null;
+  reviewed_on: string | null;
 };
+export type NewDecision = Pick<
+  PurchaseReason,
+  "ticker" | "bought_on" | "reason" | "action" | "exit_rule"
+> & { wait_days: number | null };
 const reasonUrl = (id: string) => `/purchase-reasons/${encodeURIComponent(id)}`;
 export const listPurchaseReasons = () => request<PurchaseReason[]>("/purchase-reasons");
-export const addPurchaseReason = (body: Pick<PurchaseReason, "ticker" | "bought_on" | "reason">) =>
+export const addPurchaseReason = (body: NewDecision) =>
   postJson<PurchaseReason>("/purchase-reasons", body);
+/** Fim da espera: fez ou desistiu. */
+export const decideReason = (id: string, done: boolean) =>
+  postJson<PurchaseReason>(`${reasonUrl(id)}/decide`, { done });
+export const reviewReason = (id: string, verdict: Verdict, lesson: string | null) =>
+  postJson<PurchaseReason>(`${reasonUrl(id)}/review`, { verdict, lesson });
 /** "Já reli": o lembrete volta em seis meses. */
 export const markReasonReread = (id: string) =>
   request<PurchaseReason>(`${reasonUrl(id)}/reread`, { method: "POST" });

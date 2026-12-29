@@ -8,6 +8,7 @@ import { SignedMoney } from "@/components/finance";
 import { LoadError } from "@/components/load-error";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { useResource } from "@/components/use-resource";
+import { BridgeChart } from "@/components/charts/bridge-chart";
 import { TableDownload } from "@/components/table-download";
 import { ANNUAL_COLUMNS, annualLines } from "@/lib/screen-tables";
 import * as api from "@/lib/api";
@@ -278,6 +279,39 @@ function Report({
                 </dd>
               </div>
             </dl>
+            {!hidden && report.newMoney !== null && report.result !== null && (
+              <div className="bg-surface rounded-2xl p-4 sm:p-5">
+                <BridgeChart
+                  ariaLabel="Do início ao fim do ano: o que somou e o que tirou"
+                  steps={[
+                    {
+                      label: "No início do ano",
+                      amount: start?.market ?? "0.00",
+                      text: money(start?.market ?? "0.00"),
+                      kind: "total",
+                    },
+                    {
+                      label: "Dinheiro novo",
+                      amount: report.newMoney,
+                      text: money(report.newMoney),
+                      kind: "change",
+                    },
+                    {
+                      label: "Preço e vendas",
+                      amount: report.result,
+                      text: money(report.result),
+                      kind: "change",
+                    },
+                    {
+                      label: report.partial ? "Hoje" : "No fim do ano",
+                      amount: end.market,
+                      text: money(end.market),
+                      kind: "total",
+                    },
+                  ]}
+                />
+              </div>
+            )}
             {report.gain !== null && (
               <p className="bg-surface flex flex-wrap items-baseline gap-x-2 gap-y-1 rounded-2xl p-4">
                 <span className="text-muted text-sm">Ganho no ano</span>

@@ -28,6 +28,38 @@ export type RiskStats = {
 
 const DAY = 86_400_000;
 
+/**
+ * Quanto um índice estava abaixo do próprio pico em cada dia (≤ 0), para comparar com a queda da
+ * carteira. Dia sem dado fica sem ponto e não mexe no pico.
+ */
+export function underwater(values: (string | null)[]): (number | null)[] {
+  let peak = 0;
+  return values.map((text) => {
+    if (text === null) return null;
+    const value = Number(text);
+    peak = Math.max(peak, value);
+    return peak === 0 ? 0 : (value / peak - 1) * 100;
+  });
+}
+
+/**
+ * Há quanto tempo a carteira perde do CDI: desde o melhor momento dela contra ele, quanto ficou
+ * para trás. `null` sem CDI; `pct` "0.00" = está no melhor momento.
+ */
+export function behindCdi(
+  points: { date: string; portfolio: string; cdi: string | null }[],
+): { pct: string; since: string } | null {
+  let best = 0;
+  let since = "";
+  let now = 0;
+  for (const { date, portfolio, cdi } of points) {
+    if (cdi === null || Number(cdi) === 0) continue;
+    now = Number(portfolio) / Number(cdi);
+    if (now >= best) [best, since] = [now, date];
+  }
+  return best === 0 ? null : { pct: ((now / best - 1) * 100).toFixed(2), since };
+}
+
 function worstDrawdown(points: Point[]): Drawdown {
   let trough = 0;
   for (let i = 1; i < points.length; i++) {

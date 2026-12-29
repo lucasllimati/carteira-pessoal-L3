@@ -21,6 +21,7 @@ import { duration, loanTotals, ratePct } from "@/lib/loans";
 
 import { InstallmentTable, PrepayForm } from "./loan-details";
 import { LoanForm } from "./loan-form";
+import { LoanOrderCard } from "./loan-order-card";
 
 type Panel = "prepay" | "table" | "edit";
 
@@ -104,6 +105,7 @@ export function LoanList({
         )}
         {adding && <LoanForm onSaved={onChanged} onCancel={() => onAdding(false)} />}
       </section>
+      <LoanOrderCard loans={loans} hidden={hidden} />
       {loans.map((loan) => (
         <LoanCard key={loan.id} loan={loan} hidden={hidden} onChanged={onChanged} />
       ))}

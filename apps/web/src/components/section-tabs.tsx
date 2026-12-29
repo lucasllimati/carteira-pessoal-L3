@@ -3,16 +3,21 @@
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 
-import { sectionTabs } from "@/lib/navigation";
+import { useEssentialOnly } from "@/lib/menu-mode";
+import { essentialTabs, sectionTabs } from "@/lib/navigation";
 
-import { SECTIONS } from "./nav-items";
+import { ADVANCED, SECTIONS } from "./nav-items";
+import { usePortfolio } from "./portfolio-provider";
 
 /**
  * Abas no topo das telas que dividem um item do menu (ex.: Posições | Metas por ativo).
  * São links, não `role=tab`: cada aba é uma página com endereço próprio.
  */
 export function SectionTabs({ pathname }: { pathname: string }) {
-  const tabs = sectionTabs(pathname, SECTIONS);
+  const { session } = usePortfolio();
+  const essential = useEssentialOnly(session.kind === "signed-in" ? session.account.email : "");
+  const all = sectionTabs(pathname, SECTIONS);
+  const tabs = all && essential ? essentialTabs(all, pathname, ADVANCED) : all;
   const strip = useRef<HTMLElement>(null);
   // No celular a faixa rola: a aba aberta começa à vista, sem mover a página.
   useEffect(() => {
@@ -20,7 +25,8 @@ export function SectionTabs({ pathname }: { pathname: string }) {
     if (strip.current && open)
       strip.current.scrollLeft = open.offsetLeft - strip.current.offsetLeft;
   }, [pathname]);
-  if (!tabs) return null;
+  // Uma aba só não é escolha.
+  if (!tabs || tabs.length < 2) return null;
   return (
     <nav
       ref={strip}

@@ -28,6 +28,10 @@ const BY_HAND = [
   "Gerente ou contato da corretora",
   "Seguro de vida (empresa e número)",
   "Onde estão os documentos",
+  "Testamento ou inventário (onde está e quem cuida)",
+  "Quem avisar primeiro (nome e telefone)",
+  "Previdência e FGTS (quem recebe)",
+  "Conferido em (rever uma vez por ano)",
 ];
 
 /**

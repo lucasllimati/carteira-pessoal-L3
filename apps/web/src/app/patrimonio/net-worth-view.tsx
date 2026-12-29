@@ -12,12 +12,16 @@ import { PortfolioUnavailable } from "@/components/service-status";
 import { Story } from "@/components/story";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
-import { isRate } from "@/lib/decimal";
-import { currentMonth } from "@/lib/finance";
+import { convertMoney, isRate, subtractMoney } from "@/lib/decimal";
+import { todayIso } from "@/lib/forms";
+import { averageIncome, closedMonths, realSpending } from "@/lib/insights";
+import { liquidityOf } from "@/lib/liquidity";
+import { currentMonth, moneyPositions } from "@/lib/finance";
 import { incomeInReais } from "@/lib/in-reais";
 import { netWorthStory } from "@/lib/screen-stories";
 import { whenFree } from "@/lib/when-free";
 
+import { LiquidityCard } from "./liquidity-card";
 import { FgtsCard } from "./fgts-card";
 import { YearAgoCard } from "./year-ago-card";
 
@@ -38,7 +42,9 @@ export function NetWorthView() {
   const incomeRead = income.state.kind === "ready" ? income.state.data : null;
   const hasDollarIncome =
     Number(incomeRead?.summary.find((s) => s.currency === "USD")?.total ?? 0) !== 0;
-  const ptax = useDollarRate(hasDollarIncome);
+  const hasDollarAssets =
+    Number(data?.summary.find((s) => s.currency === "USD")?.net_worth ?? 0) > 0;
+  const ptax = useDollarRate(hasDollarIncome || hasDollarAssets);
   const loans = useResource(api.listLoans);
   // Um pedido só: a rota tem trava por pessoa, e o mês a mês e a meta usam a mesma série.
   const history = useResource(loadHistory);
@@ -89,6 +95,19 @@ export function NetWorthView() {
     Number(reserveOf("USD")?.current_value ?? 0) !== 0 ||
     (financeData?.accounts.some((a) => a.currency === "USD" && Number(a.balance) !== 0) ?? false);
 
+  const dollars = subtractMoney(usd?.net_worth ?? "0.00", usd?.holdings_value ?? "0.00");
+  const abroad = quoted && isRate(quoted) ? convertMoney(dollars, quoted) : "0.00";
+  const cash = moneyPositions(financeData?.accounts ?? []).find((p) => p.currency === "BRL");
+  const liquidity = liquidityOf({
+    cash: cash?.cash ?? "0.00",
+    cards: cash?.cards ?? "0.00",
+    reserve: reserveOf("BRL") ?? null,
+    holdings: data?.holdings ?? [],
+    stocks: subtractMoney(brl?.net_worth ?? "0.00", brl?.holdings_value ?? "0.00"),
+    abroad,
+    today: todayIso(),
+  });
+
   return (
     <div className="flex flex-col gap-6">
       <h1 className="sr-only">Patrimônio</h1>
@@ -138,6 +157,16 @@ export function NetWorthView() {
             incomeData?.summary.find((s) => s.currency === "BRL")?.monthly_average ?? null,
           positions: data?.positions.filter((p) => p.currency === "BRL") ?? [],
         }}
+        hidden={hidden}
+      />
+      <LiquidityCard
+        money={liquidity}
+        flow={{
+          income: averageIncome(closedMonths(financeData?.closed ?? [], "BRL", currentMonth())),
+          expense: realSpending(financeData),
+        }}
+        incomplete={reserve.state.kind === "error" || finance.state.kind === "error"}
+        withoutDollars={Number(dollars) > 0 && abroad === "0.00"}
         hidden={hidden}
       />
       <NetWorthHistoryCard
