@@ -894,6 +894,7 @@ export function TransactionsTab({
         open={open !== null && (open.kind === "new" || editing !== null)}
         onClose={() => setOpen(null)}
         title={open?.kind === "new" ? "Novo lançamento" : "Lançamento"}
+        large
       >
         {open !== null && (open.kind === "new" || editing !== null) && (
           <RevealGate hidden={hidden && open.kind !== "new"}>

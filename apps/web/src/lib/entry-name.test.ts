@@ -14,6 +14,9 @@ describe("entryName", () => {
     ],
     [`Transferência Recebida - Mario Exemplo${TAIL}`, "Mario Exemplo", "Transferência recebida"],
     [`Transferência recebida pelo Pix - A7 DADOS E REDE${TAIL}`, "A7 Dados e Rede", "Pix recebido"],
+    ["Transferência Recebida|MARIA DA SILVA", "Maria da Silva", "Transferência recebida"],
+    ["Transferência enviada|JOSE EXEMPLO", "Jose Exemplo", "Transferência enviada"],
+    ["Pagamento efetuado|LOJA EXEMPLO", "Loja Exemplo", "Pagamento"],
     ["Pagamento de boleto efetuado - BANCO XY S/A", "Banco XY S/A", "Boleto pago"],
   ])("encurta %s", (text, name, how) => {
     expect(entryName(text)).toEqual({ name, how });

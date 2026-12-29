@@ -6,6 +6,7 @@ import { ColumnChart } from "@/components/charts/column-chart";
 import { StatRow } from "@/components/charts/stat-row";
 import { ValueChart } from "@/components/charts/value-chart";
 import { SignedMoney } from "@/components/finance";
+import { QuotesInvite } from "@/components/quotes-invite";
 import { LoadError } from "@/components/load-error";
 import { useScopedResource } from "@/components/use-scoped-resource";
 import { IncomeSnowball } from "@/components/income-snowball";
@@ -89,15 +90,19 @@ export function EvolutionCard({
         <div>
           <h2 id="evolucao-valor" className="font-display text-lg font-semibold">
             {view === "value"
-              ? "Evolução: valor de mercado × aplicado"
+              ? quotes
+                ? "Evolução: valor de mercado × aplicado"
+                : "Evolução do valor aplicado"
               : "Ganho de capital no fim de cada mês"}
           </h2>
           <p className="text-muted text-sm">
-            {ticker
-              ? `Só ${ticker}, recalculado dos seus lançamentos com os preços de fechamento públicos (a cada pregão; antes de 5 anos, uma vez por semana).`
-              : view === "value"
-                ? "Só o que está na bolsa, sem a renda fixa, pelos preços de fechamento de cada dia."
-                : "Só o que está na bolsa, no fim de cada mês e hoje."}
+            {!quotes && view === "value"
+              ? `${ticker ? `Só ${ticker}` : "Só o que está na bolsa, sem a renda fixa"}, pelo que você pagou.`
+              : ticker
+                ? `Só ${ticker}, recalculado dos seus lançamentos com os preços de fechamento públicos (a cada pregão; antes de 5 anos, uma vez por semana).`
+                : view === "value"
+                  ? "Só o que está na bolsa, sem a renda fixa, pelos preços de fechamento de cada dia."
+                  : "Só o que está na bolsa, no fim de cada mês e hoje."}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -115,10 +120,10 @@ export function EvolutionCard({
         <p className="text-muted text-sm">Nada no período.</p>
       )}
       {state.kind === "ready" && view === "gain" && last && !quotes && (
-        <p className="bg-mist rounded-xl p-4 text-sm">
-          O ganho de capital compara o valor de mercado com o aplicado, então precisa das cotações.
-          Ligue as cotações para ver quanto ganharia ou perderia se vendesse.
-        </p>
+        <QuotesInvite
+          tone="warn"
+          reason="O ganho de capital compara o valor de mercado com o aplicado, então precisa das cotações."
+        />
       )}
       {state.kind === "ready" && view === "gain" && last && quotes && (
         <>
@@ -196,13 +201,21 @@ export function EvolutionCard({
           />
         </>
       )}
+      {state.kind === "ready" && last && view === "value" && !quotes && (
+        <QuotesInvite
+          tone="warn"
+          reason="As cotações estão desligadas: o gráfico mostra só o aplicado. Ligue para comparar com o valor de mercado."
+        />
+      )}
       {state.kind === "ready" && last && view === "value" && change && (
         <StatRow
           stats={[
             {
               label: quotes ? "Valor de mercado" : "Custo hoje",
               value: formatMoney(last.market_value, currency, hidden),
-              note: `aplicado: ${formatMoney(last.invested, currency, hidden)}`,
+              note: quotes
+                ? `aplicado: ${formatMoney(last.invested, currency, hidden)}`
+                : "o que você pagou pelo que tem",
             },
             {
               label: "Dinheiro novo no período",
@@ -228,7 +241,8 @@ export function EvolutionCard({
       )}
       {state.kind === "ready" && last && view === "value" && (
         <ValueChart
-          ariaLabel={`Valor de mercado e valor aplicado, em ${currency === "BRL" ? "reais" : "dólares"}`}
+          investedOnly={!quotes}
+          ariaLabel={`${quotes ? "Valor de mercado e valor aplicado" : "Valor aplicado"}, em ${currency === "BRL" ? "reais" : "dólares"}`}
           formatTick={(value) => formatCompactMoney(value, currency, hidden)}
           extraName="Proventos acumulados"
           quantityName={ticker ? "Quantidade" : undefined}
@@ -252,11 +266,9 @@ export function EvolutionCard({
           })}
         />
       )}
-      {state.kind === "ready" && view === "value" && (!quotes || withoutPrice) && last && (
+      {state.kind === "ready" && view === "value" && quotes && withoutPrice && last && (
         <p className="text-muted text-xs">
-          {quotes
-            ? "Alguns dias têm ativos sem preço de fechamento; nesses dias eles entram pelo custo."
-            : "Sem as cotações ligadas, a evolução mostra o custo: ligue-as para ver o valor de mercado."}
+          Alguns dias têm ativos sem preço de fechamento; nesses dias eles entram pelo custo.
         </p>
       )}
       {/* Todos os anos da série, qualquer que seja o período do gráfico; precisa do valor de mercado. */}

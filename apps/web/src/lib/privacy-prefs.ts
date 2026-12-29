@@ -19,6 +19,7 @@ export const IDLE_LABEL: Record<IdleMinutes, string> = {
 };
 
 const HIDE_KEY = "carteira:hide-on-open";
+const QUOTES_KEY = "carteira:quotes-on";
 const IDLE_KEY = "carteira:idle-minutes";
 const ACTIVITY_KEY = "carteira:last-activity";
 const NOTICE_KEY = "carteira:idle-signed-out";
@@ -38,6 +39,18 @@ export function hideOnOpen(email: string): boolean {
 
 export function saveHideOnOpen(email: string, on: boolean): void {
   attempt(() => localStorage.setItem(`${HIDE_KEY}:${ownerTag(email)}`, on ? "1" : "0"), undefined);
+}
+
+/** A pessoa ligou as cotações neste navegador: vale de novo quando ela, e só ela, entrar. */
+export function quotesOn(email: string): boolean {
+  return attempt(() => localStorage.getItem(`${QUOTES_KEY}:${ownerTag(email)}`) === "1", false);
+}
+
+export function saveQuotesOn(email: string, on: boolean): void {
+  attempt(
+    () => localStorage.setItem(`${QUOTES_KEY}:${ownerTag(email)}`, on ? "1" : "0"),
+    undefined,
+  );
 }
 
 export function idleMinutes(email: string): IdleMinutes {

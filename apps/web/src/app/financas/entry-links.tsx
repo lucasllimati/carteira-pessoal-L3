@@ -180,7 +180,7 @@ export function LinksSection({
           aria-busy={stale}
           // Rola com o teclado também.
           tabIndex={0}
-          className={`divide-line focus-visible:outline-brand max-h-64 divide-y overflow-y-auto focus-visible:outline-2 ${stale ? "opacity-40" : ""}`}
+          className={`divide-line focus-visible:outline-brand max-h-64 divide-y overflow-y-auto focus-visible:outline-2 lg:max-h-96 ${stale ? "opacity-40" : ""}`}
         >
           {found.map(({ other, room, reason }) => {
             const { name, how } = entryOf(other);
