@@ -297,7 +297,7 @@ export function SummaryTab({
       {(active.length > 1 || gaps > 0) && (
         <details className="bg-surface rounded-2xl px-5 sm:px-6">
           <summary className="focus-visible:outline-brand flex min-h-14 cursor-pointer flex-wrap items-center justify-between gap-x-3 focus-visible:outline-2">
-            <h2 className={CARD_TITLE}>Contas</h2>
+            <h2 className={`${CARD_TITLE} mr-auto`}>Contas</h2>
             <span className="text-muted text-sm">
               {count(active.length, "conta")}
               {gaps > 0 && ` · ${gaps} com diferença do banco`}

@@ -69,6 +69,7 @@ export function NormalView({
               row.key === "none" ? "Sem categoria" : (names.get(row.key) ?? "Categoria apagada");
             const less = isNegative(row.gap);
             const same = toCents(row.gap) === BigInt(0);
+            const known = toCents(row.normal) !== BigInt(0);
             return (
               <li key={row.key}>
                 <button
@@ -84,8 +85,9 @@ export function NormalView({
                       {money(row.now)}
                       <span className="text-muted">
                         {" "}
-                        · normal {money(row.normal)}
+                        · {known ? `normal ${money(row.normal)}` : "sem gasto antes"}
                         {!hidden &&
+                          known &&
                           (same
                             ? " · igual"
                             : ` · ${money(less ? row.gap.slice(1) : row.gap)} a ${less ? "menos" : "mais"}`)}
@@ -101,12 +103,14 @@ export function NormalView({
                         className="bg-series-2 absolute inset-y-0 left-0 rounded-full"
                         style={{ width: `${(toChartNumber(row.now) / top) * 100}%` }}
                       />
-                      <span
-                        className="bg-ink ring-surface absolute -inset-y-1 w-0.5 ring-2"
-                        style={{
-                          left: `min(${(toChartNumber(row.normal) / top) * 100}%, 100% - 2px)`,
-                        }}
-                      />
+                      {known && (
+                        <span
+                          className="bg-ink ring-surface absolute -inset-y-1 w-0.5 ring-2"
+                          style={{
+                            left: `min(${(toChartNumber(row.normal) / top) * 100}%, 100% - 2px)`,
+                          }}
+                        />
+                      )}
                     </span>
                   )}
                 </button>

@@ -19,12 +19,9 @@ export function Notices({ children }: { children: React.ReactNode }) {
     return () => observer.disconnect();
   }, []);
   return (
-    <details hidden={shown === 0} className="group">
+    <details hidden={shown === 0}>
       <summary className="bg-surface focus-visible:outline-brand flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-2xl px-5 py-3 text-sm font-medium focus-visible:outline-2">
-        <span>{count(shown, "aviso", "avisos")} para conferir</span>
-        <span aria-hidden="true" className="text-muted transition-transform group-open:rotate-90">
-          ›
-        </span>
+        <span className="mr-auto">{count(shown, "aviso", "avisos")} para conferir</span>
       </summary>
       <div ref={watch} className="mt-3 flex flex-col gap-3">
         {children}
