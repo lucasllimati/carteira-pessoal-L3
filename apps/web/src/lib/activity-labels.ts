@@ -109,6 +109,7 @@ export const ACTION_LABEL: Record<string, string> = {
   "finance.bank_disconnected": "Open Finance desligado",
   "finance.bank_linked": "Conta do banco ligada ao Open Finance",
   "finance.bank_unlinked": "Conta do banco desligada do Open Finance",
+  "finance.broker_arranged": "Extrato da corretora organizado em categorias",
   "finance.account_created": "Conta de Finanças criada",
   "finance.account_updated": "Conta de Finanças editada",
   "finance.account_deleted": "Conta de Finanças excluída",
