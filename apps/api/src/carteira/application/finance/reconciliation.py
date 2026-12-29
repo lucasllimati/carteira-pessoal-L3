@@ -60,6 +60,7 @@ MAX_REIMBURSEMENTS = 5000
 # De onde saem as sugestões; à mão, a pessoa liga lançamentos de qualquer período.
 WINDOW = timedelta(days=60)
 MAX_MATCHES = 20
+PAID_BY = "finance_reimbursements.who"
 # Sem busca, só os mais perto da data são decifrados.
 NEAREST = 200
 
@@ -134,10 +135,21 @@ def _text(fin: Finance, row: FinanceTransactionRow) -> str:
     return strip_numbers(normalize(fin.open(DESCRIPTION, row.description)))
 
 
-def _side(row: FinanceTransactionRow, text: str, linked: Mapping[uuid.UUID, Decimal]) -> Side:
+def _cards(fin: Finance) -> set[uuid.UUID]:
+    kind = AccountKind.CREDIT_CARD.value
+    return {a.id for a in fin.repo.accounts(fin.user_id) if a.kind == kind}
+
+
+def _side(
+    row: FinanceTransactionRow,
+    text: str,
+    linked: Mapping[uuid.UUID, Decimal],
+    cards: Collection[uuid.UUID],
+) -> Side:
     left = _left(row, linked)
     missing = Decimal(0) if row.own_share is None else max(left - row.own_share, Decimal(0))
-    return Side(row.id, text, row.posted_on, left, missing)
+    card = row.account_id if row.account_id in cards else None
+    return Side(row.id, text, row.posted_on, left, missing, card)
 
 
 def _habits(fin: Finance, links: Sequence[FinanceReimbursementRow]) -> set[tuple[str, str]]:
@@ -174,7 +186,7 @@ def _suggestions(
 ) -> tuple[list[Suggestion], list[SumSuggestion]]:
     """Para as entradas por resolver: a que fecha um gasto e, das que sobram, as que o fecham
     juntas. Caixinha fica fora: tem o cartão dela."""
-    money = currencies(fin)
+    money, cards = currencies(fin), _cards(fin)
     incomes: list[tuple[FinanceTransactionRow, Side]] = []
     expenses: list[tuple[FinanceTransactionRow, Side]] = []
     for row in rows:
@@ -182,7 +194,7 @@ def _suggestions(
             continue
         text = _text(fin, row)
         if find_box(BOX_TEXTS, text, row.amount) is None:
-            (incomes if row.amount > 0 else expenses).append((row, _side(row, text, linked)))
+            (incomes if row.amount > 0 else expenses).append((row, _side(row, text, linked, cards)))
     if not incomes:
         return [], []
     habits = _habits(fin, links)
@@ -220,9 +232,7 @@ def _guesses(
         for row in sorted(rows, key=lambda r: r.posted_on)
         if row.category_id is not None and row.category_id not in skip
     )
-    cards = {
-        a.id for a in fin.repo.accounts(fin.user_id) if a.kind == AccountKind.CREDIT_CARD.value
-    }
+    cards = _cards(fin)
     found = []
     for row in rows:
         if row.id not in pending or row.category_id is not None:
@@ -352,7 +362,8 @@ def matches(fin: Finance, transaction_id: uuid.UUID, search: str) -> Matches:
     digits = re.sub(r"\D", "", search) if re.fullmatch(r"[\d.,\s]+", search) else ""
     considered = rows if wanted else rows[:NEAREST]
     habits = _habits(fin, links)
-    mine = _side(item, _text(fin, item), linked)
+    cards = _cards(fin)
+    mine = _side(item, _text(fin, item), linked, cards)
     found = []
     for row in considered:
         full = normalize(fin.open(DESCRIPTION, row.description))
@@ -361,7 +372,7 @@ def matches(fin: Finance, transaction_id: uuid.UUID, search: str) -> Matches:
         by_text = wanted in full or wanted in title
         if wanted and not by_text and not (digits and value.startswith(digits)):
             continue
-        other = _side(row, strip_numbers(full), linked)
+        other = _side(row, strip_numbers(full), linked, cards)
         reason = reason_for(mine, other, habits) if is_income else reason_for(other, mine, habits)
         found.append((row, reason))
     found.sort(key=lambda pair: pair[1] is None)
@@ -384,9 +395,14 @@ def _pick(fin: Finance, transaction_id: uuid.UUID) -> FinanceTransactionRow:
 
 
 def link_reimbursement(
-    fin: Finance, expense_id: uuid.UUID, income_id: uuid.UUID, amount: Decimal | None
+    fin: Finance,
+    expense_id: uuid.UUID,
+    income_id: uuid.UUID,
+    amount: Decimal | None,
+    who: str | None = None,
 ) -> uuid.UUID:
-    """Liga uma entrada ao gasto que ela devolve. A mesma dupla duas vezes: recusa."""
+    """Liga uma entrada ao gasto que ela devolve; `who`: quem pagou. A mesma dupla duas vezes:
+    recusa."""
     fin.repo.lock_user(fin.user_id)
     expense, income = _pick(fin, expense_id), _pick(fin, income_id)
     if expense.amount >= 0 or income.amount <= 0:
@@ -403,7 +419,11 @@ def link_reimbursement(
     value = reimbursed_amount(_left(expense, linked), left, amount)
     row = fin.repo.add_reimbursement(
         FinanceReimbursementRow(
-            user_id=fin.user_id, expense_id=expense_id, income_id=income_id, amount=value
+            user_id=fin.user_id,
+            expense_id=expense_id,
+            income_id=income_id,
+            amount=value,
+            who=fin.seal(PAID_BY, who) if who else None,
         )
     )
     change = left - value

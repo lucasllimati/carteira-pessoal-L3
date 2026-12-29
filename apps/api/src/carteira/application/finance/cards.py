@@ -12,15 +12,22 @@
   não são lançamentos e não entram no resumo do mês).
 - **Pagar**: cria a saída na conta que paga e a entrada no cartão, já ligadas como
   transferência (não é gasto: as compras já contaram).
+- **Conferir**: a pessoa diz o total que o banco mostra; a diferença e onde ela pode estar são
+  derivadas na leitura.
 """
 
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
 
 from carteira.adapters.persistence.finance import NewTransaction
-from carteira.adapters.persistence.models import FinanceAccountRow, FinanceTransactionRow
+from carteira.adapters.persistence.models import (
+    FinanceAccountRow,
+    FinanceInvoiceCheckRow,
+    FinanceTransactionRow,
+)
 from carteira.application.finance.accounts import InvalidFinanceInputError
 from carteira.application.finance.context import (
     DESCRIPTION,
@@ -48,11 +55,14 @@ from carteira.domain.finance.cards import (
     limit_usage,
     project_installments,
 )
+from carteira.domain.finance.invoice_check import Hint, Purchase, hints
 from carteira.domain.finance.transfers import MAX_DAYS
 from carteira.domain.ledger import require_business_date
 from carteira.domain.money import Currency
 
 _HISTORY_MONTHS = 48  # parcelas olham para trás no máximo isto (o maior parcelamento)
+# Até onde procurar, na fatura vizinha, a compra que explica a diferença.
+_NEAR = timedelta(days=10)
 _MIN_YEAR, _MAX_YEAR = 1971, 2099  # a fatura olha um mês antes e um depois
 
 
@@ -72,6 +82,7 @@ class InvoiceView:
     projected: list[ProjectedInstallment]
     pending_transfers: int = 0  # pagamentos do extrato ainda não ligados ao cartão
     limit: LimitUsage | None = None  # hoje, não no mês da fatura; sem limite cadastrado, None
+    check: "InvoiceCheck | None" = None  # o total que a pessoa viu no banco
 
 
 def _card_or_raise(fin: Finance, card_id: uuid.UUID) -> FinanceAccountRow:
@@ -97,6 +108,7 @@ def invoice(fin: Finance, card_id: uuid.UUID, year: int, month: int, today: date
     card = _card_or_raise(fin, card_id)
     closing_day, due_day = card.closing_day or 1, card.due_day or 1
     this = invoice_closing_on(year, month, closing_day=closing_day, due_day=due_day)
+    seen = _check_of(fin, card.id, date(year, month, 1))
     before = add_months(date(year, month, 1), -1)
     previous = invoice_closing_on(
         before.year, before.month, closing_day=closing_day, due_day=due_day
@@ -150,6 +162,7 @@ def invoice(fin: Finance, card_id: uuid.UUID, year: int, month: int, today: date
         if today > this.due
         else "closed"
     )
+    projected = project_installments(history, previous.closing, this.closing)
     return InvoiceView(
         card_id=card.id,
         year=year,
@@ -162,10 +175,81 @@ def invoice(fin: Finance, card_id: uuid.UUID, year: int, month: int, today: date
         paid=paid,
         status=status,
         entries=entries,
-        projected=project_installments(history, previous.closing, this.closing),
+        projected=projected,
         pending_transfers=_pending(fin, card, previous.closing, following.closing),
         limit=_limit(fin, card, today),
+        check=None
+        if seen is None
+        else _compared(
+            fin, card, seen.total, total, purchases, projected, previous.closing, this.closing
+        ),
     )
+
+
+@dataclass(frozen=True, slots=True)
+class InvoiceCheck:
+    bank_total: Decimal
+    difference: Decimal  # banco menos app; zero: bate
+    hints: list[Hint]
+
+
+def _check_of(fin: Finance, card_id: uuid.UUID, month: date) -> FinanceInvoiceCheckRow | None:
+    return next(
+        (
+            row
+            for row in fin.repo.invoice_checks(fin.user_id)
+            if (row.account_id, row.month) == (card_id, month)
+        ),
+        None,
+    )
+
+
+def _compared(  # noqa: PLR0917 - o que a fatura já calculou
+    fin: Finance,
+    card: FinanceAccountRow,
+    bank: Decimal,
+    total: Decimal,
+    purchases: Sequence[FinanceTransactionRow],
+    projected: Sequence[ProjectedInstallment],
+    start: date,
+    end: date,
+) -> InvoiceCheck:
+    difference = bank - total
+    # Só quem tem o valor da diferença interessa: o resto não é decifrado.
+    wanted = [row for row in purchases if abs(row.amount) == abs(difference) and row.amount < 0]
+    inside, near = [], []
+    for row in wanted:
+        item = Purchase(row.id, fin.open(DESCRIPTION, row.description), row.amount)
+        if start <= (billed := _billed(card, row)) < end:
+            inside.append(item)
+        elif start - _NEAR <= billed < end + _NEAR:
+            near.append(item)
+    expected = [(p.text, p.amount) for p in projected]
+    return InvoiceCheck(bank, difference, hints(difference, inside, near, expected))
+
+
+def check_invoice(
+    fin: Finance, card_id: uuid.UUID, month: YearMonth, total: Decimal | None
+) -> None:
+    """Guarda quanto o banco mostra na fatura que vence em `month`. Nulo apaga."""
+    if not (_MIN_YEAR <= month.year <= _MAX_YEAR):
+        raise InvalidFinanceInputError("Mês fora do intervalo aceito.")
+    fin.repo.lock_user(fin.user_id)
+    card = _card_or_raise(fin, card_id)
+    row = _check_of(fin, card.id, month.first_day())
+    if total is None:
+        if row is not None:
+            fin.repo.delete_invoice_check(row)
+        return
+    if row is not None:
+        row.total = total
+    else:
+        fin.repo.add_invoice_check(
+            FinanceInvoiceCheckRow(
+                user_id=fin.user_id, account_id=card.id, month=month.first_day(), total=total
+            )
+        )
+    fin.audit.record(fin.user_id, "finance.invoice_checked", "fatura conferida")
 
 
 UPCOMING = 6

@@ -105,7 +105,33 @@ export type CardInvoice = {
     number: number;
     total: number;
   }[];
+  /** O total que a pessoa viu no banco; null se ainda não conferiu. */
+  check: InvoiceCheck | null;
 };
+/** Onde a diferença pode estar: parcela por chegar, fatura vizinha, repetida ou sobrando. */
+export type InvoiceHint = {
+  kind: "installment" | "neighbor" | "repeated" | "extra";
+  description: string;
+  amount: string;
+  transaction_id: string | null;
+};
+export type InvoiceCheck = {
+  bank_total: string;
+  /** Banco menos app; "0.00" quando bate. */
+  difference: string;
+  hints: InvoiceHint[];
+};
+
+/** `total` nulo apaga a conferência. */
+export const checkCardInvoice = (cardId: string, month: string, total: string | null) =>
+  request<void>(
+    `/finance/cards/${encodeURIComponent(cardId)}/invoice/check?month=${encodeURIComponent(month)}`,
+    {
+      method: "PUT",
+      body: JSON.stringify({ total }),
+      headers: { "Content-Type": "application/json" },
+    },
+  );
 
 export const getCardInvoice = (cardId: string, month: string) =>
   request<CardInvoice>(

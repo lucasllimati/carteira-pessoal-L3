@@ -37,7 +37,11 @@ from carteira.application.finance.receivables import (
     create_receivable,
     owed_now,
 )
-from carteira.application.finance.reconciliation import link_reimbursement, share_expense
+from carteira.application.finance.reconciliation import (
+    PAID_BY,
+    link_reimbursement,
+    share_expense,
+)
 from carteira.application.finance.transactions import currencies
 from carteira.application.limits import require_room
 from carteira.domain.finance.cards import Installment, read_installment
@@ -115,10 +119,10 @@ class _Source:
         if self.credit is not None:
             self.fin.repo.spend_income_credit(self.credit, value)
 
-    def pay(self, expense_id: uuid.UUID, value: Decimal) -> None:
+    def pay(self, expense_id: uuid.UUID, value: Decimal, who: str | None) -> None:
         """Liga `value` ao gasto; a mesma dupla de novo só aumenta a ligação."""
         self.take(value)
-        _reimburse(self.fin, expense_id, self.income.id, value)
+        _reimburse(self.fin, expense_id, self.income.id, value, who)
 
     def keep(
         self,
@@ -143,12 +147,16 @@ class _Source:
         )
 
 
-def _reimburse(fin: Finance, expense_id: uuid.UUID, income_id: uuid.UUID, value: Decimal) -> None:
+def _reimburse(
+    fin: Finance, expense_id: uuid.UUID, income_id: uuid.UUID, value: Decimal, who: str | None
+) -> None:
     for link in fin.repo.reimbursements(fin.user_id):
         if link.expense_id == expense_id and link.income_id == income_id:
             link.amount += value
+            if link.who is None and who:
+                link.who = fin.seal(PAID_BY, who)
             return
-    link_reimbursement(fin, expense_id, income_id, value)
+    link_reimbursement(fin, expense_id, income_id, value, who)
 
 
 def _source(fin: Finance, income_id: uuid.UUID | None, credit_id: uuid.UUID | None) -> _Source:
@@ -194,7 +202,7 @@ def settle(
         if item.whole:
             whole.append(_advance(fin, row, expense_id))
         if expense_id is not None:
-            source.pay(expense_id, value)
+            source.pay(expense_id, value, fin.open(WHO, row.who) if row else keep_for)
             _less(fin, row, owed - value)
         elif row is not None:
             _pay_loan(source, row, value, owed, today)
@@ -316,7 +324,7 @@ def _cover(
         return _ZERO
     who, income_id = fin.open(CREDIT_WHO, credit.who), credit.income_id
     fin.repo.spend_income_credit(credit, value)
-    _reimburse(fin, row.id, income_id, value)
+    _reimburse(fin, row.id, income_id, value, who)
     has_owner = any(r.expense_id == row.id for r in fin.repo.receivables(fin.user_id))
     if value < owed and not has_owner:
         create_receivable(fin, ReceivableInput(who, None, None, row.posted_on), row.id)

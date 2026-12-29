@@ -14,9 +14,11 @@ from carteira.application.finance.loans import loan_inputs
 from carteira.application.finance.receivables import DETAILS as RECEIVABLE_DETAILS
 from carteira.application.finance.receivables import NOTE as RECEIVABLE_NOTE
 from carteira.application.finance.receivables import WHO as RECEIVABLE_WHO
+from carteira.application.finance.reconciliation import PAID_BY
 from carteira.application.finance.recurring import list_recurring
 from carteira.application.finance.rewards import reward_inputs
 from carteira.application.finance.settlement import CREDIT_WHO
+from carteira.application.finance.splits import list_rules
 from carteira.application.finance.transactions import all_transactions
 from carteira.application.finance.warranties import list_warranties
 
@@ -109,6 +111,8 @@ def export_finance(fin: Finance) -> dict[str, Json]:
             "reimbursements": [],
             "receivables": [],
             "income_credits": [],
+            "split_rules": [],
+            "invoice_checks": [],
             "paid_by": [],
             "chosen_invoices": [],
             "box_uses": [],
@@ -327,6 +331,7 @@ def export_finance(fin: Finance) -> dict[str, Json]:
                 "expense_id": str(row.expense_id),
                 "income_id": str(row.income_id),
                 "amount": str(row.amount),
+                "who": fin.open(PAID_BY, row.who) if row.who else None,
             }
             for row in fin.repo.reimbursements(fin.user_id)
         ],
@@ -357,6 +362,23 @@ def export_finance(fin: Finance) -> dict[str, Json]:
                 "is_spent": row.is_spent,
             }
             for row in fin.repo.income_credits(fin.user_id)
+        ],
+        "split_rules": [
+            {
+                "who": rule.who,
+                "pattern": rule.pattern,
+                "account_id": _plain(rule.account_id),
+                "own_pct": str(rule.own_pct),
+            }
+            for rule in list_rules(fin)
+        ],
+        "invoice_checks": [
+            {
+                "account_id": str(row.account_id),
+                "month": row.month.isoformat()[:7],
+                "total": str(row.total),
+            }
+            for row in fin.repo.invoice_checks(fin.user_id)
         ],
         "balance_checks": [
             {

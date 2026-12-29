@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 
 import { useConfirm } from "@/components/confirm-dialog";
@@ -32,6 +33,7 @@ import { EntryPicker } from "./entry-picker";
 import { PayingCard } from "./paying-card";
 import { ReceivableForm } from "./receivable-form";
 import type { Run } from "./run";
+import { SplitRules } from "./split-rules";
 import { SettlePanel, type SettleSource } from "./settle-panel";
 
 /** Acima de qualquer valor: a entrada do acerto pode ser maior que cada item. */
@@ -59,15 +61,23 @@ export function ReceivablesTab({
   }
   if (state.kind === "error") return <LoadError message={state.message} onRetry={reload} />;
   return (
-    <ReceivableList
-      data={state.data}
-      accounts={accounts}
-      categories={categories}
-      hidden={hidden}
-      onChanged={async () => {
-        await Promise.all([reload(), onChanged()]);
-      }}
-    />
+    <div className="flex flex-col gap-6">
+      <ReceivableList
+        data={state.data}
+        accounts={accounts}
+        categories={categories}
+        hidden={hidden}
+        onChanged={async () => {
+          await Promise.all([reload(), onChanged()]);
+        }}
+      />
+      <SplitRules
+        accounts={accounts}
+        onSplit={async () => {
+          await Promise.all([reload(), onChanged()]);
+        }}
+      />
+    </div>
   );
 }
 
@@ -204,6 +214,9 @@ export function ReceivableList({
         action={
           editing !== "new" && (
             <div className="flex flex-wrap gap-2">
+              <Link href="/financas/pessoas" className={BTN_SECONDARY}>
+                Extrato por pessoa
+              </Link>
               {data.open.length > 0 && (
                 <button type="button" onClick={() => setSettling("pick")} className={BTN_PRIMARY}>
                   Acertar com um Pix

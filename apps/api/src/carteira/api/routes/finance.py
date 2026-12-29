@@ -1934,6 +1934,24 @@ class CardLimitOut(BaseModel):
     status: Literal["ok", "warn", "over"]
 
 
+class InvoiceHintOut(BaseModel):
+    kind: Literal["installment", "neighbor", "repeated", "extra"]
+    description: str
+    amount: str
+    transaction_id: uuid.UUID | None
+
+
+class InvoiceCheckOut(BaseModel):
+    bank_total: str
+    difference: str  # banco menos app; "0.00": bate
+    hints: list[InvoiceHintOut]
+
+
+class InvoiceCheckIn(BaseModel):
+    # O total que o banco mostra; nulo apaga a conferência. Negativo: fatura com crédito.
+    total: Amount | None
+
+
 class InvoiceOut(BaseModel):
     card_id: uuid.UUID
     month: str
@@ -1950,6 +1968,7 @@ class InvoiceOut(BaseModel):
     pending_transfers: int
     # Limite comprometido hoje (dívida + parcelas que vêm); nulo sem limite cadastrado.
     limit: CardLimitOut | None = None
+    check: InvoiceCheckOut | None = None
 
 
 class PaymentIn(BaseModel):
@@ -2003,7 +2022,37 @@ def card_invoice(
             pct_used=f"{result.limit.pct_used:.1f}",
             status=result.limit.status.value,
         ),
+        check=None
+        if result.check is None
+        else InvoiceCheckOut(
+            bank_total=f"{result.check.bank_total:.2f}",
+            difference=f"{result.check.difference:.2f}",
+            hints=[
+                InvoiceHintOut(
+                    kind=hint.kind,
+                    description=hint.text,
+                    amount=f"{hint.amount:.2f}",
+                    transaction_id=hint.id,
+                )
+                for hint in result.check.hints
+            ],
+        ),
     )
+
+
+@router.put("/cards/{card_id}/invoice/check", status_code=status.HTTP_204_NO_CONTENT)
+def check_card_invoice(
+    card_id: str, body: InvoiceCheckIn, fin: Fin, month: Annotated[str, Query(pattern=_MONTH)]
+) -> Response:
+    """Quanto o banco mostra nesta fatura, para comparar com a soma do app."""
+    with finance_errors():
+        card_cases.check_invoice(
+            fin,
+            finance_id(card_id, "Cartão não encontrado."),
+            YearMonth.parse(month),
+            body.total,
+        )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post("/cards/{card_id}/payments", status_code=status.HTTP_201_CREATED)

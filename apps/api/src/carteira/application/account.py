@@ -144,7 +144,9 @@ EXPORT_FORMAT: Final = "carteira-export"
 # v77: + saídas de empréstimo sem a volta no mesmo extrato (`loan_exits`).
 # v78: + o que alguém adiantou numa entrada (`finance.income_credits`).
 # v81: + a fatura escolhida para uma compra no cartão (`finance.chosen_invoices`).
-EXPORT_VERSION: Final = 82
+# v83: + quem pagou cada devolução (`finance.reimbursements[].who`), divisões de sempre
+#      (`finance.split_rules`) e o total de cada fatura no banco (`finance.invoice_checks`).
+EXPORT_VERSION: Final = 83
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 

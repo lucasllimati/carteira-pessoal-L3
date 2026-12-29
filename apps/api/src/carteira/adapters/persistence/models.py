@@ -1374,6 +1374,8 @@ class FinanceReimbursementRow(_Timestamps, Base):
     expense_id: Mapped[uuid.UUID] = mapped_column()
     income_id: Mapped[uuid.UUID] = mapped_column()
     amount: Mapped[Decimal] = mapped_column(Numeric(20, 2))
+    # Quem pagou, cifrado. Nulo: a pessoa não disse (ou é de antes desta coluna).
+    who: Mapped[bytes | None] = mapped_column(LargeBinary)
 
 
 class FinanceReceivableRow(_Timestamps, Base):
@@ -1519,6 +1521,53 @@ class FinanceBalanceCheckRow(_Timestamps, Base):
     month: Mapped[date] = mapped_column(Date)
     checked_on: Mapped[date] = mapped_column(Date)
     balance: Mapped[Decimal] = mapped_column(Numeric(20, 2))
+
+
+class FinanceInvoiceCheckRow(_Timestamps, Base):
+    """O total da fatura que a pessoa viu no banco, um por cartão e mês de vencimento. Se bate
+    com o do app é derivado na leitura."""
+
+    __tablename__ = "finance_invoice_checks"
+    __table_args__ = (
+        UniqueConstraint("account_id", "month"),
+        Index(None, "user_id", "month"),
+        CheckConstraint("EXTRACT(DAY FROM month) = 1", name="month_first_day"),
+        ForeignKeyConstraint(
+            ["user_id", "account_id"],
+            ["finance_accounts.user_id", "finance_accounts.id"],
+            ondelete="CASCADE",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    account_id: Mapped[uuid.UUID] = mapped_column()
+    month: Mapped[date] = mapped_column(Date)
+    total: Mapped[Decimal] = mapped_column(Numeric(20, 2))
+
+
+class FinanceSplitRuleRow(_Timestamps, Base):
+    """Divisão de sempre: os gastos novos de uma loja (texto cifrado) ou de um cartão já chegam
+    divididos com alguém (nome cifrado). `own_pct`: quanto é da pessoa."""
+
+    __tablename__ = "finance_split_rules"
+    __table_args__ = (
+        Index(None, "user_id"),
+        CheckConstraint("own_pct >= 0 AND own_pct < 100", name="own_pct_range"),
+        CheckConstraint("pattern IS NOT NULL OR account_id IS NOT NULL", name="store_or_card"),
+        ForeignKeyConstraint(
+            ["user_id", "account_id"],
+            ["finance_accounts.user_id", "finance_accounts.id"],
+            ondelete="CASCADE",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    who: Mapped[bytes] = mapped_column(LargeBinary)
+    pattern: Mapped[bytes | None] = mapped_column(LargeBinary)
+    account_id: Mapped[uuid.UUID | None] = mapped_column()
+    own_pct: Mapped[Decimal] = mapped_column(Numeric(5, 2))
 
 
 class FinanceClosedMonthRow(_Timestamps, Base):
