@@ -146,7 +146,8 @@ EXPORT_FORMAT: Final = "carteira-export"
 # v81: + a fatura escolhida para uma compra no cartão (`finance.chosen_invoices`).
 # v83: + quem pagou cada devolução (`finance.reimbursements[].who`), divisões de sempre
 #      (`finance.split_rules`) e o total de cada fatura no banco (`finance.invoice_checks`).
-EXPORT_VERSION: Final = 83
+# v84: + o que mudou em cada lançamento (`finance.entry_changes`).
+EXPORT_VERSION: Final = 84
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 

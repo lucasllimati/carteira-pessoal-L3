@@ -110,6 +110,8 @@ class KeyRotationRepository:
     def lock_data_keys(self) -> Sequence[tuple[uuid.UUID, bytes]]:
         """As DEKs embrulhadas de todas as pessoas que têm uma. Trava **todas** as linhas de
         `users` (`FOR UPDATE`): uma DEK criada no meio da troca espera o commit."""
+        # Regravar o texto cifrado não é uma mudança: o histórico do lançamento não anota.
+        self._session.execute(text("SELECT set_config('carteira.quiet', 'on', true)"))
         rows = self._session.execute(
             select(UserRow.id, UserRow.data_key).order_by(UserRow.id).with_for_update()
         ).all()

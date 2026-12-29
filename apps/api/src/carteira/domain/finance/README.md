@@ -10,6 +10,8 @@ Contas, cartões e gastos (plano [2026-11-23-finance-hub](../../../../../../docs
 | `coverage.py` | Mês em que pode faltar extrato (D18): `incomplete_months` deduz, por conta importada, começo tarde, fim cedo e buraco. Só marca; as médias não mudam. |
 | `invoice_check.py` | Onde pode estar a diferença entre a fatura do banco e a do app (`hints`): parcela por chegar, fatura vizinha, repetida ou sobrando. |
 | `splits.py` | Qual divisão de sempre vale para um gasto (a mais específica) e quanto é da pessoa. |
+| `duplicates.py` | Quando dois lançamentos são o mesmo (conta, valor, fonte e dia) e qual dos dois sai. |
+| `foreign_tax.py` | De qual compra é o IOF: conta, dias, faixa de valor e o nome da loja. |
 | `investment_matches.py` | Qual lançamento é o provento (um a um ou a soma do dia), o DARF (valor exato) ou o aporte (texto de corretora). |
 | `matching.py` | Qual gasto uma entrada devolve: sugere pelo que falta receber, pelo costume ou pelo valor, e diz quando a sobra é só troco. `suggest_sums`: até 3 entradas que somam o gasto ao centavo. |
 | `reimbursements.py` | Reembolso ligado ao gasto: `reimbursed_amount` diz quanto ligar, sem passar do que sobra de cada lado. |

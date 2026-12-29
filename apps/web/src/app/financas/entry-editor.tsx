@@ -35,6 +35,7 @@ import { todayIso } from "@/lib/forms";
 import { count } from "@/lib/plural";
 import { RECEIPT_ACCEPT, receiptError } from "@/lib/receipts";
 
+import { EntryChanges } from "./entry-changes";
 import { LinksSection } from "./entry-links";
 import { PartsSection, PeopleSection } from "./entry-split";
 import { InvoiceField } from "./invoice-field";
@@ -679,7 +680,10 @@ export function EntryForm({
             />
           </label>
           {item ? (
-            <TransactionReceipts item={item} />
+            <>
+              <TransactionReceipts item={item} />
+              <EntryChanges item={item} />
+            </>
           ) : (
             <label className={LABEL}>
               Comprovante (PDF ou foto, até 2 MB)

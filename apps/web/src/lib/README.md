@@ -200,6 +200,14 @@
 | `yearly-cost.test.ts` | Testes de `yearly-cost.ts`. |
 | `entry-name.ts` | Nome curto de um texto de extrato (`entryName`): quem é e como foi pago, sem CPF, banco e conta. |
 | `entry-name.test.ts` | Testes de `entry-name.ts`. |
+| `entry-changes.ts` | O que mudou num lançamento, em palavras. |
+| `entry-changes.test.ts` | Testes de `entry-changes.ts`. |
+| `position-check.ts` | Lê a posição colada da B3 e compara com a do app, no navegador. |
+| `position-check.test.ts` | Testes de `position-check.ts`. |
+| `search-all.ts` | A busca do topo: ativos da carteira e lançamentos de dois anos. |
+| `search-all.test.ts` | Testes de `search-all.ts`. |
+| `open-entries.ts` | O pedido da busca para Finanças abrir um lançamento, sem pôr o texto no endereço. |
+| `open-entries.test.ts` | Testes de `open-entries.ts`. |
 | `investment-matches.ts` | Investimentos e banco: o que espera o OK e a situação de cada provento. |
 | `investment-matches.test.ts` | Testes de `investment-matches.ts`. |
 | `invoice-check.ts` | A diferença entre a fatura do banco e a do app, em palavras. |

@@ -13,12 +13,14 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     ForeignKeyConstraint,
+    Identity,
     Index,
     Integer,
     LargeBinary,
     Numeric,
     SmallInteger,
     String,
+    Text,
     UniqueConstraint,
     func,
     text,
@@ -1544,6 +1546,29 @@ class FinanceInvoiceCheckRow(_Timestamps, Base):
     account_id: Mapped[uuid.UUID] = mapped_column()
     month: Mapped[date] = mapped_column(Date)
     total: Mapped[Decimal] = mapped_column(Numeric(20, 2))
+
+
+class FinanceEntryChangeRow(Base):
+    """O que mudou num lançamento: uma linha por campo, escrita por um gatilho do banco (migração
+    0107), nunca pelo app. Dos textos cifrados, só que mudaram. Sai com o lançamento."""
+
+    __tablename__ = "finance_entry_changes"
+    __table_args__ = (
+        Index(None, "user_id", "transaction_id"),
+        ForeignKeyConstraint(
+            ["user_id", "transaction_id"],
+            ["finance_transactions.user_id", "finance_transactions.id"],
+            ondelete="CASCADE",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    transaction_id: Mapped[uuid.UUID] = mapped_column()
+    changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    field: Mapped[str] = mapped_column(String(16))
+    before: Mapped[str | None] = mapped_column(Text)
+    after: Mapped[str | None] = mapped_column(Text)
 
 
 class FinanceSplitRuleRow(_Timestamps, Base):

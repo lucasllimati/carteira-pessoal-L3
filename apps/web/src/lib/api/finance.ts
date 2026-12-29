@@ -570,6 +570,18 @@ export async function downloadReceipt(receipt: Receipt): Promise<ExportedFile> {
 export const deleteReceipt = (id: string) =>
   request<void>(`/finance/attachments/${encodeURIComponent(id)}`, { method: "DELETE" });
 
+/** Comprovantes do ano: saúde, educação, previdência e a etiqueta "irpf". Só junta. */
+export type FolderGroup = {
+  name: string;
+  entries: { entry: FinanceTransaction; receipts: number }[];
+};
+export const getIrpfFolder = (year: number) =>
+  request<FolderGroup[]>(`/finance/irpf-folder?year=${year}`);
+export async function downloadIrpfFolder(year: number): Promise<ExportedFile> {
+  const response = await send(`/finance/irpf-folder/zip?year=${year}`, { cache: "no-store" });
+  return { blob: await response.blob(), fileName: `comprovantes-${year}.zip` };
+}
+
 // Garantias e notas (H12). Os campos do arquivo são nulos sem a nota.
 export type Warranty = {
   id: string;

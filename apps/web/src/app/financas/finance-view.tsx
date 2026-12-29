@@ -12,6 +12,7 @@ import * as api from "@/lib/api";
 import { currentMonth, shiftMonth, tabFromQuery, TAB_SLUGS } from "@/lib/finance";
 import { formatMonthLong } from "@/lib/format";
 import type { Filters } from "@/lib/transaction-filters";
+import { onEntriesAsked } from "@/lib/open-entries";
 import { whenFree } from "@/lib/when-free";
 
 import { AccountsTab } from "./accounts-tab";
@@ -132,6 +133,15 @@ export function FinanceView() {
     setTab("transactions");
     window.scrollTo({ top: 0 });
   };
+  // Um lançamento achado na busca do topo: abre o mês dele, já filtrado.
+  useEffect(
+    () =>
+      onEntriesAsked(({ month: wantedMonth, search }) => {
+        setMonth(wantedMonth);
+        setFocus((old) => ({ filters: { q: search }, count: old.count + 1 }));
+      }),
+    [],
+  );
   /** Em outro mês, o dia escolhido no calendário não existe mais. */
   const changeMonth = (next: string) => {
     setFocus(NO_FOCUS);

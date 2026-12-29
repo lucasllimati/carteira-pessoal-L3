@@ -58,3 +58,4 @@ Use a skill `adr` para criar novos registros.
 | [0052](0052-de-onde-saiu-o-dinheiro.md) | De onde saiu o dinheiro: ordem das rendas, a renda escolhida num gasto e o guardado (`pay_order`, `paid_by_id`, migração 0102); resgate primeiro e compra no cartão pela fatura (`invoice_month`, 0104) | Aceito |
 | [0053](0053-caixinhas-do-nubank.md) | Caixinhas: renda fixa com nome, descrição e saldo da pessoa (`is_box`), e o total do banco por taxa (`finance_bank_boxes`, migração 0103) | Aceito |
 | [0054](0054-pessoas-e-fatura-conferida.md) | Extrato por pessoa (quem pagou cada devolução), divisão de sempre (`finance_split_rules`) e fatura conferida com o banco (`finance_invoice_checks`), migração 0106 | Aceito |
+| [0055](0055-historico-do-lancamento.md) | Histórico do lançamento por gatilho no banco (`finance_entry_changes`), migração 0107 | Aceito |

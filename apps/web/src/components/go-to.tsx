@@ -5,14 +5,38 @@ import { useEffect, useMemo, useState } from "react";
 
 import { SearchIcon } from "@/components/icons";
 import { Modal } from "@/components/modal";
+import { usePortfolio } from "@/components/portfolio-provider";
 import { FIELD } from "@/components/trade-form";
-import { filterDestinations, type Destination } from "@/lib/go-to";
+import { entryOf } from "@/lib/entry-name";
+import { formatDate, formatMoney } from "@/lib/format";
+import { todayIso } from "@/lib/forms";
+import { type Destination, filterDestinations } from "@/lib/go-to";
+import { askEntries } from "@/lib/open-entries";
+import { loadSearchBase, MIN_QUERY, type SearchBase, searchBase } from "@/lib/search-all";
 
-/** Botão "Ir para..." (atalho Ctrl/⌘ + K): acha uma tela pelo nome, em qualquer largura. */
+/**
+ * Botão "Ir para..." (atalho Ctrl/⌘ + K): acha uma tela, um ativo da carteira ou um lançamento.
+ * Os dados são lidos uma vez por abertura, só quando a pessoa digita, e a busca é no navegador.
+ */
 export function GoTo({ items }: { items: Destination[] }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const { hidden } = usePortfolio();
+  const [base, setBase] = useState<SearchBase | "loading" | null>(null);
   const found = useMemo(() => filterDestinations(items, query), [items, query]);
+  const more = useMemo(
+    () => searchBase(base === null || base === "loading" ? NOTHING : base, query),
+    [base, query],
+  );
+  const searching = base === "loading" && query.trim().length >= MIN_QUERY;
+
+  function type(text: string) {
+    setQuery(text);
+    if (base === null && text.trim().length >= MIN_QUERY) {
+      setBase("loading");
+      void loadSearchBase(todayIso()).then(setBase);
+    }
+  }
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -28,6 +52,7 @@ export function GoTo({ items }: { items: Destination[] }) {
   function close() {
     setOpen(false);
     setQuery("");
+    setBase(null); // na próxima abertura, lê de novo
   }
 
   return (
@@ -47,29 +72,78 @@ export function GoTo({ items }: { items: Destination[] }) {
         <input
           autoFocus
           value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="Digite o nome da tela"
-          aria-label="Nome da tela"
+          onChange={(event) => type(event.target.value)}
+          placeholder="Tela, ativo ou lançamento"
+          aria-label="Tela, ativo ou lançamento"
           className={FIELD}
         />
-        {found.length === 0 ? (
-          <p className="text-muted text-sm">Nenhuma tela com esse nome.</p>
-        ) : (
-          <ul className="flex max-h-[50dvh] flex-col overflow-y-auto">
+        <p role="status" className="text-muted text-sm empty:hidden">
+          {searching
+            ? "Procurando ativos e lançamentos…"
+            : found.length + more.assets.length + more.entries.length === 0
+              ? "Nada com esse nome."
+              : ""}
+        </p>
+        <div className="flex max-h-[50dvh] flex-col gap-3 overflow-y-auto">
+          <Results title={query.trim() ? "Telas" : null}>
             {found.map((item) => (
-              <li key={item.href}>
-                <Link
-                  href={item.href}
-                  onClick={close}
-                  className="hover:bg-mist focus-visible:outline-brand block rounded-xl px-3 py-2.5 text-sm font-medium focus-visible:outline-2"
-                >
-                  {item.label}
-                </Link>
-              </li>
+              <Link key={item.href} href={item.href} onClick={close} className={ITEM}>
+                {item.label}
+              </Link>
             ))}
-          </ul>
-        )}
+          </Results>
+          <Results title="Ativos">
+            {more.assets.map((asset) => (
+              <Link
+                key={asset.ticker}
+                href={`/ativo?codigo=${encodeURIComponent(asset.ticker)}`}
+                onClick={close}
+                className={ITEM}
+              >
+                {asset.ticker}
+                {asset.name && <span className="text-muted font-normal"> · {asset.name}</span>}
+              </Link>
+            ))}
+          </Results>
+          <Results title="Lançamentos">
+            {more.entries.map((entry) => (
+              <Link
+                key={entry.id}
+                href="/financas?aba=lancamentos"
+                onClick={() => {
+                  askEntries({ month: entry.posted_on.slice(0, 7), search: entryOf(entry).name });
+                  close();
+                }}
+                className={ITEM}
+              >
+                <span className="break-words">{entryOf(entry).name}</span>
+                <span className="text-muted block font-normal tabular-nums">
+                  {formatDate(entry.posted_on)} ·{" "}
+                  {formatMoney(entry.amount, entry.currency, hidden)}
+                </span>
+              </Link>
+            ))}
+          </Results>
+        </div>
       </Modal>
     </>
+  );
+}
+
+const NOTHING: SearchBase = { assets: [], entries: [] };
+const ITEM =
+  "hover:bg-mist focus-visible:outline-brand block rounded-xl px-3 py-2.5 text-sm font-medium focus-visible:outline-2 focus-visible:-outline-offset-2";
+
+function Results({ title, children }: { title: string | null; children: React.ReactNode[] }) {
+  if (children.length === 0) return null;
+  return (
+    <section aria-label={title ?? "Telas"}>
+      {title && <h3 className="text-muted px-3 text-xs font-semibold">{title}</h3>}
+      <ul>
+        {children.map((child, index) => (
+          <li key={index}>{child}</li>
+        ))}
+      </ul>
+    </section>
   );
 }

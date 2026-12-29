@@ -530,6 +530,8 @@ export type TagLimit = {
   spent: string;
   /** Negativo quando passou do teto. */
   left: string;
+  /** Quem ainda deve destes gastos; sem nome quando a pessoa não disse com quem dividiu. */
+  owed: { who: string | null; amount: string }[];
 };
 export const listTagLimits = () => request<TagLimit[]>("/finance/tag-limits");
 export const saveTagLimit = (body: Pick<TagLimit, "tag" | "amount" | "starts_on" | "ends_on">) =>

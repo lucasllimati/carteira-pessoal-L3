@@ -136,6 +136,15 @@ export function LimitList({
                 />
               </div>
             )}
+            {limit.owed.length > 0 && (
+              <p className="break-words">
+                Ainda te devem:{" "}
+                {limit.owed
+                  .map((one) => `${one.who ?? "sem nome"} ${money(one.amount)}`)
+                  .join(", ")}
+                .
+              </p>
+            )}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className={over ? "text-loss font-medium" : "text-muted"}>
                 {over

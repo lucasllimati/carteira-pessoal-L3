@@ -49,6 +49,10 @@ Por pessoa (não pela carteira de investimentos em uso). Contas e categorias sã
 | `warranties-tab.tsx` | Aba Garantias (`?aba=garantias`): o que comprou, até quando a garantia vale e a nota (PDF ou foto, até 2 MB, cifrada). |
 | `transaction-row.tsx` | A linha de Lançamentos: categoria na hora, "Aplicar a parecidos", a pergunta do app em "Para resolver" e a caixa de marcar. |
 | `hint-note.tsx` | A pergunta do app (transferência, devolução, soma de devoluções ou categoria) e o que o "Sim" faz. |
+| `foreign-tax-card.tsx` | O IOF que veio separado da compra no exterior, em Para resolver: pôr junto ou "Não é desta". |
+| `foreign-tax-card.test.tsx` | Compra, IOF e total; sem itens e valores ocultos. |
+| `repeated-card.tsx` | "Parecem repetidos", em Para resolver: o que fica, o que sai e "São diferentes". |
+| `repeated-card.test.tsx` | O que cada lado mostra, sem pares e valores ocultos. |
 | `review-head.tsx` | "Para resolver" (`?aba=conciliar`): quanto falta, a fila um por um, as categorias reconhecidas e os outros meses. |
 | `review-cards.tsx` | Em "Para resolver": renda por origem, falta receber e devoluções já ligadas (editar abre o gasto nas devoluções dele, para mudar o valor, tirar ou ligar outra; desfazer solta). |
 | `review.test.tsx` | Testes de "Para resolver", da linha, da mudança de vários, das caixinhas e do aviso no Resumo. |
@@ -62,6 +66,7 @@ Por pessoa (não pela carteira de investimentos em uso). Contas e categorias sã
 | `category-options.test.tsx` | Um tipo só, a já escolhida e o estorno na entrada. |
 | `signed-money.tsx` | O valor com o sinal, também para o leitor de tela. |
 | `run.ts` | O tipo de "roda a ação e relê a tela". |
+| `entry-changes.tsx` | "O que mudou", na janela do lançamento: a lista só é pedida ao abrir. |
 | `entry-editor.tsx` | O lançamento por inteiro, novo ou aberto da lista (ADR 0043): `EntryEditor` lê e `EntryForm` mostra tudo num formulário só, com partes que abrem e fecham. |
 | `entry-editor.test.tsx` | Testes de marcação: novo parcelado, do banco, com partes, pessoas e ligações, transferência e estorno. |
 | `entry-split.tsx` | `PartsSection` (várias categorias) e `PeopleSection` (quem deve, igual, por valor ou por %). |

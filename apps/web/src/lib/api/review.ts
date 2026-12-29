@@ -379,3 +379,38 @@ export const getInvestmentMatches = (month: string) =>
 /** Todos ou nenhum: arruma categoria, nome e conferido; o DARF em aberto fica pago. */
 export const acceptInvestmentMatches = (month: string, transaction_ids: string[]) =>
   jsonRequest<void>("/finance/investment-matches/accept", "POST", { month, transaction_ids });
+
+// --- Repetidos que já entraram -----------------------------------------------------------
+
+/** `drop` é o que dá para apagar; o que veio de arquivo fica. */
+export type RepeatedPair = { keep: FinanceTransaction; drop: FinanceTransaction };
+export const listRepeated = (month: string) =>
+  request<RepeatedPair[]>(`/finance/duplicates?month=${encodeURIComponent(month)}`);
+const pairIds = (pair: RepeatedPair) => ({ keep_id: pair.keep.id, drop_id: pair.drop.id });
+/** Apaga o repetido; o que fica recebe a categoria, o nome e a observação que só ele tinha. */
+export const dropRepeated = (pair: RepeatedPair) =>
+  jsonRequest<void>("/finance/duplicates/drop", "POST", pairIds(pair));
+/** São diferentes: os dois ficam conferidos e o aviso não volta. */
+export const keepRepeated = (pair: RepeatedPair) =>
+  jsonRequest<void>("/finance/duplicates/keep", "POST", pairIds(pair));
+
+// --- O que mudou num lançamento ----------------------------------------------------------
+
+export type EntryChange = {
+  changed_at: string;
+  field: string;
+  /** Nulos dos dois lados no nome, na observação e na descrição: só se sabe que mudaram. */
+  before: string | null;
+  after: string | null;
+};
+export const listEntryChanges = (id: string) =>
+  request<EntryChange[]>(`/finance/transactions/${encodeURIComponent(id)}/changes`);
+
+// --- O IOF junto da compra no exterior ---------------------------------------------------
+
+export type PurchaseTax = { tax: FinanceTransaction; purchase: FinanceTransaction };
+export const listForeignTaxes = (month: string) =>
+  request<PurchaseTax[]>(`/finance/foreign-tax?month=${encodeURIComponent(month)}`);
+/** `together`: o IOF recebe a categoria e o nome da compra; senão, só fica conferido. */
+export const answerForeignTax = (month: string, tax_id: string, together: boolean) =>
+  jsonRequest<void>("/finance/foreign-tax", "POST", { month, tax_id, together });

@@ -215,6 +215,11 @@ def view(
     )
 
 
+def _sealed(fin: Finance, label: str, old: bytes | None, text: str) -> bytes:
+    """O mesmo texto fica como estava: cifrar de novo pareceria uma mudança no histórico."""
+    return old if old is not None and fin.open(label, old) == text else fin.seal(label, text)
+
+
 def set_title(fin: Finance, transaction_id: uuid.UUID, raw: str | None) -> None:
     """O nome que a pessoa dá ao lançamento; vazio volta ao do banco. A descrição fica como
     veio: é ela que evita duplicar na importação, casa com as regras e com os reembolsos."""
@@ -225,7 +230,7 @@ def set_title(fin: Finance, transaction_id: uuid.UUID, raw: str | None) -> None:
     row = fin.repo.transaction(fin.user_id, transaction_id)
     if row is None:
         raise FinanceNotFoundError("Lançamento não encontrado.")
-    row.title = fin.seal(TITLE, text) if text else None
+    row.title = _sealed(fin, TITLE, row.title, text) if text else None
     fin.audit.record(fin.user_id, "finance.transaction_titled", "nome de um lançamento")
 
 
@@ -356,8 +361,8 @@ def update_transaction(fin: Finance, transaction_id: uuid.UUID, data: Transactio
         "account_id": data.account_id,
         "posted_on": data.posted_on,
         "amount": data.amount,
-        "description": fin.seal(DESCRIPTION, description),
-        "note": fin.seal(NOTE, note) if note else None,
+        "description": _sealed(fin, DESCRIPTION, row.description, description),
+        "note": _sealed(fin, NOTE, row.note, note) if note else None,
     }
     if data.category_id is not None and row.transfer_id is None:
         category_or_raise(fin, data.category_id)
@@ -388,7 +393,9 @@ def categorize(
     if not keep_note:
         text = _clean_text(note or "", MAX_NOTE, "Observação")
         fin.repo.update_transaction(
-            fin.user_id, transaction_id, {"note": fin.seal(NOTE, text) if text else None}
+            fin.user_id,
+            transaction_id,
+            {"note": _sealed(fin, NOTE, row.note, text) if text else None},
         )
     if category_id is None:
         recompute(fin, [row])  # sem escolha manual: volta a valer a regra

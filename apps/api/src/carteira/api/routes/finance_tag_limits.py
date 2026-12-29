@@ -13,7 +13,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Response, status
 from pydantic import BaseModel, Field
 
-from carteira.api.deps import require_web_client
+from carteira.api.deps import Today, require_web_client
 from carteira.api.routes.finance import Fin, finance_errors
 from carteira.application.finance import tag_limits as cases
 
@@ -30,6 +30,11 @@ class TagLimitIn(BaseModel):
     ends_on: Day = None
 
 
+class OwedOut(BaseModel):
+    who: str | None  # nulo: gasto dividido sem dizer com quem
+    amount: str
+
+
 class TagLimitOut(BaseModel):
     id: uuid.UUID
     tag: str
@@ -38,10 +43,11 @@ class TagLimitOut(BaseModel):
     ends_on: date | None
     spent: str
     left: str
+    owed: list[OwedOut]
 
 
 @router.get("")
-def list_limits(fin: Fin) -> list[TagLimitOut]:
+def list_limits(fin: Fin, today: Today) -> list[TagLimitOut]:
     return [
         TagLimitOut(
             id=item.id,
@@ -51,8 +57,9 @@ def list_limits(fin: Fin) -> list[TagLimitOut]:
             ends_on=item.ends_on,
             spent=f"{item.spent:.2f}",
             left=f"{item.left:.2f}",
+            owed=[OwedOut(who=one.who, amount=f"{one.amount:.2f}") for one in item.owed],
         )
-        for item in cases.list_limits(fin)
+        for item in cases.list_limits(fin, today)
     ]
 
 

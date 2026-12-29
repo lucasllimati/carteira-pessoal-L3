@@ -173,3 +173,17 @@ def test_nobody_sees_or_changes_someone_elses(api: TestClient) -> None:
     assert api.put(check, json={"total": "1.00"}, headers=WEB).status_code == 404
     assert api.delete(f"{RULES}/{uuid.uuid4()}", headers=WEB).status_code == 404
     assert before is not None
+
+
+def test_the_trip_limit_says_who_still_owes(api: TestClient) -> None:
+    account = sign_up(api)
+    trip = spend(api, account, "-100.00", "Hotel", "Mercado")
+    other = spend(api, account, "-80.00", "Padaria", "Mercado")
+    assert assign(api, trip, other).status_code == 204
+    marks = {"tags": ["Viagem"], "reconciled": False}
+    done = api.put(f"/finance/transactions/{trip}/marks", json=marks, headers=WEB)
+    assert done.status_code == 204, done.text
+    limit = {"tag": "viagem", "amount": "500.00"}
+    assert api.put("/finance/tag-limits", json=limit, headers=WEB).status_code == 204
+    [found] = api.get("/finance/tag-limits", headers=WEB).json()
+    assert found["owed"] == [{"who": "Bia", "amount": "100.00"}]

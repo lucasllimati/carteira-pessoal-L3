@@ -112,6 +112,7 @@ const PUBLIC_PATHS = new Set(["/redefinir-senha"]);
 const OTHER_TITLES: Record<string, string> = {
   "/ativo": "Ativo",
   "/administracao": "Administração",
+  "/conferir-posicao": "Conferir posição",
 };
 
 export function AppShell({ children }: { children: React.ReactNode }) {
