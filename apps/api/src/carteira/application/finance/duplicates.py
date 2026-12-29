@@ -121,6 +121,7 @@ def drop_repeated(fin: Finance, keep_id: uuid.UUID, drop_id: uuid.UUID) -> None:
     if keep.reminder is None:
         keep.reminder, keep.reminder_on = drop.reminder, drop.reminder_on
     keep.related = keep.related or drop.related
+    keep.paid_with = keep.paid_with or drop.paid_with
     if drop.tags:
         keep.tags = clean_tags([*(keep.tags or ()), *drop.tags])
     delete_transaction(fin, drop_id)

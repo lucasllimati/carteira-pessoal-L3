@@ -11,9 +11,30 @@ it("junta por forma, do maior para o menor, com cada cartão dentro", () => {
     {
       saved: [],
       spent: [
-        { way: "pix", account_id: "a", total: "50.00", installments: "0.00", count: 1 },
-        { way: "card", account_id: "b", total: "30.00", installments: "10.00", count: 2 },
-        { way: "card", account_id: "c", total: "70.00", installments: "0.00", count: 3 },
+        {
+          way: "pix",
+          account_id: "a",
+          total: "50.00",
+          installments: "0.00",
+          count: 1,
+          entries: [],
+        },
+        {
+          way: "card",
+          account_id: "b",
+          total: "30.00",
+          installments: "10.00",
+          count: 2,
+          entries: [],
+        },
+        {
+          way: "card",
+          account_id: "c",
+          total: "70.00",
+          installments: "0.00",
+          count: 3,
+          entries: [],
+        },
       ],
     },
     [account("b", "Azul", "inter"), account("c", "Roxo", "nubank")],

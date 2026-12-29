@@ -253,7 +253,7 @@ O mês fica escolhido no topo. As abas se dividem em **Dia a dia** e **Configura
   - No Caminho, o dinheiro que alguém devolveu e você ligou a um gasto aparece como **Reembolsos**, apontando para o gasto que ele pagou, também no cartão. Ali o gasto aparece inteiro; nos totais do mês continua valendo só a sua parte.
   - **Cascata:** do que entrou, menos cada gasto, até o que sobrou.
   - **Categorias:** para onde foi cada real, no mês ou em 12 meses; gastos por categoria e subcategoria, em horas de trabalho se você quiser; essencial × escolha.
-  - **Cartão, Pix e investido:** por onde saiu o dinheiro do mês: cartão de crédito (cada cartão com o banco, à vista e parcelas), Pix, transferência, boleto, débito, dinheiro e o que o banco não diz. Ao lado, o que foi investido ou guardado e o que voltou em resgates, que não contam como gasto.
+  - **Cartão, Pix e investido:** por onde saiu o dinheiro do mês: cartão de crédito (cada cartão com o banco, à vista e parcelas), Pix, transferência, boleto, débito, dinheiro, tarifas e impostos, e o que o banco não diz. Em **Ver e trocar a forma** você diz a forma de um lançamento ou de todos os daquela conta; também dá na janela do lançamento, em **Forma de pagamento**. No cartão de crédito, a forma vem da conta. Ao lado, o que foi investido ou guardado e o que voltou em resgates, que não contam como gasto.
   - **Contra o normal:** o ritmo do mês, dia a dia, e cada categoria contra a sua média.
   - **6 meses:** receitas e gastos mês a mês, com as médias.
 - **Quanto dá para gastar por dia** até o fim do mês.

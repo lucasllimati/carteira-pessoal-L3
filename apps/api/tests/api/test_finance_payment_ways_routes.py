@@ -51,3 +51,39 @@ def test_the_ways_add_up_to_the_month_and_savings_stay_apart(api: TestClient) ->
     assert len(rows) == 2
     assert flow(api, "2026-12")[1] == "140.00"  # a soma é o gasto do Resumo
     assert [(s["saved"], s["returned"]) for s in found["saved"]] == [("200.00", "80.00")]
+
+
+def test_the_person_says_how_it_was_paid(api: TestClient) -> None:
+    account = sign_up(api)
+    day = "2026-12-10"
+    one = spend(api, account, "-50.00", "Pagamento efetuado|LOJA", "Mercado", day=day)
+    two = spend(api, account, "-30.00", "Pagamento efetuado|ESCOLA", "Mercado", day=day)
+
+    def put(ids: list[str], way: str | None) -> int:
+        body = {"ids": ids, "way": way}
+        return api.put("/finance/payment-ways", json=body, headers=WEB).status_code
+
+    def seen() -> dict[str, str]:
+        return {w["way"]: w["total"] for w in ways(api)["spent"]}
+
+    assert seen() == {"other": "80.00"}
+    assert put([one, two], "boleto") == 204
+    assert seen() == {"boleto": "80.00"}
+    assert ways(api)["spent"][0]["entries"][0]["chosen"] == "boleto"
+    assert put([two], None) == 204
+    assert seen() == {"boleto": "50.00", "other": "30.00"}
+    assert flow(api, "2026-12")[1] == "80.00"  # a forma não muda o gasto
+
+    def edit(**extra: str) -> int:
+        return api.put(f"/finance/entries/{two}", json=extra, headers=WEB).status_code
+
+    assert edit(paid_with="pix") == 204
+    assert edit() == 204  # sem o campo, fica como está
+    assert "pix" in seen()
+    assert edit(paid_with="auto") == 204
+    assert "pix" not in seen()
+    assert put([one], "card") == 422
+    assert put([one, account], "pix") == 404
+
+    sign_up(api, "outra@example.com")
+    assert put([one], "pix") == 404

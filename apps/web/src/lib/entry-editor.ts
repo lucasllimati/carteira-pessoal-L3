@@ -10,6 +10,7 @@ import type {
   FinanceTransaction,
   MissingEntry,
   Payable,
+  PaymentWay,
 } from "./api";
 import { fromCents, percentOfMoney, subtractMoney, sumMoney, toCents } from "./decimal";
 import { entryOf } from "./entry-name";
@@ -97,6 +98,8 @@ export type Draft = {
   reference_on: string;
   reminder: string;
   reminder_on: string;
+  /** A forma dita pela pessoa; "auto" = a do texto do banco. */
+  paid_with: PaymentWay | "auto";
   related: string[];
   debts: DebtDraft[];
   repeat: "once" | EntryRepeat["kind"];
@@ -138,6 +141,7 @@ export function newDraft(start: Pick<Draft, "account_id" | "posted_on"> & Partia
     reference_on: "",
     reminder: "",
     reminder_on: "",
+    paid_with: "auto",
     related: [],
     debts: [],
     repeat: "once",
@@ -178,6 +182,7 @@ export function draftOf({ transaction: item, links, people, debts }: Entry): Dra
     reference_on: item.reference_on ?? "",
     reminder: item.reminder ?? "",
     reminder_on: item.reminder_on ?? "",
+    paid_with: item.paid_with ?? "auto",
     related: item.related,
     debts: debts.map((debt) => ({
       id: debt.id,
@@ -671,6 +676,7 @@ export function readDraft(
       missing,
       reference_on: draft.reference_on || null,
       reminder: same(remindOf(draft), remindOf(saved?.draft ?? null)) ? null : remindOf(draft),
+      paid_with: draft.paid_with === (saved?.draft.paid_with ?? "auto") ? null : draft.paid_with,
       related: same(draft.related, saved?.draft.related ?? []) ? null : draft.related,
       debts:
         saved === null

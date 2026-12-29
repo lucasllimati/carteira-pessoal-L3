@@ -246,6 +246,7 @@ def export_finance(fin: Finance) -> dict[str, Json]:
                 "reminder": t.reminder,
                 "reminder_on": t.reminder_on.isoformat() if t.reminder_on else None,
                 "related": list(t.related),
+                "paid_with": t.paid_with,
                 "parts": [
                     {
                         "category_id": str(p.category_id),

@@ -1,5 +1,5 @@
 /** Por onde saiu o dinheiro do mês: formas de pagamento, cada conta ou cartão, e o investido. */
-import type { FinanceAccount, PaymentWay, PaymentWays } from "./api";
+import type { FinanceAccount, PaidWith, PaymentWay, PaymentWays, WayEntry } from "./api";
 import { subtractMoney, sumMoney, toCents } from "./decimal";
 import { institutionLabel } from "./finance";
 
@@ -10,8 +10,14 @@ export const WAY_LABELS: Record<PaymentWay, string> = {
   boleto: "Boleto",
   debit: "Cartão de débito",
   cash: "Dinheiro e saques",
+  fee: "Tarifa, imposto ou juros",
   other: "O banco não diz como",
 };
+
+/** Volta à forma que o texto do banco conta. */
+export const AUTO_WAY = "auto";
+const CHOICES: PaidWith[] = ["pix", "boleto", "transfer", "debit", "cash", "fee"];
+export const WAY_CHOICES = CHOICES.map((value) => ({ value, label: WAY_LABELS[value] }));
 
 export type WayAccount = {
   id: string;
@@ -22,6 +28,7 @@ export type WayAccount = {
   /** Só no cartão: quanto foi à vista e quanto é parcela. */
   atOnce: string;
   installments: string;
+  entries: WayEntry[];
 };
 export type WayGroup = { way: PaymentWay; label: string; total: string; accounts: WayAccount[] };
 export type SavedGroup = { id: string; name: string; saved: string; returned: string };
@@ -50,6 +57,7 @@ export function waysOf(data: PaymentWays, accounts: readonly FinanceAccount[]) {
             count: row.count,
             atOnce: subtractMoney(row.total, row.installments),
             installments: row.installments,
+            entries: row.entries,
           };
         })
         .sort((a, b) => bigger(a.total, b.total)),

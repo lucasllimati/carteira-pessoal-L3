@@ -71,6 +71,7 @@ from carteira.domain.errors import DomainError
 from carteira.domain.finance.accounts import AccountKind, Institution
 from carteira.domain.finance.categories import CategoryKind
 from carteira.domain.finance.guide import category_help
+from carteira.domain.finance.payment_way import PaymentWay
 from carteira.domain.finance.rules import Rule
 from carteira.domain.finance.trends import Comparison, Lifestyle
 from carteira.domain.money import Currency
@@ -476,6 +477,7 @@ class TransactionOut(BaseModel):
     # O que a pessoa quer rever depois, o dia (se disse) e quem tem a ver com ele.
     reminder: str | None
     reminder_on: date | None
+    paid_with: PaymentWay | None  # a que a pessoa disse
     related: list[str]
 
 
@@ -513,6 +515,7 @@ def transaction_out(item: tx_cases.TransactionView) -> TransactionOut:
         reference_on=item.reference_on,
         reminder=item.reminder,
         reminder_on=item.reminder_on,
+        paid_with=PaymentWay(item.paid_with) if item.paid_with else None,
         related=list(item.related),
     )
 

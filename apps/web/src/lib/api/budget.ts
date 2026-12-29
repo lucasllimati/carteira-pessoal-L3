@@ -144,7 +144,19 @@ export const getFinanceInsights = (month: string) =>
 
 /** O que já está comprometido em cada fatura a partir do mês. */
 /** `transfer`: o banco diz só "transferência". `other`: o texto não diz. */
-export type PaymentWay = "card" | "pix" | "transfer" | "boleto" | "debit" | "cash" | "other";
+export type PaymentWay =
+  "card" | "pix" | "transfer" | "boleto" | "debit" | "cash" | "fee" | "other";
+/** O que a pessoa pode dizer: o cartão de crédito vem da conta. */
+export type PaidWith = Exclude<PaymentWay, "card" | "other">;
+export type WayEntry = {
+  id: string;
+  description: string;
+  title: string | null;
+  posted_on: string;
+  amount: string;
+  /** `null`: a que o texto do banco conta. */
+  chosen: PaymentWay | null;
+};
 /** Por onde saiu o dinheiro do mês, em reais. */
 export type PaymentWays = {
   /** Somam o gasto do mês; `installments`: do total, o que é parcela. */
@@ -154,10 +166,14 @@ export type PaymentWays = {
     total: string;
     installments: string;
     count: number;
+    /** Vazio no cartão. */
+    entries: WayEntry[];
   }[];
   /** Investido ou guardado, e o que voltou: não é gasto. */
   saved: { account_id: string; category_id: string; saved: string; returned: string }[];
 };
+export const setPaidWith = (ids: string[], way: PaidWith | null) =>
+  jsonRequest<void>("/finance/payment-ways", "PUT", { ids, way });
 export const getPaymentWays = (month: string) =>
   request<PaymentWays>(`/finance/payment-ways?month=${encodeURIComponent(month)}`);
 

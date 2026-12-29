@@ -15,6 +15,7 @@ import { count } from "@/lib/plural";
 import { whenFree } from "@/lib/when-free";
 
 import type { OpenEntries } from "./finance-view";
+import { WayEntries } from "./way-entries";
 
 type Common = {
   accounts: api.FinanceAccount[];
@@ -34,18 +35,20 @@ export function PaymentWaysCard({ month, ...common }: Common & { month: string }
       </div>
     );
   if (state.kind === "error") return <LoadError message={state.message} onRetry={reload} />;
-  return <PaymentWaysList data={state.data} {...common} />;
+  return <PaymentWaysList data={state.data} month={month} onChanged={reload} {...common} />;
 }
 
 const isZero = (value: string) => toCents(value) === BigInt(0);
 
 export function PaymentWaysList({
   data,
+  month,
+  onChanged,
   accounts,
   categories,
   hidden,
   onEntries,
-}: Common & { data: api.PaymentWays }) {
+}: Common & { data: api.PaymentWays; month: string; onChanged: () => Promise<void> }) {
   const spent = waysOf(data, accounts);
   const stored = savedOf(data, categories);
   const money = (value: string) => formatMoney(value, "BRL", hidden);
@@ -89,40 +92,59 @@ export function PaymentWaysList({
                 </summary>
                 <ul className="divide-line divide-y pl-4">
                   {group.accounts.map((account) => (
-                    <li
-                      key={account.id}
-                      className="flex items-center justify-between gap-3 py-2 text-sm"
-                    >
-                      <span className="min-w-0">
-                        <span className="block font-medium break-words">
-                          {account.name}
-                          {account.bank && <span className="text-muted"> · {account.bank}</span>}
+                    <li key={account.id}>
+                      <div className="flex items-center justify-between gap-3 py-2 text-sm">
+                        <span className="min-w-0">
+                          <span className="block font-medium break-words">
+                            {account.name}
+                            {account.bank && <span className="text-muted"> · {account.bank}</span>}
+                          </span>
+                          <span className="text-muted block">
+                            {count(account.count, "lançamento")}
+                            {group.way === "card" &&
+                              !isZero(account.installments) &&
+                              ` · à vista ${money(account.atOnce)} · parcelas ${money(account.installments)}`}
+                          </span>
                         </span>
-                        <span className="text-muted block">
-                          {count(account.count, "lançamento")}
-                          {group.way === "card" &&
-                            !isZero(account.installments) &&
-                            ` · à vista ${money(account.atOnce)} · parcelas ${money(account.installments)}`}
+                        <span className="flex shrink-0 flex-col items-end">
+                          <span className="tabular-nums">{money(account.total)}</span>
+                          {group.way === "card" && (
+                            <button
+                              type="button"
+                              onClick={() => onEntries({ account: account.id })}
+                              className={BTN_LINK}
+                            >
+                              Ver<span className="sr-only"> os lançamentos de {account.name}</span>
+                            </button>
+                          )}
                         </span>
-                      </span>
-                      <span className="flex shrink-0 flex-col items-end">
-                        <span className="tabular-nums">{money(account.total)}</span>
-                        {group.way === "card" && (
-                          <button
-                            type="button"
-                            onClick={() => onEntries({ account: account.id })}
-                            className={BTN_LINK}
-                          >
-                            Ver<span className="sr-only"> os lançamentos de {account.name}</span>
-                          </button>
-                        )}
-                      </span>
+                      </div>
+                      {account.entries.length > 0 && (
+                        <details>
+                          <summary className="text-brand focus-visible:outline-brand flex min-h-11 cursor-pointer items-center text-sm font-medium focus-visible:outline-2">
+                            Ver e trocar a forma
+                            <span className="sr-only">
+                              {" "}
+                              dos lançamentos de {account.name} em {group.label}
+                            </span>
+                          </summary>
+                          <WayEntries
+                            entries={account.entries}
+                            account={account.id}
+                            month={month}
+                            hidden={hidden}
+                            onEntries={onEntries}
+                            onChanged={onChanged}
+                          />
+                        </details>
+                      )}
                     </li>
                   ))}
                 </ul>
                 {group.way === "other" && (
                   <p className="text-muted pt-1 pl-4 text-xs">
                     O texto do extrato não diz se foi Pix, boleto ou débito, ou você lançou à mão.
+                    Abra e diga a forma de cada um.
                   </p>
                 )}
               </details>
@@ -138,7 +160,8 @@ export function PaymentWaysList({
           </h2>
           <p className={`${KPI_1} mt-1`}>{money(stored.saved)}</p>
           <p className={SUBTITLE}>
-            Não é gasto: o dinheiro continua seu.
+            Não é gasto: o dinheiro continua seu. Falta algum? Abra o lançamento e escolha a
+            categoria do investimento.
             {!isZero(stored.returned) && ` Voltaram ${money(stored.returned)} em resgates.`}
           </p>
         </div>

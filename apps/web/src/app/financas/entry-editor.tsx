@@ -48,6 +48,7 @@ import { PaidBySection } from "./paid-by-section";
 import { SignedMoney } from "./signed-money";
 import { SubcategoryField } from "./subcategory-field";
 import { TransactionReceipts } from "./transaction-receipts";
+import { WayOptions } from "./way-entries";
 
 type Common = {
   accounts: api.FinanceAccount[];
@@ -733,6 +734,18 @@ export function EntryForm({
             >
               <PaidBySection id={item.id} money={money} />
             </Section>
+          )}
+          {out && !isCard && (
+            <label className={LABEL}>
+              Forma de pagamento
+              <select
+                value={draft.paid_with}
+                onChange={(e) => set({ paid_with: e.target.value as Draft["paid_with"] })}
+                className={`${FIELD} sm:w-72`}
+              >
+                <WayOptions />
+              </select>
+            </label>
           )}
           <Section
             title="Lembrete e pessoas"
