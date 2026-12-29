@@ -99,3 +99,55 @@ def test_only_the_owner_and_only_assets_of_the_portfolio(api: TestClient) -> Non
     assert api.get(URL, headers=WEB).json() == []
     assert api.post(f"{url}/reread", headers=WEB).status_code == 404
     assert api.delete(url, headers=WEB).status_code == 404
+
+
+def test_a_planned_purchase_waits_and_then_is_done_or_dropped(api: TestClient) -> None:
+    sign_up(api)
+    waiting = body(ticker="WEGE3", wait_days=7, exit_rule="Se a dívida dobrar")
+
+    item = api.post(URL, json=waiting, headers=WEB).json()
+
+    end = (TODAY + timedelta(days=7)).isoformat()
+    assert (item["state"], item["wait_until"], item["reread_on"]) == ("waiting", end, end)
+    assert item["exit_rule"] == "Se a dívida dobrar"
+    url = f"{URL}/{item['id']}"
+    review = {"verdict": "right"}
+    assert api.post(f"{url}/review", json=review, headers=WEB).status_code == 422
+    assert api.post(f"{url}/reread", headers=WEB).status_code == 422
+    dropped = api.post(f"{url}/decide", json={"done": False}, headers=WEB).json()
+    assert (dropped["state"], dropped["bought_on"]) == ("dropped", TODAY.isoformat())
+    assert api.post(f"{url}/decide", json={"done": True}, headers=WEB).status_code == 422
+
+
+def test_reviewing_keeps_the_result_and_exports_it(api: TestClient) -> None:
+    sign_up(api)
+    buy(api)
+    item = api.post(URL, json=body(action="sell"), headers=WEB).json()
+    url = f"{URL}/{item['id']}"
+
+    seen = api.post(
+        f"{url}/review", json={"verdict": "partly", "lesson": "Vendi com medo"}, headers=WEB
+    ).json()
+    exported = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
+
+    assert (item["action"], item["state"], item["verdict"]) == ("sell", "done", None)
+    assert (seen["verdict"], seen["lesson"], seen["reviewed_on"]) == (
+        "partly",
+        "Vendi com medo",
+        TODAY.isoformat(),
+    )
+    assert exported["purchase_reasons"][0]["verdict"] == "partly"
+    account = {"verdict": "right", "lesson": "conta 12345678-9 no banco"}
+    assert api.post(f"{url}/review", json=account, headers=WEB).status_code == 422
+
+
+def test_selling_needs_the_asset_and_others_cannot_decide(api: TestClient) -> None:
+    sign_up(api)
+    assert api.post(URL, json=body(action="sell", wait_days=1), headers=WEB).status_code == 404
+    item = api.post(URL, json=body(wait_days=1), headers=WEB).json()
+
+    sign_up(api, "bia@example.com")
+
+    url = f"{URL}/{item['id']}"
+    assert api.post(f"{url}/decide", json={"done": True}, headers=WEB).status_code == 404
+    assert api.post(f"{url}/review", json={"verdict": "right"}, headers=WEB).status_code == 404

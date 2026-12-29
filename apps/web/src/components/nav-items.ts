@@ -120,7 +120,8 @@ export const GROUPS: { label: string | null; items: NavItem[] }[] = [
       {
         href: "/lancamentos",
         label: "Compras e vendas",
-        hint: "Extrato de operações, à mão ou do arquivo",
+        hint: "Extrato de operações e o diário de decisões",
+        also: ["/decisoes"],
         Icon: EntriesIcon,
       },
       {
@@ -205,6 +206,7 @@ export const SECTIONS: readonly (readonly Tab[])[] = [
   ],
   [
     { href: "/lancamentos", label: "Compras e vendas" },
+    { href: "/decisoes", label: "Diário de decisões" },
     { href: "/importar", label: "Importar investimentos" },
   ],
   [

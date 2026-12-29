@@ -149,7 +149,8 @@ EXPORT_FORMAT: Final = "carteira-export"
 #      (`finance.split_rules`) e o total de cada fatura no banco (`finance.invoice_checks`).
 # v84: + o que mudou em cada lançamento (`finance.entry_changes`).
 # v85: + conversões de dólar (`dollar_conversions`).
-EXPORT_VERSION: Final = 85
+# v86: + diário de decisões (o que se decidiu, a espera e o resultado em `purchase_reasons`).
+EXPORT_VERSION: Final = 86
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
@@ -725,6 +726,13 @@ def _holdings_export(data: AccountData, user_id: uuid.UUID) -> dict[str, JsonVal
                 "bought_on": row.bought_on.isoformat(),
                 "reason": row.reason,
                 "reread_on": row.reread_on.isoformat(),
+                "action": row.action,
+                "state": row.state,
+                "wait_until": row.wait_until.isoformat() if row.wait_until else None,
+                "exit_rule": row.exit_rule,
+                "verdict": row.verdict,
+                "lesson": row.lesson,
+                "reviewed_on": row.reviewed_on.isoformat() if row.reviewed_on else None,
             }
             for row in data.reasons.list_for(user_id)
         ],

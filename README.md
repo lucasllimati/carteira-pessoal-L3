@@ -9,7 +9,7 @@ Plataforma pessoal (e familiar) para controlar **todos os investimentos e as fin
 - **Planejamento:** análise da carteira (rentabilidade contra índices, concentração, FGC), metas de patrimônio e renda passiva, número mágico, objetivos, simulador, agenda com arquivo de calendário e fechamento do mês.
 - **Família:** cada pessoa com os dados isolados; uma carteira pode ser compartilhada só para ver com outra conta.
 
-O que já foi entregue e o que falta: [docs/roadmap.md](docs/roadmap.md).
+O que já foi entregue e o que falta: [docs/roadmap.md](docs/roadmap.md). O que cada tela faz: [docs/telas.md](docs/telas.md).
 
 > Ferramenta de apoio. Os cálculos fiscais devem ser conferidos com um contador.
 

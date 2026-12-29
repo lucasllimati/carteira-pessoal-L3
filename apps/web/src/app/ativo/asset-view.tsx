@@ -49,7 +49,7 @@ import { PublicHistoryCard } from "./public-history-card";
 import { AssetIssues } from "./asset-issues";
 import { AssetShortcuts } from "./asset-shortcuts";
 import { AssetNotes } from "./asset-notes";
-import { PurchaseReasons } from "./purchase-reasons";
+import { AssetDecisions } from "./asset-decisions";
 import { AssetProfileForm } from "./asset-profile-form";
 import { EventEditor, IncomeEditor } from "./history-editors";
 
@@ -249,7 +249,7 @@ function AssetPage({ code }: { code: string }) {
 
       <RightsSection hidden={hidden} mainTicker={code} />
 
-      <PurchaseReasons ticker={code} lastBuy={lastBuy} />
+      <AssetDecisions ticker={code} lastBuy={lastBuy} />
 
       <AssetNotes ticker={code} />
 

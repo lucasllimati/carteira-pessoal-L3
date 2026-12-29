@@ -62,3 +62,4 @@ Use a skill `adr` para criar novos registros.
 | [0056](0056-conta-em-dolar.md) | Conta em dólar com saldo, sem prender compra a conversão (`dollar_conversions`), migração 0108 | Aceito |
 | [0057](0057-projecao-dos-proventos.md) | Projeção dos proventos por ativo: normal, pessimista e eventual, o certo no lugar da projeção e a conferência com o que caiu | Aceito |
 | [0058](0058-extrato-da-corretora.md) | Extrato da corretora: categoria sozinha, e cada crédito ao lado do provento esperado, lançado só com o OK | Aceito |
+| [0059](0059-diario-de-decisoes.md) | Diário de decisões: motivo, espera antes de agir e revisão, na mesma tabela do "Por que comprei", migração 0109 | Aceito |

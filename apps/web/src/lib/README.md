@@ -321,6 +321,9 @@
 | `liquidity.test.ts` | Testes de `liquidity.ts`. |
 | `loan-order.ts` | Qual dívida pagar primeiro: a mesma sobra pelos juros mais altos, pela menor ou só as parcelas (`compareOrders`). |
 | `loan-order.test.ts` | Testes de `loan-order.ts`. |
+| `decisions.ts` | Diário de decisões: em espera, para rever, os números do processo e os ativos sem motivo. |
+| `decisions.test.ts` | Testes de `decisions.ts`. |
+| `screens-doc.test.ts` | Falha se uma tela, aba do menu ou aba de Finanças não estiver em `docs/telas.md`. |
 | `agenda.test.ts` | Testes da agenda e do arquivo de calendário, incluindo nome com quebra de linha, virada de ano, 31/12, lista vazia e os recorrentes (sinal, janela, totais por moeda, lembrete só na saída). |
 | `fixed-income.ts` | Indexador e título do Tesouro (ADR 0020): rótulos, `parseIndexer` e `parseTreasury` (mesmas faixas da API; o valor enviado é texto), `describeIndexer` e o rótulo "Estimativa bruta, antes do IR". `TaxRegime`, `TAX_REGIME_LABEL` e `NET_NOTE` (líquido estimado, ADR 0027). |
 | `income-groups.ts` | Proventos agrupados (ADR 0029): `partsText` ("Inclui HGLG13 (R$ 8,40)", só com outro código) e `groupText` (linha do Cadastro). Testes em `income-groups.test.ts`. |

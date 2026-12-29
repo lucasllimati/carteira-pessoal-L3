@@ -159,6 +159,9 @@
 | `term-hint.test.ts` | Testes Vitest de `hintPosition`: abre abaixo do "?", recua na borda direita e encolhe em tela estreita. |
 | `dollar-exposure-card.tsx` | `DollarExposureCard` (Análise): quanto dos investimentos está em dólar pela PTAX e o efeito de uma variação escolhida; simulação, não previsão. |
 | `dollar-gain-card.tsx` | `DollarGainCard` (Análise, Desempenho, e tela do ativo): por ativo do exterior, quanto do ganho em reais veio do preço e quanto do dólar, com o dólar médio das compras. Some sem nada em dólar. |
+| `decision-form.tsx` | Anotar uma decisão: comprar, vender ou manter, o motivo, o que faria vender e a espera. |
+| `decision-list.tsx` | As decisões, com "Fiz", "Desisti", "Já reli", "Como se saiu?" e "Apagar". |
+| `use-decisions.ts` | `useDecisions()`: lê o diário e relê depois de cada mudança. |
 | `market-drop-card.tsx` | `MarketDropCard` (Análise, Risco): "E se a bolsa cair?", com a queda da bolsa e a variação do dólar juntas; quanto sobraria, quanto precisa subir para voltar e quantos meses a reserva cobre. |
 | `go-to.tsx` | `GoTo`: botão "Ir para…" no topo (atalho Ctrl/⌘ + K) que acha uma tela pelo nome. |
 | `confirm-dialog.tsx` | `ConfirmProvider` e `useConfirm()`: confirmação com a janela do app (no lugar do `window.confirm`); `ask(pergunta)` resolve `true` ao confirmar e `false` ao cancelar ou fechar. |

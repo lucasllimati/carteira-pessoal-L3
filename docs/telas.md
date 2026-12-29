@@ -1,0 +1,413 @@
+# Guia das telas
+
+Tudo o que a Carteira faz, tela por tela e na ordem do menu. Este arquivo muda junto com o app: um teste (`apps/web/src/lib/screens-doc.test.ts`) falha se uma tela ou aba ficar de fora.
+
+**Última atualização:** 29/12/2026.
+
+## Como o app é organizado
+
+| Grupo do menu     | Itens                                                                                                      |
+| ----------------- | ---------------------------------------------------------------------------------------------------------- |
+| (topo)            | Visão geral                                                                                                |
+| **Investimentos** | Posições, Renda fixa e reserva, Proventos, Análise, Compras e vendas, Importar, Imposto de renda           |
+| **Dia a dia**     | Finanças, Patrimônio, Pendências, Agenda, Resumos                                                          |
+| **Rodapé**        | Carteiras e família, Glossário, Lixeira, Conta e privacidade e, para quem cuida do servidor, Administração |
+
+- **No computador**, o menu fica do lado esquerdo e as telas irmãs viram abas no topo.
+- **No celular**, a barra de baixo tem Início, Finanças, **+** (adicionar), Posições e Mais.
+- **Quem só usa Finanças** vê apenas o grupo Dia a dia.
+
+### O que vale em todas as telas
+
+- **Ocultar valores:** esconde todo dinheiro da tela com um toque.
+- **Ir para… (Ctrl + K):** acha qualquer tela pelo nome.
+- **Carteira em uso:** troca entre as suas carteiras, no topo.
+- **Cotações:** são opcionais. Ligadas, só os códigos dos ativos saem do computador, nunca quantidades ou valores.
+- **Reais e dólares:** aparecem separados, com a chave de moeda onde há os dois.
+- **Selos no menu:** pendências, DARF, orçamento estourado e preço abaixo do teto.
+- **Tema claro ou escuro**, e tabelas que podem ser baixadas em planilha.
+- O app organiza e calcula. Ele não recomenda compra nem venda e não opera na corretora.
+
+---
+
+## Visão geral (`/`)
+
+O retrato dos investimentos hoje.
+
+- **Investido hoje:** o valor da carteira, com o resultado e os proventos.
+- **Frase-resumo:** como a bolsa foi no mês contra o CDI, os proventos e quantos ativos estão abaixo do preço teto.
+- **O que fazer agora:** pendências, compras para rebalancear e oportunidades.
+- **Próximos 7 dias:** contas, faturas, DARF, proventos, vencimentos e lembretes. Mostra também o que mudou desde a sua última visita.
+- **Gráficos:** evolução do valor de mercado e do aplicado; proventos mês a mês; onde está o dinheiro.
+- **Quanto a bolsa rendeu:** no mês, no ano e desde o início, com o CDI ao lado.
+- **Hoje no mercado:** quais ativos mais mexeram no seu dinheiro.
+- **Reserva de emergência:** quantos meses de gasto ela cobre.
+- **Primeiros passos:** o que falta configurar, até terminar.
+
+---
+
+# Investimentos
+
+## Posições: Ativos (`/carteira`)
+
+Tudo o que você tem na bolsa.
+
+- **Coisas para conferir:** preço estranho, custo faltando, provento que não bate ou código que mudou, com o botão para corrigir.
+- **Visão Por classe:** uma caixa por classe, com peso, valor, rentabilidade, meta e quanto falta. Dá para arrastar as caixas e recolher.
+- **Tabela de ativos:** quantidade, preço médio, preço atual, variação, rentabilidade com proventos, valor, peso, meta, "Comprar?" com o motivo e corretora. Toda coluna ordena.
+- **Preço atual:** toque para ver a variação de hoje, 7, 30, 60, 90 dias e 12 meses.
+- **Visão Balanceamento:** meta de cada ativo, quanto falta ou sobra, preço teto e troca de classe.
+- **Metas por classe:** a divisão desejada, o plano de aporte e a meta Brasil × exterior. Aceita classes criadas por você.
+- **Vendas:** cada venda, por ano e por ativo, com resultado e custos. "E se eu não tivesse vendido?" compara com hoje.
+- **Direitos e recibos de subscrição:** abertos e encerrados.
+
+## Posições: Exterior e dólar (`/exterior`)
+
+A conta em dólar.
+
+- Registro de cada conversão, com IOF e taxa, e a ligação com o lançamento do banco.
+- Saldo em dólar, dólar médio pago e quanto as taxas custaram.
+- **Ganho de verdade:** o resultado em reais, com o câmbio.
+- Gráfico do valor, do preço do dólar ou das taxas.
+
+## Posições: Número mágico (`/metas`)
+
+Quantas cotas fazem o rendimento de um mês comprar uma cota nova.
+
+- Por ativo: quantidade, rendimento por cota, número mágico, quanto falta e níveis.
+- **Metas em etapas**, por quantidade ou por valor, para um ou vários ativos.
+- **Aporte do mês:** planejado e feito.
+- **Tenho um valor para aportar:** o que comprar para fechar mais metas.
+- **Mês a mês:** a evolução de cada ativo desde janeiro.
+
+## Posições: Cadastro dos ativos (`/cadastro`)
+
+- Categoria sua, setor, segmento, gestora, administrador e região de cada ativo.
+- Sugestão automática de setor pela B3 e de gestora dos FIIs pela CVM.
+- Preenchimento de vários ativos de uma vez e filtro "Só o que falta cadastrar".
+- **Códigos que mudaram:** junta o histórico do código antigo com o do novo.
+
+## Tela do ativo (`/ativo`)
+
+Abre ao tocar no código de qualquer ativo.
+
+- Posição e desempenho; avisos daquele ativo; evolução; quantidade ao longo do tempo.
+- **Proventos:** recebidos por mês e tipo, yield on cost e o que vai cair.
+- **O que o ativo já pagou:** proventos por ação e desdobramentos desde 2000.
+- **Ações:** P/L, P/VP e lucro em 5 anos. **FIIs:** P/VP, vacância, cotistas e histórico.
+- Rentabilidade contra os índices e, no exterior, ganho do preço × ganho do dólar.
+- **Por que comprei ou vendi:** as decisões daquele ativo no diário.
+- Anotações livres, cadastro e simulação de venda.
+- **Histórico completo:** compras, vendas, proventos e eventos, todos com "Editar".
+
+## Conferir posição (`/conferir-posicao`)
+
+Compara a quantidade de cada ativo com a posição copiada da B3 e mostra só o que difere. Nada é enviado.
+
+## Renda fixa e outros (`/renda-fixa`)
+
+Tesouro, CDB, fundos, cripto, previdência e saldo em conta.
+
+- Valor de hoje, aplicado e rendimento, por classe. Aportes, resgates, saldo e encerramento em cada um.
+- **Caixinhas e cofrinhos:** saldo por banco, rendimento pela taxa, atualizar saldo e histórico.
+- **Dividir em caixinhas:** separa o total que o banco manda junto, com nome e valor para cada uma.
+- **Cuidar só à mão:** desliga a comparação automática de uma caixinha com o banco. "Comparar com o banco" religa.
+- **Quando o dinheiro volta:** vencimentos por ano e por prazo.
+- **Venceu:** liga o dinheiro que caiu ao investimento vencido e encerra.
+- **Cobertura do FGC** por banco e **previdência** (PGBL e alíquotas).
+
+## Renda fixa: Comparador (`/renda-fixa/comparador`)
+
+Qual rende mais depois do imposto? Compara até seis opções, com o imposto, a taxa líquida e o CDB equivalente. Nada é salvo.
+
+## Renda fixa: Reserva de emergência (`/reserva`)
+
+- Quanto você tem, onde está e quanto está travado até o vencimento.
+- Meta em meses de custo e quantos meses já estão cobertos.
+- Rendimento mês a mês.
+
+## Proventos (`/proventos`)
+
+- **Indicadores:** últimos 12 meses, média, este mês, total, dividend yield e yield on cost.
+- **O que vem pela frente:** os próximos 12 meses por ativo, separados em confirmado, anunciado e projetado, com a projeção normal, a pessimista e o eventual à parte.
+- **Projetado e o que caiu:** meses fechados, ativo por ativo.
+- **Esperado e o que caiu na corretora:** o extrato da corretora ligada ao lado dos proventos, com o que faltou em destaque. "Lançar" grava o valor que caiu.
+- **Histórico mês a mês:** por ano, ativo, classe ou tipo, com filtros, melhores meses e planilha.
+- **Evolução contra o ano passado**, em porcentagem e em reais.
+- **Últimos pagamentos:** 3, 6, 12 ou 24 de cada ativo, por cota ou pelo valor que caiu, com média, menor e maior.
+- **Análise com filtros:** por período, tipo, classe, setor e ativo.
+- **Buscar proventos:** procura na B3 e no Yahoo o que falta e o que está diferente.
+- **Quais contas os proventos já pagam** e quanto falta investir para pagar mais uma.
+- **De qual ativo é este dinheiro?** Acha o provento pelo dia e valor do depósito.
+- Crescimento acima da inflação e extrato com registro e correção à mão.
+
+## Proventos: Aluguel de ações (`/aluguel`)
+
+- O que está emprestado, o rendimento por ativo e por ano, e os contratos.
+- Leitura das notas em PDF.
+- **Vale a pena alugar?** Taxa líquida por ação em 12 meses.
+
+## Análise: Desempenho (`/analise`)
+
+- Filtros de moeda e classe e busca por ativo.
+- **Evolução** do valor de mercado e do aplicado, com o ganho em reais e em porcentagem.
+- **Rentabilidade** contra CDI, Selic, IPCA, Ibovespa, IFIX, dólar, S&P 500 ou até 3 ativos à escolha. Por mês e por ano.
+- **De onde veio o resultado:** por classe, e os ativos que mais ajudaram ou atrapalharam.
+- **Como a carteira mudou:** hoje contra uma data.
+- **Quanto custa a carteira por ano**, rankings e ganho do dólar.
+- **Resumo para o assessor:** um arquivo com ou sem valores.
+
+## Análise: Oportunidades (`/analise/oportunidades`)
+
+- Cotação contra o preço médio e o preço teto, com a faixa de 30, 60, 90 ou 120 dias.
+- Comprar para rebalancear, pelo que falta para a meta.
+- **Lista de acompanhamento:** ativos para comprar depois, com preço teto, P/VP máximo e nota.
+
+## Análise: Ações (`/analise/acoes`)
+
+As suas ações lado a lado: valor, P/L, P/VP, lucro sobre o patrimônio e proventos. Embaixo, a rentabilidade só das ações.
+
+## Análise: FIIs (`/analise/fiis`)
+
+Os seus fundos lado a lado: P/VP de hoje e médio, rendimento, vacância, cotistas e valor patrimonial. Traz os avisos dos fundos e a comparação com o IFIX.
+
+## Análise: Comparar (`/analise/comparar`)
+
+Dois ativos da carteira na mesma tabela.
+
+## Análise: Risco (`/analise/risco`)
+
+- **Quedas da bolsa:** quanto está abaixo do pico, a maior queda, o tempo para voltar e o pior período de 12 meses.
+- **Cada queda, dia a dia:** gráfico da distância até o pico, com o Ibovespa ao lado.
+- **E se o mercado cair?** Simula a queda na sua carteira.
+- **Concentração:** limite por ativo e por classe, e quem passou.
+- **Distribuição:** por tipo, categoria, corretora, ativo, setor, segmento, região, gestora e administrador, com a comparação hoje × meta.
+- Exposição ao dólar, renda fixa por instituição e quanto falta em cada classe para voltar à meta.
+
+## Análise: Simulador (`/analise/simulador`)
+
+Quanto o patrimônio pode virar com aporte, prazo e rendimento, com faixas de chance. Guarda cenários.
+
+## Compras e vendas (`/lancamentos`)
+
+- Compras e vendas por mês, em gráfico.
+- Extrato com busca e filtros de período, tipo, origem e corretora.
+- Lançar, repetir, editar e excluir. A venda aparece em vermelho.
+- Definir a corretora de vários de uma vez.
+- Exportar ou editar tudo na planilha.
+
+## Compras e vendas: Diário de decisões (`/decisoes`)
+
+Por que você comprou, vendeu ou manteve.
+
+- **Anotar uma decisão:** o ativo, o motivo e o que faria você vender.
+- **Espera antes de agir:** 1, 7 ou 30 dias. No fim, o app pergunta: "Fiz" ou "Desisti".
+- **Para rever agora:** seis meses depois, o lembrete para reler.
+- **Como se saiu?** Decidi bem, em parte ou mal, e o que aprendi.
+- **Ativos sem motivo escrito**, para começar por eles.
+- **Números do processo:** quantas foram revistas e quantas esperaram até o fim.
+
+## Importar investimentos (`/importar`)
+
+- Excel da B3 (Negociação e Movimentação), nota de corretagem em PDF, modelo CSV ou a planilha editada.
+- Prévia antes de gravar e "Desfazer" em cada importação.
+- **Pasta de notas e extratos:** mostra os arquivos novos (Chrome e Edge no computador).
+- Liga e desliga as cotações.
+
+## Receber arquivo (`/receber`)
+
+No Android, recebe um arquivo pelo "Compartilhar" e pergunta para onde mandar.
+
+## Imposto de renda (`/imposto`)
+
+- **Mensal (DARF):** vendas do mês contra o limite de isenção, valor, código e vencimento, prejuízo a compensar e registro do pagamento.
+- **Declaração (IRPF):** ficha por ativo na ordem do programa, rendimentos por código com botão de copiar, o que falta para declarar e o pacote para o contador.
+- **Exterior (anual):** vendas, proventos e bens do exterior, com a PTAX.
+- **Prejuízo que pode ser usado:** o efeito de cada posição no negativo.
+
+## Comprovantes do ano (`/imposto/comprovantes`)
+
+Os gastos do ano com saúde, educação e previdência, quais ainda estão sem comprovante e o zip com tudo.
+
+---
+
+# Dia a dia
+
+## Finanças (`/financas`)
+
+O mês fica escolhido no topo. As abas se dividem em **Dia a dia** e **Configurar**.
+
+### Resumo
+
+- Em contas, faturas de cartão e o que sobrou no mês.
+- **Quanto dá para gastar por dia** até o fim do mês.
+- **O caminho do dinheiro:** de cada renda até o que ela pagou.
+- **Para onde foi cada real:** por categoria e subcategoria.
+- Ritmo do mês contra o normal; essencial × escolha; guardado e investido.
+- Alertas: cobrança repetida ou mais cara, gasto fora do padrão, fatura contando duas vezes e mês com extrato faltando.
+- Gastos em horas de trabalho, se você quiser.
+
+### Saldo
+
+- O saldo de cada conta, dia a dia, e os próximos dias em que pode faltar dinheiro.
+- **Bate com o banco?** Mostra a diferença e as causas.
+- Fechar e reabrir o mês.
+
+### Lançamentos
+
+- Lista ou tabela, com colunas à sua escolha, filtros guardados e busca.
+- **Todos, Para resolver e Por renda.**
+- Cada lançamento aceita categoria, subcategoria, etiquetas, várias partes, quem deve, devoluções, comprovante e fatura.
+- Mudar vários de uma vez, ligar lançamentos e ver o que mudou em cada um.
+- **Recorrentes do mês:** lançar, pular ou mudar o valor.
+
+### A receber
+
+- Quem deve, quanto e quando cobrar, com mensagem pronta para copiar.
+- Acerto de várias dívidas com um Pix só e divisões de sempre.
+
+### Orçamento
+
+- Limite por categoria, por grupo e por etiqueta, com aviso de perto e de estourado.
+- Passar orçamento de uma categoria para outra e desafios do mês.
+
+### Cartões
+
+- Fatura do mês, próximas 6 faturas, limite e "Pagar fatura".
+- Conferir a fatura com o total do banco.
+- **À vista ou parcelado?** e cashback, pontos e milhas.
+
+### Previsão
+
+- O previsto do mês e dos próximos 12 meses.
+- Assinaturas com o custo por ano, gastos que voltam e o cofrinho dos gastos do ano.
+
+### Dívidas
+
+- Saldo, parcelas e juros de cada uma.
+- **Qual dívida pagar primeiro?** Compara juros mais altos, a menor ou só as parcelas. Aparece com duas dívidas ou mais.
+- **Vale adiantar?** Acabar antes, parcela menor ou investir o dinheiro.
+
+### Tendências
+
+- Calendário de gastos, categoria mês a mês e comparação com o ano passado.
+- Renda × gasto, custos fixos, ritmo por dia da semana e a sua inflação contra o IPCA.
+
+### Garantias
+
+O que você comprou, até quando vale a garantia e a nota.
+
+### Contas e categorias
+
+- Contas com a etiqueta de origem: **Open Finance**, **arquivo** ou **manual**. A ligada ao banco não pode ser apagada por engano.
+- Categorias, subcategorias e o que não conta nos totais.
+
+### Importar extrato
+
+OFX, CSV ou Excel, um ou vários, com prévia e "Desfazer".
+
+### Bancos
+
+Ligar bancos pelo Open Finance (Pluggy), ver a última leitura, desligar e comparar os investimentos do banco com os do app.
+
+### Regras
+
+Categoria automática pelo texto, com teste antes de valer. Aceita colar várias.
+
+## Finanças: Investimentos e banco (`/financas/investimentos`)
+
+Mostra, por mês, se o provento caiu, se o DARF saiu e se o dinheiro enviado à corretora virou investimento. O app acha pelo valor exato e pela data, e nada muda sem o seu OK.
+
+## Finanças: Extrato por pessoa (`/financas/pessoas`)
+
+O que cada pessoa com quem você divide gastou, pagou e ainda deve, para conferir junto ou mandar em PDF.
+
+## Patrimônio (`/patrimonio`)
+
+- **Patrimônio líquido:** investimentos, reserva e contas, menos as faturas, com a taxa de poupança.
+- **Quanto dá para usar, e quando:** hoje, em poucos dias, sem prazo informado ou só no vencimento.
+- **Teste de aperto:** renda menor, gastos maiores e queda da bolsa ao mesmo tempo. Diz por quantos meses o dinheiro aguenta e o que seria preciso vender.
+- **Saúde financeira:** nota de 0 a 100, com o motivo de cada parte.
+- Mês a mês, metas de patrimônio e de renda passiva, "Você há um ano" e FGTS.
+
+## Patrimônio: Objetivos (`/objetivos`)
+
+Nome, valor e prazo, com o progresso e quanto guardar por mês. Pode acompanhar uma conta ou caixinha.
+
+## Pendências (`/pendencias`)
+
+Tudo o que espera uma resposta sua, com o botão para resolver.
+
+## Pendências: Tudo em dia? (`/em-dia`)
+
+A última leitura de cada fonte e o que fazer com a que parou.
+
+## Agenda (`/agenda`)
+
+- Vencidos e próximos 60 dias: DARF, faturas, proventos, vencimentos e contas.
+- Datas do ano e arquivo para o calendário do celular.
+
+## Resumos: Fechamento do mês (`/fechamento`)
+
+- Investimentos, proventos, dinheiro do dia a dia, maiores gastos e imposto do mês.
+- **Do salário ao investimento**, "Foi um mês comum?" e para onde vai o que sobrou.
+- Lista do que conferir antes. Imprime ou salva em PDF.
+
+## Resumos: Resumo da semana (`/resumo`)
+
+Ganho, proventos e gastos dos últimos 7 dias, e o que vem nos próximos 7.
+
+## Resumos: Revisão do trimestre (`/revisao`)
+
+Seis passos com os números, o atalho e a marca "Conferi".
+
+## Resumos: Relatório anual (`/relatorio-anual`)
+
+O ano inteiro: início, dinheiro novo, resultado e fim. Traz proventos, imposto, Finanças do ano e PDF.
+
+---
+
+# Conta e outros
+
+## Carteiras (`/carteiras`)
+
+Criar, renomear, usar, tornar principal e apagar. O imposto segue a carteira principal.
+
+## Família (`/familia`)
+
+- Compartilhar uma carteira só para ver, e ver as que compartilharam com você.
+- Somar os investimentos da família.
+
+## Relatório do mês (`/familia/relatorio`)
+
+O mês resumido para ler com a família, imprimir ou guardar em PDF.
+
+## Folha para a família (`/familia/folha`)
+
+Onde está cada conta e investimento, para imprimir. Não tem nenhuma senha.
+
+## Glossário (`/glossario`)
+
+O que cada termo quer dizer.
+
+## Lixeira (`/lixeira`)
+
+O que você apagou nos últimos 30 dias, para pôr de volta.
+
+## Mais (`/mais`)
+
+O menu completo no celular.
+
+## Conta e privacidade (`/conta`)
+
+- **Segurança:** duas etapas, chaves de acesso, senha, aparelhos e atividade.
+- **Este aparelho:** tema, tela inicial, valores ocultos ao abrir, sair sozinho, instalar no celular e avisos.
+- **Meus dados:** baixar tudo ou apagar a conta.
+
+## Administração (`/administracao`)
+
+Só para quem cuida do servidor: saúde, backup, requisições, fontes e tarefas, pessoas, convites e acessos.
+
+## Redefinir senha (`/redefinir-senha`)
+
+Abre pelo link enviado por quem administra.

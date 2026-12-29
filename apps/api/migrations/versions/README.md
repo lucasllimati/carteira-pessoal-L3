@@ -112,3 +112,4 @@ Ao criar uma migração, adicione a linha aqui e atualize `docs/architecture/mod
 | `20270112_0106_people_and_cards.py` | `0106` | `finance_reimbursements.who` (quem pagou, cifrado), `finance_split_rules` (divisões de sempre) e `finance_invoice_checks` (o total da fatura no banco). Voltar apaga as três. |
 | `20270113_0107_entry_changes.py` | `0107` | `finance_entry_changes` (o que mudou em cada lançamento) e o gatilho que a escreve (ADR 0055). Voltar apaga os dois. |
 | `20270114_0108_dollar_conversions.py` | `0108` | `dollar_conversions`: reais que viraram dólares (e a volta), com IOF, taxa e o lançamento do banco, se ligado (ADR 0056). Voltar apaga a tabela. |
+| `20270115_0109_decision_diary.py` | `0109` | `purchase_reasons` vira o diário de decisões: tipo, espera, o que faria vender e a revisão (ADR 0059). Voltar apaga as vendas, as de manter, as esperas e as desistências. |
