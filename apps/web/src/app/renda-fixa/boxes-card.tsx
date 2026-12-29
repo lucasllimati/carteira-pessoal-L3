@@ -116,6 +116,8 @@ export function BoxesCard({
         }}
       />
       <Modal
+        large={open?.kind === "edit"}
+        wide={open?.kind === "split"}
         open={open !== null}
         onClose={close}
         title={

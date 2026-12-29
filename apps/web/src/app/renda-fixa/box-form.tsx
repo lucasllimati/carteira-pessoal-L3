@@ -100,81 +100,83 @@ export function BoxForm({
           </select>
         </label>
       )}
-      <label className={LABEL}>
-        Nome
-        <input
-          value={draft.name}
-          maxLength={80}
-          placeholder="Reserva, viagem, IPVA"
-          onChange={(e) => set({ name: e.target.value })}
-          className={FIELD}
-        />
-      </label>
-      <label className={LABEL}>
-        Em que banco está
-        <input
-          value={draft.institution}
-          maxLength={60}
-          list={banks}
-          placeholder="Nubank, BTG Pactual, PicPay"
-          onChange={(e) => set({ institution: e.target.value })}
-          className={FIELD}
-        />
-        <datalist id={banks}>
-          {KNOWN_BROKERS.map((name) => (
-            <option key={name} value={name} />
-          ))}
-        </datalist>
-      </label>
-      <label className={LABEL}>
-        Para que é (opcional)
-        <textarea
-          value={draft.description}
-          maxLength={MAX_BOX_DESCRIPTION}
-          rows={2}
-          onChange={(e) => set({ description: e.target.value })}
-          className={FIELD}
-        />
-      </label>
-      <label className={LABEL}>
-        Quanto do CDI ela rende (%)
-        <PercentInput
-          value={draft.rate}
-          onChange={(e) => set({ rate: e.target.value })}
-          className={FIELD}
-        />
-      </label>
-      {from === null && (
+      <div className="grid gap-4 sm:grid-cols-2 lg:gap-5">
         <label className={LABEL}>
-          Quanto há nela hoje (R$)
-          <MoneyInput
-            value={draft.balance}
-            onChange={(e) => set({ balance: e.target.value })}
+          Nome
+          <input
+            value={draft.name}
+            maxLength={80}
+            placeholder="Reserva, viagem, IPVA"
+            onChange={(e) => set({ name: e.target.value })}
             className={FIELD}
           />
         </label>
-      )}
-      <label className="bg-mist flex items-start gap-3 rounded-xl p-4 text-sm">
-        <input
-          type="checkbox"
-          checked={draft.is_emergency_reserve}
-          onChange={(e) => set({ is_emergency_reserve: e.target.checked })}
-          className="accent-brand mt-0.5 size-4"
-        />
-        <span>
-          <span className="font-semibold">Faz parte da reserva de emergência</span>
-          <span className="text-muted mt-0.5 block">
-            Fica fora do patrimônio, das metas e do plano de aporte. O rendimento aparece em
-            Reserva.
+        <label className={LABEL}>
+          Em que banco está
+          <input
+            value={draft.institution}
+            maxLength={60}
+            list={banks}
+            placeholder="Nubank, BTG Pactual, PicPay"
+            onChange={(e) => set({ institution: e.target.value })}
+            className={FIELD}
+          />
+          <datalist id={banks}>
+            {KNOWN_BROKERS.map((name) => (
+              <option key={name} value={name} />
+            ))}
+          </datalist>
+        </label>
+        <label className={`${LABEL} sm:col-span-2`}>
+          Para que é (opcional)
+          <textarea
+            value={draft.description}
+            maxLength={MAX_BOX_DESCRIPTION}
+            rows={2}
+            onChange={(e) => set({ description: e.target.value })}
+            className={FIELD}
+          />
+        </label>
+        <label className={LABEL}>
+          Quanto do CDI ela rende (%)
+          <PercentInput
+            value={draft.rate}
+            onChange={(e) => set({ rate: e.target.value })}
+            className={FIELD}
+          />
+        </label>
+        {from === null && (
+          <label className={LABEL}>
+            Quanto há nela hoje (R$)
+            <MoneyInput
+              value={draft.balance}
+              onChange={(e) => set({ balance: e.target.value })}
+              className={FIELD}
+            />
+          </label>
+        )}
+        <label className="bg-mist flex items-start gap-3 rounded-xl p-4 text-sm sm:col-span-2">
+          <input
+            type="checkbox"
+            checked={draft.is_emergency_reserve}
+            onChange={(e) => set({ is_emergency_reserve: e.target.checked })}
+            className="accent-brand mt-0.5 size-4"
+          />
+          <span>
+            <span className="font-semibold">Faz parte da reserva de emergência</span>
+            <span className="text-muted mt-0.5 block">
+              Fica fora do patrimônio, das metas e do plano de aporte. O rendimento aparece em
+              Reserva.
+            </span>
           </span>
-        </span>
-      </label>
+        </label>
+      </div>
       {error && (
         <p role="alert" className="text-loss text-sm">
           {error}
         </p>
       )}
-      <button type="submit" disabled={busy} className={BTN_PRIMARY}>
+      <button type="submit" disabled={busy} className={`${BTN_PRIMARY} sm:self-start`}>
         {busy ? "Salvando…" : "Salvar caixinha"}
       </button>
     </form>

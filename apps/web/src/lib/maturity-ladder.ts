@@ -21,7 +21,7 @@ export type Ladder = { currency: CurrencyCode; rows: LadderRow[] };
 // Só destas se espera um vencimento; o resto sem data não entra.
 const EXPECTS_DATE = new Set(["renda_fixa", "tesouro"]);
 
-function bucket(date: string | null, today: string): LadderKey {
+export function ladderKey(date: string | null, today: string): LadderKey {
   if (date === null) return "unknown";
   if (date < today) return "overdue";
   if (date <= addDays(today, 30)) return "month";
@@ -43,7 +43,7 @@ export function maturityLadder(holdings: Holding[], today: string): Ladder[] {
   return currencies.map((currency) => {
     const mine = open.filter((h) => h.currency === currency);
     const rows = (Object.keys(LADDER_LABEL) as LadderKey[]).flatMap((key) => {
-      const found = mine.filter((h) => bucket(h.maturity_date, today) === key);
+      const found = mine.filter((h) => ladderKey(h.maturity_date, today) === key);
       if (found.length === 0) return [];
       const total = found.reduce((sum, h) => sum + toCents(h.current_value), BigInt(0));
       return { key, total: fromCents(total), count: found.length };
@@ -89,7 +89,7 @@ const BOND_INDEX: Record<TreasuryBond, LadderIndex> = {
 /** Um Tesouro Renda+ vence décadas à frente: depois disto, os anos se juntam. */
 const MAX_YEARS = 10;
 
-function indexOf(holding: Holding): LadderIndex {
+export function indexOf(holding: Holding): LadderIndex {
   const kind: IndexKind | undefined = holding.indexer?.kind;
   if (kind) return kind;
   return holding.treasury ? BOND_INDEX[holding.treasury.bond] : "other";

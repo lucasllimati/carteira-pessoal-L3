@@ -115,7 +115,7 @@ function MainReserveView() {
             onChanged={changed}
           />
         ))}
-      <Modal open={adding} onClose={() => setAdding(false)} title="Adicionar à reserva">
+      <Modal large open={adding} onClose={() => setAdding(false)} title="Adicionar à reserva">
         <HoldingForm
           reserve
           onSaved={async () => {
@@ -414,6 +414,7 @@ function CurrencyReserve({
         />
       </Modal>
       <Modal
+        large
         open={selected !== null}
         onClose={() => setSelected(null)}
         title={selected?.name ?? "Reserva"}

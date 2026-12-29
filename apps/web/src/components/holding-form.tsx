@@ -214,285 +214,296 @@ export function HoldingForm({
 
   return (
     <form onSubmit={(event) => void submit(event)} className="flex flex-col gap-4" noValidate>
-      <label className={LABEL}>
-        Nome
-        <input
-          value={values.name}
-          onChange={set("name")}
-          placeholder="CDB Banco X 110% do CDI"
-          maxLength={80}
-          className={FIELD}
-          aria-describedby="nome-dica"
-        />
-        <span id="nome-dica" className="text-muted text-xs font-normal">
-          Um nome que você reconheça. Não coloque número de conta.
-        </span>
-      </label>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label className={LABEL}>
-          Vencimento (opcional)
-          <input
-            type="date"
-            value={values.maturity_date}
-            onChange={set("maturity_date")}
-            className={FIELD}
-          />
-        </label>
-        <label className={LABEL}>
-          Taxa combinada (opcional)
-          <input
-            value={values.rate_label}
-            onChange={set("rate_label")}
-            placeholder="110% do CDI"
-            maxLength={40}
-            className={FIELD}
-          />
-        </label>
-      </div>
-      {values.currency === "BRL" && (
-        <fieldset className="border-line grid gap-4 rounded-xl border p-4 sm:grid-cols-2">
-          <legend className="px-1 text-sm font-medium">Projeção na curva (opcional)</legend>
+      <div className="grid items-start gap-x-8 gap-y-4 lg:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-4">
           <label className={LABEL}>
-            Indexador
-            <select value={values.index_kind} onChange={set("index_kind")} className={FIELD}>
-              <option value="">Sem projeção</option>
-              {(Object.keys(INDEX_LABEL) as IndexKind[]).map((kind) => (
-                <option key={kind} value={kind}>
-                  {INDEX_LABEL[kind]}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className={LABEL}>
-            Taxa
-            <PercentInput
-              value={values.index_rate}
-              onChange={set("index_rate")}
-              placeholder={RATE_EXAMPLE[values.index_kind || "prefixed"]}
-              disabled={values.index_kind === ""}
+            Nome
+            <input
+              value={values.name}
+              onChange={set("name")}
+              placeholder="CDB Banco X 110% do CDI"
+              maxLength={80}
               className={FIELD}
+              aria-describedby="nome-dica"
             />
+            <span id="nome-dica" className="text-muted text-xs font-normal">
+              Um nome que você reconheça. Não coloque número de conta.
+            </span>
           </label>
-          <label className={LABEL}>
-            Título do Tesouro Direto
-            <select
-              value={values.treasury_bond}
-              onChange={set("treasury_bond")}
-              className={FIELD}
-              aria-describedby="tesouro-dica"
-            >
-              <option value="">Nenhum</option>
-              {(Object.keys(TREASURY_LABEL) as TreasuryBond[]).map((bond) => (
-                <option key={bond} value={bond}>
-                  {TREASURY_LABEL[bond]}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className={LABEL}>
-            Quantidade de títulos
-            <QuantityInput
-              value={values.treasury_quantity}
-              onChange={set("treasury_quantity")}
-              placeholder="2,37"
-              disabled={values.treasury_bond === ""}
-              className={FIELD}
-            />
-          </label>
-          {values.asset_class === "renda_fixa" && (
-            <label className={`${LABEL} sm:col-span-2`}>
-              Tributação (para o líquido estimado)
-              <select value={values.tax_regime} onChange={set("tax_regime")} className={FIELD}>
-                <option value="">Não informar</option>
-                {(Object.keys(TAX_REGIME_LABEL) as TaxRegime[]).map((regime) => (
-                  <option key={regime} value={regime}>
-                    {TAX_REGIME_LABEL[regime]}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          <p id="tesouro-dica" className="text-muted text-xs sm:col-span-2">
-            A projeção é uma estimativa bruta; com a tributação (no Tesouro, sempre a tabela
-            regressiva), aparece também o líquido estimado. Com o título do Tesouro e as cotações
-            ligadas, o valor de hoje vem do preço de resgate público (use o vencimento do título).
-          </p>
-        </fieldset>
-      )}
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label className={LABEL}>
-          Classe
-          <select
-            value={chosenKey}
-            onChange={(event) => choose(event.target.value)}
-            className={FIELD}
-          >
-            {classes.map((option) => (
-              <option key={classKey(option)} value={classKey(option)}>
-                {classNameOf(option)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className={LABEL}>
-          Moeda
-          <select
-            value={values.currency}
-            onChange={(event) => {
-              const currency = event.target.value as CurrencyCode;
-              setValues((current) => ({
-                ...current,
-                currency,
-                asset_class: holdingClasses(currency).includes(current.asset_class)
-                  ? current.asset_class
-                  : "renda_fixa",
-                custom_class_id: "", // a classe criada é de uma moeda só
-              }));
-              setCreating(false);
-            }}
-            disabled={editing}
-            className={FIELD}
-          >
-            <option value="BRL">Real (R$)</option>
-            <option value="USD">Dólar (US$)</option>
-          </select>
-        </label>
-        <BrokerSelect
-          label="Banco ou corretora (opcional)"
-          empty="Não informado"
-          value={values.institution}
-          onChange={(institution) => setValues((current) => ({ ...current, institution }))}
-          className="sm:col-span-2"
-        />
-        <div className="sm:col-span-2">
-          {creating ? (
-            <NewClassFields
-              currency={values.currency}
-              base={values.asset_class}
-              onCreated={created}
-              onCancel={() => setCreating(false)}
-            />
-          ) : (
-            <button type="button" onClick={() => setCreating(true)} className={BTN_LINK}>
-              Nova classe
-            </button>
-          )}
-        </div>
-        {values.currency === "BRL" && values.asset_class === "fundos" && (
-          <fieldset className="border-line grid gap-4 rounded-xl border p-4 sm:grid-cols-2">
-            <legend className="px-1 text-sm font-medium">Previdência privada (opcional)</legend>
+          <div className="grid gap-4 sm:grid-cols-2">
             <label className={LABEL}>
-              Plano
-              <select value={values.pension_plan} onChange={set("pension_plan")} className={FIELD}>
-                <option value="">Não é previdência</option>
-                {(Object.keys(PENSION_PLAN_LABEL) as api.PensionPlan[]).map((plan) => (
-                  <option key={plan} value={plan}>
-                    {PENSION_PLAN_LABEL[plan]}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className={LABEL}>
-              Imposto no resgate
+              Classe
               <select
-                value={values.pension_regime}
-                onChange={set("pension_regime")}
-                disabled={values.pension_plan === ""}
+                value={chosenKey}
+                onChange={(event) => choose(event.target.value)}
                 className={FIELD}
               >
-                <option value="">Ainda não escolhi</option>
-                {(Object.keys(PENSION_REGIME_LABEL) as api.PensionRegime[]).map((regime) => (
-                  <option key={regime} value={regime}>
-                    {PENSION_REGIME_LABEL[regime]}
+                {classes.map((option) => (
+                  <option key={classKey(option)} value={classKey(option)}>
+                    {classNameOf(option)}
                   </option>
                 ))}
               </select>
             </label>
-            <p className="text-muted text-xs sm:col-span-2">
-              Registre cada aporte com a data: é ela que conta para o limite do PGBL e para a
-              alíquota.
-            </p>
-          </fieldset>
-        )}
-        {values.currency === "BRL" && values.asset_class === "fundos" && (
-          <fieldset className="border-line grid gap-4 rounded-xl border p-4 sm:col-span-2 sm:grid-cols-2">
-            <legend className="px-1 text-sm font-medium">Cota diária do fundo (opcional)</legend>
             <label className={LABEL}>
-              CNPJ do fundo
-              <input
-                value={values.fund_cnpj}
-                onChange={set("fund_cnpj")}
-                placeholder="00.000.000/0000-00"
-                maxLength={20}
-                autoComplete="off"
+              Moeda
+              <select
+                value={values.currency}
+                onChange={(event) => {
+                  const currency = event.target.value as CurrencyCode;
+                  setValues((current) => ({
+                    ...current,
+                    currency,
+                    asset_class: holdingClasses(currency).includes(current.asset_class)
+                      ? current.asset_class
+                      : "renda_fixa",
+                    custom_class_id: "", // a classe criada é de uma moeda só
+                  }));
+                  setCreating(false);
+                }}
+                disabled={editing}
                 className={FIELD}
-                aria-describedby="cota-dica"
-              />
+              >
+                <option value="BRL">Real (R$)</option>
+                <option value="USD">Dólar (US$)</option>
+              </select>
             </label>
-            <label className={LABEL}>
-              Quantas cotas você tem
-              <QuantityInput
-                value={values.fund_quotas}
-                onChange={set("fund_quotas")}
-                placeholder="1.234,567"
-                className={FIELD}
-              />
-            </label>
-            <p id="cota-dica" className="text-muted text-xs sm:col-span-2">
-              Com os dois e as cotações ligadas, o app mostra o valor de hoje pela cota que a CVM
-              publica. No PGBL e no VGBL, use o CNPJ do fundo em que o plano investe. Depois de cada
-              aporte ou resgate, corrija as cotas.
-            </p>
-          </fieldset>
-        )}
-      </div>
-      {!editing && (
-        <fieldset className="border-line grid gap-4 rounded-xl border p-4 sm:grid-cols-2">
-          <legend className="px-1 text-sm font-medium">Valor de partida (opcional)</legend>
-          <label className={LABEL}>
-            O que é
-            <select value={values.first_kind} onChange={set("first_kind")} className={FIELD}>
-              <option value="deposit">Valor que apliquei</option>
-              <option value="balance">Saldo que tenho hoje</option>
-            </select>
-          </label>
-          <label className={LABEL}>
-            Valor
-            <MoneyInput
-              value={values.first_amount}
-              onChange={set("first_amount")}
-              placeholder="1.000,00"
-              className={FIELD}
+            <BrokerSelect
+              label="Banco ou corretora (opcional)"
+              empty="Não informado"
+              value={values.institution}
+              onChange={(institution) => setValues((current) => ({ ...current, institution }))}
+              className="sm:col-span-2"
             />
-          </label>
-          <label className={LABEL}>
-            Data
+            <div className="sm:col-span-2">
+              {creating ? (
+                <NewClassFields
+                  currency={values.currency}
+                  base={values.asset_class}
+                  onCreated={created}
+                  onCancel={() => setCreating(false)}
+                />
+              ) : (
+                <button type="button" onClick={() => setCreating(true)} className={BTN_LINK}>
+                  Nova classe
+                </button>
+              )}
+            </div>
+          </div>
+          {!editing && (
+            <fieldset className="border-line grid gap-4 rounded-xl border p-4 sm:grid-cols-2">
+              <legend className="px-1 text-sm font-medium">Valor de partida (opcional)</legend>
+              <label className={LABEL}>
+                O que é
+                <select value={values.first_kind} onChange={set("first_kind")} className={FIELD}>
+                  <option value="deposit">Valor que apliquei</option>
+                  <option value="balance">Saldo que tenho hoje</option>
+                </select>
+              </label>
+              <label className={LABEL}>
+                Valor
+                <MoneyInput
+                  value={values.first_amount}
+                  onChange={set("first_amount")}
+                  placeholder="1.000,00"
+                  className={FIELD}
+                />
+              </label>
+              <label className={LABEL}>
+                Data
+                <input
+                  type="date"
+                  value={values.first_date}
+                  onChange={set("first_date")}
+                  className={FIELD}
+                />
+              </label>
+            </fieldset>
+          )}
+          <label className="bg-mist flex items-start gap-3 rounded-xl p-4 text-sm">
             <input
-              type="date"
-              value={values.first_date}
-              onChange={set("first_date")}
-              className={FIELD}
+              type="checkbox"
+              checked={values.is_emergency_reserve}
+              onChange={(event) =>
+                setValues((current) => ({ ...current, is_emergency_reserve: event.target.checked }))
+              }
+              className="mt-0.5 size-4 accent-[var(--brand)]"
             />
+            <span>
+              <span className="font-semibold">Faz parte da reserva de emergência</span>
+              <span className="text-muted mt-0.5 block">
+                Fica fora do patrimônio, das metas e do plano de aporte. O rendimento aparece em
+                Reserva.
+              </span>
+            </span>
           </label>
-        </fieldset>
-      )}
-      <label className="bg-mist flex items-start gap-3 rounded-xl p-4 text-sm">
-        <input
-          type="checkbox"
-          checked={values.is_emergency_reserve}
-          onChange={(event) =>
-            setValues((current) => ({ ...current, is_emergency_reserve: event.target.checked }))
-          }
-          className="mt-0.5 size-4 accent-[var(--brand)]"
-        />
-        <span>
-          <span className="font-semibold">Faz parte da reserva de emergência</span>
-          <span className="text-muted mt-0.5 block">
-            Fica fora do patrimônio, das metas e do plano de aporte. O rendimento aparece em
-            Reserva.
-          </span>
-        </span>
-      </label>
+        </div>
+        <div className="flex min-w-0 flex-col gap-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className={LABEL}>
+              Vencimento (opcional)
+              <input
+                type="date"
+                value={values.maturity_date}
+                onChange={set("maturity_date")}
+                className={FIELD}
+              />
+            </label>
+            <label className={LABEL}>
+              Taxa combinada (opcional)
+              <input
+                value={values.rate_label}
+                onChange={set("rate_label")}
+                placeholder="110% do CDI"
+                maxLength={40}
+                className={FIELD}
+              />
+            </label>
+          </div>
+          {values.currency === "BRL" && (
+            <fieldset className="border-line grid gap-4 rounded-xl border p-4 sm:grid-cols-2">
+              <legend className="px-1 text-sm font-medium">Projeção na curva (opcional)</legend>
+              <label className={LABEL}>
+                Indexador
+                <select value={values.index_kind} onChange={set("index_kind")} className={FIELD}>
+                  <option value="">Sem projeção</option>
+                  {(Object.keys(INDEX_LABEL) as IndexKind[]).map((kind) => (
+                    <option key={kind} value={kind}>
+                      {INDEX_LABEL[kind]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className={LABEL}>
+                Taxa
+                <PercentInput
+                  value={values.index_rate}
+                  onChange={set("index_rate")}
+                  placeholder={RATE_EXAMPLE[values.index_kind || "prefixed"]}
+                  disabled={values.index_kind === ""}
+                  className={FIELD}
+                />
+              </label>
+              <label className={LABEL}>
+                Título do Tesouro Direto
+                <select
+                  value={values.treasury_bond}
+                  onChange={set("treasury_bond")}
+                  className={FIELD}
+                  aria-describedby="tesouro-dica"
+                >
+                  <option value="">Nenhum</option>
+                  {(Object.keys(TREASURY_LABEL) as TreasuryBond[]).map((bond) => (
+                    <option key={bond} value={bond}>
+                      {TREASURY_LABEL[bond]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className={LABEL}>
+                Quantidade de títulos
+                <QuantityInput
+                  value={values.treasury_quantity}
+                  onChange={set("treasury_quantity")}
+                  placeholder="2,37"
+                  disabled={values.treasury_bond === ""}
+                  className={FIELD}
+                />
+              </label>
+              {values.asset_class === "renda_fixa" && (
+                <label className={`${LABEL} sm:col-span-2`}>
+                  Tributação (para o líquido estimado)
+                  <select value={values.tax_regime} onChange={set("tax_regime")} className={FIELD}>
+                    <option value="">Não informar</option>
+                    {(Object.keys(TAX_REGIME_LABEL) as TaxRegime[]).map((regime) => (
+                      <option key={regime} value={regime}>
+                        {TAX_REGIME_LABEL[regime]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <p id="tesouro-dica" className="text-muted text-xs sm:col-span-2">
+                A projeção é uma estimativa bruta; com a tributação (no Tesouro, sempre a tabela
+                regressiva), aparece também o líquido estimado. Com o título do Tesouro e as
+                cotações ligadas, o valor de hoje vem do preço de resgate público (use o vencimento
+                do título).
+              </p>
+            </fieldset>
+          )}
+          {values.currency === "BRL" && values.asset_class === "fundos" && (
+            <fieldset className="border-line grid gap-4 rounded-xl border p-4 sm:grid-cols-2">
+              <legend className="px-1 text-sm font-medium">Previdência privada (opcional)</legend>
+              <label className={LABEL}>
+                Plano
+                <select
+                  value={values.pension_plan}
+                  onChange={set("pension_plan")}
+                  className={FIELD}
+                >
+                  <option value="">Não é previdência</option>
+                  {(Object.keys(PENSION_PLAN_LABEL) as api.PensionPlan[]).map((plan) => (
+                    <option key={plan} value={plan}>
+                      {PENSION_PLAN_LABEL[plan]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className={LABEL}>
+                Imposto no resgate
+                <select
+                  value={values.pension_regime}
+                  onChange={set("pension_regime")}
+                  disabled={values.pension_plan === ""}
+                  className={FIELD}
+                >
+                  <option value="">Ainda não escolhi</option>
+                  {(Object.keys(PENSION_REGIME_LABEL) as api.PensionRegime[]).map((regime) => (
+                    <option key={regime} value={regime}>
+                      {PENSION_REGIME_LABEL[regime]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <p className="text-muted text-xs sm:col-span-2">
+                Registre cada aporte com a data: é ela que conta para o limite do PGBL e para a
+                alíquota.
+              </p>
+            </fieldset>
+          )}
+          {values.currency === "BRL" && values.asset_class === "fundos" && (
+            <fieldset className="border-line grid gap-4 rounded-xl border p-4 sm:col-span-2 sm:grid-cols-2">
+              <legend className="px-1 text-sm font-medium">Cota diária do fundo (opcional)</legend>
+              <label className={LABEL}>
+                CNPJ do fundo
+                <input
+                  value={values.fund_cnpj}
+                  onChange={set("fund_cnpj")}
+                  placeholder="00.000.000/0000-00"
+                  maxLength={20}
+                  autoComplete="off"
+                  className={FIELD}
+                  aria-describedby="cota-dica"
+                />
+              </label>
+              <label className={LABEL}>
+                Quantas cotas você tem
+                <QuantityInput
+                  value={values.fund_quotas}
+                  onChange={set("fund_quotas")}
+                  placeholder="1.234,567"
+                  className={FIELD}
+                />
+              </label>
+              <p id="cota-dica" className="text-muted text-xs sm:col-span-2">
+                Com os dois e as cotações ligadas, o app mostra o valor de hoje pela cota que a CVM
+                publica. No PGBL e no VGBL, use o CNPJ do fundo em que o plano investe. Depois de
+                cada aporte ou resgate, corrija as cotas.
+              </p>
+            </fieldset>
+          )}
+        </div>
+      </div>
       <p role="status" className="text-loss text-sm empty:hidden">
         {error}
       </p>
