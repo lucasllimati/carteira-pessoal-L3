@@ -103,6 +103,7 @@ export function BrokerCheck({
   const inMonth = month ? all.filter((row) => row.day.startsWith(month)) : all;
   const rows = onlyOpen ? inMonth.filter((row) => row.status !== "ok") : inMonth;
   const totals = checkTotals(inMonth);
+  const open = inMonth.filter((row) => row.status !== "ok").length;
   const ready = toRegister(inMonth);
   const money = (value: string) => formatMoney(value, "BRL", hidden);
   return (
@@ -137,13 +138,14 @@ export function BrokerCheck({
       )}
       {all.length > 0 && (
         <>
-          <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <Figure label="Esperado em Proventos" value={money(totals.expected)} />
             <Figure label="Caiu na corretora" value={money(totals.fell)} />
             <Figure
               label="Diferença"
               value={<SignedMoney amount={totals.difference} currency="BRL" hidden={hidden} />}
             />
+            <Figure label="Não bateram" value={`${open} de ${inMonth.length}`} />
           </dl>
           <div className="flex flex-wrap items-end justify-between gap-3">
             <label className={LABEL}>
@@ -223,20 +225,24 @@ function Table({
       tabIndex={0}
       role="region"
       aria-label="Esperado e o que caiu, por provento"
-      className="focus-visible:outline-brand max-h-[32rem] overflow-auto rounded-lg focus-visible:outline-2"
+      className="focus-visible:outline-brand relative max-h-[32rem] overflow-auto rounded-lg focus-visible:outline-2"
     >
-      <table className="w-full min-w-[40rem] text-sm tabular-nums">
+      <table className="w-full text-sm tabular-nums sm:min-w-[40rem]">
         <thead className="text-muted text-xs">
           <tr>
             <th scope="col" className="py-2 text-left font-medium">
               Ativo
             </th>
             {["Esperado", "Caiu", "Diferença"].map((name) => (
-              <th key={name} scope="col" className="py-2 pl-3 text-right font-medium">
+              <th
+                key={name}
+                scope="col"
+                className={`py-2 pl-3 text-right font-medium ${name === "Diferença" ? "hidden sm:table-cell" : ""}`}
+              >
                 {name}
               </th>
             ))}
-            <th scope="col" className="py-2 pl-4 text-left font-medium">
+            <th scope="col" className="hidden py-2 pl-4 text-left font-medium sm:table-cell">
               Situação
             </th>
           </tr>
@@ -250,35 +256,55 @@ function Table({
                   {formatDate(row.day)} ·{" "}
                   {row.reimbursement ? "Reembolso de ação alugada" : INCOME_KIND[row.kind]}
                 </span>
+                <span className="mt-1 block sm:hidden">
+                  <Situation row={row} busy={busy} onRegister={onRegister} />
+                </span>
               </th>
               <td className="py-2 pl-3 text-right">{row.expected ? money(row.expected) : "–"}</td>
               <td className="py-2 pl-3 text-right">{row.fell ? money(row.fell) : "–"}</td>
-              <td className="py-2 pl-3 text-right">
+              <td className="hidden py-2 pl-3 text-right sm:table-cell">
                 <SignedMoney amount={differenceOf(row)} currency="BRL" hidden={hidden} />
               </td>
-              <td className="py-2 pr-2 pl-4">
-                <span className={row.status === "ok" ? "text-muted" : "font-medium"}>
-                  {STATUS_LABEL[row.status]}
-                </span>
-                {row.id !== null && (row.status === "missing" || row.status === "estimated") && (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => onRegister([row.id!])}
-                    className={`${ROW_ACTION} ml-2`}
-                  >
-                    Lançar
-                    <span className="sr-only">
-                      {" "}
-                      {row.ticker}, {formatDate(row.day)}
-                    </span>
-                  </button>
-                )}
+              <td className="hidden py-2 pr-2 pl-4 sm:table-cell">
+                <Situation row={row} busy={busy} onRegister={onRegister} />
               </td>
             </tr>
           ))}
         </tbody>
       </table>
     </div>
+  );
+}
+
+function Situation({
+  row,
+  busy,
+  onRegister,
+}: {
+  row: CheckRow;
+  busy: boolean;
+  onRegister: (ids: string[]) => void;
+}) {
+  const id = row.status === "missing" || row.status === "estimated" ? row.id : null;
+  return (
+    <>
+      <span className={row.status === "ok" ? "text-muted font-normal" : "font-medium"}>
+        {STATUS_LABEL[row.status]}
+      </span>
+      {id !== null && (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => onRegister([id])}
+          className={`${ROW_ACTION} ml-2`}
+        >
+          Lançar
+          <span className="sr-only">
+            {" "}
+            {row.ticker}, {formatDate(row.day)}
+          </span>
+        </button>
+      )}
+    </>
   );
 }

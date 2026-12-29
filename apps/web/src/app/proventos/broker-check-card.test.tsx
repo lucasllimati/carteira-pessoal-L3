@@ -48,6 +48,7 @@ it("mostra o esperado, o que caiu, o que faltou e o que dá para fazer", () => {
   for (const part of [
     "Lançar 1 provento com o valor que caiu",
     "Era estimado",
+    "2 de 2",
     "Não caiu",
     "28,50",
     "30,00",
