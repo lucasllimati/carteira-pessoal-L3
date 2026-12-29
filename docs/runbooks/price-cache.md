@@ -1,7 +1,6 @@
 # Cache de preços públicos: aquecer, apagar e rebuscar um ativo
 
 **Quando usar:**
-
 - Os fechamentos de um ativo no cache global (`price_history`) estão errados. Por exemplo: um desdobramento não desfeito, o código de um ativo reaproveitado por outra empresa ou um dado ruim do provedor.
 - A série da Análise mostra um salto que os lançamentos não explicam.
 - Antes de liberar a instalação para alguém (ou depois de apagar um ativo): aquecer o cache para a primeira tela não esperar a busca desde 2000.

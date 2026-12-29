@@ -25,11 +25,11 @@ Quando uma pessoa da família esquece a senha (ADR 0010). Leva 1 minuto. Nenhum 
 
 ## Se algo der errado
 
-| Situação                                                          | O que fazer                                                                                     |
-| ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| "Nenhuma conta com esse e-mail."                                  | Confira o e-mail da conta (o que a pessoa usa para entrar).                                     |
-| "Link inválido ou vencido."                                       | Passaram 30 minutos, o link já foi usado ou outro foi gerado depois. Gere um novo.              |
-| A pessoa também perdeu o celular do 2FA                           | Ela entra com um código de recuperação. Sem nenhum, veja "Perdeu o celular e os códigos".       |
+| Situação | O que fazer |
+| --- | --- |
+| "Nenhuma conta com esse e-mail." | Confira o e-mail da conta (o que a pessoa usa para entrar). |
+| "Link inválido ou vencido." | Passaram 30 minutos, o link já foi usado ou outro foi gerado depois. Gere um novo. |
+| A pessoa também perdeu o celular do 2FA | Ela entra com um código de recuperação. Sem nenhum, veja "Perdeu o celular e os códigos". |
 | Você não reconhece um `password.reset_link` na atividade da conta | Alguém com acesso ao servidor gerou um link. Troque a senha e revise quem tem acesso à máquina. |
 
 ## Perdeu o celular e os códigos

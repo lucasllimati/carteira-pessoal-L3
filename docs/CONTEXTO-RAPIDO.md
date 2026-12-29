@@ -8,16 +8,16 @@ Carteira pessoal e da família: investimentos, proventos, imposto e finanças do
 
 ## Onde está cada coisa
 
-| Preciso de                          | Abro                                                  |
-| ----------------------------------- | ----------------------------------------------------- |
-| O que falta e a ordem               | [roadmap.md](roadmap.md)                              |
-| O que só o dono resolve             | [pendências](plans/2026-12-07-pendencias.md)          |
-| Como um fluxo funciona              | [fluxos/](fluxos/README.md), um arquivo por área      |
-| Quais arquivos mudar em cada função | skill `project-map`                                   |
-| Para que serve um arquivo           | o README da pasta dele                                |
-| Tabelas e colunas                   | [modelo-de-dados.md](architecture/modelo-de-dados.md) |
-| Por que foi feito assim             | [adr/](adr/README.md)                                 |
-| Regra de imposto                    | [fiscal/](fiscal/README.md)                           |
+| Preciso de | Abro |
+| --- | --- |
+| O que falta e a ordem | [roadmap.md](roadmap.md) |
+| O que só o dono resolve | [pendências](plans/2026-12-07-pendencias.md) |
+| Como um fluxo funciona | [fluxos/](fluxos/README.md), um arquivo por área |
+| Quais arquivos mudar em cada função | skill `project-map` |
+| Para que serve um arquivo | o README da pasta dele |
+| Tabelas e colunas | [modelo-de-dados.md](architecture/modelo-de-dados.md) |
+| Por que foi feito assim | [adr/](adr/README.md) |
+| Regra de imposto | [fiscal/](fiscal/README.md) |
 
 ## Como as partes conversam
 
@@ -48,9 +48,9 @@ Fotografa as telas em 1366 e 390 px com a pessoa de demonstração e mede tempo,
 
 ## Conferir antes do PR
 
-| O que mudou | Rodar                                                                                                |
-| ----------- | ---------------------------------------------------------------------------------------------------- |
-| Web         | em `apps/web`: `npx tsc --noEmit`, `npx eslint src`, `npx vitest run`                                |
-| API         | `uv run ruff check .`, `uv run mypy` e os testes da área; a CI roda a suíte inteira em quatro partes |
-| Tela        | `screens.py` antes e depois, nas duas larguras                                                       |
-| Documento   | `uv run python scripts/check_docs.py`                                                                |
+| O que mudou | Rodar |
+| --- | --- |
+| Web | em `apps/web`: `npx tsc --noEmit`, `npx eslint src`, `npx vitest run` |
+| API | `uv run ruff check .`, `uv run mypy` e os testes da área; a CI roda a suíte inteira em quatro partes |
+| Tela | `screens.py` antes e depois, nas duas larguras |
+| Documento | `uv run python scripts/check_docs.py` |

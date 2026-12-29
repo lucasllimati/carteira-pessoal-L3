@@ -6,9 +6,9 @@
 
 ## Entrada
 
-| data       | operação | ativo        | valor                       | resultado             |
-| ---------- | -------- | ------------ | --------------------------- | --------------------- |
-| 10/02/2026 | venda    | ITSA4 (ação) | valor da venda R$ 30.000,00 | resultado R$ 4.000,00 |
+| data | operação | ativo | valor | resultado |
+| --- | --- | --- | --- | --- |
+| 10/02/2026 | venda | ITSA4 (ação) | valor da venda R$ 30.000,00 | resultado R$ 4.000,00 |
 
 ## Cálculo
 

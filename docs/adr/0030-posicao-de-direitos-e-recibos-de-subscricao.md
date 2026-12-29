@@ -21,11 +21,11 @@
 
 ## Alternativas consideradas
 
-| Alternativa                                             | Por que não                                                                                                                                                                        |
-| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Alternativa | Por que não |
+| --- | --- |
 | Direitos e recibos como negociações e eventos do ledger | Entrariam na posição, no preço médio, na alocação e no IR sem regra fiscal conferida; o recibo sem preço de subscrição viraria custo zero e encheria a central de inconsistências. |
-| Só mostrar as linhas puladas, sem posição               | Não responde quantos direitos ou recibos a pessoa tem agora.                                                                                                                       |
-| Exigir desfazer e reimportar o extrato                  | Perderia correções feitas à mão nos lançamentos daquele arquivo.                                                                                                                   |
+| Só mostrar as linhas puladas, sem posição | Não responde quantos direitos ou recibos a pessoa tem agora. |
+| Exigir desfazer e reimportar o extrato | Perderia correções feitas à mão nos lançamentos daquele arquivo. |
 
 ## Consequências
 

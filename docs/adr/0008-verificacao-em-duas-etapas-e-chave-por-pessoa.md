@@ -7,7 +7,6 @@
 ## Contexto
 
 O app vai ser aberto para a família e, depois, pela internet via Cloudflare Tunnel. Até aqui o login era só a senha (Argon2id, com limite de tentativas). A regra `security.md` pede três coisas:
-
 - 2FA TOTP com o segredo cifrado;
 - cifra campo a campo com chave por usuário para PII, tokens e o segredo TOTP;
 - limite de requisições.

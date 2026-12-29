@@ -53,11 +53,11 @@ Hoje o app mostra só os investimentos. Os gastos do dia a dia ficam em outro lu
 
 ## Abordagens consideradas (como os lançamentos entram)
 
-| Abordagem                                      | Como funciona                                                                                                                                                                                                             | Prós                                                                                                      | Contras                                                                                                                                 |
-| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| **A. Arquivos genéricos + manual (escolhida)** | Um leitor **OFX** genérico (v1 SGML e v2 XML) cobre toda conta que exporta OFX. **CSV/XLSX** com mapeamento de colunas salvo por conta, com modelos prontos quando o formato é conhecido. Formulário rápido para o resto. | Nada sai da máquina; não depende de cada banco manter um layout; segue o ADR 0002 (conectores por fonte). | Fatura só em PDF (provável em Amex, Porto Seguro e alguns cartões) vira lançamento manual até existir leitor de PDF.                    |
-| B. Um leitor dedicado por banco                | Dez leitores, um por instituição e tipo de arquivo.                                                                                                                                                                       | Zero configuração para a pessoa.                                                                          | Frágil (layout muda sem aviso); vários formatos não são públicos; muito código para pouco ganho sobre o OFX genérico.                   |
-| C. Open Finance (Pluggy)                       | Conecta as contas e puxa os lançamentos sozinho.                                                                                                                                                                          | Cobre as dez instituições, inclusive cartões, sem arquivo.                                                | Dados vão a um terceiro (exige opt-in pela regra do projeto), tem custo e depende de consentimento renovado; está na fase 3 do roadmap. |
+| Abordagem | Como funciona | Prós | Contras |
+| --- | --- | --- | --- |
+| **A. Arquivos genéricos + manual (escolhida)** | Um leitor **OFX** genérico (v1 SGML e v2 XML) cobre toda conta que exporta OFX. **CSV/XLSX** com mapeamento de colunas salvo por conta, com modelos prontos quando o formato é conhecido. Formulário rápido para o resto. | Nada sai da máquina; não depende de cada banco manter um layout; segue o ADR 0002 (conectores por fonte). | Fatura só em PDF (provável em Amex, Porto Seguro e alguns cartões) vira lançamento manual até existir leitor de PDF. |
+| B. Um leitor dedicado por banco | Dez leitores, um por instituição e tipo de arquivo. | Zero configuração para a pessoa. | Frágil (layout muda sem aviso); vários formatos não são públicos; muito código para pouco ganho sobre o OFX genérico. |
+| C. Open Finance (Pluggy) | Conecta as contas e puxa os lançamentos sozinho. | Cobre as dez instituições, inclusive cartões, sem arquivo. | Dados vão a um terceiro (exige opt-in pela regra do projeto), tem custo e depende de consentimento renovado; está na fase 3 do roadmap. |
 
 **Escolha:** A agora, com o modelo de dados pronto para receber C mais tarde como mais uma fonte (opt-in), sem mudar o resto.
 
@@ -205,12 +205,12 @@ Mobile-first, "ocultar valores" em tudo, estados de carregando, vazio e erro, e 
 
 ## Fases (cada uma um PR, na ordem)
 
-| Fase   | Entrega                                                                                                                                                                                                                 | Depende de                        |
-| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
-| F1     | Contas (sem cartão), lançamentos manuais, importação OFX com prévia e sem duplicar, categorias padrão, regras com "aplicar a parecidos", transferências sugeridas, abas Resumo e Lançamentos                            | —                                 |
-| F2     | Cartões: fatura por fechamento, vencimento, pagamento de fatura como transferência, parcelas projetadas; CSV/XLSX com mapeamento de colunas salvo por conta (modelos prontos onde o formato for conhecido); aba Cartões | F1                                |
-| F3     | Orçamento × gasto com avisos; previsões "a cada N meses"; projeção de 12 meses por categoria; abas Orçamento e Previsão; selo no menu quando o orçamento estoura                                                        | F1 (F2 para parcelas na projeção) |
-| Depois | Patrimônio líquido (contas + investimentos − faturas), leitor de PDF por emissor se fizer falta, sugestão de recorrências, Pluggy com opt-in                                                                            | F1–F3                             |
+| Fase | Entrega | Depende de |
+| --- | --- | --- |
+| F1 | Contas (sem cartão), lançamentos manuais, importação OFX com prévia e sem duplicar, categorias padrão, regras com "aplicar a parecidos", transferências sugeridas, abas Resumo e Lançamentos | — |
+| F2 | Cartões: fatura por fechamento, vencimento, pagamento de fatura como transferência, parcelas projetadas; CSV/XLSX com mapeamento de colunas salvo por conta (modelos prontos onde o formato for conhecido); aba Cartões | F1 |
+| F3 | Orçamento × gasto com avisos; previsões "a cada N meses"; projeção de 12 meses por categoria; abas Orçamento e Previsão; selo no menu quando o orçamento estoura | F1 (F2 para parcelas na projeção) |
+| Depois | Patrimônio líquido (contas + investimentos − faturas), leitor de PDF por emissor se fizer falta, sugestão de recorrências, Pluggy com opt-in | F1–F3 |
 
 ## Deixado para quem constrói
 

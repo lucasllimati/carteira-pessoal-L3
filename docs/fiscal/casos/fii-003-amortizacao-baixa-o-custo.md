@@ -7,11 +7,11 @@
 
 ## Entrada (sintética)
 
-| data                  | operação    | cotas | valor por cota |
-| --------------------- | ----------- | ----- | -------------- |
-| 02/03/2026            | compra      | 10    | R$ 100,00      |
-| 13/03/2026 (data com) | amortização | 10    | R$ 8,50        |
-| 16/03/2026            | venda       | 10    | R$ 95,00       |
+| data | operação | cotas | valor por cota |
+| --- | --- | --- | --- |
+| 02/03/2026 | compra | 10 | R$ 100,00 |
+| 13/03/2026 (data com) | amortização | 10 | R$ 8,50 |
+| 16/03/2026 | venda | 10 | R$ 95,00 |
 
 ## Esperado
 

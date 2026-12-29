@@ -42,13 +42,13 @@
 
 ## Alternativas consideradas
 
-| Alternativa                                                    | Por que não                                                                                                                       |
-| -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| Janela do mês inteiro                                          | No mês é comum outra compra igual (mesma quantidade e preço); casaria o negócio errado em silêncio.                               |
-| Folga de datas também sem o código                             | O nome sem código aceita qualquer ativo: duas compras de 100 a R$ 10 de empresas diferentes casariam trocadas. A pessoa confirma. |
-| Abrir o formulário de lançamento já preenchido para cada linha | Dezenas de notas viram dezenas de formulários, e as taxas e o IRRF teriam de ser copiados à mão.                                  |
-| Lista fixa nome → código de todas as empresas da B3            | Exigiria baixar e manter a lista. O Cadastro e a memória da pessoa resolvem o caso comum sem enviar nada a terceiros.             |
-| Marcar o lançamento criado com uma importação (`imports`)      | A nota já tem o registro do que mudou; uma importação falsa apareceria na lista de arquivos e no desfazer de importações.         |
+| Alternativa | Por que não |
+| --- | --- |
+| Janela do mês inteiro | No mês é comum outra compra igual (mesma quantidade e preço); casaria o negócio errado em silêncio. |
+| Folga de datas também sem o código | O nome sem código aceita qualquer ativo: duas compras de 100 a R$ 10 de empresas diferentes casariam trocadas. A pessoa confirma. |
+| Abrir o formulário de lançamento já preenchido para cada linha | Dezenas de notas viram dezenas de formulários, e as taxas e o IRRF teriam de ser copiados à mão. |
+| Lista fixa nome → código de todas as empresas da B3 | Exigiria baixar e manter a lista. O Cadastro e a memória da pessoa resolvem o caso comum sem enviar nada a terceiros. |
+| Marcar o lançamento criado com uma importação (`imports`) | A nota já tem o registro do que mudou; uma importação falsa apareceria na lista de arquivos e no desfazer de importações. |
 
 ## Consequências
 

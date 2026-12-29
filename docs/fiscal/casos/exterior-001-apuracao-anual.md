@@ -15,11 +15,11 @@
 
 ## Entrada (sintética)
 
-| data       | operação  | ativo        | valor                                | PTAX venda | PTAX compra |
-| ---------- | --------- | ------------ | ------------------------------------ | ---------- | ----------- |
-| 20/03/2025 | compra    | VOO, 2 cotas | US$ 1.000,00                         | 5,00       |             |
-| 21/05/2025 | venda     | VOO, 1 cota  | US$ 600,00                           | 6,00       |             |
-| 16/06/2025 | dividendo | VOO          | US$ 7,00 recebidos, US$ 3,00 retidos | 6,00       | 5,99        |
+| data | operação | ativo | valor | PTAX venda | PTAX compra |
+| --- | --- | --- | --- | --- | --- |
+| 20/03/2025 | compra | VOO, 2 cotas | US$ 1.000,00 | 5,00 | |
+| 21/05/2025 | venda | VOO, 1 cota | US$ 600,00 | 6,00 | |
+| 16/06/2025 | dividendo | VOO | US$ 7,00 recebidos, US$ 3,00 retidos | 6,00 | 5,99 |
 
 ## Cálculo
 

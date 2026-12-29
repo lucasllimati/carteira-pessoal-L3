@@ -6,8 +6,8 @@
 
 ## Entrada
 
-| data       | operação                            | ativo | valor              | resultado |
-| ---------- | ----------------------------------- | ----- | ------------------ | --------- |
+| data | operação | ativo | valor | resultado |
+| --- | --- | --- | --- | --- |
 | 10/03/2026 | compra e venda de 1.000 (day trade) | ITSA4 | venda R$ 10.500,00 | R$ 500,00 |
 
 ## Cálculo

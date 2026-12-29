@@ -17,10 +17,10 @@ Quem investe fora manda reais, paga IOF, taxa e um câmbio pior que o oficial. O
 
 ## Alternativas
 
-| Alternativa                         | Por que não                                                                   |
-| ----------------------------------- | ----------------------------------------------------------------------------- |
+| Alternativa | Por que não |
+| --- | --- |
 | Prender cada compra a uma conversão | Uma remessa vira cinco compras, e um dividendo reinvestido não tem conversão. |
-| Conta em dólar em Finanças          | Misturaria o saldo da corretora com o banco do dia a dia.                     |
+| Conta em dólar em Finanças | Misturaria o saldo da corretora com o banco do dia a dia. |
 
 ## Consequências
 

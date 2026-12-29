@@ -28,13 +28,13 @@ Nenhuma das duas informa o custo por ação da bonificação, que entra no preç
 
 ## Alternativas consideradas
 
-| Alternativa                      | Por que não                                                                                                                                                    |
-| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Lançar sozinho o que faltar      | O custo da bonificação é da pessoa, o tipo do Yahoo é palpite e a corretora pode ter creditado outra quantidade. Evento errado muda o preço médio e o imposto. |
-| Só a B3                          | Perde os eventos antigos: ela publica apenas o último de cada tipo.                                                                                            |
-| Só o Yahoo                       | Troca bonificação por desdobro. A bonificação tem custo por ação e o desdobro não.                                                                             |
-| Avisos e fatos relevantes da CVM | São textos livres em PDF, um formato por empresa. Muito trabalho para ler mal.                                                                                 |
-| Provedor pago (brapi)            | Custa por mês e precisa de um token. Fica para quando a B3 ou o Yahoo mudarem.                                                                                 |
+| Alternativa | Por que não |
+| --- | --- |
+| Lançar sozinho o que faltar | O custo da bonificação é da pessoa, o tipo do Yahoo é palpite e a corretora pode ter creditado outra quantidade. Evento errado muda o preço médio e o imposto. |
+| Só a B3 | Perde os eventos antigos: ela publica apenas o último de cada tipo. |
+| Só o Yahoo | Troca bonificação por desdobro. A bonificação tem custo por ação e o desdobro não. |
+| Avisos e fatos relevantes da CVM | São textos livres em PDF, um formato por empresa. Muito trabalho para ler mal. |
+| Provedor pago (brapi) | Custa por mês e precisa de um token. Fica para quando a B3 ou o Yahoo mudarem. |
 
 ## Consequências
 

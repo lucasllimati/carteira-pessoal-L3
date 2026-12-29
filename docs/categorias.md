@@ -19,17 +19,17 @@ empréstimos, Filhos, Trabalho e Aposentadoria e pensão só existem depois diss
 
 ## Pessoas: quem deve a quem
 
-| O que aconteceu                                    | O que marcar no lançamento                   | Categoria                                  |
-| -------------------------------------------------- | -------------------------------------------- | ------------------------------------------ |
-| Você pagou algo de outra pessoa e ela vai devolver | Paguei por alguém ou dividi                  | A da compra                                |
-| Vocês dividiram a conta                            | Paguei por alguém ou dividi                  | A da compra: só a sua parte conta          |
-| A pessoa te devolveu                               | Devolução ou acerto, ligando ao gasto        | Nenhuma: abate do gasto                    |
-| Alguém comprou para você e você pagou de volta     | Paguei o que eu devia                        | A da compra (uma batata é Mercado)         |
-| Alguém comprou para você e você ainda não pagou    | Anote em A receber e a pagar → Você deve     | Nenhuma, até você pagar                    |
-| Alguém te emprestou dinheiro                       | Veio de outra conta minha                    | Dinheiro emprestado (não conta como renda) |
-| Você devolveu o dinheiro emprestado                | Foi para outra conta minha                   | Dinheiro emprestado (não conta como gasto) |
-| Você emprestou dinheiro a alguém                   | Paguei por alguém ou dividi, sem a sua parte | A que preferir: não conta como gasto       |
-| Você deu dinheiro e não espera de volta            | Gasto meu                                    | Presentes e doações                        |
+| O que aconteceu | O que marcar no lançamento | Categoria |
+| --- | --- | --- |
+| Você pagou algo de outra pessoa e ela vai devolver | Paguei por alguém ou dividi | A da compra |
+| Vocês dividiram a conta | Paguei por alguém ou dividi | A da compra: só a sua parte conta |
+| A pessoa te devolveu | Devolução ou acerto, ligando ao gasto | Nenhuma: abate do gasto |
+| Alguém comprou para você e você pagou de volta | Paguei o que eu devia | A da compra (uma batata é Mercado) |
+| Alguém comprou para você e você ainda não pagou | Anote em A receber e a pagar → Você deve | Nenhuma, até você pagar |
+| Alguém te emprestou dinheiro | Veio de outra conta minha | Dinheiro emprestado (não conta como renda) |
+| Você devolveu o dinheiro emprestado | Foi para outra conta minha | Dinheiro emprestado (não conta como gasto) |
+| Você emprestou dinheiro a alguém | Paguei por alguém ou dividi, sem a sua parte | A que preferir: não conta como gasto |
+| Você deu dinheiro e não espera de volta | Gasto meu | Presentes e doações |
 
 **Para terceiros (a receber)** é o jeito antigo e rápido: serve quando a compra inteira é de outra
 pessoa e você não quer dizer de quem. Prefira "Paguei por alguém ou dividi". Escolha um dos dois,
@@ -40,21 +40,21 @@ comprou algo para você não entra aqui.
 
 ## Investimentos
 
-| O que aconteceu                              | Categoria                                         | Conta no mês?                |
-| -------------------------------------------- | ------------------------------------------------- | ---------------------------- |
-| Caiu dividendo, JCP ou rendimento de FII     | Rendimentos                                       | Sim, como renda              |
-| Recebeu por deixar ações alugadas            | Rendimentos → Aluguel de ações                    | Sim, como renda              |
-| Recebeu o aluguel de um imóvel seu           | Aluguéis recebidos                                | Sim, como renda              |
-| Pagou o aluguel de onde mora                 | Moradia → Aluguel                                 | Sim, como gasto              |
-| Mandou dinheiro para a corretora             | Foi para outra conta minha                        | Não                          |
-| Comprou ou vendeu ações, FIIs, títulos       | Movimento da corretora                            | Não                          |
-| Exerceu a subscrição                         | Movimento da corretora → Subscrição               | Não: é investimento          |
-| Vendeu o direito de subscrição               | Movimento da corretora → Compra e venda de ativos | Não                          |
-| Amortização, ou o CDB que venceu             | Movimento da corretora → Amortização e resgate    | Não: só os juros são renda   |
-| Taxa de custódia, corretagem à parte, câmbio | Custos de investimentos                           | Sim, como gasto              |
-| Corretagem que já veio na nota               | Nenhuma: já está no custo do ativo                | Não                          |
-| DARF da venda de ações                       | Impostos e taxas → Imposto de renda               | Sim, como gasto              |
-| Sacou da corretora para a sua conta          | Veio de outra conta minha                         | Não: já contou quando rendeu |
+| O que aconteceu | Categoria | Conta no mês? |
+| --- | --- | --- |
+| Caiu dividendo, JCP ou rendimento de FII | Rendimentos | Sim, como renda |
+| Recebeu por deixar ações alugadas | Rendimentos → Aluguel de ações | Sim, como renda |
+| Recebeu o aluguel de um imóvel seu | Aluguéis recebidos | Sim, como renda |
+| Pagou o aluguel de onde mora | Moradia → Aluguel | Sim, como gasto |
+| Mandou dinheiro para a corretora | Foi para outra conta minha | Não |
+| Comprou ou vendeu ações, FIIs, títulos | Movimento da corretora | Não |
+| Exerceu a subscrição | Movimento da corretora → Subscrição | Não: é investimento |
+| Vendeu o direito de subscrição | Movimento da corretora → Compra e venda de ativos | Não |
+| Amortização, ou o CDB que venceu | Movimento da corretora → Amortização e resgate | Não: só os juros são renda |
+| Taxa de custódia, corretagem à parte, câmbio | Custos de investimentos | Sim, como gasto |
+| Corretagem que já veio na nota | Nenhuma: já está no custo do ativo | Não |
+| DARF da venda de ações | Impostos e taxas → Imposto de renda | Sim, como gasto |
+| Sacou da corretora para a sua conta | Veio de outra conta minha | Não: já contou quando rendeu |
 
 ## Outras dúvidas comuns
 

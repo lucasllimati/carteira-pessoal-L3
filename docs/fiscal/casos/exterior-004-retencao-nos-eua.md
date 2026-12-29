@@ -8,8 +8,8 @@
 ## Entrada (sintética)
 
 | ativo | quantidade na data com | valor por ação |
-| ----- | ---------------------- | -------------- |
-| ZZZZ  | 100                    | US$ 0,50       |
+| --- | --- | --- |
+| ZZZZ | 100 | US$ 0,50 |
 
 ## Cálculo
 

@@ -6,14 +6,14 @@
 
 ## Entrada
 
-| mês de apuração | último dia do mês seguinte                   |
-| --------------- | -------------------------------------------- |
-| outubro/2026    | 30/11/2026 (segunda)                         |
-| abril/2026      | 31/05/2026 (domingo)                         |
-| janeiro/2028    | 29/02/2028 (terça de carnaval)               |
-| fevereiro/2018  | 31/03/2018 (sábado; 30/03 Sexta-feira Santa) |
-| abril/2018      | 31/05/2018 (Corpus Christi)                  |
-| novembro/2026   | 31/12/2026 (sem expediente bancário)         |
+| mês de apuração | último dia do mês seguinte |
+| --- | --- |
+| outubro/2026 | 30/11/2026 (segunda) |
+| abril/2026 | 31/05/2026 (domingo) |
+| janeiro/2028 | 29/02/2028 (terça de carnaval) |
+| fevereiro/2018 | 31/03/2018 (sábado; 30/03 Sexta-feira Santa) |
+| abril/2018 | 31/05/2018 (Corpus Christi) |
+| novembro/2026 | 31/12/2026 (sem expediente bancário) |
 
 ## Cálculo
 

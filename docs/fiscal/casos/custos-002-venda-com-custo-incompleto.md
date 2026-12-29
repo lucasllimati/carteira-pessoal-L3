@@ -23,13 +23,13 @@
 
 ## Exemplos (sintéticos)
 
-| caso                 | lançado                                                                                       | com a venda aceita                                        | com a compra que faltava                                       |
-| -------------------- | --------------------------------------------------------------------------------------------- | --------------------------------------------------------- | -------------------------------------------------------------- |
-| FII                  | 10 cotas a R$ 90,00; venda de 15 a R$ 100,00                                                  | lucro R$ 600,00, DARF **R$ 120,00**                       | mais 5 a R$ 90,00: lucro R$ 150,00, DARF **R$ 30,00**          |
-| Mês seguinte         | a mesma compra; venda de 15 a R$ 85,00 em março e lucro de R$ 1.000,00 com outro FII em abril | março com lucro de R$ 375,00; DARF de abril **R$ 200,00** | março com prejuízo de R$ 75,00; DARF de abril **R$ 185,00**    |
-| Venda parcial antes  | 10 cotas a R$ 100,00; venda de 5 a R$ 120,00 em março e venda de 10 em abril                  | DARF de março **R$ 20,00**                                | mais 5 a R$ 40,00 em fevereiro: DARF de março **R$ 40,00**     |
-| Lucro isento         | 10 ações a R$ 10,00; venda de 15 a R$ 20,00 com R$ 1,00 de custos                             | isento R$ 199,00                                          | mais 5 a R$ 12,00: isento R$ 139,00                            |
-| Day trade            | compra de 1.000 a R$ 10,00 e venda de 1.500 a R$ 11,00 no mesmo dia                           | DARF **R$ 190,00** (a sobra de 500 sai isenta)            | mais 500 a R$ 10,00 no dia: DARF **R$ 285,00**                 |
-| Exterior (PTAX 5,00) | 2 cotas a US$ 100,00; venda de 3 a US$ 120,00                                                 | resultado R$ 800,00, imposto **R$ 120,00**                | mais 1 a US$ 110,00: resultado R$ 250,00, imposto **R$ 37,50** |
+| caso | lançado | com a venda aceita | com a compra que faltava |
+| --- | --- | --- | --- |
+| FII | 10 cotas a R$ 90,00; venda de 15 a R$ 100,00 | lucro R$ 600,00, DARF **R$ 120,00** | mais 5 a R$ 90,00: lucro R$ 150,00, DARF **R$ 30,00** |
+| Mês seguinte | a mesma compra; venda de 15 a R$ 85,00 em março e lucro de R$ 1.000,00 com outro FII em abril | março com lucro de R$ 375,00; DARF de abril **R$ 200,00** | março com prejuízo de R$ 75,00; DARF de abril **R$ 185,00** |
+| Venda parcial antes | 10 cotas a R$ 100,00; venda de 5 a R$ 120,00 em março e venda de 10 em abril | DARF de março **R$ 20,00** | mais 5 a R$ 40,00 em fevereiro: DARF de março **R$ 40,00** |
+| Lucro isento | 10 ações a R$ 10,00; venda de 15 a R$ 20,00 com R$ 1,00 de custos | isento R$ 199,00 | mais 5 a R$ 12,00: isento R$ 139,00 |
+| Day trade | compra de 1.000 a R$ 10,00 e venda de 1.500 a R$ 11,00 no mesmo dia | DARF **R$ 190,00** (a sobra de 500 sai isenta) | mais 500 a R$ 10,00 no dia: DARF **R$ 285,00** |
+| Exterior (PTAX 5,00) | 2 cotas a US$ 100,00; venda de 3 a US$ 120,00 | resultado R$ 800,00, imposto **R$ 120,00** | mais 1 a US$ 110,00: resultado R$ 250,00, imposto **R$ 37,50** |
 
 Quase sempre o imposto sai **maior** do que o real. Sai **menor** em dois casos: a compra que falta é do mesmo dia (day trade), ou veio antes de uma venda parcial e foi mais barata do que o preço médio. Por isso o aviso diz "em geral", e não que pagar assim é seguro.

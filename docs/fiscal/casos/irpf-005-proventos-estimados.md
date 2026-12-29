@@ -6,11 +6,11 @@
 
 ## Entrada
 
-| provento          | origem                                        | pagamento  | valor            |
-| ----------------- | --------------------------------------------- | ---------- | ---------------- |
-| JCP ITSA4         | estimado do anúncio da B3 (`origin = 'auto'`) | 02/03/2026 | R$ 20,00 líquido |
-| rendimento HGLG11 | estimado do anúncio da B3                     | 16/11/2026 | R$ 35,10         |
-| JCP ITSA4         | lançado à mão                                 | 04/05/2026 | R$ 7,00          |
+| provento | origem | pagamento | valor |
+| --- | --- | --- | --- |
+| JCP ITSA4 | estimado do anúncio da B3 (`origin = 'auto'`) | 02/03/2026 | R$ 20,00 líquido |
+| rendimento HGLG11 | estimado do anúncio da B3 | 16/11/2026 | R$ 35,10 |
+| JCP ITSA4 | lançado à mão | 04/05/2026 | R$ 7,00 |
 
 ## Cálculo
 

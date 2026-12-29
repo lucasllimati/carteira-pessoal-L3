@@ -6,9 +6,9 @@
 
 ## Entrada
 
-| data       | operação | ativo        | valor       | resultado           |
-| ---------- | -------- | ------------ | ----------- | ------------------- |
-| 05/08/2026 | venda    | AAPL34 (BDR) | R$ 8.000,00 | resultado R$ 400,00 |
+| data | operação | ativo | valor | resultado |
+| --- | --- | --- | --- | --- |
+| 05/08/2026 | venda | AAPL34 (BDR) | R$ 8.000,00 | resultado R$ 400,00 |
 
 ## Cálculo
 

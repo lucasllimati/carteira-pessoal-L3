@@ -19,12 +19,12 @@ Cada tarefa já existia, mas dependia de a pessoa lembrar e clicar. Automatizar 
 
 ## Alternativas consideradas
 
-| Alternativa                                                  | Por que não                                                                                                     |
-| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
-| O servidor vigiar a pasta                                    | Serviria só na máquina do servidor, com um caminho no `.env`, e daria à API acesso a uma pasta pessoal inteira. |
-| Importar sozinho o arquivo novo                              | Um arquivo errado entraria sem ninguém ver; a prévia e o desfazer dependem de a pessoa saber que importou.      |
-| Tratar a compra igual como volta de empréstimo sem perguntar | Uma compra de verdade com a mesma quantidade sumiria, com o custo dela.                                         |
-| Backup agendado só no Windows                                | Continua possível, mas exige montar o comando à mão; o dono nunca chegou a configurar.                          |
+| Alternativa | Por que não |
+| --- | --- |
+| O servidor vigiar a pasta | Serviria só na máquina do servidor, com um caminho no `.env`, e daria à API acesso a uma pasta pessoal inteira. |
+| Importar sozinho o arquivo novo | Um arquivo errado entraria sem ninguém ver; a prévia e o desfazer dependem de a pessoa saber que importou. |
+| Tratar a compra igual como volta de empréstimo sem perguntar | Uma compra de verdade com a mesma quantidade sumiria, com o custo dela. |
+| Backup agendado só no Windows | Continua possível, mas exige montar o comando à mão; o dono nunca chegou a configurar. |
 
 ## Consequências
 

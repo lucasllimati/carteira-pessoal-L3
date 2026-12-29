@@ -14,10 +14,10 @@
 
 A mesma do caso exterior-001:
 
-| data       | operação | ativo        | valor        | PTAX venda |
-| ---------- | -------- | ------------ | ------------ | ---------- |
-| 20/03/2025 | compra   | VOO, 2 cotas | US$ 1.000,00 | 5,00       |
-| 21/05/2025 | venda    | VOO, 1 cota  | US$ 600,00   | 6,00       |
+| data | operação | ativo | valor | PTAX venda |
+| --- | --- | --- | --- | --- |
+| 20/03/2025 | compra | VOO, 2 cotas | US$ 1.000,00 | 5,00 |
+| 21/05/2025 | venda | VOO, 1 cota | US$ 600,00 | 6,00 |
 
 ## Cálculo
 
@@ -27,11 +27,11 @@ A mesma do caso exterior-001:
 
 ## Várias compras a PTAX diferentes (teste de domínio)
 
-| data     | operação                                       | valor        | PTAX venda | em reais          |
-| -------- | ---------------------------------------------- | ------------ | ---------- | ----------------- |
-| compra 1 | 10 ações a US$ 100,00 + US$ 1,00 de corretagem | US$ 1.001,00 | 5,00       | R$ 5.005,00       |
-| compra 2 | 2 ações a US$ 110,00                           | US$ 220,00   | 5,50       | R$ 1.210,00       |
-| venda    | 6 ações (metade)                               |              | 6,00       | baixa R$ 3.107,50 |
+| data | operação | valor | PTAX venda | em reais |
+| --- | --- | --- | --- | --- |
+| compra 1 | 10 ações a US$ 100,00 + US$ 1,00 de corretagem | US$ 1.001,00 | 5,00 | R$ 5.005,00 |
+| compra 2 | 2 ações a US$ 110,00 | US$ 220,00 | 5,50 | R$ 1.210,00 |
+| venda | 6 ações (metade) | | 6,00 | baixa R$ 3.107,50 |
 
 Antes da venda: 12 ações, US$ 1.221,00 e R$ 6.215,00 (cada compra no dia dela). A venda baixa metade pelo custo médio: sobram **6 ações, US$ 610,50 e R$ 3.107,50**. A PTAX da venda não muda o custo que fica.
 

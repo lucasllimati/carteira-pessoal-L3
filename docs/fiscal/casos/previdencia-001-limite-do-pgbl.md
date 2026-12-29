@@ -18,19 +18,19 @@
 
 ## Entrada e esperado (sintéticos)
 
-| Rendimento tributável                     | PGBL pago no ano | Limite       | Ainda cabe  | Passou  |
-| ----------------------------------------- | ---------------- | ------------ | ----------- | ------- |
-| R$ 100.000,00 (exemplo 1 da pergunta 335) | R$ 10.000,00     | R$ 12.000,00 | R$ 2.000,00 | R$ 0,00 |
-| R$ 100.000,00                             | R$ 12.000,01     | R$ 12.000,00 | R$ 0,00     | R$ 0,01 |
-| R$ 100,09                                 | R$ 0,00          | R$ 12,01     | R$ 12,01    | R$ 0,00 |
+| Rendimento tributável | PGBL pago no ano | Limite | Ainda cabe | Passou |
+| --- | --- | --- | --- | --- |
+| R$ 100.000,00 (exemplo 1 da pergunta 335) | R$ 10.000,00 | R$ 12.000,00 | R$ 2.000,00 | R$ 0,00 |
+| R$ 100.000,00 | R$ 12.000,01 | R$ 12.000,00 | R$ 0,00 | R$ 0,01 |
+| R$ 100,09 | R$ 0,00 | R$ 12,01 | R$ 12,01 | R$ 0,00 |
 
-| Aporte em  | Em 15/12/2026  | Alíquota |
-| ---------- | -------------- | -------- |
-| 15/12/2024 | 2 anos exatos  | 35%      |
-| 14/12/2024 | mais de 2 anos | 30%      |
-| 14/12/2022 | mais de 4      | 25%      |
-| 14/12/2020 | mais de 6      | 20%      |
-| 14/12/2018 | mais de 8      | 15%      |
-| 14/12/2016 | mais de 10     | 10%      |
+| Aporte em | Em 15/12/2026 | Alíquota |
+| --- | --- | --- |
+| 15/12/2024 | 2 anos exatos | 35% |
+| 14/12/2024 | mais de 2 anos | 30% |
+| 14/12/2022 | mais de 4 | 25% |
+| 14/12/2020 | mais de 6 | 20% |
+| 14/12/2018 | mais de 8 | 15% |
+| 14/12/2016 | mais de 10 | 10% |
 
 - Confira com um contador; regras podem mudar.

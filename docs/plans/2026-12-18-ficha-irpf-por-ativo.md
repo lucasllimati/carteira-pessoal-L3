@@ -36,9 +36,9 @@ preenchendo. O dono aprovou a proposta e deixou as regras para o projeto definir
    - FIIs e ETFs pela CVM (CNPJ pelo informe mensal, razão social pelo cadastro de fundos);
    - ações pela B3 (`GetDetail`: `cnpj` e `companyName`), lido com cuidado: campo estranho
      é ignorado.
-     CNPJ de empresa ou fundo é dado público, não é dado pessoal; o campo recusa CPF (11
-     dígitos não passam na validação). CNPJ e razão social da fonte entram só como par: se a
-     pessoa já tem outro CNPJ, a razão social da fonte não entra.
+   CNPJ de empresa ou fundo é dado público, não é dado pessoal; o campo recusa CPF (11
+   dígitos não passam na validação). CNPJ e razão social da fonte entram só como par: se a
+   pessoa já tem outro CNPJ, a razão social da fonte não entra.
 6. **Sem CNPJ:** a ficha mostra "Preencha em Cadastro" com o link, e o resto continua.
 
 ## Tarefas

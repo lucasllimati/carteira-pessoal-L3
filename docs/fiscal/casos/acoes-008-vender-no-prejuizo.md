@@ -8,11 +8,11 @@ Nenhuma regra nova: "Prejuízo que pode ser usado" faz a simulação do caso aco
 
 ## Entrada
 
-| conta | vendas já feitas em 12/2026               | venda **simulada** em 15/12/2026          |
-| ----- | ----------------------------------------- | ----------------------------------------- |
-| 1     | PETR4 por R$ 30.000,00, lucro R$ 2.000,00 | ITSA4 por R$ 9.500,00, prejuízo R$ 500,00 |
-| 2     | PETR4 por R$ 15.000,00, lucro R$ 1.000,00 | ITSA4 por R$ 9.500,00, prejuízo R$ 500,00 |
-| 3     | nenhuma                                   | FII por R$ 800,00, prejuízo R$ 200,00     |
+| conta | vendas já feitas em 12/2026 | venda **simulada** em 15/12/2026 |
+| --- | --- | --- |
+| 1 | PETR4 por R$ 30.000,00, lucro R$ 2.000,00 | ITSA4 por R$ 9.500,00, prejuízo R$ 500,00 |
+| 2 | PETR4 por R$ 15.000,00, lucro R$ 1.000,00 | ITSA4 por R$ 9.500,00, prejuízo R$ 500,00 |
+| 3 | nenhuma | FII por R$ 800,00, prejuízo R$ 200,00 |
 
 ## Cálculo
 

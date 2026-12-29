@@ -6,9 +6,9 @@
 
 ## Entrada
 
-| data       | operação | ativo | valor        | resultado          |
-| ---------- | -------- | ----- | ------------ | ------------------ |
-| 03/02/2026 | venda    | ação  | R$ 20.000,00 | resultado R$ 10,00 |
+| data | operação | ativo | valor | resultado |
+| --- | --- | --- | --- | --- |
+| 03/02/2026 | venda | ação | R$ 20.000,00 | resultado R$ 10,00 |
 
 ## Cálculo
 

@@ -12,10 +12,10 @@
 
 ## Entrada (sintética)
 
-| fato                                         | data       |
-| -------------------------------------------- | ---------- |
-| Anúncio da B3 de JCP do ITSA4: aprovação     | 20/12/2025 |
-| Data com                                     | 22/12/2025 |
+| fato | data |
+| --- | --- |
+| Anúncio da B3 de JCP do ITSA4: aprovação | 20/12/2025 |
+| Data com | 22/12/2025 |
 | Pagamento (lançado à mão, R$ 15,00 líquidos) | 15/01/2026 |
 
 ## Esperado
