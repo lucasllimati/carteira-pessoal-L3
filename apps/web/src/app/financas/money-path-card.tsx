@@ -51,6 +51,7 @@ export function MoneyPathCard({
   hidden,
   onEntries,
   start = NO_CHOICE,
+  refunds = null,
   children,
 }: {
   data: TreeData;
@@ -58,6 +59,8 @@ export function MoneyPathCard({
   onEntries: OpenEntries;
   /** O que já vem aberto. */
   start?: Choice;
+  /** Quanto dos gastos alguém devolveu; nulo, nada. */
+  refunds?: string | null;
   /** O mesmo, por escrito. */
   children?: React.ReactNode;
 }) {
@@ -93,6 +96,12 @@ export function MoneyPathCard({
         <p className={SUBTITLE}>
           Toque num nome para abrir o que tem dentro; toque de novo para fechar.
         </p>
+        {refunds !== null && (
+          <p className={SUBTITLE}>
+            <strong className="font-semibold">Reembolsos:</strong> {money(refunds)} destes gastos
+            voltaram para você. Aqui o gasto aparece inteiro; no total do mês conta só a sua parte.
+          </p>
+        )}
       </div>
       <div className="flex min-h-9 flex-wrap items-center gap-x-2 gap-y-1 text-sm">
         <nav aria-label="O que está aberto" className="min-w-0 flex-1 basis-56">

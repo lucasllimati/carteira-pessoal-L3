@@ -43,11 +43,19 @@ class FlowOut(BaseModel):
     chosen: bool
 
 
+class ReturnedOut(BaseModel):
+    income_id: uuid.UUID
+    expense_id: uuid.UUID
+    category_id: uuid.UUID | None
+    amount: str
+
+
 class FundingOut(BaseModel):
     flows: list[FlowOut]
     order: list[uuid.UUID]
     transactions: list[TransactionOut]
     later: str
+    returned: list[ReturnedOut]  # o que devolveram dos gastos do mês
 
 
 class OrderIn(BaseModel):
@@ -114,6 +122,15 @@ def month_funding(fin: Fin, month: Annotated[str, Query(pattern=r"^\d{4}-\d{2}$"
         order=found.order,
         transactions=[transaction_out(t) for t in found.transactions],
         later=f"{found.later:.2f}",
+        returned=[
+            ReturnedOut(
+                income_id=r.income_id,
+                expense_id=r.expense_id,
+                category_id=r.category_id,
+                amount=f"{r.amount:.2f}",
+            )
+            for r in found.returned
+        ],
     )
 
 

@@ -51,11 +51,23 @@ _UNSET = 1000  # quem não tem lugar na ordem da pessoa vem depois de quem tem
 
 
 @dataclass(frozen=True, slots=True)
+class Returned:
+    """O que devolveram de um gasto deste mês: já está fora de `flows`, que é só a parte da
+    pessoa."""
+
+    income_id: uuid.UUID
+    expense_id: uuid.UUID
+    category_id: uuid.UUID | None  # a do gasto
+    amount: Decimal
+
+
+@dataclass(frozen=True, slots=True)
 class Funding:
     flows: list[Flow]
     order: list[uuid.UUID]  # as categorias de renda, na ordem de gastar
     transactions: list[TransactionView]  # os que aparecem nas ligações
     later: Decimal  # compras deste mês no cartão que só se pagam numa fatura depois dele
+    returned: list[Returned]
 
 
 @dataclass(frozen=True, slots=True)
@@ -218,8 +230,32 @@ def _views(fin: Finance, ids: set[uuid.UUID]) -> list[TransactionView]:
 
 def month_funding(fin: Finance, month: YearMonth) -> Funding:
     book, flows, later = _read(fin, month)
+    returned = _returned(fin, book, month)
     ids = {key for f in flows for key in (f.source_id, f.target_id) if key is not None}
-    return Funding(flows, book.order(), _views(fin, ids), later)
+    ids |= {key for r in returned for key in (r.income_id, r.expense_id)}
+    return Funding(flows, book.order(), _views(fin, ids), later, returned)
+
+
+def _returned(fin: Finance, book: _Book, month: YearMonth) -> list[Returned]:
+    """As devoluções ligadas aos gastos pagos neste mês (no cartão, os da fatura)."""
+    links = fin.repo.reimbursements(fin.user_id)
+    if not links:
+        return []
+    neutral = {key for key, row in book.categories.items() if row.is_neutral}
+    paid = {
+        row.id: row.category_id
+        for row in fin.repo.transactions(
+            fin.user_id, start=month.shift(-3).first_day(), end=month.last_day()
+        )
+        if row.account_id in book.accounts
+        and row.category_id not in neutral
+        and book.pay_month(row) == month
+    }
+    return [
+        Returned(link.income_id, link.expense_id, paid[link.expense_id], link.amount)
+        for link in links
+        if link.expense_id in paid
+    ]
 
 
 def set_order(fin: Finance, category_ids: Sequence[uuid.UUID]) -> None:

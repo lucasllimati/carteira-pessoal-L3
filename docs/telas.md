@@ -250,6 +250,7 @@ O mês fica escolhido no topo. As abas se dividem em **Dia a dia** e **Configura
 - **Avisos para conferir:** todos num lugar só, com a quantidade. Cobrança repetida ou mais cara, gasto fora do padrão, fatura contando duas vezes, transferência entre suas contas, extrato faltando, quanto te devem e tarifas do ano. Toque para abrir.
 - **Um gráfico por vez**, no seletor:
   - **Caminho:** de cada renda até o que ela pagou. Toque num nome e ele se abre: renda, categoria, subcategoria e lançamentos. O rastro em cima volta, e "Ver lançamentos" leva à lista já filtrada. A lista por escrito e a ordem das rendas ficam embaixo.
+  - No Caminho, o dinheiro que alguém devolveu e você ligou a um gasto aparece como **Reembolsos**, apontando para o gasto que ele pagou, também no cartão. Ali o gasto aparece inteiro; nos totais do mês continua valendo só a sua parte.
   - **Cascata:** do que entrou, menos cada gasto, até o que sobrou.
   - **Categorias:** para onde foi cada real, no mês ou em 12 meses; gastos por categoria e subcategoria, em horas de trabalho se você quiser; essencial × escolha.
   - **Cartão, Pix e investido:** por onde saiu o dinheiro do mês: cartão de crédito (cada cartão com o banco, à vista e parcelas), Pix, transferência, boleto, débito, dinheiro e o que o banco não diz. Ao lado, o que foi investido ou guardado e o que voltou em resgates, que não contam como gasto.

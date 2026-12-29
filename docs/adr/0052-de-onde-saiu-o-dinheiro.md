@@ -21,6 +21,7 @@ O caminho do dinheiro juntava todas as rendas num bolo e o repartia pelos gastos
 10. **A fatura vem do dia do fechamento e a pessoa pode trocar pela vizinha** (`finance_transactions.invoice_month`, migração 0104): a loja às vezes manda a cobrança dias depois. Vale para a fatura, as próximas, as parcelas que faltam e o caminho do dinheiro. Só a anterior ou a seguinte; se a data da compra mudar para longe, a escolha deixa de valer.
 11. **Quem recebe a renda é a fatura** (2026-12-29, a pedido do dono): a compra no cartão é uma dívida com o cartão. A janela da compra mostra a fatura; a renda ou o resgate se escolhe uma vez, na fatura inteira (grava `paid_by_id` em cada compra dela). A escolha por compra continua, para a exceção. Compra que chega depois fica no automático até a pessoa escolher de novo, e a tela diz isso.
 12. **Rendimentos por último** (2026-12-29, a pedido do dono): quem investe costuma reinvestir o que rende. O rendimento só paga um gasto se faltar todo o resto, e o que foi guardado sai dele primeiro. A escolha mostra os tipos separados: renda principal, lucros, resgates, outras e rendimentos (`income_group`, pelo nome da categoria).
+13. **O reembolso ligado aparece no desenho** (2026-12-29, a pedido do dono): a API manda as devoluções à parte (`returned`), e a web as desenha como a origem Reembolsos. A divisão pela ordem continua só com a parte da pessoa; nenhum total muda.
 
 ## Alternativas
 

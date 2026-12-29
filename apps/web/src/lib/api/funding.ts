@@ -22,6 +22,14 @@ export type Funding = {
   transactions: FinanceTransaction[];
   /** Compras deste mês no cartão que se pagam em faturas de depois. */
   later: string;
+  /** O que devolveram dos gastos do mês: fica fora de `flows`, que é só a parte da pessoa. */
+  returned: {
+    income_id: string;
+    expense_id: string;
+    /** A do gasto. */
+    category_id: string | null;
+    amount: string;
+  }[];
 };
 export const getFunding = (month: string) =>
   request<Funding>(`/finance/funding?month=${encodeURIComponent(month)}`);
