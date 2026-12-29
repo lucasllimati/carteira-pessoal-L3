@@ -102,9 +102,12 @@ export function Diary({
                     {
                       label: "Esperou até o fim",
                       value: `${stats.waited} de ${stats.hadWait}`,
-                      note: stats.dropped > 0 ? `desistiu de ${stats.dropped}` : undefined,
+                      note: "antes de agir",
                     },
                   ]
+                : []),
+              ...(stats.dropped > 0
+                ? [{ label: "Desistiu no caminho", value: stats.dropped }]
                 : []),
             ]}
           />

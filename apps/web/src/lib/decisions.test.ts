@@ -36,15 +36,16 @@ describe("diário de decisões", () => {
     expect(groups.rest.map((i) => i.id)).toEqual(["resto"]);
   });
 
-  it("conta quem esperou até o fim, e não quem ainda espera", () => {
+  it("conta quem agiu depois da espera, e não quem desistiu ou ainda espera", () => {
     const stats = decisionStats([
       item({ wait_until: "2026-12-01" }),
+      item({ wait_until: "2026-12-05" }),
       item({ wait_until: "2026-12-05", state: "dropped" }),
       item({ wait_until: "2027-01-02", state: "waiting" }),
       item({ verdict: "right" }),
       item({ verdict: "wrong" }),
     ]);
-    expect(stats).toEqual({ total: 5, reviewed: 2, right: 1, waited: 1, hadWait: 2, dropped: 1 });
+    expect(stats).toEqual({ total: 6, reviewed: 2, right: 1, waited: 1, hadWait: 2, dropped: 1 });
   });
 
   it("venda e desistência não valem como motivo para ter o ativo", () => {
