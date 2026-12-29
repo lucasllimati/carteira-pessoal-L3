@@ -280,7 +280,7 @@ O mês fica escolhido no topo. As abas se dividem em **Dia a dia** e **Configura
 - Na **tabela**, os títulos ficam parados no alto e a descrição, à esquerda, e o **Abrir**, à direita, ficam no lugar enquanto você rola; as duas barras de rolagem ficam sempre na tela.
 - **Gráficos do que está na lista** (Todos → **Ver gráficos**): seguem os filtros da tela.
   - **Comparar:** o gasto ou a renda por categoria (ou subcategoria, com uma categoria no filtro), loja ou pessoa e conta, ao lado do mês ou do ano de antes, com o que mais subiu e o que mais caiu. No mês que ainda corre, os dois lados vão só até o mesmo dia. Toque num nome para filtrar a lista por ele.
-  - **Dia a dia** (ou mês a mês, no ano inteiro): o que entrou, o que saiu e quanto sobrou até ali.
+  - **Dia a dia** (ou mês a mês, no ano inteiro): os gastos, a renda ou **Os dois**, com quanto sobrou até ali.
   - Só conta a sua parte: transferências, dinheiro guardado e o que é de outra pessoa ficam de fora.
 - **Escreva numa frase** (Novo lançamento): "mercado 120 ontem no pix", "tênis 300 em 3x no cartão", "recebi 200 dia 5". O app preenche nome, valor, data, conta, parcelas, forma de pagamento e a categoria que você usou da última vez. Se já houver um de mesmo valor em dias próximos, ele avisa. Nada é salvo até você conferir.
 - **O que é este dinheiro?** É a pergunta da janela do lançamento, e só aparece o que serve para a resposta:

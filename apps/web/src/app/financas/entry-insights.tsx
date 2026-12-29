@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from "react";
 
-import { ColumnChart } from "@/components/charts/column-chart";
+import { type ChartSeries, ColumnChart } from "@/components/charts/column-chart";
 import { LoadError } from "@/components/load-error";
 import { Segmented } from "@/components/segmented";
 import { BTN_LINK, CARD, CARD_TITLE, KPI_2, KPI_LABEL, ROW_LINK, SUBTITLE } from "@/components/ui";
@@ -40,6 +40,10 @@ import { whenFree } from "@/lib/when-free";
 
 const TOP = 8;
 type View = "groups" | "time";
+const SERIES: Record<Way, ChartSeries> = {
+  in: { name: "Entrou", colorClass: "bg-series-1" },
+  out: { name: "Saiu", colorClass: "bg-series-2" },
+};
 const zero = (value: string) => toCents(value) === BigInt(0);
 const abs = (value: string) => value.replace("-", "");
 
@@ -156,7 +160,7 @@ export function InsightCharts({
 }) {
   const [view, setView] = useState<View>("groups");
   const [picked, setPicked] = useState<GroupBy | null>(null);
-  const [side, setSide] = useState<Way | null>(null);
+  const [side, setSide] = useState<Way | "both" | null>(null);
   const [money, setMoney] = useState<string | null>(null);
   const [all, setAll] = useState(false);
 
@@ -183,6 +187,9 @@ export function InsightCharts({
       </p>
     );
   const way = ways.find((w) => w === side) ?? ways[0];
+  // Juntos, um salário grande achata os gastos: só quando a pessoa pede.
+  const both = view === "time" && side === "both" && ways.length > 1;
+  const sides: Way[] = both ? ["in", "out"] : [way];
   const inside = filters.category !== "" && filters.category !== "none";
   const groupings: { value: GroupBy; label: string }[] = [
     inside
@@ -235,14 +242,15 @@ export function InsightCharts({
             { value: "time", label: filters.year ? "Mês a mês" : "Dia a dia" },
           ]}
         />
-        {view === "groups" && ways.length > 1 && (
+        {ways.length > 1 && (
           <Segmented
             label="Saídas ou entradas"
-            value={way}
+            value={both ? "both" : way}
             onChange={setSide}
             options={[
               { value: "out", label: "Gastos" },
               { value: "in", label: "Renda" },
+              ...(view === "time" ? [{ value: "both" as const, label: "Os dois" }] : []),
             ]}
           />
         )}
@@ -333,29 +341,23 @@ export function InsightCharts({
         </>
       ) : (
         <ColumnChart
-          ariaLabel={`Entrou e saiu por ${filters.year ? "mês" : "dia"}, no que está na lista`}
+          ariaLabel={`${both ? "Entrou e saiu" : way === "out" ? "Gasto" : "Renda"} por ${filters.year ? "mês" : "dia"}, no que está na lista`}
           columnName={filters.year ? "Mês" : "Dia"}
-          diverging
+          diverging={both}
           hidden={hidden}
           heightClass="h-56"
-          series={[
-            { name: "Entrou", colorClass: "bg-series-1" },
-            { name: "Saiu", colorClass: "bg-series-2" },
-          ]}
-          extraNames={["Sobrou até aqui"]}
-          footer={{ total: [0, 1], mean: [0, 1] }}
+          series={sides.map((s) => SERIES[s])}
+          extraNames={both ? ["Sobrou até aqui"] : []}
+          footer={{ total: sides.map((_, i) => i), mean: sides.map((_, i) => i) }}
           formatTick={(value) => formatCompactMoney(value, currency, hidden)}
           columns={slots.map((slot) => ({
             key: slot.key,
             label: filters.year ? formatMonth(slot.key) : String(Number(slot.key.slice(8))),
             title: filters.year ? formatMonthLong(slot.key) : formatDate(slot.key),
-            values: [
-              Math.max(0, toChartNumber(slot.in)),
-              // Num dia só de estorno, a saída é negativa: o desenho fica no zero e o texto diz.
-              Math.max(0, toChartNumber(slot.out)),
-            ],
-            texts: [show(slot.in), show(slot.out)],
-            extras: [show(slot.left)],
+            // Num dia só de estorno, a saída é negativa: o desenho fica no zero e o texto diz.
+            values: sides.map((s) => Math.max(0, toChartNumber(slot[s]))),
+            texts: sides.map((s) => show(slot[s])),
+            extras: both ? [show(slot.left)] : [],
           }))}
         />
       )}
