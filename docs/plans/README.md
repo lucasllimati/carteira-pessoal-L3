@@ -56,3 +56,4 @@ Ficam como registro do porquê; não precisa ler para trabalhar.
 | `2026-12-27-automatizar-o-fluxo.md` | O que mais dá para automatizar no fluxo do dono (L1 a L6): backup, proventos, pendências num lugar só, lembrete e pasta de arquivos. | Implementado |
 | `2026-12-27-telas-e-fluxos.md` | Revisão das telas (quebras de linha, colunas vazias), automações M1 a M4 e ideias N1 a N6. | M1 a M4 e N1 a N6 implementadas |
 | `2026-12-29-aperto-dividas-e-diario.md` | O modelo de planejador completo comparado com o app, e o que entrou: dinheiro por prazo, teste de aperto, ordem das dívidas, quedas dia a dia e diário de decisões. Regras, rotina e pontos cegos. | Implementado |
+| `2026-12-29-triagem-de-ideias.md` | Lista de ideias de fora comparada com o app: o que entrou, o que já existia e o que ficou de fora, com o motivo. | Implementado |

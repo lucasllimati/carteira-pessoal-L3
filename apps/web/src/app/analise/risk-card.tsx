@@ -7,8 +7,14 @@ import { LoadError } from "@/components/load-error";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { useScopedResource } from "@/components/use-scoped-resource";
 import * as api from "@/lib/api";
-import { formatDate, formatMonth, formatPercent, type CurrencyCode } from "@/lib/format";
-import { riskStats, underwater } from "@/lib/risk";
+import {
+  formatDate,
+  formatMonth,
+  formatPercent,
+  formatShare,
+  type CurrencyCode,
+} from "@/lib/format";
+import { behindCdi, riskStats, underwater } from "@/lib/risk";
 import { CARD } from "@/components/ui";
 import { count } from "@/lib/plural";
 import { whenFree } from "@/lib/when-free";
@@ -78,6 +84,7 @@ function Stats({ data, hidden }: { data: api.PortfolioReturns | null; hidden: bo
   if (!stats) return <p className="text-muted text-sm">Ainda sem histórico para medir quedas.</p>;
   const { current, worst, worst12, shortHistory } = stats;
   const atPeak = Number(current) === 0;
+  const behind = data && behindCdi(data.points);
   return (
     <>
       {shortHistory && (
@@ -131,6 +138,18 @@ function Stats({ data, hidden }: { data: api.PortfolioReturns | null; hidden: bo
           )}
         </div>
       </dl>
+      {behind && (
+        <p className="bg-mist rounded-xl px-4 py-3 text-sm">
+          {Number(behind.pct) === 0 ? (
+            "Contra o CDI, a sua bolsa está no melhor momento até aqui."
+          ) : (
+            <>
+              Contra o CDI, o melhor momento foi em {formatDate(behind.since)}. De lá para cá, ficou{" "}
+              <strong>{formatShare(behind.pct.replace("-", ""), hidden)}</strong> para trás.
+            </>
+          )}
+        </p>
+      )}
       {data && !hidden && <DropChart data={data} />}
     </>
   );

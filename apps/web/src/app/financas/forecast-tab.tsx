@@ -26,6 +26,7 @@ import { IncompleteMonths } from "./incomplete-months";
 import { PiggyBanks } from "./piggy-banks";
 import { RecurringSuggestions } from "./suggestions";
 import { YearChart } from "./year-chart";
+import { CashReliefCard } from "./cash-relief-card";
 import { YearlyCostsCard } from "./yearly-costs-card";
 import { CARD } from "@/components/ui";
 
@@ -116,6 +117,8 @@ export function ForecastTab({
       />
       <PiggyBanks banks={piggyBanks} hidden={hidden} onSaved={data.reload} />
       <YearAhead months={projection.months} balance={projection.balance} hidden={hidden} />
+
+      <CashReliefCard months={projection.months} hidden={hidden} />
 
       <YearlyCostsCard
         month={month}

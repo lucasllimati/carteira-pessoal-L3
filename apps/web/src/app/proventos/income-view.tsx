@@ -29,6 +29,7 @@ import { FindIncome } from "./find-income-card";
 import { RealGrowthCard } from "./real-growth-card";
 import { AnnouncedList } from "./announced-list";
 import { HistoryCard } from "./history-card";
+import { DependenceCard } from "./dependence-card";
 import { BrokerCheckCard } from "./broker-check-card";
 import { OutlookCard } from "./outlook-card";
 import * as api from "@/lib/api";
@@ -476,6 +477,7 @@ function IncomeDashboard({
             </p>
             <TickerRanking tickers={tickers} money={money} hidden={hidden} />
           </section>
+          <DependenceCard tickers={tickers} money={money} hidden={hidden} />
           <PhoneFold title="Histórico mês a mês" hint="Todos os meses, em gráfico e tabela">
             <HistoryCard
               events={shown.events}

@@ -321,6 +321,10 @@
 | `liquidity.test.ts` | Testes de `liquidity.ts`. |
 | `loan-order.ts` | Qual dívida pagar primeiro: a mesma sobra pelos juros mais altos, pela menor ou só as parcelas (`compareOrders`). |
 | `loan-order.test.ts` | Testes de `loan-order.ts`. |
+| `cash-relief.ts` | Quando as parcelas do cartão e das dívidas acabam, e quanto fica livre (`cashRelief`). |
+| `cash-relief.test.ts` | Testes de `cash-relief.ts`. |
+| `income-dependence.ts` | De quantos ativos os proventos dependem, e a média sem o maior pagador. |
+| `income-dependence.test.ts` | Testes de `income-dependence.ts`. |
 | `decisions.ts` | Diário de decisões: em espera, para rever, os números do processo e os ativos sem motivo. |
 | `decisions.test.ts` | Testes de `decisions.ts`. |
 | `screens-doc.test.ts` | Falha se uma tela, aba do menu ou aba de Finanças não estiver em `docs/telas.md`. |

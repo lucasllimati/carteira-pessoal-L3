@@ -137,6 +137,7 @@ Qual rende mais depois do imposto? Compara até seis opções, com o imposto, a 
 - **Últimos pagamentos:** 3, 6, 12 ou 24 de cada ativo, por cota ou pelo valor que caiu, com média, menor e maior.
 - **Análise com filtros:** por período, tipo, classe, setor e ativo.
 - **Buscar proventos:** procura na B3 e no Yahoo o que falta e o que está diferente.
+- **De quem os seus proventos dependem:** o maior pagador, os três maiores e a média por mês se o maior parar.
 - **Quais contas os proventos já pagam** e quanto falta investir para pagar mais uma.
 - **De qual ativo é este dinheiro?** Acha o provento pelo dia e valor do depósito.
 - Crescimento acima da inflação e extrato com registro e correção à mão.
@@ -179,6 +180,7 @@ Dois ativos da carteira na mesma tabela.
 
 - **Quedas da bolsa:** quanto está abaixo do pico, a maior queda, o tempo para voltar e o pior período de 12 meses.
 - **Cada queda, dia a dia:** gráfico da distância até o pico, com o Ibovespa ao lado.
+- **Contra o CDI:** quando foi o melhor momento e quanto a bolsa ficou para trás desde então.
 - **E se o mercado cair?** Simula a queda na sua carteira.
 - **Concentração:** limite por ativo e por classe, e quem passou.
 - **Distribuição:** por tipo, categoria, corretora, ativo, setor, segmento, região, gestora e administrador, com a comparação hoje × meta.
@@ -280,6 +282,7 @@ O mês fica escolhido no topo. As abas se dividem em **Dia a dia** e **Configura
 ### Previsão
 
 - O previsto do mês e dos próximos 12 meses.
+- **Quando as parcelas acabam:** cartão e dívidas mês a mês, os juros e quanto fica livre em cada data.
 - Assinaturas com o custo por ano, gastos que voltam e o cofrinho dos gastos do ano.
 
 ### Dívidas
@@ -336,7 +339,7 @@ Nome, valor e prazo, com o progresso e quanto guardar por mês. Pode acompanhar 
 
 ## Pendências (`/pendencias`)
 
-Tudo o que espera uma resposta sua, com o botão para resolver.
+Tudo o que espera uma resposta sua, com o botão para resolver. Inclui o que passou do limite de concentração que você definiu.
 
 ## Pendências: Tudo em dia? (`/em-dia`)
 
@@ -363,7 +366,7 @@ Seis passos com os números, o atalho e a marca "Conferi".
 
 ## Resumos: Relatório anual (`/relatorio-anual`)
 
-O ano inteiro: início, dinheiro novo, resultado e fim. Traz proventos, imposto, Finanças do ano e PDF.
+O ano inteiro: início, dinheiro novo, resultado e fim, em números e em gráfico. Traz proventos, imposto, Finanças do ano e PDF.
 
 ---
 
@@ -384,7 +387,7 @@ O mês resumido para ler com a família, imprimir ou guardar em PDF.
 
 ## Folha para a família (`/familia/folha`)
 
-Onde está cada conta e investimento, para imprimir. Não tem nenhuma senha.
+Onde está cada conta e investimento, para imprimir. Tem linhas para completar à mão: contatos, testamento, seguro e data da revisão. Não tem nenhuma senha.
 
 ## Glossário (`/glossario`)
 
@@ -401,6 +404,7 @@ O menu completo no celular.
 ## Conta e privacidade (`/conta`)
 
 - **Segurança:** duas etapas, chaves de acesso, senha, aparelhos e atividade.
+- **Mostrar só o essencial** (em Este aparelho): tira do topo das telas as abas de análise fina. "Ir para…" continua achando todas.
 - **Este aparelho:** tema, tela inicial, valores ocultos ao abrir, sair sozinho, instalar no celular e avisos.
 - **Meus dados:** baixar tudo ou apagar a conta.
 

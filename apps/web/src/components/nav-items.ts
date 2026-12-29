@@ -229,6 +229,20 @@ export const SECTIONS: readonly (readonly Tab[])[] = [
   ],
 ];
 
+/** Abas que o modo Essencial tira do topo (Conta → Este aparelho). "Ir para…" acha todas. */
+export const ADVANCED: ReadonlySet<string> = new Set([
+  "/metas",
+  "/cadastro",
+  "/analise/acoes",
+  "/analise/fiis",
+  "/analise/comparar",
+  "/analise/simulador",
+  "/renda-fixa/comparador",
+  "/aluguel",
+  "/resumo",
+  "/revisao",
+]);
+
 const MENU: NavItem[] = [
   ...GROUPS.flatMap((group) => group.items),
   PORTFOLIOS,

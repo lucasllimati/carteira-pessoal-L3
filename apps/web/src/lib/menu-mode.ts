@@ -8,6 +8,7 @@ import { useSyncExternalStore } from "react";
 import { saveStartScreen, ownerTag } from "./start-screen";
 
 const KEY = "carteira:only-spending";
+const ESSENTIAL = "carteira:essential";
 const CHANGED = "carteira:menu-mode";
 
 export function onlySpending(email: string): boolean {
@@ -29,6 +30,24 @@ export function setOnlySpending(email: string, on: boolean): void {
   window.dispatchEvent(new Event(CHANGED));
 }
 
+/** "Essencial": as abas de análise fina saem do topo das telas, sem apagar nada. */
+export function essentialOnly(email: string): boolean {
+  try {
+    return localStorage.getItem(`${ESSENTIAL}:${ownerTag(email)}`) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function setEssentialOnly(email: string, on: boolean): void {
+  try {
+    localStorage.setItem(`${ESSENTIAL}:${ownerTag(email)}`, on ? "1" : "0");
+  } catch {
+    // navegação privada: a escolha não é lembrada
+  }
+  window.dispatchEvent(new Event(CHANGED));
+}
+
 function subscribe(onChange: () => void): () => void {
   window.addEventListener(CHANGED, onChange);
   window.addEventListener("storage", onChange);
@@ -42,6 +61,14 @@ export function useOnlySpending(email: string): boolean {
   return useSyncExternalStore(
     subscribe,
     () => onlySpending(email),
+    () => false,
+  );
+}
+
+export function useEssentialOnly(email: string): boolean {
+  return useSyncExternalStore(
+    subscribe,
+    () => essentialOnly(email),
     () => false,
   );
 }

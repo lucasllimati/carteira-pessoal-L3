@@ -11,6 +11,7 @@ const nothing: PendingSources = {
   reminders: [],
   newFiles: 0,
   staleBoxes: [],
+  overLimit: [],
   finance: { toResolve: 0, due: 0, found: 0, missing: [] },
 };
 
@@ -22,6 +23,17 @@ describe("pendências num lugar só", () => {
       text: "Atualizar o saldo de Cofrinho",
       detail: "Você informou o último em 01/10/2026.",
       href: "/renda-fixa#caixinhas",
+    });
+  });
+
+  it("o que passa do limite da pessoa vira uma pendência só", () => {
+    const over = ["ITSA4 com 32%", "FIIs com 60%"];
+    const [group] = pendingGroups({ ...nothing, overLimit: over }, false);
+    expect(group.items).toHaveLength(1);
+    expect(group.items[0]).toMatchObject({
+      text: "2 itens acima do seu limite de concentração",
+      detail: "ITSA4 com 32%, FIIs com 60%",
+      href: "/analise/risco",
     });
   });
 

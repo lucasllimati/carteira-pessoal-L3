@@ -1,8 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { DESTINATIONS, GROUPS, POSITIONS, SECTIONS } from "@/components/nav-items";
+import { ADVANCED, DESTINATIONS, GROUPS, POSITIONS, SECTIONS } from "@/components/nav-items";
 
-import { currentDestination, isActive, isEntryActive, sectionTabs } from "./navigation";
+import {
+  currentDestination,
+  essentialTabs,
+  isActive,
+  isEntryActive,
+  sectionTabs,
+} from "./navigation";
 
 describe("isActive", () => {
   it("a visão geral só vale na raiz", () => {
@@ -128,5 +134,19 @@ describe("abas do menu de verdade", () => {
       "/relatorio-anual",
     ]);
     expect(currentDestination("/relatorio-anual", DESTINATIONS)?.label).toBe("Relatório anual");
+  });
+});
+
+describe("modo Essencial", () => {
+  it("tira as abas de análise fina, menos a que está aberta", () => {
+    const tabs = sectionTabs("/analise", SECTIONS)!;
+    const kept = (path: string) => essentialTabs(tabs, path, ADVANCED).map((tab) => tab.href);
+    expect(kept("/analise")).toEqual(["/analise", "/analise/oportunidades", "/analise/risco"]);
+    expect(kept("/analise/fiis")).toContain("/analise/fiis");
+  });
+
+  it("nunca esconde a tela de um item do menu", () => {
+    const menu = GROUPS.flatMap((group) => group.items).map((item) => item.href);
+    expect(menu.filter((href) => ADVANCED.has(href))).toEqual([]);
   });
 });

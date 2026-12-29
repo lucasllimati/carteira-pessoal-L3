@@ -4,8 +4,10 @@ import { checkSources, loadSources } from "@/app/em-dia/load";
 import { buildAgenda } from "@/lib/agenda";
 import * as api from "@/lib/api";
 import { staleBoxes } from "@/lib/boxes";
+import { concentration } from "@/lib/concentration";
 import { dailyEvents, eventReminders } from "@/lib/daily-events";
 import { shiftMonth } from "@/lib/finance";
+import { formatShare } from "@/lib/format";
 import { todayIso } from "@/lib/forms";
 import { readInbox } from "@/lib/inbox-folder";
 import { type FinancePending, type PendingGroup, pendingGroups } from "@/lib/pending";
@@ -45,6 +47,7 @@ export async function loadPending(quotes: boolean, email: string) {
     api.listWarranties(),
     readInbox(email),
     financePending(),
+    api.getConcentrationLimits(),
   ]);
   for (const part of parts) {
     if (part.status === "rejected" && part.reason instanceof api.UnauthorizedError)
@@ -52,7 +55,7 @@ export async function loadPending(quotes: boolean, email: string) {
   }
   const value = <T>(part: PromiseSettledResult<T>) =>
     part.status === "fulfilled" ? part.value : null;
-  const [issues, events, days, sources, reasons, warranties, inbox, finance] = parts;
+  const [issues, events, days, sources, reasons, warranties, inbox, finance, limits] = parts;
   const names = [
     "avisos dos ativos",
     "eventos da B3",
@@ -62,6 +65,7 @@ export async function loadPending(quotes: boolean, email: string) {
     "garantias",
     "pasta",
     "Finanças",
+    "limites",
   ];
   return {
     issues: value(issues),
@@ -72,8 +76,24 @@ export async function loadPending(quotes: boolean, email: string) {
     warranties: value(warranties) ?? [],
     inbox: value(inbox),
     finance: value(finance) ?? NOTHING,
+    limits: value(limits),
     failed: names.filter((_, index) => parts[index].status === "rejected"),
   };
+}
+
+function overLimit(
+  data: Pick<api.Portfolio, "positions" | "classes"> | null,
+  limits: api.ConcentrationLimits | null,
+): string[] {
+  if (!data || !limits) return [];
+  const mine = { asset: limits.asset_pct, class: limits.class_pct };
+  return (["BRL", "USD"] as const).flatMap((currency) => {
+    const found = concentration(data.positions, data.classes, currency, mine);
+    return [
+      ...found.assets.map((item) => `${item.key} com ${formatShare(item.weight, false)}`),
+      ...found.classes.map((item) => `${item.name} com ${formatShare(item.weight, false)}`),
+    ];
+  });
 }
 
 export type PendingData = Awaited<ReturnType<typeof loadPending>>;
@@ -88,7 +108,7 @@ export function buildPending(
     now,
   }: {
     darfs: api.TaxMonth[];
-    data: Parameters<typeof checkSources>[1];
+    data: Pick<api.Portfolio, "positions" | "classes"> | null;
     quotes: boolean;
     hidden: boolean;
     now: Date;
@@ -109,6 +129,7 @@ export function buildPending(
         ...reminders(found.reasons, found.warranties, today),
       ],
       finance: found.finance,
+      overLimit: overLimit(data, found.limits),
       staleBoxes: staleBoxes(found.sources?.holdings ?? [], today),
       newFiles: found.inbox?.kind === "open" ? found.inbox.files.length : 0,
     },

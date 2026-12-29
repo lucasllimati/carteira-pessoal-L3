@@ -12,7 +12,12 @@ import {
   type StartScreen,
 } from "@/lib/start-screen";
 
-import { setOnlySpending, useOnlySpending } from "@/lib/menu-mode";
+import {
+  setEssentialOnly,
+  setOnlySpending,
+  useEssentialOnly,
+  useOnlySpending,
+} from "@/lib/menu-mode";
 
 import { usePortfolio } from "./portfolio-provider";
 import { CARD, CARD_TITLE, SUBTITLE } from "./ui";
@@ -60,6 +65,7 @@ export function StartScreenPicker() {
 function Picker({ email }: { email: string }) {
   const [chosen, setChosen] = useState<StartScreen>(() => startScreen(email));
   const spending = useOnlySpending(email);
+  const essential = useEssentialOnly(email);
   const id = useId();
   return (
     <section aria-labelledby={`${id}-title`} className={CARD}>
@@ -115,6 +121,21 @@ function Picker({ email }: { email: string }) {
           <span className="text-muted block text-xs">
             O menu fica só com o dia a dia e o app abre em Finanças. Nada é apagado, e &quot;Ir
             para…&quot; continua achando os investimentos.
+          </span>
+        </span>
+      </label>
+      <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm">
+        <input
+          type="checkbox"
+          checked={essential}
+          onChange={(event) => setEssentialOnly(email, event.target.checked)}
+          className="accent-brand mt-0.5 size-4 shrink-0"
+        />
+        <span>
+          <span className="block font-medium">Mostrar só o essencial</span>
+          <span className="text-muted block text-xs">
+            Tira do topo das telas as abas de análise fina, como Comparar, Simulador, Número mágico
+            e Revisão do trimestre. Nada é apagado, e &quot;Ir para…&quot; continua achando todas.
           </span>
         </span>
       </label>

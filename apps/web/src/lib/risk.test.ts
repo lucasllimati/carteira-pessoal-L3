@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { riskStats, underwater } from "./risk";
+import { behindCdi, riskStats, underwater } from "./risk";
 
 const point = (date: string, portfolio: string, drawdown: string) => ({
   date,
@@ -76,5 +76,23 @@ describe("riskStats", () => {
 describe("abaixo do pico", () => {
   it("mede cada dia contra o maior valor até ali e pula o dia sem dado", () => {
     expect(underwater(["100", "120", null, "90", "132"])).toEqual([0, 0, null, -25, 0]);
+  });
+});
+
+describe("contra o CDI", () => {
+  it("conta do melhor momento contra o CDI, mesmo com a carteira subindo", () => {
+    const point = (date: string, portfolio: string, cdi: string | null) => ({
+      date,
+      portfolio,
+      cdi,
+    });
+    const points = [
+      point("2026-01-02", "100", "100"),
+      point("2026-02-02", "110", "100"),
+      point("2026-03-02", "112", "112"),
+      point("2026-03-03", "113", null),
+    ];
+    expect(behindCdi(points)).toEqual({ pct: "-9.09", since: "2026-02-02" });
+    expect(behindCdi([point("2026-01-02", "100", null)])).toBeNull();
   });
 });
