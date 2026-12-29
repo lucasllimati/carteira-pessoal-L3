@@ -2,7 +2,7 @@
  * Rentabilidade (ADR 0015) na tela: começo do período escolhido, índice base 100 → %
  * e a grade ano × mês. Os % chegam prontos da API (string decimal); aqui só se arruma.
  */
-import type { PortfolioReturns, ReturnsBenchmark } from "./api";
+import type { ComparedAsset, PortfolioReturns, ReturnsBenchmark } from "./api";
 import { subtractMoney } from "./decimal";
 import { formatPercent } from "./format";
 
@@ -76,20 +76,47 @@ export type YearComparison = {
   year: number;
   portfolio: string;
   /** Por índice: o % do ano e a carteira menos ele, em pontos percentuais. */
-  indexes: Partial<Record<ReturnsBenchmark, { pct: string; ahead: string }>>;
+  indexes: Partial<Record<string, { pct: string; ahead: string }>>;
 };
 
-/** A carteira contra os índices escolhidos em cada ano, do mais recente ao mais antigo. */
+export const MAX_COMPARED = 3;
+
+/** A chave de um ativo escolhido entre as séries: nunca se confunde com a de um índice. */
+export const assetKey = (code: string) => `ativo:${code}`;
+
+/** Junta um código digitado à lista: o motivo da recusa, ou a lista nova. */
+export function addCompared(
+  codes: string[],
+  typed: string,
+): { codes: string[] } | { problem: string } {
+  const code = typed.trim().toUpperCase();
+  if (!/^[A-Z0-9][A-Z0-9.-]{0,11}$/.test(code)) {
+    return { problem: "Digite o código do ativo, como PETR4, AAPL ou BTC." };
+  }
+  if (codes.includes(code)) return { problem: `${code} já está no gráfico.` };
+  if (codes.length >= MAX_COMPARED) {
+    return { problem: `Cabem até ${MAX_COMPARED} ativos. Tire um para pôr outro.` };
+  }
+  return { codes: [...codes, code] };
+}
+
+/** A carteira contra os índices e ativos escolhidos em cada ano, do mais recente ao mais antigo. */
 export function yearComparisons(
   years: PortfolioReturns["years"],
-  keys: ReturnsBenchmark[],
+  keys: string[],
+  assets: ComparedAsset[] = [],
 ): YearComparison[] {
   return [...years]
     .sort((a, b) => b.year - a.year)
     .map((y) => {
       const indexes: YearComparison["indexes"] = {};
       for (const key of keys) {
-        const pct = key === "portfolio" ? null : y[key];
+        const asset = assets.find((a) => assetKey(a.code) === key);
+        const pct = asset
+          ? asset.years.find((a) => a.year === y.year)?.pct
+          : key === "portfolio"
+            ? null
+            : y[key as Exclude<ReturnsBenchmark, "portfolio">];
         if (pct != null) indexes[key] = { pct, ahead: subtractMoney(y.portfolio, pct) };
       }
       return { year: y.year, portfolio: y.portfolio, indexes };

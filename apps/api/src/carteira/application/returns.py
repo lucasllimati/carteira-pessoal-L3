@@ -29,7 +29,9 @@ from carteira.adapters.persistence.repositories import IndexRateRepository
 from carteira.application import benchmark
 from carteira.application import value_history as value_history_cases
 from carteira.application.allocation import load_classes, resolve_keys
+from carteira.application.compared_assets import load_compared
 from carteira.application.price_history import closes_for
+from carteira.application.public_history import PublicHistoryProvider
 from carteira.domain.benchmark import RateProvider, SelicProvider
 from carteira.domain.calendar import YearMonth
 from carteira.domain.holdings import HoldingMark
@@ -124,6 +126,16 @@ class ReturnsYear:
 
 
 @dataclass(frozen=True, slots=True)
+class ComparedAsset:
+    """Um ativo escolhido, nos mesmos dias dos pontos; sem dado, tudo `None` e sem anos."""
+
+    code: str
+    values: list[Decimal | None]
+    total: Decimal | None
+    years: dict[int, Decimal]
+
+
+@dataclass(frozen=True, slots=True)
 class Returns:
     points: list[ReturnsPoint]
     months: list[ReturnsMonth]
@@ -138,6 +150,8 @@ class Returns:
     period_gain: Gain | None = None
     # A série soma a renda fixa e os outros investimentos acompanhados pelo valor.
     with_holdings: bool = False
+    # Os ativos escolhidos para comparar, na ordem pedida.
+    assets: tuple[ComparedAsset, ...] = ()
 
 
 def _window_start(today: date) -> date:
@@ -283,6 +297,36 @@ def _market_closes(
     }
 
 
+def _compared(
+    sources: value_history_cases.Sources,
+    chosen: tuple[PublicHistoryProvider, Sequence[str]] | None,
+    currency: Currency,
+    days: tuple[list[date], list[date]],
+    today: date,
+) -> tuple[ComparedAsset, ...]:
+    """`days`: os do período pedido e os do histórico inteiro (para a tabela de anos)."""
+    if chosen is None or sources.history is None:
+        return ()
+    period, every_day = days
+    public, codes = chosen
+    found = load_compared(
+        sources.prices,
+        sources.history,
+        public,
+        codes,
+        currency=currency,
+        days=every_day,
+        today=today,
+    )
+    result = []
+    for code in codes:
+        closes = found.get(code, {})
+        values = close_index(period, closes)
+        years = _index_years(every_day, close_index(every_day, closes))
+        result.append(ComparedAsset(code, values, period_pct(values), years))
+    return tuple(result)
+
+
 _MARKETS = ("ibovespa", "dollar", "sp500", "ifix")
 
 
@@ -365,6 +409,7 @@ def load_returns(
     holdings: Sequence[Sequence[HoldingMark]] | None = None,
     ticker: str | None = None,
     asset_class: ClassKey | None = None,
+    compared: tuple[PublicHistoryProvider, Sequence[str]] | None = None,
 ) -> Returns:
     """`ticker`: só aquele ativo (a tela do ativo), sem `combined` nem `holdings`.
     `asset_class`: só os ativos daquela classe (FIIs contra o IFIX), sem `holdings`.
@@ -372,7 +417,9 @@ def load_returns(
     `since`: o período recomeça em 100 no primeiro ponto a partir dessa data (pontos,
     totais e queda); a tabela de meses fica com o histórico inteiro. `combined` (só em
     reais): a carteira inteira, com o dólar pela PTAX de cada dia (ADR 0019). `holdings`:
-    marcos dos investimentos acompanhados pelo valor, na moeda da série, somados à bolsa."""
+    marcos dos investimentos acompanhados pelo valor, na moeda da série, somados à bolsa.
+    `compared`: os ativos que a pessoa escolheu para pôr ao lado, e de onde vêm os
+    proventos e desdobramentos deles."""
     entries = sources.ledger.list_ledger(user_id)
     if combined and currency is Currency.BRL:
         abroad = _of_class(sources, user_id, entries, Currency.USD, asset_class)
@@ -453,4 +500,5 @@ def load_returns(
         combined=combined,
         period_gain=_period_gain(in_period, flows),
         with_holdings=holdings is not None,
+        assets=_compared(sources, compared, currency, (days, every_day), today),
     )

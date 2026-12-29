@@ -115,6 +115,7 @@ _CRYPTO = frozenset(
     }
 )  # fmt: skip
 _CRYPTO_QUOTES = frozenset({"BRL", "USD"})
+_BR_CODE = re.compile(r"[A-Z][A-Z0-9]{3}\d{1,2}")
 _BR_STOCK = re.compile(r"[A-Z0-9]{4}[345678]")
 _BR_BDR = re.compile(r"[A-Z0-9]{4}3[23459]")
 _BR_ELEVEN = re.compile(r"[A-Z0-9]{4}11")
@@ -147,6 +148,13 @@ def crypto_base(ticker: str) -> str | None:
     if base not in _CRYPTO or (dash and quote not in _CRYPTO_QUOTES):
         return None
     return base
+
+
+def quote_currency(ticker: str) -> Currency:
+    """Em que moeda um código qualquer é negociado, pelo formato: quatro letras e um número
+    são da B3; o resto (AAPL, VOO, BRK-B e as criptomoedas) tem preço em dólar."""
+    is_brazilian = _BR_CODE.fullmatch(ticker.strip().upper()) is not None
+    return Currency.BRL if is_brazilian else Currency.USD
 
 
 def suggest_asset_class(ticker: str, currency: Currency) -> AssetClass:

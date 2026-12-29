@@ -170,6 +170,16 @@ export type PortfolioReturns = {
   totals: Partial<Record<ReturnsBenchmark, string | null>>;
   /** Ganho em dinheiro no período pedido (`null` sem série). */
   period_gain: ReturnsGain | null;
+  /** Os ativos pedidos em `compare`, na mesma ordem, com os proventos reinvestidos. */
+  assets: ComparedAsset[];
+};
+
+/** Um ativo ao lado da carteira: base 100 nos mesmos dias de `points`; `total` `null` = sem dado. */
+export type ComparedAsset = {
+  code: string;
+  values: (string | null)[];
+  total: string | null;
+  years: { year: number; pct: string }[];
 };
 
 /** % do ano da carteira e de cada índice, nos mesmos dias (`null` sem dado do índice). */
@@ -195,8 +205,11 @@ export const getReturns = (
   ticker: string | null = null,
   /** Só uma classe (a criada pela pessoa conta separada da base). */
   of: { asset_class: AssetClass; custom_class?: { id: string } | null } | null = null,
+  /** Até 3 ativos para pôr ao lado (só com `quotes`; os códigos saem). */
+  compare: string[] = [],
 ) => {
   const params = new URLSearchParams({ currency });
+  if (quotes) for (const code of compare) params.append("compare", code);
   if (of) params.set("asset_class", of.asset_class);
   if (of?.custom_class) params.set("custom_class", of.custom_class.id);
   if (ticker) params.set("ticker", ticker);

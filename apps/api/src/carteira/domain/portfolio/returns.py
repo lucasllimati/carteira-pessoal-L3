@@ -29,6 +29,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from decimal import Decimal, localcontext
+from fractions import Fraction
 from itertools import pairwise
 
 from carteira.domain.calendar import YearMonth
@@ -353,6 +354,42 @@ def period_pct(values: Sequence[Decimal | None]) -> Decimal | None:
         return None
     with localcontext(DOMAIN_DECIMAL_CONTEXT):
         return (known[-1] / known[0] - 1) * _HUNDRED
+
+
+def total_return(
+    closes: Mapping[date, Decimal],
+    splits: Iterable[tuple[date, Fraction]],
+    dividends: Iterable[tuple[date, Decimal]],
+) -> dict[date, Decimal]:
+    """Quanto vale, em cada fechamento, uma ação comprada no primeiro dia: os desdobramentos
+    mudam a quantidade e os proventos (brutos, por ação da época) compram mais ações no
+    primeiro fechamento a partir da data-ex. Sem isso, um desdobramento pareceria queda."""
+    days = sorted(closes)
+    split_events, paid = sorted(splits), sorted(dividends)
+    result: dict[date, Decimal] = {}
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        shares = Decimal(1)
+        previous: date | None = None
+        for day in days:
+            if previous is not None:
+                # No mesmo dia, o provento já é por ação nova: o desdobramento vem antes.
+                events: list[tuple[date, int, Decimal]] = [
+                    (ex, 0, Decimal(ratio.numerator) / ratio.denominator)
+                    for ex, ratio in split_events
+                    if previous < ex <= day
+                ]
+                events += [(ex, 1, amount) for ex, amount in paid if previous < ex <= day]
+                bought = Decimal(0)
+                for _, kind, value in sorted(events):
+                    if kind == 0:
+                        shares *= value
+                        bought *= value
+                    else:
+                        bought += shares * value / closes[day]
+                shares += bought
+            result[day] = shares * closes[day]
+            previous = day
+    return result
 
 
 def converted_closes(

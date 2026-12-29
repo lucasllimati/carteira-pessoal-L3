@@ -28,6 +28,8 @@ export type ValueChartPoint = {
   invested: number;
   marketText: string;
   investedText: string;
+  /** Lucro ou prejuízo do dia em dinheiro, com sinal; sem ele, a dica só tem o %. */
+  gainText?: string;
   extraText?: string;
   /** Segunda linha extra da dica (ex.: a quantidade do ativo na data). */
   quantityText?: string;
@@ -101,6 +103,7 @@ export function ValueChart({
 
   const last = points.length - 1;
   const { days, xs, y, max } = drawing;
+  const withGain = !investedOnly && points.some((p) => p.gainText);
   const current = active === null ? null : points[active];
   const summary = (p: ValueChartPoint) =>
     investedOnly
@@ -117,6 +120,7 @@ export function ValueChart({
           : [{ name: names.market, value: p.marketText, colorClass: "bg-series-1" }]),
         { name: names.invested, value: p.investedText, colorClass: "bg-series-2", line: true },
         ...(gap ? [{ name: "Diferença", value: gap }] : []),
+        ...(gap && p.gainText ? [{ name: "Lucro ou prejuízo", value: p.gainText }] : []),
         ...(extraName && p.extraText ? [{ name: extraName, value: p.extraText }] : []),
         ...(quantityName && p.quantityText ? [{ name: quantityName, value: p.quantityText }] : []),
       ],
@@ -288,6 +292,7 @@ export function ValueChart({
               <th scope="col">Data</th>
               {!investedOnly && <th scope="col">{names.market}</th>}
               <th scope="col">{names.invested}</th>
+              {withGain && <th scope="col">Lucro ou prejuízo</th>}
               {extraName && <th scope="col">{extraName}</th>}
               {quantityName && <th scope="col">{quantityName}</th>}
             </tr>
@@ -298,6 +303,7 @@ export function ValueChart({
                 <th scope="row">{point.title}</th>
                 {!investedOnly && <td>{point.marketText}</td>}
                 <td>{point.investedText}</td>
+                {withGain && <td>{point.gainText ?? ""}</td>}
                 {extraName && <td>{point.extraText ?? ""}</td>}
                 {quantityName && <td>{point.quantityText ?? ""}</td>}
               </tr>

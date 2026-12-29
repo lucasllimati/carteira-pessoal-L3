@@ -36,10 +36,13 @@ from carteira.api.deps import income as income_repository
 from carteira.api.formatting import cents, index, index_out, pct_out
 from carteira.api.report_gate import ReportBusyError, ReportGate, get_returns_gate
 from carteira.api.routes.holdings import ClassName
+from carteira.api.routes.market import get_public_history_provider
 from carteira.api.routes.portfolio import get_history_provider, get_quote_provider
 from carteira.application import holdings as holdings_cases
 from carteira.application import returns as returns_cases
 from carteira.application import value_history as value_history_cases
+from carteira.application.compared_assets import compared_codes
+from carteira.application.public_history import PublicHistoryProvider
 from carteira.domain.benchmark import RateProvider, SelicProvider
 from carteira.domain.errors import DomainError
 from carteira.domain.holdings import HoldingMark, value_marks
@@ -92,6 +95,20 @@ class GainOut(BaseModel):
     income: str
 
 
+class ComparedYearOut(BaseModel):
+    year: int
+    pct: str
+
+
+class ComparedAssetOut(BaseModel):
+    code: str
+    # Base 100, um por ponto de `points`; nulos quando não há preço.
+    values: list[str | None]
+    # % no período (nulo quando não dá para comparar o período inteiro).
+    total: str | None
+    years: list[ComparedYearOut]
+
+
 class ReturnsOut(BaseModel):
     currency: str
     quotes_requested: bool
@@ -108,6 +125,8 @@ class ReturnsOut(BaseModel):
     totals: dict[str, str | None]
     # Ganho em dinheiro no período pedido (nulo sem série).
     period_gain: GainOut | None
+    # Os ativos pedidos em `compare`, na mesma ordem.
+    assets: list[ComparedAssetOut]
 
 
 def _holding_marks(
@@ -137,6 +156,13 @@ def _one_asset(ticker: str | None, *, only_exchange: bool) -> str | None:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
 
 
+def _codes(compare: list[str]) -> list[str]:
+    try:
+        return compared_codes(compare)
+    except DomainError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
+
+
 @router.get("/portfolio/returns")
 def portfolio_returns(
     *,
@@ -155,6 +181,7 @@ def portfolio_returns(
     today: Today,
     quote_provider: Annotated[QuoteProvider, Depends(get_quote_provider)],
     history_provider: Annotated[PriceHistoryProvider, Depends(get_history_provider)],
+    public: Annotated[PublicHistoryProvider, Depends(get_public_history_provider)],
     currency: Literal["BRL", "USD"] = "BRL",
     quotes: Annotated[bool, Query(description="Busca preços (envia só os tickers)")] = False,
     since: Annotated[date | None, Query(description="Recomeça em 100 nessa data")] = None,
@@ -170,6 +197,9 @@ def portfolio_returns(
     asset_class: Annotated[ClassName | None, Query(description="Só uma classe")] = None,
     custom_class: Annotated[
         uuid.UUID | None, Query(description="Classe criada pela pessoa, com a base")
+    ] = None,
+    compare: Annotated[
+        list[str] | None, Query(description="Até 3 ativos para pôr ao lado (só com cotações)")
     ] = None,
 ) -> ReturnsOut:
     """Rentabilidade ponderada no tempo da carteira em uso, com CDI, IPCA e Ibovespa nos
@@ -187,6 +217,7 @@ def portfolio_returns(
     code = _one_asset(
         ticker, only_exchange=not (combined or fixed_income or asset_class is not None)
     )
+    codes = _codes(compare or [])
     chosen = chosen_class(
         asset_repo,
         user_id,
@@ -215,6 +246,7 @@ def portfolio_returns(
                 holdings=_holding_marks(holding_repo, user_id, money) if fixed_income else None,
                 ticker=code,
                 asset_class=chosen,
+                compared=(public, codes) if codes else None,
             )
     except ReportBusyError as busy:
         if busy.per_user:
@@ -288,4 +320,16 @@ def portfolio_returns(
                 income=cents(result.period_gain.income),
             )
         ),
+        assets=[
+            ComparedAssetOut(
+                code=asset.code,
+                values=[index_out(value) for value in asset.values],
+                total=pct_out(asset.total),
+                years=[
+                    ComparedYearOut(year=year, pct=cents(pct))
+                    for year, pct in sorted(asset.years.items())
+                ],
+            )
+            for asset in result.assets
+        ],
     )

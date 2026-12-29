@@ -20,6 +20,12 @@ export function formatMoney(amount: string, currency: CurrencyCode, hidden = fal
   return formatters[currency].format(Number(amount));
 }
 
+/** "+R$ 10,00" ou "-R$ 10,00": para onde não cabem cor nem seta (a dica dos gráficos). */
+export function formatSignedMoney(amount: string, currency: CurrencyCode, hidden = false): string {
+  const text = formatMoney(amount, currency, hidden);
+  return hidden || isNegative(amount) || Number(amount) === 0 ? text : `+${text}`;
+}
+
 export function formatQuantity(quantity: string, hidden = false): string {
   if (hidden) return HIDDEN;
   return quantityFormatter.format(Number(quantity));
