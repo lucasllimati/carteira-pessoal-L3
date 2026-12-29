@@ -4,6 +4,7 @@ import { useCallback, useState } from "react";
 
 import { CardCreditsNote, FlowChart, MonthNumbers } from "@/components/finance-month";
 import { LoadError } from "@/components/load-error";
+import { Segmented } from "@/components/segmented";
 import { Story } from "@/components/story";
 import { PRIMARY } from "@/components/trade-form";
 import { useResource } from "@/components/use-resource";
@@ -35,13 +36,28 @@ import { DailyAllowanceCard } from "./daily-allowance";
 import type { OpenEntries, TabName } from "./finance-view";
 import { FirstSteps } from "./first-steps";
 import { IncompleteMonths } from "./incomplete-months";
+import { MonthBridge } from "./month-bridge";
 import { MonthInsights } from "./month-insights";
 import { MonthPath } from "./month-path";
+import { NatureCard } from "./nature-card";
+import { NormalCard } from "./normal-card";
+import { Notices } from "./notices";
+import { PaceCard } from "./pace-card";
 import { SpendingExplorerCard } from "./spending-explorer";
 import { countedAsSpending, MovedMoneyCard } from "./moved-money-card";
 import { UnusualSpending } from "./unusual-spending";
 import { useWorkHours, WorkHoursOption } from "./work-hours";
-import { BTN_LINK, BTN_PRIMARY, BTN_SECONDARY, CARD } from "@/components/ui";
+import { BTN_LINK, BTN_PRIMARY, BTN_SECONDARY, CARD, CARD_TITLE } from "@/components/ui";
+
+export type MonthView = "path" | "bridge" | "spend" | "normal" | "months";
+/** Um gráfico por vez: a tela fica curta, e só o que está aberto é carregado. */
+const VIEWS: { value: MonthView; label: string }[] = [
+  { value: "path", label: "Caminho" },
+  { value: "bridge", label: "Cascata" },
+  { value: "spend", label: "Categorias" },
+  { value: "normal", label: "Contra o normal" },
+  { value: "months", label: "6 meses" },
+];
 
 export function SummaryTab({
   month,
@@ -50,6 +66,9 @@ export function SummaryTab({
   onChanged,
   onOpen,
   onEntries,
+  view,
+  onView,
+  notices,
 }: {
   month: string;
   categories: FinanceCategory[];
@@ -57,6 +76,11 @@ export function SummaryTab({
   onChanged: () => Promise<void>;
   onOpen: (tab: TabName) => void;
   onEntries: OpenEntries;
+  /** O gráfico aberto; nulo, o que o mês permite. Fica com a tela, para não voltar ao trocar de mês. */
+  view: MonthView | null;
+  onView: (view: MonthView) => void;
+  /** Os avisos que saem do histórico inteiro, e não do mês. */
+  notices?: React.ReactNode;
 }) {
   const load = useCallback(() => api.getFinanceSummary(month), [month]);
   const summary = useResource(load);
@@ -96,8 +120,12 @@ export function SummaryTab({
   // Sem renda e gasto, o caminho pode não existir: aí as receitas aparecem em barras.
   const hasPath = [cameIn, wentOut].every((bars) => bars.some((b) => toCents(b.total) > 0));
 
+  // Sem caminho a mostrar, abre em Categorias, que também traz as receitas.
+  const shown = view ?? (hasPath ? "path" : "spend");
+  const gaps = active.filter((a) => balanceGap(a.balance, a.bank_balance)).length;
+
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       <FirstSteps
         month={month}
         entries={data.accounts.reduce((total, a) => total + a.transactions, 0)}
@@ -107,13 +135,154 @@ export function SummaryTab({
 
       <Story text={financeStory(data, categories, currentMonth(), hidden)} />
 
-      <ToReconcileNote waiting={data.to_reconcile} onReconcile={() => onOpen("reconcile")} />
-
-      <BillPaymentsCard month={month} accounts={data.accounts} onChanged={onChanged} />
-
       <section aria-label="O mês em números">
         <MonthNumbers summary={data} hidden={hidden} />
       </section>
+
+      <ToReconcileNote waiting={data.to_reconcile} onReconcile={() => onOpen("reconcile")} />
+
+      <Notices>
+        <BillPaymentsCard month={month} accounts={data.accounts} onChanged={onChanged} />
+        {/* O cartão inteiro fica em Tendências; aqui, só quando ele muda os números do mês. */}
+        {countedAsSpending(categories, data.totals).length > 0 && (
+          <MovedMoneyCard
+            month={month}
+            categories={categories}
+            totals={data.totals}
+            hidden={hidden}
+            onChanged={onChanged}
+          />
+        )}
+        {data.transfer_suggestions > 0 && <Transfers hidden={hidden} onChanged={onChanged} />}
+        {notices}
+        <UnusualSpending month={month} categories={categories} hidden={hidden} />
+        <InvoiceNote
+          hasCard={active.some((a) => a.kind === "credit_card")}
+          total={cardSpending(data.totals, categories)}
+          hidden={hidden}
+          onOpen={() => onOpen("accounts")}
+        />
+        <CardCreditsNote credits={data.card_credits} hidden={hidden} />
+        <IncompleteMonths months={data.incomplete} />
+        <OwedNote
+          receivable={data.receivable}
+          owed={data.owed}
+          hidden={hidden}
+          onOpen={() => onOpen("receivables")}
+        />
+      </Notices>
+
+      <Segmented
+        label="Gráfico do mês"
+        value={shown}
+        onChange={onView}
+        options={VIEWS.filter(({ value }) => value !== "path" || hasPath)}
+      />
+
+      {shown === "path" && (
+        <MonthPath month={month} categories={categories} hidden={hidden} onEntries={onEntries} />
+      )}
+      {shown === "bridge" && <MonthBridge income={cameIn} expense={wentOut} hidden={hidden} />}
+      {shown === "spend" && (
+        <>
+          <SpendingExplorerCard
+            month={month}
+            categories={categories}
+            hidden={hidden}
+            onEntries={onEntries}
+          />
+          <MonthInsights month={month}>
+            {(insights) => (
+              <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 lg:[&>*:only-child]:col-span-2">
+                {currencies.map((currency) => {
+                  const spent = categoryBars(data.totals, categories, "expense", currency);
+                  const timed = currency === "BRL" && income !== null;
+                  return (
+                    <div key={currency} className="flex flex-col gap-4">
+                      <Bars
+                        title={
+                          currencies.length > 1 ? `Gastos do mês (${currency})` : "Gastos do mês"
+                        }
+                        bars={spent}
+                        currency={currency}
+                        hidden={hidden}
+                        onEntries={onEntries}
+                        way="out"
+                        parts={currency === "BRL" ? insights?.parts : undefined}
+                        empty="Nenhum gasto neste mês."
+                        owed={owedSpending(data.totals, categories, currency)}
+                        uncategorized={uncategorizedShare(spent)}
+                        time={
+                          timed && hours !== null
+                            ? (value) => workTime(value, income, hours)
+                            : undefined
+                        }
+                        footer={
+                          timed && (
+                            <WorkHoursOption
+                              hours={hours}
+                              income={income}
+                              months={activeMonths(closed)}
+                              hidden={hidden}
+                              onChange={setHours}
+                            />
+                          )
+                        }
+                      />
+                      {/* O caminho do dinheiro já mostra de onde veio cada real. */}
+                      {(currency !== "BRL" || !hasPath) && (
+                        <Bars
+                          title={
+                            currencies.length > 1
+                              ? `Receitas do mês (${currency})`
+                              : "Receitas do mês"
+                          }
+                          bars={categoryBars(data.totals, categories, "income", currency)}
+                          currency={currency}
+                          hidden={hidden}
+                          onEntries={onEntries}
+                          way="in"
+                          empty="Nenhuma receita neste mês."
+                        />
+                      )}
+                    </div>
+                  );
+                })}
+                {insights && (
+                  <NatureCard
+                    natures={insights.natures}
+                    hidden={hidden}
+                    onSetUp={() => onOpen("accounts")}
+                  />
+                )}
+              </div>
+            )}
+          </MonthInsights>
+        </>
+      )}
+      {shown === "normal" && (
+        <>
+          <MonthInsights month={month}>
+            {(insights) => insights && <PaceCard pace={insights.pace} hidden={hidden} />}
+          </MonthInsights>
+          <NormalCard month={month} categories={categories} hidden={hidden} onEntries={onEntries} />
+        </>
+      )}
+      {shown === "months" &&
+        (data.trend.length === 0 ? (
+          <p className={`${CARD} text-muted text-sm`}>Ainda não há meses para mostrar.</p>
+        ) : (
+          currencies.map((currency) => (
+            <FlowChart
+              key={currency}
+              trend={data.trend}
+              closed={data.closed}
+              month={data.month}
+              currency={currency}
+              hidden={hidden}
+            />
+          ))
+        ))}
 
       {month === currentMonth() && currencies.includes("BRL") && (
         <DailyAllowanceCard
@@ -124,133 +293,34 @@ export function SummaryTab({
         />
       )}
 
-      {/* O cartão inteiro fica em Tendências; aqui, só quando ele muda os números do mês. */}
-      {countedAsSpending(categories, data.totals).length > 0 && (
-        <MovedMoneyCard
-          month={month}
-          categories={categories}
-          totals={data.totals}
-          hidden={hidden}
-          onChanged={onChanged}
-        />
-      )}
-
-      <MonthInsights
-        month={month}
-        hidden={hidden}
-        onOpen={onOpen}
-        path={
-          <>
-            <MonthPath
-              month={month}
-              categories={categories}
-              hidden={hidden}
-              onEntries={onEntries}
-            />
-            <SpendingExplorerCard
-              month={month}
-              categories={categories}
-              hidden={hidden}
-              onEntries={onEntries}
-            />
-          </>
-        }
-      >
-        {(parts) =>
-          currencies.map((currency) => (
-            <div key={currency} className="flex flex-col gap-6">
-              <Bars
-                title={currencies.length > 1 ? `Gastos do mês (${currency})` : "Gastos do mês"}
-                bars={categoryBars(data.totals, categories, "expense", currency)}
-                currency={currency}
-                hidden={hidden}
-                onEntries={onEntries}
-                way="out"
-                parts={currency === "BRL" ? parts : undefined}
-                empty="Nenhum gasto neste mês."
-                owed={owedSpending(data.totals, categories, currency)}
-                uncategorized={uncategorizedShare(
-                  categoryBars(data.totals, categories, "expense", currency),
-                )}
-                time={
-                  currency === "BRL" && income !== null && hours !== null
-                    ? (value) => workTime(value, income, hours)
-                    : undefined
-                }
-                footer={
-                  currency === "BRL" &&
-                  income !== null && (
-                    <WorkHoursOption
-                      hours={hours}
-                      income={income}
-                      months={activeMonths(closed)}
-                      hidden={hidden}
-                      onChange={setHours}
-                    />
-                  )
-                }
-              />
-              {/* O caminho do dinheiro já mostra de onde veio cada real. */}
-              {(currency !== "BRL" || !hasPath) && (
-                <Bars
-                  title={
-                    currencies.length > 1 ? `Receitas do mês (${currency})` : "Receitas do mês"
-                  }
-                  bars={categoryBars(data.totals, categories, "income", currency)}
-                  currency={currency}
-                  hidden={hidden}
-                  onEntries={onEntries}
-                  way="in"
-                  empty="Nenhuma receita neste mês."
-                />
-              )}
-            </div>
-          ))
-        }
-      </MonthInsights>
-
-      <UnusualSpending month={month} categories={categories} hidden={hidden} />
-
-      <InvoiceNote
-        hasCard={active.some((a) => a.kind === "credit_card")}
-        total={cardSpending(data.totals, categories)}
-        hidden={hidden}
-        onOpen={() => onOpen("accounts")}
-      />
-
-      <CardCreditsNote credits={data.card_credits} hidden={hidden} />
-
-      <OwedNote
-        receivable={data.receivable}
-        owed={data.owed}
-        hidden={hidden}
-        onOpen={() => onOpen("receivables")}
-      />
-
       {/* Uma conta só, sem diferença do banco: o saldo já está nos números do topo. */}
-      {(active.length > 1 || active.some((a) => balanceGap(a.balance, a.bank_balance))) && (
-        <section aria-labelledby="fin-accounts" className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 id="fin-accounts" className="font-display text-lg font-semibold">
-              Contas
-            </h2>
-            <button type="button" onClick={() => onOpen("balance")} className={BTN_LINK}>
-              Conferir com o banco
-            </button>
-          </div>
-          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {(active.length > 1 || gaps > 0) && (
+        <details className="bg-surface rounded-2xl px-5 sm:px-6">
+          <summary className="focus-visible:outline-brand flex min-h-14 cursor-pointer flex-wrap items-center justify-between gap-x-3 focus-visible:outline-2">
+            <h2 className={`${CARD_TITLE} mr-auto`}>Contas</h2>
+            <span className="text-muted text-sm">
+              {count(active.length, "conta")}
+              {gaps > 0 && ` · ${gaps} com diferença do banco`}
+            </span>
+          </summary>
+          <ul className="divide-line border-line divide-y border-t">
             {active.map((account) => {
               const gap = balanceGap(account.balance, account.bank_balance);
               return (
-                <li key={account.id} className="bg-surface rounded-2xl p-5 sm:p-6">
-                  <p className="text-muted text-sm">
-                    {institutionLabel(account.institution)}
-                    {account.last4 ? ` · final ${account.last4}` : ""}
-                  </p>
-                  <p className="font-semibold">{account.name}</p>
-                  <p className="mt-1 text-xl font-semibold tabular-nums">
-                    {formatMoney(account.balance, account.currency, hidden)}
-                  </p>
+                <li key={account.id} className="py-3 text-sm">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className="min-w-0">
+                      <span className="font-medium">{account.name}</span>
+                      <span className="text-muted">
+                        {" "}
+                        · {institutionLabel(account.institution)}
+                        {account.last4 ? ` · final ${account.last4}` : ""}
+                      </span>
+                    </span>
+                    <span className="shrink-0 font-semibold tabular-nums">
+                      {formatMoney(account.balance, account.currency, hidden)}
+                    </span>
+                  </div>
                   {gap && account.bank_balance && (
                     <p className="text-muted mt-1 text-xs">
                       O banco informou {formatMoney(account.bank_balance, account.currency, hidden)}
@@ -265,23 +335,11 @@ export function SummaryTab({
               );
             })}
           </ul>
-        </section>
+          <button type="button" onClick={() => onOpen("balance")} className={`${BTN_LINK} py-3`}>
+            Conferir com o banco
+          </button>
+        </details>
       )}
-
-      {data.transfer_suggestions > 0 && <Transfers hidden={hidden} onChanged={onChanged} />}
-
-      <IncompleteMonths months={data.incomplete} />
-
-      {currencies.map((currency) => (
-        <FlowChart
-          key={currency}
-          trend={data.trend}
-          closed={data.closed}
-          month={data.month}
-          currency={currency}
-          hidden={hidden}
-        />
-      ))}
     </div>
   );
 }

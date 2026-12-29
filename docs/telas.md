@@ -241,13 +241,16 @@ O mês fica escolhido no topo. As abas se dividem em **Dia a dia** e **Configura
 
 ### Resumo
 
-- Em contas, faturas de cartão e o que sobrou no mês.
+- Em contas, faturas de cartão e o que sobrou no mês, com uma frase que resume.
+- **Avisos para conferir:** todos num lugar só, com a quantidade. Cobrança repetida ou mais cara, gasto fora do padrão, fatura contando duas vezes, transferência entre suas contas, extrato faltando, quanto te devem e tarifas do ano. Toque para abrir.
+- **Um gráfico por vez**, no seletor:
+  - **Caminho:** de cada renda até o que ela pagou. Toque num nome e ele se abre: renda, categoria, subcategoria e lançamentos. O rastro em cima volta, e "Ver lançamentos" leva à lista já filtrada. A lista por escrito e a ordem das rendas ficam embaixo.
+  - **Cascata:** do que entrou, menos cada gasto, até o que sobrou.
+  - **Categorias:** para onde foi cada real, no mês ou em 12 meses; gastos por categoria e subcategoria, em horas de trabalho se você quiser; essencial × escolha.
+  - **Contra o normal:** o ritmo do mês, dia a dia, e cada categoria contra a sua média.
+  - **6 meses:** receitas e gastos mês a mês, com as médias.
 - **Quanto dá para gastar por dia** até o fim do mês.
-- **O caminho do dinheiro:** de cada renda até o que ela pagou.
-- **Para onde foi cada real:** por categoria e subcategoria.
-- Ritmo do mês contra o normal; essencial × escolha; guardado e investido.
-- Alertas: cobrança repetida ou mais cara, gasto fora do padrão, fatura contando duas vezes e mês com extrato faltando.
-- Gastos em horas de trabalho, se você quiser.
+- **Contas:** o saldo de cada uma e a diferença para o banco. Toque para abrir.
 
 ### Saldo
 
