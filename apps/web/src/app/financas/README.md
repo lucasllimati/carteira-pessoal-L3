@@ -67,7 +67,7 @@ Por pessoa (não pela carteira de investimentos em uso). Contas e categorias sã
 | `signed-money.tsx` | O valor com o sinal, também para o leitor de tela. |
 | `run.ts` | O tipo de "roda a ação e relê a tela". |
 | `entry-changes.tsx` | "O que mudou", na janela do lançamento: a lista só é pedida ao abrir. |
-| `entry-editor.tsx` | O lançamento por inteiro, novo ou aberto da lista (ADR 0043): `EntryEditor` lê e `EntryForm` mostra tudo num formulário só, com partes que abrem e fecham. |
+| `entry-editor.tsx` | O lançamento por inteiro, novo ou aberto da lista (ADR 0043): `EntryEditor` lê e `EntryForm` mostra tudo num formulário só, com partes que abrem e fecham; no computador, em duas colunas e com os botões sempre à vista. |
 | `entry-editor.test.tsx` | Testes de marcação: novo parcelado, do banco, com partes, pessoas e ligações, transferência e estorno. |
 | `entry-split.tsx` | `PartsSection` (várias categorias) e `PeopleSection` (quem deve, igual, por valor ou por %). |
 | `entry-links.tsx` | Várias devoluções de uma vez, com quanto conta em cada e a soma na hora. |

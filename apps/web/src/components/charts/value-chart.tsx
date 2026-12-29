@@ -5,7 +5,7 @@ import { useMemo, useRef, useState } from "react";
 import { dayNumber, labelIndexes, nearestDay, pointAt } from "@/lib/analysis";
 import { formatPercent } from "@/lib/format";
 
-import { ChartHead, valueHelp } from "./chart-help";
+import { ChartHead, investedHelp, valueHelp } from "./chart-help";
 import { CHART_FIGURE, ChartTip, ChartTipStrip, type Tip } from "./chart-tip";
 
 /**
@@ -48,6 +48,7 @@ export function ValueChart({
   heightClass = "h-56",
   names = { market: "Valor de mercado", invested: "Valor aplicado" },
   step = "dias",
+  investedOnly = false,
 }: {
   points: ValueChartPoint[];
   ariaLabel: string;
@@ -61,6 +62,8 @@ export function ValueChart({
   names?: { market: string; invested: string };
   /** Unidade de cada ponto, para o slider ("dias" na evolução, "meses" no simulador). */
   step?: string;
+  /** Sem valor de mercado (cotações desligadas): só a linha do aplicado, nunca duas iguais. */
+  investedOnly?: boolean;
 }) {
   const [active, setActive] = useState<number | null>(null);
   const area = useRef<HTMLDivElement>(null);
@@ -100,14 +103,18 @@ export function ValueChart({
   const { days, xs, y, max } = drawing;
   const current = active === null ? null : points[active];
   const summary = (p: ValueChartPoint) =>
-    `${p.title}: ${names.market} ${p.marketText}, ${names.invested} ${p.investedText}`;
+    investedOnly
+      ? `${p.title}: ${names.invested} ${p.investedText}`
+      : `${p.title}: ${names.market} ${p.marketText}, ${names.invested} ${p.investedText}`;
 
   const tipOf = (p: ValueChartPoint): Tip => {
-    const gap = gapText(p);
+    const gap = investedOnly ? null : gapText(p);
     return {
       title: p.title,
       rows: [
-        { name: names.market, value: p.marketText, colorClass: "bg-series-1" },
+        ...(investedOnly
+          ? []
+          : [{ name: names.market, value: p.marketText, colorClass: "bg-series-1" }]),
         { name: names.invested, value: p.investedText, colorClass: "bg-series-2", line: true },
         ...(gap ? [{ name: "Diferença", value: gap }] : []),
         ...(extraName && p.extraText ? [{ name: extraName, value: p.extraText }] : []),
@@ -140,12 +147,14 @@ export function ValueChart({
 
   return (
     <figure aria-label={ariaLabel} className={CHART_FIGURE}>
-      <ChartHead lines={valueHelp(names)}>
+      <ChartHead lines={investedOnly ? investedHelp(names.invested) : valueHelp(names)}>
         <ul className="text-muted flex flex-wrap gap-x-5 gap-y-1 text-xs" aria-hidden="true">
-          <li className="flex items-center gap-2">
-            <span className="bg-series-1 h-2.5 w-4 rounded-sm" />
-            {names.market}
-          </li>
+          {!investedOnly && (
+            <li className="flex items-center gap-2">
+              <span className="bg-series-1 h-2.5 w-4 rounded-sm" />
+              {names.market}
+            </li>
+          )}
           <li className="flex items-center gap-2">
             <span className="bg-series-2 h-0.5 w-4 rounded-full" />
             {names.invested}
@@ -176,15 +185,19 @@ export function ValueChart({
             preserveAspectRatio="none"
             className="h-full w-full overflow-visible"
           >
-            <path d={drawing.fill} className="fill-series-1" opacity={0.12} />
-            <path
-              d={drawing.market}
-              fill="none"
-              className="stroke-series-1"
-              strokeWidth={2}
-              strokeLinejoin="round"
-              vectorEffect="non-scaling-stroke"
-            />
+            {!investedOnly && (
+              <>
+                <path d={drawing.fill} className="fill-series-1" opacity={0.12} />
+                <path
+                  d={drawing.market}
+                  fill="none"
+                  className="stroke-series-1"
+                  strokeWidth={2}
+                  strokeLinejoin="round"
+                  vectorEffect="non-scaling-stroke"
+                />
+              </>
+            )}
             <path
               d={drawing.invested}
               fill="none"
@@ -195,7 +208,9 @@ export function ValueChart({
             />
             {points.length === 1 && (
               <>
-                <circle cx={50} cy={y(points[0].market)} r={1.5} className="fill-series-1" />
+                {!investedOnly && (
+                  <circle cx={50} cy={y(points[0].market)} r={1.5} className="fill-series-1" />
+                )}
                 <circle cx={50} cy={y(points[0].invested)} r={1.5} className="fill-series-2" />
               </>
             )}
@@ -208,7 +223,7 @@ export function ValueChart({
                 style={{ left: `${xs[active]}%` }}
               />
               {[
-                { value: current.market, tone: "bg-series-1" },
+                ...(investedOnly ? [] : [{ value: current.market, tone: "bg-series-1" }]),
                 { value: current.invested, tone: "bg-series-2" },
               ].map(({ value, tone }) => (
                 <span
@@ -271,7 +286,7 @@ export function ValueChart({
           <thead>
             <tr>
               <th scope="col">Data</th>
-              <th scope="col">{names.market}</th>
+              {!investedOnly && <th scope="col">{names.market}</th>}
               <th scope="col">{names.invested}</th>
               {extraName && <th scope="col">{extraName}</th>}
               {quantityName && <th scope="col">{quantityName}</th>}
@@ -281,7 +296,7 @@ export function ValueChart({
             {drawing.rows.map((point) => (
               <tr key={point.key}>
                 <th scope="row">{point.title}</th>
-                <td>{point.marketText}</td>
+                {!investedOnly && <td>{point.marketText}</td>}
                 <td>{point.investedText}</td>
                 {extraName && <td>{point.extraText ?? ""}</td>}
                 {quantityName && <td>{point.quantityText ?? ""}</td>}

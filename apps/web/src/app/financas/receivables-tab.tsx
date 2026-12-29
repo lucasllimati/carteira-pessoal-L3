@@ -656,6 +656,7 @@ export function ReceivableList({
         open={returning !== null}
         onClose={() => setReturning(null)}
         title="Qual entrada devolveu este gasto?"
+        large
       >
         {returning && (
           <RevealGate hidden={hidden}>

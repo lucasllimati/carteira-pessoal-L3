@@ -2,6 +2,11 @@
 
 import { useEffect, useId, useRef } from "react";
 
+// `text-sm` e `text-xs` leem estas variáveis: tudo na janela cresce junto (não no celular). O espaço
+// na rolagem deixa o campo em foco acima da barra de botões.
+const LARGE =
+  "w-[min(76rem,calc(100%-2rem))] sm:[--text-sm:1rem] sm:[--text-xs:0.875rem] sm:scroll-pb-28";
+
 /**
  * Janela de formulário com o `<dialog>` nativo: prende o foco, fecha com Esc e devolve
  * o foco ao botão que abriu. No celular vira uma folha que sobe da borda de baixo.
@@ -12,6 +17,7 @@ export function Modal({
   title,
   children,
   wide = false,
+  large = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -19,6 +25,8 @@ export function Modal({
   children: React.ReactNode;
   /** Formulários com várias colunas (cadastro dos ativos). */
   wide?: boolean;
+  /** Tela cheia de informação (o lançamento): quase a tela toda e letra um passo maior. */
+  large?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -35,7 +43,7 @@ export function Modal({
       ref={ref}
       onClose={onClose}
       aria-labelledby={titleId}
-      className={`bg-surface text-ink backdrop:bg-ink/40 m-auto max-h-[92dvh] ${wide ? "w-[min(56rem,calc(100%-2rem))]" : "w-[min(34rem,calc(100%-2rem))]"} rounded-2xl p-0 shadow-2xl backdrop:backdrop-blur-sm max-sm:mb-0 max-sm:w-full max-sm:max-w-full max-sm:rounded-b-none`}
+      className={`bg-surface text-ink backdrop:bg-ink/40 m-auto max-h-[92dvh] ${large ? LARGE : wide ? "w-[min(56rem,calc(100%-2rem))]" : "w-[min(34rem,calc(100%-2rem))]"} rounded-2xl p-0 shadow-2xl backdrop:backdrop-blur-sm max-sm:mb-0 max-sm:w-full max-sm:max-w-full max-sm:rounded-b-none`}
     >
       {open && (
         <div className="flex flex-col gap-5 p-5 sm:p-6">

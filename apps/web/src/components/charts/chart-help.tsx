@@ -65,6 +65,8 @@ export const valueHelp = (names: { market: string; invested: string }): string[]
   POINT,
 ];
 
+export const investedHelp = (name: string): string[] => [`A linha é ${lower(name)}.`, POINT];
+
 export const indexHelp = (percent: boolean, main: string | undefined): string[] => [
   percent
     ? "Todas as linhas começam em 0%: a mais alta no fim foi a que mais rendeu no período."

@@ -1,0 +1,39 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+
+import { ValueChart } from "./value-chart";
+
+const points = ["2026-11-30", "2026-12-01"].map((key) => ({
+  key,
+  label: "dez/26",
+  title: key,
+  market: 100,
+  invested: 100,
+  marketText: "mercado 100",
+  investedText: "aplicado 100",
+}));
+const draw = (investedOnly?: boolean) =>
+  renderToStaticMarkup(
+    <ValueChart
+      points={points}
+      ariaLabel="Evolução"
+      formatTick={String}
+      investedOnly={investedOnly}
+    />,
+  );
+
+describe("ValueChart", () => {
+  it("desenha as duas séries", () => {
+    const html = draw();
+    expect(html).toContain("Valor de mercado");
+    expect(html).toContain("stroke-series-1");
+    expect(html).toContain("stroke-series-2");
+  });
+
+  it("sem cotações, só o aplicado: nada de mercado com o mesmo número", () => {
+    const html = draw(true);
+    expect(html).toContain("Valor aplicado");
+    expect(html).toContain("stroke-series-2");
+    expect(html).not.toMatch(/[Vv]alor de mercado|mercado 100|series-1|Diferença/);
+  });
+});
