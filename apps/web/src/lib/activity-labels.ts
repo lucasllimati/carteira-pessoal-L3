@@ -174,6 +174,11 @@ export const ACTION_LABEL: Record<string, string> = {
   "finance.recurring_posted": "Recorrente lançado no mês",
   "finance.recurring_skipped": "Recorrente pulado no mês",
   "finance.recurring_reopened": "Recorrente reaberto no mês",
+  "finance.investments_matched": "Investimentos conferidos com o banco",
+  "finance.invoice_checked": "Total da fatura conferido",
+  "finance.split_rule_created": "Divisão de sempre criada",
+  "finance.split_rule_updated": "Divisão de sempre editada",
+  "finance.split_rule_deleted": "Divisão de sempre excluída",
   // Conta, segurança e compartilhamento
   "account.created": "Conta criada",
   "account.exported": "Dados da conta baixados",
