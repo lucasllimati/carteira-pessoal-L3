@@ -108,7 +108,12 @@ Compara a quantidade de cada ativo com a posição copiada da B3 e mostra só o 
 
 Tesouro, CDB, fundos, cripto, previdência e saldo em conta.
 
-- Valor de hoje, aplicado e rendimento, por classe. Aportes, resgates, saldo e encerramento em cada um.
+- **Tudo junto:** caixinhas, CDB, LCI e LCA, Tesouro e fundos num quadro só, com três visões:
+  - **Onde está:** por tipo, banco, indexador ou prazo. Toque num grupo para ver os investimentos e num investimento para abrir.
+  - **Quanto rende:** a taxa ao ano de cada um, da maior para a menor, e cerca de quanto dá por mês. Diz também quais estão sem taxa no cadastro.
+  - **Próximos 12 meses:** quanto deve render por mês, por tipo, antes do imposto.
+- Valor de hoje, aplicado e rendimento, por classe.
+- **Janela do investimento**, em duas colunas: valor, rendimento, ações, projeção e quanto deve render por mês de um lado; gráfico do real contra o projetado, rendimento por mês e movimentos do outro. Aportar, resgatar, atualizar o saldo e encerrar ficam nela.
 - **Caixinhas e cofrinhos:** saldo por banco, rendimento pela taxa, atualizar saldo e histórico.
 - **Dividir em caixinhas:** separa o total que o banco manda junto, com nome e valor para cada uma.
 - **Cuidar só à mão:** desliga a comparação automática de uma caixinha com o banco. "Comparar com o banco" religa.

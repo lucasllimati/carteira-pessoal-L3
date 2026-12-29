@@ -4,6 +4,8 @@
 | --- | --- |
 | `page.tsx` | Rota e título; `instant = false` porque só aparece com sessão; `Suspense` por causa do `?novo=1`. |
 | `holdings-view.tsx` | A tela de investimentos acompanhados pelo valor, descrita abaixo. Os três números do topo no mesmo tamanho (o primeiro em verde, número principal da tela); grupos sem caixa alta; esqueleto com `role="status"`. No topo, a frase-resumo (`fixedIncomeStory`). |
+| `fixed-overview.tsx` | "Tudo junto": caixinhas, CDB, Tesouro e o resto. Onde está (rosca e lista por tipo, banco, indexador ou prazo, que se abrem até o investimento), quanto rende (taxa ao ano e valor por mês) e os próximos 12 meses. Só em reais, com a reserva. |
+| `fixed-overview.test.tsx` | As três visões, os sem taxa e valores ocultos. |
 | `boxes-card.tsx` | Caixinhas e cofrinhos, por banco: valor de hoje pela taxa, quanto rendeu, atualizar saldo, ver o histórico (a mesma janela dos investimentos) e editar. O total do Nubank por taxa vira caixinha num toque ("Acompanhar como caixinha"), já com taxa e valor. |
 | `boxes-card.test.tsx` | Valor, comparação com o banco e modo oculto. |
 | `box-form.tsx` | Criar, editar ou aproveitar um investimento como caixinha, e atualizar o saldo separando o que entrou do que rendeu. |

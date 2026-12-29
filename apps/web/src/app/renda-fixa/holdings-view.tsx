@@ -30,6 +30,7 @@ import { formatDate, formatMoney, formatPercent } from "@/lib/format";
 
 import { BoxesCard } from "./boxes-card";
 import { FgcCard } from "./fgc-card";
+import { FixedOverview } from "./fixed-overview";
 import { MaturedCard } from "./matured-card";
 import { MaturityCard } from "./maturity-card";
 import { PensionCard } from "./pension-card";
@@ -116,6 +117,7 @@ export function HoldingsView() {
               onOpen={setSelected}
               onFill={hidden ? undefined : () => setFilling(true)}
             />
+            <FixedOverview holdings={holdings.state.data} hidden={hidden} onOpen={setSelected} />
             <BoxesCard
               holdings={holdings.state.data}
               hidden={hidden}
@@ -154,7 +156,7 @@ export function HoldingsView() {
           />
         )}
       </Modal>
-      <Modal open={creating} onClose={() => setCreating(false)} title="Novo investimento">
+      <Modal large open={creating} onClose={() => setCreating(false)} title="Novo investimento">
         <HoldingForm
           onSaved={async () => {
             setCreating(false);
@@ -163,6 +165,7 @@ export function HoldingsView() {
         />
       </Modal>
       <Modal
+        large
         open={selected !== null}
         onClose={() => setSelected(null)}
         title={selected?.name ?? "Investimento"}

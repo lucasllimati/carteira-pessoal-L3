@@ -167,7 +167,7 @@ export function CurveChart({
           )}
         </ul>
       </ChartHead>
-      <div className="relative h-52">
+      <div className="relative h-52 lg:h-64">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0">
           {drawing.ticks.map((tick, index) => (
             <div key={index} className="absolute inset-x-0" style={{ top: `${y(tick)}%` }}>

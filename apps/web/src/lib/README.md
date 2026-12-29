@@ -195,6 +195,8 @@
 | `money-path.ts` | Os nós do caminho do dinheiro: de onde veio, para onde foi e as menores em "Outras". |
 | `money-tree.ts` | O caminho que se abre: as colunas conforme o que foi escolhido, as faixas entre elas e a posição de cada uma. |
 | `money-tree.test.ts` | Testes de `money-tree.ts` e `hasPath`. |
+| `fixed-overview.ts` | Renda fixa junta: tipo de cada investimento, grupos, o que mais rende e a estimativa de 12 meses pela taxa. |
+| `fixed-overview.test.ts` | Testes de `fixed-overview.ts`. |
 | `month-normal.ts` | Cada categoria do mês contra a média dos meses anteriores com gasto. |
 | `month-normal.test.ts` | Testes de `month-normal.ts`. |
 | `insights-month.ts` | Leituras do mês: gasto contra o normal, essencial × escolha, subcategorias e o que dá para remanejar. |
