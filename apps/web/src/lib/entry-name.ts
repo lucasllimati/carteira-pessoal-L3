@@ -12,8 +12,10 @@ export type EntryName = {
 const PATTERNS: [RegExp, string][] = [
   [/^Transfer[êe]ncia recebida pelo Pix - /i, "Pix recebido"],
   [/^Transfer[êe]ncia enviada pelo Pix - /i, "Pix enviado"],
-  [/^Transfer[êe]ncia recebida - /i, "Transferência recebida"],
-  [/^Transfer[êe]ncia enviada - /i, "Transferência enviada"],
+  // A Pluggy separa com "|": "Transferência Recebida|FULANO".
+  [/^Transfer[êe]ncia recebida(?: - |\|)/i, "Transferência recebida"],
+  [/^Transfer[êe]ncia enviada(?: - |\|)/i, "Transferência enviada"],
+  [/^Pagamento efetuado\|/i, "Pagamento"],
   [/^Pagamento de boleto efetuado - /i, "Boleto pago"],
   [/^Compra no d[ée]bito - /i, "Compra no débito"],
   [/^Compra no cr[ée]dito - /i, "Compra no crédito"],

@@ -303,16 +303,18 @@ export function EntryForm({
       {item && !byHand && (
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0 text-sm">
-            <p className="text-base font-semibold break-words">
-              {entryName(item.description).name}
-            </p>
+            <p className="text-lg font-semibold break-words">{entryName(item.description).name}</p>
             <p className="text-muted">
               {formatDate(item.posted_on)}
               {account && ` · ${account.name}`}
             </p>
-            <p className="text-muted break-words">{item.description}</p>
+            {entryName(item.description).name !== item.description && (
+              <p className="text-muted break-words">{item.description}</p>
+            )}
           </div>
-          <p className={`shrink-0 text-lg font-semibold tabular-nums ${out ? "" : "text-gain"}`}>
+          <p
+            className={`shrink-0 text-xl font-semibold tabular-nums sm:text-2xl ${out ? "" : "text-gain"}`}
+          >
             <SignedMoney item={item} hidden={false} />
           </p>
         </div>
@@ -343,416 +345,429 @@ export function EntryForm({
         </div>
       )}
 
-      {byHand && (
-        <>
-          <Segmented
-            label="Tipo"
-            value={draft.direction}
-            onChange={(direction) => turn({ direction })}
-            options={[
-              { value: "out", label: "Saída" },
-              { value: "in", label: "Entrada" },
-            ]}
-          />
-          <div className="grid gap-4 sm:grid-cols-3">
-            <label className={LABEL}>
-              {draft.repeat === "installments" ? "Valor total da compra" : "Valor"}
-              <MoneyInput
-                value={draft.amount}
-                onChange={(e) => set({ amount: e.target.value })}
-                placeholder="49,90"
-                className={FIELD}
+      {/* No computador, duas colunas: o que é, e com quem e com o que se liga. */}
+      <div className="grid items-start gap-x-10 gap-y-4 lg:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-4">
+          {byHand && (
+            <>
+              <Segmented
+                label="Tipo"
+                value={draft.direction}
+                onChange={(direction) => turn({ direction })}
+                options={[
+                  { value: "out", label: "Saída" },
+                  { value: "in", label: "Entrada" },
+                ]}
               />
-            </label>
-            <label className={LABEL}>
-              Data
-              <input
-                type="date"
-                value={draft.posted_on}
-                onChange={(e) => set({ posted_on: e.target.value })}
-                className={FIELD}
-              />
-            </label>
-            <label className={LABEL}>
-              Conta ou cartão
-              <select
-                value={draft.account_id}
-                onChange={(e) => turn({ account_id: e.target.value })}
-                className={FIELD}
-              >
-                {usable.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-        </>
-      )}
+              <div className="grid gap-4 sm:grid-cols-3">
+                <label className={LABEL}>
+                  {draft.repeat === "installments" ? "Valor total da compra" : "Valor"}
+                  <MoneyInput
+                    value={draft.amount}
+                    onChange={(e) => set({ amount: e.target.value })}
+                    placeholder="49,90"
+                    className={FIELD}
+                  />
+                </label>
+                <label className={LABEL}>
+                  Data
+                  <input
+                    type="date"
+                    value={draft.posted_on}
+                    onChange={(e) => set({ posted_on: e.target.value })}
+                    className={FIELD}
+                  />
+                </label>
+                <label className={LABEL}>
+                  Conta ou cartão
+                  <select
+                    value={draft.account_id}
+                    onChange={(e) => turn({ account_id: e.target.value })}
+                    className={FIELD}
+                  >
+                    {usable.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+            </>
+          )}
 
-      {billed && days && (
-        <InvoiceField posted={draft.posted_on} days={days} value={shift} onChange={setShift} />
-      )}
+          {billed && days && (
+            <InvoiceField posted={draft.posted_on} days={days} value={shift} onChange={setShift} />
+          )}
 
-      <label className={LABEL}>
-        {byHand ? "O que foi" : "Seu nome para este lançamento (opcional)"}
-        <input
-          value={draft.name}
-          maxLength={80}
-          onChange={(e) => set({ name: e.target.value })}
-          placeholder={byHand ? "Mercado do bairro" : "Ex.: aspirador de pó"}
-          className={FIELD}
-        />
-      </label>
-
-      {transfer === null && (
-        <div className="grid gap-4 sm:grid-cols-2">
           <label className={LABEL}>
-            Categoria
-            <select
-              value={draft.category_id}
-              onChange={(e) => {
-                const id = e.target.value;
-                const counts = categories.some((c) => c.id === id && !c.neutral);
-                set({
-                  category_id: id,
-                  subcategory_id: "",
-                  ...(counts ? {} : { parts: [] }),
-                });
-              }}
+            {byHand ? "O que foi" : "Seu nome para este lançamento (opcional)"}
+            <input
+              value={draft.name}
+              maxLength={80}
+              onChange={(e) => set({ name: e.target.value })}
+              placeholder={byHand ? "Mercado do bairro" : "Ex.: aspirador de pó"}
               className={FIELD}
-            >
-              <option value="">{item ? "Sem categoria" : "Pelas regras (ou sem categoria)"}</option>
-              <optgroup label={kind === "expense" ? "Gastos" : "Receitas"}>
-                {counted.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </optgroup>
-              {!isCard && (
-                <optgroup label="Não conta como renda nem gasto">
-                  {neutral.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                  <option value={OWN_MONEY}>Caixinha ou outra conta minha</option>
-                </optgroup>
-              )}
-            </select>
+            />
           </label>
-          <SubcategoryField
-            category={draft.category_id === OWN_MONEY ? "" : draft.category_id}
-            value={draft.subcategory_id}
-            options={subcategories}
-            onChange={(id) => set({ subcategory_id: id })}
-            onCreated={onReload}
-          />
-        </div>
-      )}
-      {suggested !== null && draft.category_id === suggested && (
-        <p className="text-muted -mt-2 text-sm">
-          Categoria sugerida pelo app. Confira antes de salvar.
-        </p>
-      )}
-      <div className="flex flex-col text-sm empty:hidden">
-        {canTeach && (
-          <Check checked={similar} onChange={setSimilar}>
-            Usar esta categoria também nos parecidos, agora e nos próximos
-          </Check>
-        )}
-        {canTeach && similar && (draft.name.trim() !== "" || draft.tags.trim() !== "") && (
-          <Check checked={details} onChange={setDetails}>
-            Levar junto o nome e as etiquetas
-          </Check>
-        )}
-        {differs && (
-          <Check checked={fixRule} onChange={setFixRule}>
-            <span className="min-w-0 break-words">
-              A regra “{rule.pattern}” diz{" "}
-              {categories.find((c) => c.id === rule.category_id)?.name ?? "outra categoria"}. Mudar
-              a regra para {category.name}
-            </span>
-          </Check>
-        )}
-        {splits && out && (
-          <Check checked={fixed} onChange={(is_fixed) => set({ is_fixed })}>
-            É um gasto fixo
-          </Check>
-        )}
-      </div>
 
-      <div className="border-line border-b">
-        {item === null && (
-          <Section
-            title="Parcelas e repetição"
-            info={
-              draft.repeat === "once"
-                ? "Só uma vez"
-                : draft.repeat === "every"
-                  ? "Repete"
-                  : `${draft.count} parcelas`
-            }
-            open={draft.repeat !== "once"}
-          >
-            <Segmented
-              label="Este lançamento se repete?"
-              value={draft.repeat}
-              onChange={(repeat) => set({ repeat })}
-              options={[
-                { value: "once", label: "Só uma vez" },
-                { value: "installments", label: "Parcelado" },
-                { value: "every", label: "Repete" },
-              ]}
-            />
-            {draft.repeat === "installments" && (
-              <>
-                <div className="grid grid-cols-2 gap-3">
-                  <label className={LABEL}>
-                    Em quantas parcelas
-                    <input
-                      inputMode="numeric"
-                      value={draft.count}
-                      onChange={(e) => set({ count: digits(e.target.value) })}
-                      className={FIELD}
-                    />
-                  </label>
-                  <label className={LABEL}>
-                    Qual delas é a desta data
-                    <input
-                      inputMode="numeric"
-                      value={draft.number}
-                      onChange={(e) => set({ number: digits(e.target.value) })}
-                      className={FIELD}
-                    />
-                  </label>
-                </div>
-                <InstallmentNote draft={draft} isCard={isCard} money={money} />
-              </>
+          {transfer === null && (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className={LABEL}>
+                Categoria
+                <select
+                  value={draft.category_id}
+                  onChange={(e) => {
+                    const id = e.target.value;
+                    const counts = categories.some((c) => c.id === id && !c.neutral);
+                    set({
+                      category_id: id,
+                      subcategory_id: "",
+                      ...(counts ? {} : { parts: [] }),
+                    });
+                  }}
+                  className={FIELD}
+                >
+                  <option value="">
+                    {item ? "Sem categoria" : "Pelas regras (ou sem categoria)"}
+                  </option>
+                  <optgroup label={kind === "expense" ? "Gastos" : "Receitas"}>
+                    {counted.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                  {!isCard && (
+                    <optgroup label="Não conta como renda nem gasto">
+                      {neutral.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                      <option value={OWN_MONEY}>Caixinha ou outra conta minha</option>
+                    </optgroup>
+                  )}
+                </select>
+              </label>
+              <SubcategoryField
+                category={draft.category_id === OWN_MONEY ? "" : draft.category_id}
+                value={draft.subcategory_id}
+                options={subcategories}
+                onChange={(id) => set({ subcategory_id: id })}
+                onCreated={onReload}
+              />
+            </div>
+          )}
+          {suggested !== null && draft.category_id === suggested && (
+            <p className="text-muted -mt-2 text-sm">
+              Categoria sugerida pelo app. Confira antes de salvar.
+            </p>
+          )}
+          <div className="flex flex-col text-sm empty:hidden">
+            {canTeach && (
+              <Check checked={similar} onChange={setSimilar}>
+                Usar esta categoria também nos parecidos, agora e nos próximos
+              </Check>
             )}
-            {draft.repeat === "every" && (
-              <>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <label className={LABEL}>
-                    De quanto em quanto tempo
-                    <select
-                      value={draft.months}
-                      onChange={(e) => set({ months: e.target.value })}
-                      className={FIELD}
-                    >
-                      <option value="1">Todo mês</option>
-                      <option value="2">A cada 2 meses</option>
-                      <option value="3">A cada 3 meses</option>
-                      <option value="6">A cada 6 meses</option>
-                      <option value="12">Todo ano</option>
-                    </select>
-                  </label>
-                  <label className={LABEL}>
-                    Último mês (opcional)
-                    <input
-                      type="month"
-                      value={draft.end}
-                      min={draft.posted_on.slice(0, 7)}
-                      onChange={(e) => set({ end: e.target.value })}
-                      className={FIELD}
-                    />
-                  </label>
-                </div>
-                <p className="text-muted text-sm">
-                  Este já conta como o deste mês. Os próximos aparecem em “Recorrentes do mês”.
-                </p>
-              </>
+            {canTeach && similar && (draft.name.trim() !== "" || draft.tags.trim() !== "") && (
+              <Check checked={details} onChange={setDetails}>
+                Levar junto o nome e as etiquetas
+              </Check>
             )}
-          </Section>
-        )}
-        {splits && (
-          <Section
-            title="Várias categorias"
-            info={
-              draft.parts.length === 0
-                ? "Uma só"
-                : count(draft.parts.length + 1, "categoria", "categorias")
-            }
-            open={draft.parts.length > 0}
-          >
-            {parcel && <ParcelNote value={money(sums.value)} />}
-            <PartsSection
-              draft={draft}
-              set={set}
-              money={money}
-              options={counted}
-              subcategories={subcategories}
-              onSubcategories={onReload}
-            />
-          </Section>
-        )}
-        {splits && out && (
-          <Section
-            title="Dividir com pessoas"
-            info={
-              draft.people.length > 0
-                ? `Te devem ${money(sums?.people ?? "0.00")}`
-                : item?.own_share
-                  ? `São seus ${money(item.own_share)}`
-                  : "Só meu"
-            }
-            open={draft.people.length > 0}
-          >
-            {parcel && <ParcelNote value={money(sums.value)} />}
-            <PeopleSection
-              draft={draft}
-              set={set}
-              money={money}
-              unnamed={entry?.people.length === 0 ? (item?.own_share ?? null) : null}
-            />
-          </Section>
-        )}
-        {splits && (
-          <Section
-            title={out ? "Já me devolveram" : "É devolução de um gasto"}
-            info={
-              draft.links.length === 0
-                ? "Nada ligado"
-                : `${count(draft.links.length, "ligação", "ligações")}, ${money(sums?.linked ?? "0.00")}`
-            }
-            reach={showLinks}
-            open={draft.links.length > 0 || showLinks || (item !== null && notice === "")}
-          >
-            {item ? (
-              <LinksSection
-                id={item.id}
+            {differs && (
+              <Check checked={fixRule} onChange={setFixRule}>
+                <span className="min-w-0 break-words">
+                  A regra “{rule.pattern}” diz{" "}
+                  {categories.find((c) => c.id === rule.category_id)?.name ?? "outra categoria"}.
+                  Mudar a regra para {category.name}
+                </span>
+              </Check>
+            )}
+            {splits && out && (
+              <Check checked={fixed} onChange={(is_fixed) => set({ is_fixed })}>
+                É um gasto fixo
+              </Check>
+            )}
+          </div>
+
+          <Check checked={draft.reconciled} onChange={(reconciled) => set({ reconciled })}>
+            Conferido com o banco
+          </Check>
+        </div>
+
+        <div className="border-line min-w-0 border-b">
+          {item === null && (
+            <Section
+              title="Parcelas e repetição"
+              info={
+                draft.repeat === "once"
+                  ? "Só uma vez"
+                  : draft.repeat === "every"
+                    ? "Repete"
+                    : `${draft.count} parcelas`
+              }
+              open={draft.repeat !== "once"}
+            >
+              <Segmented
+                label="Este lançamento se repete?"
+                value={draft.repeat}
+                onChange={(repeat) => set({ repeat })}
+                options={[
+                  { value: "once", label: "Só uma vez" },
+                  { value: "installments", label: "Parcelado" },
+                  { value: "every", label: "Repete" },
+                ]}
+              />
+              {draft.repeat === "installments" && (
+                <>
+                  <div className="grid grid-cols-2 gap-3">
+                    <label className={LABEL}>
+                      Em quantas parcelas
+                      <input
+                        inputMode="numeric"
+                        value={draft.count}
+                        onChange={(e) => set({ count: digits(e.target.value) })}
+                        className={FIELD}
+                      />
+                    </label>
+                    <label className={LABEL}>
+                      Qual delas é a desta data
+                      <input
+                        inputMode="numeric"
+                        value={draft.number}
+                        onChange={(e) => set({ number: digits(e.target.value) })}
+                        className={FIELD}
+                      />
+                    </label>
+                  </div>
+                  <InstallmentNote draft={draft} isCard={isCard} money={money} />
+                </>
+              )}
+              {draft.repeat === "every" && (
+                <>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <label className={LABEL}>
+                      De quanto em quanto tempo
+                      <select
+                        value={draft.months}
+                        onChange={(e) => set({ months: e.target.value })}
+                        className={FIELD}
+                      >
+                        <option value="1">Todo mês</option>
+                        <option value="2">A cada 2 meses</option>
+                        <option value="3">A cada 3 meses</option>
+                        <option value="6">A cada 6 meses</option>
+                        <option value="12">Todo ano</option>
+                      </select>
+                    </label>
+                    <label className={LABEL}>
+                      Último mês (opcional)
+                      <input
+                        type="month"
+                        value={draft.end}
+                        min={draft.posted_on.slice(0, 7)}
+                        onChange={(e) => set({ end: e.target.value })}
+                        className={FIELD}
+                      />
+                    </label>
+                  </div>
+                  <p className="text-muted text-sm">
+                    Este já conta como o deste mês. Os próximos aparecem em “Recorrentes do mês”.
+                  </p>
+                </>
+              )}
+            </Section>
+          )}
+          {splits && (
+            <Section
+              title="Várias categorias"
+              info={
+                draft.parts.length === 0
+                  ? "Uma só"
+                  : count(draft.parts.length + 1, "categoria", "categorias")
+              }
+              open={draft.parts.length > 0}
+            >
+              {parcel && <ParcelNote value={money(sums.value)} />}
+              <PartsSection
                 draft={draft}
-                saved={opened.links}
                 set={set}
                 money={money}
-                onSettle={item.currency === "BRL" ? onSettle && (() => onSettle(item)) : undefined}
+                options={counted}
+                subcategories={subcategories}
+                onSubcategories={onReload}
               />
-            ) : (
+            </Section>
+          )}
+          {splits && out && (
+            <Section
+              title="Dividir com pessoas"
+              info={
+                draft.people.length > 0
+                  ? `Te devem ${money(sums?.people ?? "0.00")}`
+                  : item?.own_share
+                    ? `São seus ${money(item.own_share)}`
+                    : "Só meu"
+              }
+              open={draft.people.length > 0}
+            >
+              {parcel && <ParcelNote value={money(sums.value)} />}
+              <PeopleSection
+                draft={draft}
+                set={set}
+                money={money}
+                unnamed={entry?.people.length === 0 ? (item?.own_share ?? null) : null}
+              />
+            </Section>
+          )}
+          {splits && (
+            <Section
+              title={out ? "Já me devolveram" : "É devolução de um gasto"}
+              info={
+                draft.links.length === 0
+                  ? "Nada ligado"
+                  : `${count(draft.links.length, "ligação", "ligações")}, ${money(sums?.linked ?? "0.00")}`
+              }
+              reach={showLinks}
+              open={draft.links.length > 0 || showLinks || (item !== null && notice === "")}
+            >
+              {item ? (
+                <LinksSection
+                  id={item.id}
+                  draft={draft}
+                  saved={opened.links}
+                  set={set}
+                  money={money}
+                  onSettle={
+                    item.currency === "BRL" ? onSettle && (() => onSettle(item)) : undefined
+                  }
+                />
+              ) : (
+                <>
+                  <p className="text-muted text-sm">
+                    {out
+                      ? "Para escolher as entradas que pagaram este gasto, ele precisa estar salvo."
+                      : "Para escolher os gastos que este dinheiro devolve, ele precisa estar salvo."}
+                  </p>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => save("stay")}
+                    className={`${BTN_SECONDARY} self-start`}
+                  >
+                    Salvar e escolher
+                  </button>
+                </>
+              )}
+            </Section>
+          )}
+          {item && out && item.currency === "BRL" && splits && (
+            <Section title="De onde saiu o dinheiro" info={null}>
+              <PaidBySection id={item.id} money={money} />
+            </Section>
+          )}
+          <Section
+            title="Observação, etiquetas e comprovante"
+            info={
+              [draft.note.trim() && "Observação", draft.tags.trim()].filter(Boolean).join(" · ") ||
+              null
+            }
+            open={draft.note !== "" || draft.tags !== ""}
+          >
+            <label className={LABEL}>
+              Observação
+              <input
+                value={draft.note}
+                maxLength={500}
+                onChange={(e) => set({ note: e.target.value })}
+                className={FIELD}
+              />
+            </label>
+            <label className={LABEL}>
+              Etiquetas, separadas por vírgula
+              <input
+                value={draft.tags}
+                onChange={(e) => set({ tags: e.target.value })}
+                placeholder="viagem, saúde"
+                className={FIELD}
+              />
+            </label>
+            {item ? (
               <>
-                <p className="text-muted text-sm">
-                  {out
-                    ? "Para escolher as entradas que pagaram este gasto, ele precisa estar salvo."
-                    : "Para escolher os gastos que este dinheiro devolve, ele precisa estar salvo."}
-                </p>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => save("stay")}
-                  className={`${BTN_SECONDARY} self-start`}
-                >
-                  Salvar e escolher
-                </button>
+                <TransactionReceipts item={item} />
+                <EntryChanges item={item} />
               </>
+            ) : (
+              <label className={LABEL}>
+                Comprovante (PDF ou foto, até 2 MB)
+                <input
+                  type="file"
+                  accept={RECEIPT_ACCEPT}
+                  onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+                  className="max-w-full text-sm"
+                />
+              </label>
+            )}
+            {out && (
+              <label className={LABEL}>
+                Garantia até (opcional; vai para a aba Garantias)
+                <input
+                  type="date"
+                  value={warranty}
+                  min={draft.posted_on}
+                  onChange={(e) => setWarranty(e.target.value)}
+                  className={`${FIELD} sm:w-52`}
+                />
+              </label>
             )}
           </Section>
-        )}
-        {item && out && item.currency === "BRL" && splits && (
-          <Section title="De onde saiu o dinheiro" info={null}>
-            <PaidBySection id={item.id} money={money} />
-          </Section>
-        )}
-        <Section
-          title="Observação, etiquetas e comprovante"
-          info={
-            [draft.note.trim() && "Observação", draft.tags.trim()].filter(Boolean).join(" · ") ||
-            null
-          }
-          open={draft.note !== "" || draft.tags !== ""}
-        >
-          <label className={LABEL}>
-            Observação
-            <input
-              value={draft.note}
-              maxLength={500}
-              onChange={(e) => set({ note: e.target.value })}
-              className={FIELD}
-            />
-          </label>
-          <label className={LABEL}>
-            Etiquetas, separadas por vírgula
-            <input
-              value={draft.tags}
-              onChange={(e) => set({ tags: e.target.value })}
-              placeholder="viagem, saúde"
-              className={FIELD}
-            />
-          </label>
-          {item ? (
-            <>
-              <TransactionReceipts item={item} />
-              <EntryChanges item={item} />
-            </>
-          ) : (
-            <label className={LABEL}>
-              Comprovante (PDF ou foto, até 2 MB)
-              <input
-                type="file"
-                accept={RECEIPT_ACCEPT}
-                onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-                className="max-w-full text-sm"
-              />
-            </label>
-          )}
-          {out && (
-            <label className={LABEL}>
-              Garantia até (opcional; vai para a aba Garantias)
-              <input
-                type="date"
-                value={warranty}
-                min={draft.posted_on}
-                onChange={(e) => setWarranty(e.target.value)}
-                className={`${FIELD} sm:w-52`}
-              />
-            </label>
-          )}
-        </Section>
+        </div>
       </div>
 
-      <Check checked={draft.reconciled} onChange={(reconciled) => set({ reconciled })}>
-        Conferido com o banco
-      </Check>
-      <p id={`${key}-erro`} role="alert" className="text-loss text-sm empty:hidden">
-        {error ?? ""}
-      </p>
-      <div className="flex flex-wrap items-center gap-3">
-        <button type="submit" disabled={busy} className={`${BTN_PRIMARY} max-sm:w-full`}>
-          {busy ? "Salvando…" : onNext ? "Salvar e ir para o próximo" : "Salvar"}
-        </button>
-        {onNext && (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => save("close")}
-            className={`${BTN_SECONDARY} max-sm:w-full`}
-          >
-            Salvar e fechar
+      {/* Sempre à vista no computador; no celular os botões empilhados tomariam a tela. */}
+      <div className="bg-surface border-line flex flex-col gap-3 sm:sticky sm:bottom-0 sm:z-10 sm:-mx-6 sm:-mb-6 sm:border-t sm:px-6 sm:py-4">
+        <p id={`${key}-erro`} role="alert" className="text-loss text-sm empty:hidden">
+          {error ?? ""}
+        </p>
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="submit" disabled={busy} className={`${BTN_PRIMARY} max-sm:w-full`}>
+            {busy ? "Salvando…" : onNext ? "Salvar e ir para o próximo" : "Salvar"}
           </button>
-        )}
-        {item && (item.origin === "manual" || item.origin === "bank") && (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() =>
-              void run(async () => {
-                const sure = await confirm(
-                  item.origin === "bank"
-                    ? "Ele sai do saldo da conta e dos totais. Se o banco ainda mostrar esta compra, ela volta na próxima atualização. Fica 30 dias na Lixeira."
-                    : "Ele sai do saldo da conta e dos totais. Fica 30 dias na Lixeira, se mudar de ideia.",
-                  { title: "Excluir este lançamento?", confirmLabel: "Excluir" },
-                );
-                if (!sure) return;
-                await api.deleteFinanceTransaction(item.id);
-                await onChanged();
-                onClose();
-              })
-            }
-            className={`${ROW_QUIET} text-loss sm:ml-auto`}
-          >
-            Excluir
-          </button>
-        )}
+          {onNext && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => save("close")}
+              className={`${BTN_SECONDARY} max-sm:w-full`}
+            >
+              Salvar e fechar
+            </button>
+          )}
+          {item && (item.origin === "manual" || item.origin === "bank") && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() =>
+                void run(async () => {
+                  const sure = await confirm(
+                    item.origin === "bank"
+                      ? "Ele sai do saldo da conta e dos totais. Se o banco ainda mostrar esta compra, ela volta na próxima atualização. Fica 30 dias na Lixeira."
+                      : "Ele sai do saldo da conta e dos totais. Fica 30 dias na Lixeira, se mudar de ideia.",
+                    { title: "Excluir este lançamento?", confirmLabel: "Excluir" },
+                  );
+                  if (!sure) return;
+                  await api.deleteFinanceTransaction(item.id);
+                  await onChanged();
+                  onClose();
+                })
+              }
+              className={`${ROW_QUIET} text-loss sm:ml-auto`}
+            >
+              Excluir
+            </button>
+          )}
+        </div>
       </div>
     </form>
   );
