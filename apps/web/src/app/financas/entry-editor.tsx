@@ -746,7 +746,7 @@ export function EntryForm({
               <PaidBySection id={item.id} money={money} />
             </Section>
           )}
-          {out && !isCard && (
+          {out && !isCard && splits && (
             <label className={LABEL}>
               Forma de pagamento
               <select
