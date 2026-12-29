@@ -86,6 +86,15 @@ def test_the_part_above_twice_the_usual_is_eventual() -> None:
     assert (found.normal, found.eventual) == (Decimal(1), Decimal(2))
 
 
+def test_three_payments_are_enough_to_see_one_out_of_pattern() -> None:
+    history = months({(2025, 9): "0.05", (2026, 4): "0.90", (2026, 9): "0.05"})
+
+    found = guess(history, YearMonth(2027, 4), NOV)
+
+    assert found is not None
+    assert (found.normal, found.eventual) == (Decimal("0.05"), Decimal("0.85"))
+
+
 def test_a_big_payment_that_comes_every_year_is_usual() -> None:
     history = monthly(YearMonth(2024, 12), ["0.02"] * 24)
     history |= months({(2025, 3): "0.50", (2026, 3): "0.60"})

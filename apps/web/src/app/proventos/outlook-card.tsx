@@ -151,7 +151,7 @@ export function OutlookCard({
                 series={[
                   { name: "Confirmado", colorClass: "bg-series-1" },
                   { name: "Anunciado", colorClass: "bg-series-2" },
-                  { name: "Projetado", colorClass: "bg-series-3" },
+                  { name: "Projetado", colorClass: "bg-[var(--cat-1)]" },
                   { name: "Pessimista", colorClass: "bg-ink", kind: "mark" },
                 ]}
                 markers={months.map((m) => toChartNumber(m.low))}

@@ -38,7 +38,7 @@ _ZERO = Decimal(0)
 # Paga "todo mês" quem pagou em pelo menos 3 de cada 4 meses do último ano (e em 3 ou mais).
 _MONTHLY_PAID, _MONTHLY_OF, _MONTHLY_MIN = 3, 4, 3
 _OUT_OF_PATTERN = 2  # vezes o costume
-_ENOUGH = 4  # meses pagos para dizer o que é costume
+_ENOUGH = 3  # meses pagos para dizer o que é costume
 
 type Asset = tuple[Currency, str]
 type History = Mapping[YearMonth, Decimal]
