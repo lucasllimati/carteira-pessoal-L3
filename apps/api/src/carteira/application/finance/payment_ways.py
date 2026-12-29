@@ -30,7 +30,7 @@ class WayTotal:
     way: PaymentWay
     account_id: uuid.UUID
     total: Decimal
-    installments: Decimal  # do total, o que é parcela de compra parcelada
+    installments: Decimal  # do total, o que o texto diz ser parcela (não "02/10" solto)
     count: int
 
 

@@ -31,7 +31,7 @@ def test_the_ways_add_up_to_the_month_and_savings_stay_apart(api: TestClient) ->
     card = made.json()["id"]
     assert ways(api) == {"spent": [], "saved": []}
     day = "2026-12-10"
-    spend(api, card, "-30.00", "Loja 02/10", "Lazer", day=day)
+    spend(api, card, "-30.00", "Loja - Parcela 02/10", "Lazer", day=day)
     spend(api, card, "-70.00", "Livro", "Lazer", day=day)
     spend(api, card, "-9.00", "Outro mes", "Lazer", day="2026-11-10")
     spend(api, account, "-50.00", "Pix enviado Mercado", "Mercado", day=day)
