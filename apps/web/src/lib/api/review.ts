@@ -346,3 +346,36 @@ export const countSplitExisting = (ruleId: string, since: string) =>
   request<{ count: number }>(existingUrl(ruleId, since));
 export const splitExisting = (ruleId: string, since: string) =>
   jsonRequest<{ count: number }>(existingUrl(ruleId, since), "POST");
+
+// --- Investimentos e o dinheiro no banco -------------------------------------------------
+
+export type InvestmentMatches = {
+  incomes: {
+    ticker: string;
+    pay_date: string;
+    amount: string;
+    estimated: boolean;
+    entry: FinanceTransaction | null;
+  }[];
+  darfs: {
+    /** Mês de apuração (AAAA-MM). */
+    period: string;
+    amount: string;
+    due_date: string | null;
+    /** `null`: ainda em aberto no app. */
+    paid_on: string | null;
+    entry: FinanceTransaction | null;
+  }[];
+  /** Compras menos vendas e o que foi para a renda fixa no mês. */
+  invested: string;
+  /** O que saiu do banco para guardar ou investir, menos o que voltou. */
+  sent: string;
+  sent_entries: FinanceTransaction[];
+  /** Parecem ir para a corretora e ainda não dizem o que são. */
+  to_confirm: FinanceTransaction[];
+};
+export const getInvestmentMatches = (month: string) =>
+  request<InvestmentMatches>(`/finance/investment-matches?month=${encodeURIComponent(month)}`);
+/** Todos ou nenhum: arruma categoria, nome e conferido; o DARF em aberto fica pago. */
+export const acceptInvestmentMatches = (month: string, transaction_ids: string[]) =>
+  jsonRequest<void>("/finance/investment-matches/accept", "POST", { month, transaction_ids });

@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+
 import { describe, expect, it } from "vitest";
 
 import { TAB_SLUGS } from "./finance";
@@ -24,10 +26,14 @@ describe("filterDestinations", () => {
     expect(filterDestinations(items, "al").map((i) => i.href)).toEqual(["/aluguel", "/"]);
   });
 
-  it("acha a conciliação, e cada atalho abre uma aba que existe", () => {
+  it("acha a conciliação, e cada atalho abre uma aba ou página que existe", () => {
     for (const word of ["conciliar", "reembolso", "caixinha"])
       expect(filterDestinations(FINANCE_SHORTCUTS, word)[0].href).toBe("/financas?aba=conciliar");
-    for (const { href } of FINANCE_SHORTCUTS) expect(TAB_SLUGS).toHaveProperty(href.split("=")[1]);
+    for (const { href } of FINANCE_SHORTCUTS) {
+      const slug = href.split("?aba=")[1];
+      if (slug) expect(TAB_SLUGS).toHaveProperty(slug);
+      else expect(existsSync(`src/app${href}/page.tsx`), href).toBe(true);
+    }
   });
 
   it("sem resultado devolve vazio", () => {

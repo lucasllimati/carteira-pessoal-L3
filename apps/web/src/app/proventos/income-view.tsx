@@ -114,7 +114,14 @@ export function IncomeView() {
           >
             Importar
           </Link>{" "}
-          ou registre à mão.
+          ou registre à mão. Caiu mesmo?{" "}
+          <Link
+            href="/financas/investimentos"
+            className="text-brand font-medium underline-offset-4 hover:underline"
+          >
+            Conferir com o banco
+          </Link>
+          .
         </p>
         <button type="button" onClick={() => setCreating(true)} className={PRIMARY}>
           Registrar provento
