@@ -393,3 +393,15 @@ export const dropRepeated = (pair: RepeatedPair) =>
 /** São diferentes: os dois ficam conferidos e o aviso não volta. */
 export const keepRepeated = (pair: RepeatedPair) =>
   jsonRequest<void>("/finance/duplicates/keep", "POST", pairIds(pair));
+
+// --- O que mudou num lançamento ----------------------------------------------------------
+
+export type EntryChange = {
+  changed_at: string;
+  field: string;
+  /** Nulos dos dois lados no nome, na observação e na descrição: só se sabe que mudaram. */
+  before: string | null;
+  after: string | null;
+};
+export const listEntryChanges = (id: string) =>
+  request<EntryChange[]>(`/finance/transactions/${encodeURIComponent(id)}/changes`);

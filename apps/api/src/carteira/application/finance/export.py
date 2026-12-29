@@ -113,6 +113,7 @@ def export_finance(fin: Finance) -> dict[str, Json]:
             "income_credits": [],
             "split_rules": [],
             "invoice_checks": [],
+            "entry_changes": [],
             "paid_by": [],
             "chosen_invoices": [],
             "box_uses": [],
@@ -379,6 +380,16 @@ def export_finance(fin: Finance) -> dict[str, Json]:
                 "total": str(row.total),
             }
             for row in fin.repo.invoice_checks(fin.user_id)
+        ],
+        "entry_changes": [
+            {
+                "transaction_id": str(row.transaction_id),
+                "changed_at": row.changed_at.isoformat(),
+                "field": row.field,
+                "before": row.before,
+                "after": row.after,
+            }
+            for row in fin.repo.entry_changes(fin.user_id)
         ],
         "balance_checks": [
             {

@@ -200,6 +200,8 @@
 | `yearly-cost.test.ts` | Testes de `yearly-cost.ts`. |
 | `entry-name.ts` | Nome curto de um texto de extrato (`entryName`): quem é e como foi pago, sem CPF, banco e conta. |
 | `entry-name.test.ts` | Testes de `entry-name.ts`. |
+| `entry-changes.ts` | O que mudou num lançamento, em palavras. |
+| `entry-changes.test.ts` | Testes de `entry-changes.ts`. |
 | `investment-matches.ts` | Investimentos e banco: o que espera o OK e a situação de cada provento. |
 | `investment-matches.test.ts` | Testes de `investment-matches.ts`. |
 | `invoice-check.ts` | A diferença entre a fatura do banco e a do app, em palavras. |

@@ -106,6 +106,7 @@ erDiagram
     finance_accounts ||--o{ finance_balance_checks : "é conferida"
     finance_accounts ||--o{ finance_invoice_checks : "tem a fatura conferida"
     users ||--o{ finance_split_rules : "divide sempre"
+    finance_transactions ||--o{ finance_entry_changes : "mudou"
     users ||--o{ finance_closed_months : fecha
     invites
     key_checks
@@ -858,6 +859,19 @@ Divisão de sempre: gastos novos de uma loja ou de um cartão chegam divididos (
 | account_id | UUID | sim | P3 | A conta ou cartão (FK composta com `user_id`, cascade); loja ou conta é obrigatória (check) |
 | own_pct | NUMERIC(5,2) | não | P2 | Quanto é da pessoa, de 0 a menos de 100 (check) |
 | created_at, updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
+
+### `finance_entry_changes`
+
+O que mudou em cada lançamento, um campo por linha (ADR 0055, desde a 0107). Quem escreve é um gatilho em `finance_transactions`.
+
+| Coluna | Tipo | Nulo | Classificação | Descrição |
+| --- | --- | --- | --- | --- |
+| id | BIGINT | não | P3 | Sequência do banco: a ordem em que mudou |
+| user_id | UUID | não | P3 | Dono (FK, cascade) |
+| transaction_id | UUID | não | P3 | O lançamento (FK composta com `user_id`, cascade) |
+| changed_at | TIMESTAMPTZ | não | P3 | Quando mudou |
+| field | VARCHAR(16) | não | P3 | A coluna que mudou |
+| before / after | TEXT | sim | P2 | Antes e depois; nulos nos textos cifrados, dos quais só se sabe que mudaram |
 
 ### `finance_closed_months`
 

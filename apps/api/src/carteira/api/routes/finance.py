@@ -62,6 +62,7 @@ from carteira.application.finance.context import (
     FinanceConflictError,
     FinanceNotFoundError,
 )
+from carteira.application.finance.entry_changes import entry_changes
 from carteira.application.finance.receivables import total_owed
 from carteira.core.config import Settings
 from carteira.core.crypto import DecryptionError, master_key_ready
@@ -609,6 +610,26 @@ def list_transactions(
 def create_transaction(body: TransactionIn, fin: Fin) -> CreatedOut:
     with finance_errors():
         return CreatedOut(id=tx_cases.create_transaction(fin, body.to_input()))
+
+
+class EntryChangeOut(BaseModel):
+    changed_at: datetime
+    field: str
+    before: str | None
+    after: str | None
+
+
+@router.get("/transactions/{transaction_id}/changes")
+def list_entry_changes(transaction_id: str, fin: Fin) -> list[EntryChangeOut]:
+    """O que mudou no lançamento, do mais novo ao mais antigo."""
+    with finance_errors():
+        found = entry_changes(fin, finance_id(transaction_id, "Lançamento não encontrado."))
+    return [
+        EntryChangeOut(
+            changed_at=one.changed_at, field=one.field, before=one.before, after=one.after
+        )
+        for one in found
+    ]
 
 
 @router.put("/transactions/{transaction_id}", status_code=status.HTTP_204_NO_CONTENT)

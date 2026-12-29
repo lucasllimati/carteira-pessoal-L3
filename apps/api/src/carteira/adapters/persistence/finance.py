@@ -45,6 +45,7 @@ from carteira.adapters.persistence.models import (
     FinanceBudgetRow,
     FinanceCategoryRow,
     FinanceClosedMonthRow,
+    FinanceEntryChangeRow,
     FinanceForecastRow,
     FinanceImportRow,
     FinanceIncomeCreditRow,
@@ -1570,6 +1571,16 @@ class FinanceRepository:
     def delete_invoice_check(self, row: FinanceInvoiceCheckRow) -> None:
         self._session.delete(row)
         self._session.flush()
+
+    def entry_changes(
+        self, user_id: uuid.UUID, transaction_id: uuid.UUID | None = None
+    ) -> Sequence[FinanceEntryChangeRow]:
+        """Do mais antigo ao mais novo, na ordem em que o banco escreveu."""
+        row = FinanceEntryChangeRow
+        query = select(row).where(row.user_id == user_id)
+        if transaction_id is not None:
+            query = query.where(row.transaction_id == transaction_id)
+        return self._session.scalars(query.order_by(row.id)).all()
 
     def split_rules(self, user_id: uuid.UUID) -> Sequence[FinanceSplitRuleRow]:
         row = FinanceSplitRuleRow

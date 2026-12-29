@@ -110,3 +110,4 @@ Ao criar uma migração, adicione a linha aqui e atualize `docs/architecture/mod
 | `20270110_0104_chosen_invoice.py` | `0104` | `finance_transactions.invoice_month` (a fatura em que a compra no cartão caiu, quando não é a do fechamento). Voltar apaga as escolhas. |
 | `20270111_0105_goal_box.py` | `0105` | `objectives.holding_id` (o objetivo que acompanha uma caixinha; conta e caixinha não juntas) e `finance_bank_boxes.bank` (de que banco é o total lido). Voltar apaga as duas colunas. |
 | `20270112_0106_people_and_cards.py` | `0106` | `finance_reimbursements.who` (quem pagou, cifrado), `finance_split_rules` (divisões de sempre) e `finance_invoice_checks` (o total da fatura no banco). Voltar apaga as três. |
+| `20270113_0107_entry_changes.py` | O que mudou em cada lançamento (`finance_entry_changes`), escrito por um gatilho (ADR 0055). |
