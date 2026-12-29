@@ -26,6 +26,7 @@ import { todayIso } from "@/lib/forms";
 import {
   PERIOD_LABEL,
   annualized,
+  assetKey,
   indexPct,
   monthGrid,
   periodStart,
@@ -39,6 +40,7 @@ import {
 import { blend, type Mix, MIX_KEY, type MixKey, mixText, readMix } from "@/lib/reference-mix";
 import { readOwn, writeOwn } from "@/lib/person-store";
 import { whenFree } from "@/lib/when-free";
+import { CompareAssets } from "./compare-assets-form";
 import { ReferenceMixForm } from "./reference-mix-form";
 import { CARD } from "./ui";
 import { Segmented } from "./segmented";
@@ -47,7 +49,7 @@ import { Segmented } from "./segmented";
 // paleta categórica validada. Selic e IFIX usam o tom escuro (claro, no tema escuro) do
 // índice mais próximo, CDI e IPCA: os dois verdes que sobram se confundem com a carteira.
 const SERIES: { key: api.ReturnsBenchmark; name: string; color: string }[] = [
-  { key: "portfolio", name: "Bolsa", color: "var(--series-1)" },
+  { key: "portfolio", name: "Minha carteira", color: "var(--series-1)" },
   { key: "cdi", name: "CDI", color: "var(--cat-1)" },
   { key: "selic", name: "Selic", color: "color-mix(in oklab, var(--cat-1) 45%, var(--ink))" },
   { key: "ipca", name: "IPCA", color: "var(--cat-2)" },
@@ -59,6 +61,11 @@ const SERIES: { key: api.ReturnsBenchmark; name: string; color: string }[] = [
 
 // Neutra: o verde da paleta se confunde com o da carteira.
 const MIX_COLOR = "var(--muted)";
+
+// Os ativos escolhidos usam o tom misturado com a tinta das cores do exterior e do Ibovespa.
+const ASSET_COLORS = ["--cat-6", "--cat-5", "--cat-4"].map(
+  (color) => `color-mix(in oklab, var(${color}) 50%, var(--ink))`,
+);
 
 // Muitas linhas juntas embaralham o gráfico: o exterior entra quando a pessoa pede.
 const FIRST_SHOWN: Record<CurrencyCode, api.ReturnsBenchmark[]> = {
@@ -79,7 +86,7 @@ const MONTHS = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "
  * (sem elas o valor de cada dia seria o custo). Oculto, somem o gráfico e os números.
  * Em reais, quem tem dólar escolhe entre só os reais e a carteira inteira (o dólar pela
  * PTAX de venda de cada dia, ADR 0019); começa na carteira inteira. A série principal é a
- * "Bolsa"; com "Bolsa + renda fixa", soma os investimentos acompanhados pelo valor (fora a
+ * "Minha carteira"; com "Bolsa + renda fixa", soma os investimentos acompanhados pelo valor (fora a
  * reserva), que rendem no dia do saldo informado.
  *
  * Com `ticker` (tela do ativo), a série principal é só esse ativo, na moeda dele, contra os
@@ -108,6 +115,7 @@ export function ReturnsCard({
   const [period, setPeriod] = useState<ReturnsPeriod>("12m");
   const [fixedIncome, setFixedIncome] = useState(false);
   const [picked, setPicked] = useState<Partial<Record<CurrencyCode, api.ReturnsBenchmark[]>>>({});
+  const [assets, setAssets] = useState<string[]>([]);
   const fund = assetClass?.asset_class === "fiis";
   const only = ticker === null ? assetClass : null;
   // Textos, e não o objeto: a tela monta outro a cada render, e a série seria pedida de novo.
@@ -131,9 +139,10 @@ export function ReturnsCard({
           fixedIncome && !ticker && !base,
           ticker,
           base && { asset_class: base, custom_class: customId === null ? null : { id: customId } },
+          assets,
         ),
       ),
-    [currency, quotes, since, combined, fixedIncome, ticker, base, customId],
+    [currency, quotes, since, combined, fixedIncome, ticker, base, customId, assets],
   );
 
   return (
@@ -150,7 +159,7 @@ export function ReturnsCard({
                 ? `Só ${classNameOf(only)}, contra os índices.`
                 : fixedIncome
                   ? "A bolsa com a renda fixa, contra os índices."
-                  : "Só o que está na bolsa, contra os índices."}
+                  : "A linha Minha carteira é só o que você tem na bolsa, contra os índices."}
           </p>
         </div>
         {ticker === null && only === null && (
@@ -159,7 +168,7 @@ export function ReturnsCard({
             value={fixedIncome ? "both" : "stocks"}
             onChange={(next) => setFixedIncome(next === "both")}
             options={[
-              { value: "stocks", label: "Bolsa" },
+              { value: "stocks", label: "Só a bolsa" },
               { value: "both", label: "Bolsa + renda fixa" },
             ]}
           />
@@ -174,9 +183,10 @@ export function ReturnsCard({
           }))}
         />
       </div>
+      {quotes && <CompareAssets codes={assets} onChange={setAssets} />}
       {quotes ? (
         <ReturnsBody
-          key={`${currency}-${since}-${combined}-${fixedIncome}-${ticker}-${only && classKey(only)}`}
+          key={`${currency}-${since}-${combined}-${fixedIncome}-${ticker}-${only && classKey(only)}-${assets.join()}`}
           load={load}
           mainName={ticker ?? (only && classNameOf(only))}
           hidden={hidden}
@@ -199,7 +209,9 @@ export function ReturnsCard({
         Ponderada no tempo: aportes e vendas não contam como ganho; proventos contam.
         {currency === "BRL"
           ? " Comparada com índices nos mesmos dias; o S&P 500 aparece convertido em reais."
-          : " Comparada com o S&P 500 nos mesmos dias."}
+          : " Comparada com o S&P 500 nos mesmos dias."}{" "}
+        Os ativos que você acrescenta contam com os proventos brutos reinvestidos, na mesma moeda do
+        gráfico, até o último fechamento.
         {combined &&
           " Em Tudo, a parte em dólar entra pela PTAX de venda de cada dia, e a alta ou a queda do dólar conta como rentabilidade."}
       </HowItWorks>
@@ -216,7 +228,7 @@ function ReturnsBody({
   onOnlyReais,
 }: {
   load: () => Promise<api.PortfolioReturns>;
-  /** Nome da série principal no lugar de "Bolsa": o código do ativo ou a classe filtrada. */
+  /** Nome da série principal no lugar de "Minha carteira": o código do ativo ou a classe filtrada. */
   mainName: string | null;
   hidden: boolean;
   compared: api.ReturnsBenchmark[];
@@ -284,7 +296,7 @@ function ReturnsBody({
       : mainName
         ? { ...s, name: mainName }
         : data.with_holdings
-          ? { ...s, name: "Bolsa + renda fixa" }
+          ? { ...s, name: "Minha carteira + renda fixa" }
           : s,
   );
   const shown = available.filter((s) => s.key === "portfolio" || compared.includes(s.key));
@@ -305,6 +317,26 @@ function ReturnsBody({
       p[s.key] === null ? "—" : formatPercent(indexPct(p[s.key] as string), hidden),
     ),
   }));
+  // Os ativos escolhidos, com a cor pela ordem da escolha.
+  const chosen = data.assets.map((asset, i) => ({
+    asset,
+    key: assetKey(asset.code),
+    name: asset.code,
+    color: ASSET_COLORS[i % ASSET_COLORS.length],
+  }));
+  const drawn = chosen.filter((c) => c.asset.total !== null);
+  const failed = chosen.filter((c) => c.asset.total === null).map((c) => c.name);
+  for (const { asset, key, name, color } of drawn) {
+    series.push({
+      key,
+      name,
+      color,
+      values: asset.values.map((value) => (value === null ? null : toChartNumber(value))),
+      texts: asset.values.map((value) =>
+        value === null ? "—" : formatPercent(indexPct(value), hidden),
+      ),
+    });
+  }
   const indexes = available.map((s) => s.key).filter((key): key is MixKey => key !== "portfolio");
   // Um índice da mistura sem dado neste período: a mistura some, em vez de sair errada.
   const usable = mix && Object.keys(mix).every((key) => indexes.includes(key as MixKey));
@@ -361,6 +393,21 @@ function ReturnsBody({
             </dd>
           </div>
         ))}
+        {drawn.map((c) => (
+          <div key={c.key} className="flex flex-col gap-0.5">
+            <dt className="text-muted flex items-center gap-2 text-sm">
+              <span
+                aria-hidden="true"
+                className="size-2.5 rounded-sm"
+                style={{ background: c.color }}
+              />
+              {c.name}
+            </dt>
+            <dd className="text-lg tabular-nums">
+              {formatPercent(c.asset.total as string, hidden)}
+            </dd>
+          </div>
+        ))}
         {mixIndex !== null && (
           <div className="flex flex-col gap-0.5">
             <dt className="text-muted flex items-center gap-2 text-sm">
@@ -391,6 +438,12 @@ function ReturnsBody({
           </div>
         )}
       </dl>
+      {failed.length > 0 && (
+        <p role="status" className="text-muted -mt-2 text-sm">
+          Não deu para comparar com {failed.join(", ")}: faltou o preço desde o começo do período.
+          Confira o código, escolha um período menor ou tente mais tarde.
+        </p>
+      )}
       {mix && !mainName && (
         <p className="text-muted -mt-2 text-xs">
           Minha mistura: {mixText(mix)}.
@@ -427,9 +480,10 @@ function ReturnsBody({
       <YearTable
         rows={yearComparisons(
           data.years,
-          shown.map((s) => s.key),
+          [...shown, ...drawn].map((s) => s.key),
+          data.assets,
         )}
-        series={shown}
+        series={[...shown, ...drawn]}
         hidden={hidden}
       />
       <MonthTable rows={monthGrid(data.months, data.years)} hidden={hidden} />
@@ -489,13 +543,13 @@ export function YearTable({
   hidden,
 }: {
   rows: YearComparison[];
-  series: { key: api.ReturnsBenchmark; name: string }[];
+  series: { key: string; name: string }[];
   hidden: boolean;
 }) {
   const indexes = series.filter(
     (s) => s.key !== "portfolio" && rows.some((r) => r.indexes[s.key] !== undefined),
   );
-  const main = series.find((s) => s.key === "portfolio")?.name ?? "Bolsa";
+  const main = series.find((s) => s.key === "portfolio")?.name ?? "Minha carteira";
   if (rows.length === 0 || indexes.length === 0) return null;
   return (
     <div className="flex flex-col gap-2">

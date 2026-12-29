@@ -153,7 +153,7 @@
 | `admin-monitor.ts` | Central da Administração (ADR 0050): o que está certo ou a resolver, nomes das fontes e tarefas, ordem das consultas, tamanhos e tempos. |
 | `admin-monitor.test.ts` | Testes de `admin-monitor.ts`. |
 | `account.test.ts` | Testes Vitest da confirmação de exclusão. |
-| `chart-stats.ts` | Os números que acompanham os gráficos: total, média e melhor mês, aportes líquidos, médias de receita e gasto, previsão contra o orçamento, rendimento da reserva, variação no período da evolução (com o dinheiro novo do período: compras − vendas, pela série da API), meses em que o ganho mais subiu e caiu e meses positivos ou acima do CDI; `outlookParts` (lançado, estimado e anunciado da projeção de proventos). Dinheiro só em centavos. `rollingAverages` (média móvel de 12 meses de uma série mensal contínua, com quantos meses entraram; a mesma regra da API). |
+| `chart-stats.ts` | Os números que acompanham os gráficos: total, média e melhor mês, aportes líquidos, médias de receita e gasto, previsão contra o orçamento, rendimento da reserva, variação no período da evolução (com o dinheiro novo do período: compras − vendas, pela série da API), meses em que o ganho mais subiu e caiu e meses positivos ou acima do CDI. Dinheiro só em centavos. `rollingAverages` (média móvel de 12 meses de uma série mensal contínua, com quantos meses entraram; a mesma regra da API). |
 | `chart-stats.test.ts` | Testes de `chart-stats.ts`. |
 | `family.ts` | Visão da família: posições da carteira compartilhada por moeda (valor de mercado ou custo, da maior à menor), moedas presentes e os 12 meses de proventos; `consolidate` soma a visão consolidada em reais (dólar pela PTAX; sem ela, fica fora e diz quanto) por pessoa e por classe. |
 | `family.test.ts` | Testes de `family.ts`. |
@@ -336,6 +336,9 @@
 | `income-yield.ts` | Proventos: `portfolioYield` (dividend yield da carteira = proventos de 12 meses ÷ valor de mercado de hoje; sem cotação de algum ativo, nenhum) e `yearOverYear` (total de cada ano e a variação contra o anterior; o ano de hoje só com os meses fechados, contra os mesmos meses do anterior). Centavos. `heldIncome` (proventos de 12 meses só dos ativos de hoje, a base do DY e do YoC) e `portfolioYieldOnCost` (÷ custo das posições). Percentuais com duas casas: com uma, 0,04% aparecia como 0,00%. `incomeCurrencies`: as moedas da tela de Proventos, pelos proventos e pelos ativos de hoje. |
 | `income-yield.test.ts` | Testes de `income-yield.ts`: yield com e sem cotação, ano fechado contra o anterior, ano de hoje contra os mesmos meses e ano anterior vazio. Proventos só dos ativos de hoje e YoC. |
 | `income-history.ts` | Histórico mês a mês dos proventos: `incomeHistory` (linhas por ano, ativo, classe ou tipo; total, média só dos meses fechados, parte, destaques), `incomeEvolution` (mês contra o anterior e contra o ano anterior; 12 contra 12) e `lastPayments` (último, média, menor e maior; mesmo ativo no mesmo dia é um pagamento). |
+| `income-projection.ts` | A projeção dos proventos para as telas (ADR 0057): `assetsOutlook` (meses somados por ativo), `projectedPart`, `basisText` (de onde saiu, em palavras) e `checkSummary` (projetado contra recebido). |
+| `income-projection.test.ts` | Testes de `income-projection.ts`. |
+| `income-projection-fixture.ts` | Ativo e mês de projeção para os testes. |
 | `income-history.test.ts` | Testes de `income-history.ts`: recebido e previsto, filtros, média sem o mês em curso, variações e últimos pagamentos. |
 | `installments.ts` | À vista ou parcelado (`compareInstallments`): custo de hoje das parcelas e a taxa embutida. Simulação, em `number`. |
 | `installments.test.ts` | Sem juros, com desconto, primeira parcela na compra e campos inválidos. |

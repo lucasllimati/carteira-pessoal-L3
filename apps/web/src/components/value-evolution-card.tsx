@@ -26,6 +26,7 @@ import {
   formatMonthLong,
   formatPercent,
   formatQuantity,
+  formatSignedMoney,
   isNegative,
   toChartNumber,
 } from "@/lib/format";
@@ -257,6 +258,7 @@ export function EvolutionCard({
               invested: toChartNumber(point.invested),
               marketText: formatMoney(point.market_value, currency, hidden),
               investedText: formatMoney(point.invested, currency, hidden),
+              gainText: formatSignedMoney(point.gain, currency, hidden),
               extraText: formatMoney(point.income, currency, hidden),
               quantityText:
                 ticker && point.quantity != null

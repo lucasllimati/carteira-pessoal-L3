@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import type { PortfolioReturns } from "./api";
 import {
+  addCompared,
   annualized,
+  assetKey,
   formatPoints,
   gainSummary,
   indexPct,
@@ -151,5 +153,30 @@ describe("yearComparisons", () => {
     expect(formatPoints("2.00", false)).toBe("+2,00 p.p.");
     expect(formatPoints("-2.50", false)).toBe("-2,50 p.p.");
     expect(formatPoints("2.00", true)).not.toMatch(/2/);
+  });
+});
+
+describe("ativos para comparar", () => {
+  it("aceita o código digitado e recusa repetido, inválido e o quarto", () => {
+    expect(addCompared([], " petr4 ")).toEqual({ codes: ["PETR4"] });
+    expect(addCompared(["BTC"], "btc")).toEqual({ problem: "BTC já está no gráfico." });
+    expect(addCompared([], "^BVSP")).toHaveProperty("problem");
+    expect(addCompared(["A", "B", "C"], "D")).toHaveProperty("problem");
+  });
+
+  it("entra na tabela de anos com a diferença, e o ano sem preço fica de fora", () => {
+    const year = (n: number) => ({
+      year: n,
+      portfolio: "12.00",
+      cdi: null,
+      gain: "0.00",
+      income: "0.00",
+    });
+    const asset = { code: "BTC", values: [], total: "9.00", years: [{ year: 2026, pct: "9.00" }] };
+    const rows = yearComparisons([year(2025), year(2026)], [assetKey("BTC")], [asset]);
+    expect(rows.map((r) => r.indexes)).toEqual([
+      { "ativo:BTC": { pct: "9.00", ahead: "3.00" } },
+      {},
+    ]);
   });
 });

@@ -418,6 +418,24 @@ def test_the_preview_counts_what_is_already_there(api: TestClient, bank: FakeBan
     assert found["lines"] == []
 
 
+def test_a_linked_account_says_so_and_is_not_deleted(api: TestClient, bank: FakeBank) -> None:
+    sign_up(api)
+    connect(api)
+    ok(link(api, (BANK, None)), 201)
+    ((name, linked),) = accounts(api).items()
+    delete = {"confirmation": "APAGAR"}
+
+    assert linked["source"] == "bank"
+    refused = api.request("DELETE", f"/finance/accounts/{linked['id']}", json=delete, headers=WEB)
+    assert refused.status_code == 409
+    assert "Open Finance" in refused.json()["detail"]
+
+    link_id = ok(api.get("/finance/bank", headers=WEB))["links"][0]["id"]
+    ok(api.delete(f"/finance/bank/links/{link_id}", headers=WEB), 204)
+    assert accounts(api)[name]["source"] == "bank_off"
+    ok(api.request("DELETE", f"/finance/accounts/{linked['id']}", json=delete, headers=WEB), 204)
+
+
 def test_the_preview_refuses_another_persons_account(api: TestClient, bank: FakeBank) -> None:
     sign_up(api)
     connect(api)

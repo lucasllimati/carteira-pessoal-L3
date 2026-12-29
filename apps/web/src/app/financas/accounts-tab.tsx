@@ -95,6 +95,18 @@ export function AccountsTab({
   );
 }
 
+const TAG = "bg-mist text-ink rounded-full px-2 py-0.5 text-xs font-medium";
+/** De onde vem o que está na conta: a pessoa vê antes de editar ou apagar. */
+const SOURCES: Record<api.FinanceAccount["source"], { label: string; hint: string }> = {
+  bank: { label: "Open Finance", hint: "O banco manda os lançamentos sozinho." },
+  bank_off: {
+    label: "Open Finance desligado",
+    hint: "Os lançamentos vieram do banco, mas a ligação foi desfeita.",
+  },
+  file: { label: "Arquivo", hint: "Tem lançamentos de um extrato importado." },
+  manual: { label: "Manual", hint: "Tudo aqui foi digitado por você." },
+};
+
 /** Uma conta em cartão: banco e final, nome, o saldo em destaque e o que dá para fazer com ela. */
 export function AccountCard({
   account,
@@ -111,6 +123,8 @@ export function AccountCard({
   const [word, setWord] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const source = SOURCES[account.source];
+  const linked = account.source === "bank";
   const kind = ACCOUNT_KINDS.find((option) => option.value === account.kind)?.label;
 
   async function remove() {
@@ -143,11 +157,12 @@ export function AccountCard({
             )}
           </p>
         </div>
-        {kind && (
-          <span className="bg-mist text-ink shrink-0 rounded-full px-2 py-0.5 text-xs font-medium">
-            {kind}
+        <div className="flex shrink-0 flex-col items-end gap-1">
+          {kind && <span className={TAG}>{kind}</span>}
+          <span className={TAG} title={source.hint}>
+            {source.label}
           </span>
-        )}
+        </div>
       </div>
       <p className="text-2xl font-semibold tabular-nums">
         {formatMoney(account.balance, account.currency, hidden)}
@@ -157,6 +172,12 @@ export function AccountCard({
         {formatMoney(account.opening_balance, account.currency, hidden)} em{" "}
         {formatDate(account.opening_date)}
       </p>
+      {linked && (
+        <p className="text-muted text-xs">
+          Ligada ao banco: para apagar, desligue antes na aba Bancos. Para só escondê-la, edite e
+          arquive.
+        </p>
+      )}
       <div className="flex items-center gap-4">
         <button
           type="button"
@@ -166,15 +187,17 @@ export function AccountCard({
         >
           Editar
         </button>
-        <button
-          type="button"
-          onClick={() => setDeleting(!deleting)}
-          className={ROW_QUIET}
-          aria-label={`Apagar ${account.name}`}
-          aria-expanded={deleting}
-        >
-          Apagar
-        </button>
+        {!linked && (
+          <button
+            type="button"
+            onClick={() => setDeleting(!deleting)}
+            className={ROW_QUIET}
+            aria-label={`Apagar ${account.name}`}
+            aria-expanded={deleting}
+          >
+            Apagar
+          </button>
+        )}
       </div>
       {deleting && (
         <div className="bg-mist flex flex-wrap items-end gap-2 rounded-lg p-3 text-sm">

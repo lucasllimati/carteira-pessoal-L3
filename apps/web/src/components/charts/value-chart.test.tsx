@@ -30,6 +30,23 @@ describe("ValueChart", () => {
     expect(html).toContain("stroke-series-2");
   });
 
+  it("mostra o lucro ou prejuízo do dia em dinheiro, ao lado do percentual", () => {
+    const html = (marketText: string, investedOnly = false) =>
+      renderToStaticMarkup(
+        <ValueChart
+          points={[{ ...points[0], market: 90, marketText, gainText: "-R$ 10,00" }]}
+          ariaLabel="Evolução"
+          formatTick={String}
+          investedOnly={investedOnly}
+        />,
+      );
+    expect(html("R$ 90,00")).toContain("-10,00%");
+    expect(html("R$ 90,00")).toContain("Lucro ou prejuízo");
+    expect(html("R$ 90,00")).toContain("-R$ 10,00");
+    expect(html("R$ 90,00", true)).not.toContain("Lucro ou prejuízo");
+    expect(draw()).not.toContain("Lucro ou prejuízo");
+  });
+
   it("sem cotações, só o aplicado: nada de mercado com o mesmo número", () => {
     const html = draw(true);
     expect(html).toContain("Valor aplicado");

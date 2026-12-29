@@ -13,8 +13,11 @@ import type {
   CurrencySummary,
   Holding,
   IncomeAnalysis,
+  IncomeCheckedMonth,
   IncomeEventItem,
   IncomeGroup,
+  IncomeOutlookAsset,
+  IncomeOutlookMonth,
   IncomeOverview,
   IncomeSummary,
   MonthFlow,
@@ -293,6 +296,7 @@ export function incomeEventInReais(event: IncomeEventItem, rate: string): Income
   return {
     ...moneyInReais(event, rate, ["amount", "gross_amount"]),
     per_share: event.per_share === null ? null : convertPrice(event.per_share, rate),
+    per_unit: event.per_unit === null ? null : convertPrice(event.per_unit, rate, PER_SHARE_PLACES),
   };
 }
 
@@ -331,6 +335,85 @@ function incomeSummaryInReais(summaries: IncomeSummary[], rate: string): IncomeS
   ];
 }
 
+const PER_SHARE_PLACES = 8;
+const ASSET_MONEY = [
+  "recorded",
+  "estimated",
+  "announced",
+  "expected",
+  "low",
+  "eventual",
+  "projected",
+  "projected_low",
+] as const;
+
+function outlookAssetInReais(asset: IncomeOutlookAsset, rate: string): IncomeOutlookAsset {
+  if (asset.currency === "BRL") return asset;
+  const price = (value: string) => convertPrice(value, rate, PER_SHARE_PLACES);
+  const paid = asset.per_share;
+  return {
+    ...moneyInReais(asset, rate, [...ASSET_MONEY]),
+    per_share: paid && {
+      ...paid,
+      normal: price(paid.normal),
+      low: price(paid.low),
+      eventual: price(paid.eventual),
+    },
+  };
+}
+
+/** Os meses das duas moedas juntos. O total é a soma dos ativos já convertidos. */
+function outlookInReais(months: IncomeOutlookMonth[], rate: string): IncomeOutlookMonth[] {
+  return merge(
+    months.map((m) => ({ ...m, assets: m.assets.map((a) => outlookAssetInReais(a, rate)) })),
+    (m) => m.month,
+    (same) => {
+      const assets = same
+        .flatMap((m) => m.assets)
+        .sort((a, b) => byMoney(a.expected, b.expected) || byMoney(a.eventual, b.eventual));
+      return {
+        month: same[0].month,
+        currency: "BRL" as const,
+        recorded: sumOf(assets, (a) => a.recorded),
+        estimated: sumOf(assets, (a) => a.estimated),
+        announced: sumOf(assets, (a) => a.announced),
+        expected: sumOf(assets, (a) => a.expected),
+        low: sumOf(assets, (a) => a.low),
+        eventual: sumOf(assets, (a) => a.eventual),
+        assets,
+      };
+    },
+  ).sort(byMonth);
+}
+
+const pick = <T, K extends keyof T>(item: T, keys: readonly K[]) =>
+  Object.fromEntries(keys.map((key) => [key, item[key]])) as Pick<T, K>;
+
+function checkedInReais(months: IncomeCheckedMonth[], rate: string): IncomeCheckedMonth[] {
+  const keys = ["projected", "low", "received"] as const;
+  return merge(
+    months.map((m) => ({
+      ...m,
+      assets: m.assets.map((a) => {
+        const inReais = moneyInReais({ ...a, currency: m.currency }, rate, [...keys]);
+        return { ticker: a.ticker, ...pick(inReais, keys) };
+      }),
+    })),
+    (m) => m.month,
+    (same) => {
+      const assets = same.flatMap((m) => m.assets);
+      return {
+        month: same[0].month,
+        currency: "BRL" as const,
+        projected: sumOf(assets, (a) => a.projected),
+        low: sumOf(assets, (a) => a.low),
+        received: sumOf(assets, (a) => a.received),
+        assets,
+      };
+    },
+  ).sort(byMonth);
+}
+
 export function incomeInReais(data: IncomeOverview, rate: string): IncomeOverview {
   const addMonth = <T extends { amount: string }>(same: T[]): T => ({
     ...same[0],
@@ -350,19 +433,9 @@ export function incomeInReais(data: IncomeOverview, rate: string): IncomeOvervie
         parts: partsInReais(t, rate),
       }))
       .sort((a, b) => byMoney(a.last_12_months, b.last_12_months) || byMoney(a.total, b.total)),
-    outlook: merge(
-      data.outlook.map((m) =>
-        moneyInReais(m, rate, ["recorded", "estimated", "announced", "expected"]),
-      ),
-      (m) => m.month,
-      (same) => ({
-        ...same[0],
-        recorded: sumOf(same, (m) => m.recorded),
-        estimated: sumOf(same, (m) => m.estimated),
-        announced: sumOf(same, (m) => m.announced),
-        expected: sumOf(same, (m) => m.expected),
-      }),
-    ).sort(byMonth),
+    outlook: outlookInReais(data.outlook, rate),
+    this_month: outlookInReais(data.this_month, rate),
+    checked: checkedInReais(data.checked, rate),
     events: data.events.map((e) => incomeEventInReais(e, rate)),
   };
 }

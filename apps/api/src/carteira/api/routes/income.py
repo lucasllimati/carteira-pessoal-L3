@@ -14,7 +14,7 @@ import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import date, datetime
-from decimal import Decimal
+from decimal import ROUND_HALF_EVEN, Decimal
 from functools import lru_cache
 from typing import Annotated, Literal
 
@@ -76,7 +76,8 @@ from carteira.domain.income import IncomeEvent, IncomeKind
 from carteira.domain.income_auto import AnnouncementProvider
 from carteira.domain.income_check import CheckItem
 from carteira.domain.income_cuts import income_cuts
-from carteira.domain.income_shares import at_today_shares
+from carteira.domain.income_projection import Basis, CheckedMonth, ProjectedMonth, Upcoming
+from carteira.domain.income_shares import at_today_shares, per_unit
 from carteira.domain.market import DividendHistoryProvider, PaymentDateProvider
 from carteira.domain.money import Currency, Money
 from carteira.domain.portfolio.profile import MAX_SECTOR
@@ -169,6 +170,8 @@ class IncomeEventOut(BaseModel):
     gross_amount: str | None
     # Lançado por cota (ADR 0023): o total acompanha a posição na data com.
     per_share: str | None
+    # Quanto a linha pagou por cota, líquido e em cotas de hoje (nulo sem as cotas da época).
+    per_unit: str | None
     reimbursement: bool  # provento de ação alugada, repassado por quem a tomou
     import_file_name: str | None
     created_at: datetime
@@ -190,13 +193,59 @@ class IncomeSummaryOut(BaseModel):
     estimated_this_month: str
 
 
+class ProjectionBasisOut(BaseModel):
+    """Como a projeção de um ativo foi feita, por cota (líquido, em cotas de hoje)."""
+
+    basis: Basis
+    normal: str
+    low: str
+    eventual: str
+    low_month: str | None  # quando pagou o menor valor
+
+
+class OutlookAssetOut(BaseModel):
+    ticker: str
+    currency: str
+    quantity: str  # cotas de hoje
+    recorded: str
+    estimated: str
+    announced: str
+    expected: str
+    low: str
+    eventual: str
+    projected: str  # a projeção normal pura, antes de o certo tomar o lugar dela
+    projected_low: str
+    per_share: ProjectionBasisOut | None  # nulo quando só há o que já é certo
+
+
 class OutlookMonthOut(BaseModel):
     month: str
     currency: str
     recorded: str  # real (manual ou do arquivo) com pagamento no mês
     estimated: str  # estimado pela posição na data com (anúncio da B3 já passado)
     announced: str  # anúncio com a data com por vir, pela quantidade de hoje
-    expected: str
+    expected: str  # normal: por ativo, o certo ou, sem ele, o costume
+    low: str  # pessimista
+    eventual: str  # fora do padrão: não entra em `expected` nem em `low`
+    assets: list[OutlookAssetOut]
+
+
+class CheckedAssetOut(BaseModel):
+    ticker: str
+    projected: str
+    low: str
+    received: str
+
+
+class CheckedMonthOut(BaseModel):
+    """Um mês fechado: o que se teria projetado na véspera e o que caiu."""
+
+    month: str
+    currency: str
+    projected: str
+    low: str
+    received: str
+    assets: list[CheckedAssetOut]
 
 
 class MonthIncomeOut(BaseModel):
@@ -243,8 +292,10 @@ class IncomeOverviewOut(BaseModel):
     summary: list[IncomeSummaryOut]
     months: list[MonthIncomeOut]
     tickers: list[TickerIncomeOut]
-    # Próximos 12 meses: real, estimado e anunciado separados, e a referência do último ano.
+    # Próximos 12 meses (ADR 0057), o que falta neste mês e os fechados, projetado e real.
     outlook: list[OutlookMonthOut]
+    this_month: list[OutlookMonthOut]
+    checked: list[CheckedMonthOut]
     events: list[IncomeEventOut]
     announced: list[AnnouncedOut]
 
@@ -253,7 +304,75 @@ class CreatedOut(BaseModel):
     id: uuid.UUID
 
 
-def _event_out(view: income_cases.IncomeView) -> IncomeEventOut:
+_UNIT = Decimal("0.00000001")
+
+
+def _unit(value: Decimal) -> str:
+    return plain(value.quantize(_UNIT, rounding=ROUND_HALF_EVEN))
+
+
+def _outlook_out(month: ProjectedMonth, currency: Currency) -> OutlookMonthOut:
+    return OutlookMonthOut(
+        month=str(month.month),
+        currency=currency.value,
+        recorded=cents(month.total("recorded")),
+        estimated=cents(month.total("estimated")),
+        announced=cents(month.total("announced")),
+        expected=cents(month.total("normal")),
+        low=cents(month.total("low")),
+        eventual=cents(month.total("eventual")),
+        assets=[
+            OutlookAssetOut(
+                ticker=asset.ticker,
+                currency=currency.value,
+                quantity=plain(asset.quantity),
+                recorded=cents(asset.recorded),
+                estimated=cents(asset.estimated),
+                announced=cents(asset.announced),
+                expected=cents(asset.normal),
+                low=cents(asset.low),
+                eventual=cents(asset.eventual),
+                projected=cents(asset.guessed),
+                projected_low=cents(asset.guessed_low),
+                per_share=(
+                    None
+                    if asset.guess is None
+                    else ProjectionBasisOut(
+                        basis=asset.guess.basis,
+                        normal=_unit(asset.guess.normal),
+                        low=_unit(asset.guess.low),
+                        eventual=_unit(asset.guess.eventual),
+                        low_month=(
+                            None if asset.guess.low_month is None else str(asset.guess.low_month)
+                        ),
+                    )
+                ),
+            )
+            for asset in month.assets
+        ],
+    )
+
+
+def _checked_out(month: CheckedMonth, currency: Currency) -> CheckedMonthOut:
+    return CheckedMonthOut(
+        month=str(month.month),
+        currency=currency.value,
+        projected=cents(sum((a.normal for a in month.assets), Decimal(0))),
+        low=cents(sum((a.low for a in month.assets), Decimal(0))),
+        received=cents(sum((a.received for a in month.assets), Decimal(0))),
+        assets=[
+            CheckedAssetOut(
+                ticker=asset.ticker,
+                projected=cents(asset.normal),
+                low=cents(asset.low),
+                received=cents(asset.received),
+            )
+            for asset in month.assets
+        ],
+    )
+
+
+def _event_out(view: income_cases.IncomeView, unit: Decimal | None = None) -> IncomeEventOut:
     event = view.event
     return IncomeEventOut(
         id=view.id,
@@ -267,6 +386,7 @@ def _event_out(view: income_cases.IncomeView) -> IncomeEventOut:
         source="auto" if view.origin == "auto" else "import" if view.import_id else "manual",
         gross_amount=cents(view.gross_amount) if view.gross_amount is not None else None,
         per_share=plain(event.per_share) if event.per_share is not None else None,
+        per_unit=None if unit is None else _unit(unit),
         reimbursement=event.reimbursement,
         import_file_name=view.import_file_name,
         created_at=view.created_at,
@@ -588,12 +708,24 @@ def build_overview(
         quantities = {ticker: position.quantity for ticker, position in state.positions.items()}
         announced = auto_cases.list_announced(income_repo, user_id, quantities, today=today)
         codes = {view.event.ticker for view in views} | set(costs)
+        recorded = [view.event for view in views if view.origin != "auto"]
+        estimated = [view.event for view in views if view.origin == "auto"]
+        units = per_unit([view.event for view in views], loaded.entries)
+        projection = income_cases.load_projection(
+            Upcoming(
+                recorded,
+                estimated,
+                [item.event for item in announced if item.event is not None],
+            ),
+            loaded.entries,
+            quantities,
+            today,
+        )
         data = income_cases.income_overview(
-            [view.event for view in views if view.origin != "auto"],
+            recorded,
             costs,
             today,
-            estimated=[view.event for view in views if view.origin == "auto"],
-            announced=[item.event for item in announced if item.event is not None],
+            estimated=estimated,
             groups=income_groups(group_repo, user_id, codes),
             rescaled=at_today_shares([view.event for view in views], loaded.entries, quantities),
         )
@@ -636,20 +768,11 @@ def build_overview(
             )
             for t in data.tickers
         ],
-        events=[_event_out(view) for view in views],
+        events=[_event_out(view, unit) for view, unit in zip(views, units, strict=True)],
         announced=[_announced_out(item) for item in announced],
-        outlook=[
-            OutlookMonthOut(
-                month=str(m.month),
-                currency=currency.value,
-                recorded=money_out(m.recorded),
-                estimated=money_out(m.estimated),
-                announced=money_out(m.announced),
-                expected=money_out(m.expected),
-            )
-            for currency, months in data.outlook.items()
-            for m in months
-        ],
+        outlook=[_outlook_out(m, c) for c, found in projection.items() for m in found.months],
+        this_month=[_outlook_out(found.this_month, c) for c, found in projection.items()],
+        checked=[_checked_out(m, c) for c, found in projection.items() for m in found.checked],
     )
 
 

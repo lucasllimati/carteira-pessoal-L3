@@ -327,6 +327,16 @@ class FinanceRepository:
         )
         return {row.account_id: (Decimal(row.total), row.entries) for row in rows}
 
+    def account_origins(self, user_id: uuid.UUID) -> dict[uuid.UUID, set[str]]:
+        """De onde vieram os lançamentos de cada conta."""
+        row = FinanceTransactionRow
+        found: dict[uuid.UUID, set[str]] = {}
+        for account_id, origin in self._session.execute(
+            select(row.account_id, row.origin).where(row.user_id == user_id).distinct()
+        ):
+            found.setdefault(account_id, set()).add(origin)
+        return found
+
     def has_transactions(self, user_id: uuid.UUID, account_id: uuid.UUID) -> bool:
         return bool(
             self._session.scalar(

@@ -1,0 +1,186 @@
+"use client";
+
+import { useState } from "react";
+
+import { ShowMore } from "@/components/show-more";
+import { FIELD, LABEL } from "@/components/ui";
+import type { IncomeOutlookMonth } from "@/lib/api";
+import {
+  type CurrencyCode,
+  formatMoney,
+  formatMonth,
+  formatMonthLong,
+  formatPerUnit,
+  formatQuantity,
+  formatSignedMoney,
+} from "@/lib/format";
+import { type AssetOutlook, assetsOutlook, basisText, NOTHING } from "@/lib/income-projection";
+
+import { EventualTag } from "./eventual-tag";
+
+const ROWS = 10;
+const HEAD = "py-2 pl-3 text-right font-medium";
+const NUMBER = "py-2.5 pl-3 text-right align-top";
+
+/** Quais ativos, quantas cotas e de onde sai cada valor: os 12 meses somados ou um mês só. */
+export function OutlookAssets({
+  current,
+  months,
+  currency,
+  hidden,
+}: {
+  current: readonly IncomeOutlookMonth[];
+  months: readonly IncomeOutlookMonth[];
+  currency: CurrencyCode;
+  hidden: boolean;
+}) {
+  const [chosen, setChosen] = useState("");
+  const [limit, setLimit] = useState(ROWS);
+  const every = [...current, ...months];
+  const month = every.find((m) => m.month === chosen);
+  const assets = assetsOutlook(month ? [month] : months);
+  const money = (value: string) => formatMoney(value, currency, hidden);
+  const optional = (value: string) =>
+    value === NOTHING ? <span className="text-muted">–</span> : money(value);
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h3 className="font-semibold">Ativo por ativo</h3>
+          <p className="text-muted text-sm">Escolha um mês para ver a conta de cada um.</p>
+        </div>
+        <label className={LABEL}>
+          Mês
+          <select
+            className={FIELD}
+            value={month?.month ?? ""}
+            onChange={(e) => setChosen(e.target.value)}
+          >
+            <option value="">Os próximos 12 meses</option>
+            {every.map((m) => (
+              <option key={m.month} value={m.month}>
+                {formatMonthLong(m.month)}
+                {current.includes(m) ? " (o que falta)" : ""}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {assets.length === 0 ? (
+        <p className="text-muted text-sm">Nada esperado neste mês.</p>
+      ) : (
+        <div
+          tabIndex={0}
+          role="region"
+          aria-label="Projeção por ativo (role para os lados)"
+          className="focus-visible:outline-brand overflow-x-auto rounded-lg focus-visible:outline-2"
+        >
+          <table className="w-full min-w-[48rem] text-sm tabular-nums">
+            <thead className="text-muted text-xs">
+              <tr>
+                <th scope="col" className="py-2 text-left font-medium">
+                  Ativo
+                </th>
+                {[
+                  "Cotas hoje",
+                  "Confirmado",
+                  "Anunciado",
+                  "Projetado",
+                  "Total normal",
+                  "Total pessimista",
+                  "Certo contra a projeção",
+                ].map((name) => (
+                  <th key={name} scope="col" className={HEAD}>
+                    {name}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-line divide-y">
+              {assets.slice(0, limit).map((a) => (
+                <tr key={a.ticker}>
+                  <th scope="row" className="py-2.5 text-left align-top font-semibold">
+                    {a.ticker}
+                    {a.eventual !== NOTHING && (
+                      <span className="mt-1 flex flex-wrap items-center gap-1.5 text-xs font-normal">
+                        <EventualTag /> + {money(a.eventual)}
+                      </span>
+                    )}
+                    <Why asset={a} currency={currency} hidden={hidden} />
+                  </th>
+                  <td className={NUMBER}>{formatQuantity(a.quantity, hidden)}</td>
+                  <td className={NUMBER}>{optional(a.confirmed)}</td>
+                  <td className={NUMBER}>{optional(a.announced)}</td>
+                  <td className={NUMBER}>{optional(a.projected)}</td>
+                  <td className={`${NUMBER} font-semibold`}>{optional(a.expected)}</td>
+                  <td className={NUMBER}>{optional(a.low)}</td>
+                  <td className={NUMBER}>
+                    {a.against === null ? (
+                      <span className="text-muted">–</span>
+                    ) : (
+                      <>
+                        {formatSignedMoney(a.against.difference, currency, hidden)}
+                        <span className="text-muted block text-xs">
+                          {money(a.against.certain)}; projetava {money(a.against.projected)}
+                        </span>
+                      </>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {assets.length > limit && (
+        <ShowMore remaining={assets.length - limit} onClick={() => setLimit((n) => n + 20)} />
+      )}
+    </div>
+  );
+}
+
+/** Num mês só, a conta por cota. Nos 12 meses, em quais meses o ativo deve pagar. */
+function Why({
+  asset,
+  currency,
+  hidden,
+}: {
+  asset: AssetOutlook;
+  currency: CurrencyCode;
+  hidden: boolean;
+}) {
+  const note = "text-muted block max-w-72 text-xs font-normal";
+  if (asset.months.length > 1) {
+    const paying = asset.months.filter((m) => m.asset.expected !== NOTHING);
+    return (
+      <span className={note}>
+        {paying.length >= 12
+          ? "todos os meses"
+          : paying.map((m) => formatMonth(m.month)).join(", ")}
+      </span>
+    );
+  }
+  const [{ month, asset: item }] = asset.months;
+  const paid = item.per_share;
+  if (paid === null) return null;
+  const unit = (value: string) => formatPerUnit(value, currency, hidden);
+  return (
+    <>
+      {Number(paid.normal) > 0 && (
+        <>
+          <span className={note}>
+            Normal: {unit(paid.normal)} por cota, {basisText(month, item, "normal")}
+          </span>
+          <span className={note}>
+            Pessimista: {unit(paid.low)} por cota, {basisText(month, item, "low")}
+          </span>
+        </>
+      )}
+      {paid.basis === "eventual" && (
+        <span className={note}>
+          {unit(paid.eventual)} por cota, {basisText(month, item, "normal")}
+        </span>
+      )}
+    </>
+  );
+}

@@ -16,6 +16,8 @@ import {
   formatMoney,
   formatMonthLong,
   formatPercent,
+  formatPerUnit,
+  formatQuantity,
   formatShare,
   toChartNumber,
 } from "@/lib/format";
@@ -24,16 +26,20 @@ import {
   type HistoryBy,
   type HistoryFilters,
   type HistoryPayment,
+  type HistoryProjection,
   type HistoryRow,
   type HistoryScope,
   type HistoryTable,
   incomeEvolution,
   incomeHistory,
+  projectedIncome,
 } from "@/lib/income-history";
+import { basisText, type ProjectionMode } from "@/lib/income-projection";
 import { yearOverYear } from "@/lib/income-yield";
 import { count } from "@/lib/plural";
 import type { Column } from "@/lib/table-csv";
 
+import { EventualTag } from "./eventual-tag";
 import { EvolutionPanel } from "./evolution-panel";
 import { LastPaymentsPanel } from "./last-payments-panel";
 
@@ -42,6 +48,10 @@ const SCOPES: { value: HistoryScope; label: string }[] = [
   { value: "received", label: "Recebidos" },
   { value: "forecast", label: "Previstos" },
   { value: "all", label: "Os dois" },
+];
+const MODES: { value: ProjectionMode; label: string }[] = [
+  { value: "normal", label: "Normal" },
+  { value: "low", label: "Pessimista" },
 ];
 const ROWS: { value: HistoryBy; label: string }[] = [
   { value: "year", label: "Ano" },
@@ -83,6 +93,7 @@ export function HistoryCard({
   events: IncomeOverview["events"];
   /** Anúncios da B3 (em reais) ainda não gravados. */
   announced: IncomeAnnounced[];
+  /** O que falta neste mês e os próximos 12. */
   outlook: IncomeOverview["outlook"];
   tickers: IncomeOverview["tickers"];
   currency: CurrencyCode;
@@ -91,16 +102,17 @@ export function HistoryCard({
 }) {
   const { data: portfolio } = usePortfolio();
   const [filters, setFilters] = useState(START);
+  const [mode, setMode] = useState<ProjectionMode>("normal");
   const change = (patch: Partial<HistoryFilters>) => setFilters((old) => ({ ...old, ...patch }));
 
-  const payments = useMemo(() => {
+  const { payments, projections } = useMemo(() => {
     const main = new Map(tickers.flatMap((t) => (t.parts ?? []).map((p) => [p.ticker, t.ticker])));
     const classes = new Map<string, string>();
     for (const p of portfolio?.positions ?? []) classes.set(p.ticker, p.asset_class);
     for (const t of tickers) if (t.class_key) classes.set(t.ticker, t.class_key);
     const mainOf = (ticker: string) => main.get(ticker) ?? ticker;
     const classOf = (ticker: string) => classes.get(ticker) ?? "outros";
-    return [
+    const payments = [
       ...events
         .filter((e) => e.currency === currency)
         .map((e): HistoryPayment => {
@@ -111,11 +123,13 @@ export function HistoryCard({
             kind: e.kind,
             classKey: classOf(ticker),
             amount: e.amount,
+            perUnit: ticker === e.ticker ? e.per_unit : null,
           };
         }),
       ...announcedPayments(announced, mainOf, classOf),
     ];
-  }, [events, announced, tickers, currency, portfolio?.positions]);
+    return { payments, projections: projectedIncome(outlook, mode, mainOf, classOf) };
+  }, [events, announced, outlook, mode, tickers, currency, portfolio?.positions]);
 
   const names = new Map((portfolio?.custom_classes ?? []).map((c) => [c.id, c.name]));
   const className = (key: string) =>
@@ -126,7 +140,10 @@ export function HistoryCard({
     className(a).localeCompare(className(b)),
   );
   const kinds = unique(payments.map((p) => p.kind)) as IncomeKind[];
-  const years = unique(payments.map((p) => p.day.slice(0, 4)))
+  const years = unique([
+    ...payments.map((p) => p.day.slice(0, 4)),
+    ...(filters.scope === "received" ? [] : projections.map((p) => p.month.slice(0, 4))),
+  ])
     .sort()
     .reverse();
 
@@ -140,7 +157,7 @@ export function HistoryCard({
     kind: keep(filters.kind, kinds),
     year: keep(filters.year, years) ?? "all",
   };
-  const table = incomeHistory(payments, outlook, valid, today);
+  const table = incomeHistory(payments, projections, valid, today);
   const wanted = payments.filter(
     (p) =>
       (valid.ticker === null || p.ticker === valid.ticker) &&
@@ -193,6 +210,16 @@ export function HistoryCard({
             onChange={(by) => change({ by })}
           />
         </Choice>
+        {valid.scope !== "received" && (
+          <Choice label="Projeção">
+            <Segmented
+              label="Projeção normal ou pessimista"
+              options={MODES}
+              value={mode}
+              onChange={setMode}
+            />
+          </Choice>
+        )}
       </div>
       <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:items-end">
         {valid.by !== "year" && (
@@ -236,6 +263,17 @@ export function HistoryCard({
         )}
       </div>
 
+      {valid.scope !== "received" && (
+        <p className="text-muted text-sm">
+          {valid.by === "kind" || valid.kind !== null
+            ? "Por tipo, só aparece o que já foi lançado ou anunciado: a projeção junta dividendo e JCP."
+            : mode === "low"
+              ? "Pessimista: o menor valor por cota dos últimos 3 anos, só nos meses em que o ativo costuma pagar, vezes as suas cotas de hoje."
+              : "Normal: o que cada ativo pagou por cota no mesmo mês do último ano, vezes as suas cotas de hoje."}{" "}
+          Quando o valor é anunciado ou cai na conta, ele toma o lugar da projeção.
+        </p>
+      )}
+
       {table.rows.length === 0 ? (
         <p className="text-muted text-sm">
           {valid.scope === "forecast"
@@ -245,9 +283,10 @@ export function HistoryCard({
       ) : (
         <Grid
           // Outra tabela: o mês aberto era da anterior.
-          key={JSON.stringify([valid, currency])}
+          key={JSON.stringify([valid, currency, mode])}
           table={table}
           by={valid.by}
+          mode={mode}
           yearChanges={
             valid.by === "year" && valid.scope !== "forecast"
               ? yearOverYear(
@@ -342,6 +381,7 @@ const STICKY = "bg-surface sticky left-0 z-10 py-2.5 pr-2 text-left";
 function Grid({
   table,
   by,
+  mode,
   yearChanges,
   label,
   currency,
@@ -349,6 +389,7 @@ function Grid({
 }: {
   table: HistoryTable;
   by: HistoryBy;
+  mode: ProjectionMode;
   yearChanges: ReturnType<typeof yearOverYear> | null;
   label: (key: string) => string;
   currency: CurrencyCode;
@@ -374,6 +415,7 @@ function Grid({
   const title = (row: string, column: number) =>
     `${row === "total" ? "Total" : label(row)}, ${monthName(table.columns[column])}`;
   const hasForecast = table.footer.forecast !== "0.00";
+  const hasEventual = table.footer.cells.some((c) => c !== null && c.eventual !== "0.00");
 
   const line = (row: HistoryRow, footer = false) => {
     const change = yearChanges?.get(row.key);
@@ -390,7 +432,7 @@ function Grid({
               <button
                 type="button"
                 aria-expanded={open?.row === row.key && open.column === i}
-                aria-label={`${title(row.key, i)}: ${money(cell.amount)}${cell.forecast === "0.00" ? "" : `, ${money(cell.forecast)} previstos`}`}
+                aria-label={`${title(row.key, i)}: ${money(cell.amount)}${cell.forecast === "0.00" ? "" : `, ${money(cell.forecast)} previstos`}${cell.eventual === "0.00" ? "" : `, mais ${money(cell.eventual)} eventuais`}`}
                 onClick={() =>
                   setOpen(
                     open?.row === row.key && open.column === i ? null : { row: row.key, column: i },
@@ -402,6 +444,7 @@ function Grid({
                 }`}
               >
                 {bare(cell.amount)}
+                {cell.eventual !== "0.00" && <span aria-hidden="true">*</span>}
               </button>
             )}
           </td>
@@ -503,7 +546,8 @@ function Grid({
         Quanto mais escuro, maior o valor. A média por mês conta só o que já caiu, nos meses
         fechados desde o primeiro provento, inclusive os meses sem nenhum.
         {hasForecast &&
-          " Tracejado: tem valor que ainda não caiu, e pode mudar. A projeção pelo costume é da carteira inteira, por isso só aparece com uma linha por ano e sem filtro."}
+          " Tracejado: tem valor que ainda não caiu, e pode mudar. Toque no mês para ver cada ativo."}
+        {hasEventual && " Com * há um pagamento eventual, fora do padrão, que não entra na soma."}
       </p>
       {open && shown && (
         <div role="status" className="bg-mist flex flex-col gap-2 rounded-xl p-4 text-sm">
@@ -526,16 +570,61 @@ function Grid({
                   <span>{money(p.amount)}</span>
                 </li>
               ))}
-            {shown.expected !== "0.00" && (
-              <li className="flex justify-between gap-3 tabular-nums">
-                <span>Projeção pelo que os ativos costumam pagar</span>
-                <span>{money(shown.expected)}</span>
-              </li>
-            )}
+            {shown.projections.map((p, i) => (
+              <ProjectionLine key={i} projection={p} mode={mode} money={money} hidden={hidden} />
+            ))}
           </ul>
         </div>
       )}
     </div>
+  );
+}
+
+/** A projeção de um ativo num mês, com a conta por extenso. O eventual vem à parte. */
+function ProjectionLine({
+  projection: { month, asset, amount, eventual },
+  mode,
+  money,
+  hidden,
+}: {
+  projection: HistoryProjection;
+  mode: ProjectionMode;
+  money: (value: string) => string;
+  hidden: boolean;
+}) {
+  const paid = asset.per_share;
+  const why = basisText(month, asset, mode);
+  const unit = (value: string) => formatPerUnit(value, asset.currency, hidden);
+  const shares = `${formatQuantity(asset.quantity, hidden)} cotas`;
+  return (
+    <>
+      {amount !== "0.00" && (
+        <li className="flex justify-between gap-3 tabular-nums">
+          <span>
+            <strong>{asset.ticker}</strong> Projeção
+            {paid && (
+              <span className="text-muted block text-xs">
+                {shares} × {unit(mode === "low" ? paid.low : paid.normal)}: {why}
+              </span>
+            )}
+          </span>
+          <span>{money(amount)}</span>
+        </li>
+      )}
+      {eventual !== "0.00" && (
+        <li className="flex justify-between gap-3 tabular-nums">
+          <span>
+            <strong>{asset.ticker}</strong> <EventualTag />
+            {paid && (
+              <span className="text-muted block text-xs">
+                {shares} × {unit(paid.eventual)}, fora da soma: {basisText(month, asset, "normal")}
+              </span>
+            )}
+          </span>
+          <span className="text-muted">{money(eventual)}</span>
+        </li>
+      )}
+    </>
   );
 }
 

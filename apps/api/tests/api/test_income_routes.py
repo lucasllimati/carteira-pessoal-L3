@@ -269,6 +269,34 @@ def test_the_outlook_brings_the_next_twelve_months(api: TestClient) -> None:
     assert api.get("/income").json()["outlook"] == []
 
 
+def test_the_projection_opens_by_asset_and_the_payment_by_share(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    trades = "data;ticker;operacao;quantidade;preco;custos\n02/01/2025;HGLG11;compra;10;160,00;0"
+    sent = api.post("/imports", files={"file": ("a.csv", trades, "text/csv")}, headers=WEB)
+    assert sent.status_code == 201, sent.text
+    base = {"ticker": "HGLG11", "kind": "rendimento"}
+    for month in range(1, 11):
+        paid = base | {"pay_date": f"2026-{month:02d}-14", "amount": "11.00"}
+        assert api.post("/income", json=paid, headers=WEB).status_code == 201
+
+    body = api.get("/income").json()
+
+    assert {event["per_unit"] for event in body["events"]} == {"1.1"}
+    march = next(m for m in body["outlook"] if m["month"] == "2027-03")
+    assert (march["expected"], march["low"], march["eventual"]) == ("11.00", "11.00", "0.00")
+    (row,) = march["assets"]
+    assert (row["ticker"], row["quantity"], row["projected"]) == ("HGLG11", "10", "11.00")
+    assert row["per_share"] == {
+        "basis": "last_year",
+        "normal": "1.1",
+        "low": "1.1",
+        "eventual": "0",
+        "low_month": "2026-01",
+    }
+    last = body["checked"][-1]
+    assert (last["month"], last["projected"], last["received"]) == ("2026-10", "11.00", "11.00")
+
+
 def test_real_growth_needs_two_years_and_is_only_mine(api: TestClient) -> None:
     class Ipca:
         def monthly_ipca(self, start: date, end: date) -> dict[YearMonth, Decimal]:

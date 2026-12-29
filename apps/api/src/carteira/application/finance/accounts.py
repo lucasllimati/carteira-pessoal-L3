@@ -13,6 +13,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
+from enum import StrEnum
 
 from carteira.adapters.persistence.models import FinanceAccountRow, FinanceCategoryRow
 from carteira.application.finance.categorize import unlink_groups
@@ -67,6 +68,15 @@ class AccountInput:
     payment_account_id: uuid.UUID | None = None  # conta que paga a fatura
 
 
+class AccountSource(StrEnum):
+    """De onde vem o que está na conta."""
+
+    BANK = "bank"  # ligada ao Open Finance: não se apaga enquanto estiver
+    BANK_OFF = "bank_off"  # veio do Open Finance, já desligada
+    FILE = "file"  # extrato ou planilha
+    MANUAL = "manual"
+
+
 @dataclass(frozen=True, slots=True)
 class AccountView:
     id: uuid.UUID
@@ -86,6 +96,7 @@ class AccountView:
     due_day: int | None = None
     credit_limit: Money | None = None
     payment_account_id: uuid.UUID | None = None
+    source: AccountSource = AccountSource.MANUAL
 
 
 @dataclass(frozen=True, slots=True)
@@ -134,13 +145,28 @@ def _account_or_raise(fin: Finance, account_id: uuid.UUID) -> FinanceAccountRow:
 
 def list_accounts(fin: Finance) -> list[AccountView]:
     totals = fin.repo.account_totals(fin.user_id)
+    linked = {link.account_id for link in fin.repo.bank_links(fin.user_id)}
+    origins = fin.repo.account_origins(fin.user_id)
     return [
-        _view(fin, row, *totals.get(row.id, (Decimal(0), 0)))
+        _view(
+            fin,
+            row,
+            *totals.get(row.id, (Decimal(0), 0)),
+            AccountSource.BANK if row.id in linked else _source(origins.get(row.id, set())),
+        )
         for row in fin.repo.accounts(fin.user_id)
     ]
 
 
-def _view(fin: Finance, row: FinanceAccountRow, moved: Decimal, count: int) -> AccountView:
+def _source(origins: set[str]) -> AccountSource:
+    if "bank" in origins:
+        return AccountSource.BANK_OFF
+    return AccountSource.FILE if origins & {"ofx", "table"} else AccountSource.MANUAL
+
+
+def _view(
+    fin: Finance, row: FinanceAccountRow, moved: Decimal, count: int, source: AccountSource
+) -> AccountView:
     currency = Currency(row.currency)
     return AccountView(
         id=row.id,
@@ -160,6 +186,7 @@ def _view(fin: Finance, row: FinanceAccountRow, moved: Decimal, count: int) -> A
         due_day=row.due_day,
         credit_limit=Money(row.credit_limit, currency) if row.credit_limit is not None else None,
         payment_account_id=row.payment_account_id,
+        source=source,
     )
 
 
@@ -293,6 +320,11 @@ def rename_account(fin: Finance, account_id: uuid.UUID, name: str) -> None:
 def delete_account(fin: Finance, account_id: uuid.UUID, confirmation: str | None) -> None:
     fin.repo.lock_user(fin.user_id)
     row = _account_or_raise(fin, account_id)
+    if any(link.account_id == account_id for link in fin.repo.bank_links(fin.user_id)):
+        raise FinanceConflictError(
+            "Esta conta está ligada ao Open Finance. Desligue-a na aba Bancos antes de apagar; "
+            "para só escondê-la, arquive."
+        )
     if fin.repo.has_transactions(fin.user_id, account_id) and confirmation != DELETE_WORD:
         raise FinanceConflictError(
             f"A conta tem lançamentos. Para apagar tudo, digite {DELETE_WORD}; "

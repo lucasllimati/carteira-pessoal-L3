@@ -75,3 +75,11 @@ A evolução mostra aplicado × valor de mercado, mas não responde "minha carte
 - Cada investimento entra pelo valor do último movimento até a data (aporte, resgate, saldo informado ou encerramento); aportes e resgates são fluxos, como compras e vendas. O primeiro saldo sem aporte antes conta como aporte (não é ganho); resgate sem capital conhecido não move nada.
 - O rendimento da renda fixa aparece no dia em que o saldo é informado, não dia a dia. Alternativa rejeitada: marcar na curva todo dia (indexador e taxa nem sempre cadastrados, e a curva diária não é o valor de resgate). Quem informa saldo todo mês vê os meses certos; quem informa raramente vê o rendimento concentrado.
 - Investimentos em dólar entram só na série em dólar; na soma de reais + dólar, só os em reais. Sem nenhum negócio na bolsa, a série não começa.
+
+## Acréscimo (2026-12-29): ativos escolhidos ao lado da carteira
+
+- `compare=` (até 3 códigos) põe qualquer ativo com preço no Yahoo ao lado da carteira: da B3, do exterior ou criptomoeda, tenha a pessoa ou não. A moeda sai do formato do código (quatro letras e um número = B3; o resto, dólar), e a série vai para a moeda do gráfico pelo dólar do dia.
+- A conta segue a da carteira: proventos brutos reinvestidos na data-ex e desdobramentos sem parecer queda. O cache guarda o preço da época, então os eventos vêm do provedor.
+- Se faltar preço, desdobramento ou proventos, ou se o último preço tiver mais de 15 dias, o ativo não compara e a tela diz qual foi. Metade da conta seria um número errado.
+- Só com as cotações ligadas; saem só os códigos, com o mesmo período para todos. A escolha não é gravada.
+- Ficou na Rentabilidade, e não na Evolução: em dinheiro, um aporte pareceria ganho.

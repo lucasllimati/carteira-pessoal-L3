@@ -3,6 +3,7 @@
 from collections.abc import Iterator, Mapping
 from datetime import date, timedelta
 from decimal import Decimal
+from fractions import Fraction
 from types import SimpleNamespace
 from typing import ClassVar
 
@@ -16,6 +17,7 @@ from carteira.api.deps import (
     get_selic_provider,
     today,
 )
+from carteira.api.routes.market import get_public_history_provider
 from carteira.api.routes.portfolio import get_history_provider, get_quote_provider
 from carteira.domain.calendar import YearMonth
 from carteira.domain.market import Quote
@@ -641,3 +643,84 @@ def test_a_class_that_does_not_fit_is_refused(api: TestClient, fakes: None, quer
     sign_up(api)
 
     assert api.get(f"/portfolio/returns?{query}", headers=WEB).status_code == 422
+
+
+class FakePublic:
+    """PETR4 desdobra 1 para 2 em 10/3; o resto não tem evento. FAIL3 não responde."""
+
+    def splits(
+        self, assets: Mapping[str, Currency]
+    ) -> dict[str, list[tuple[date, Fraction]] | None]:
+        kinds = {"FAIL3": None, "PETR4": [(date(2026, 3, 10), Fraction(2))]}
+        return {code: kinds.get(code, []) for code in assets}
+
+    def dividends(
+        self, requests: Mapping[str, tuple[Currency, date, date]]
+    ) -> dict[str, list[tuple[date, Decimal]] | None]:
+        return {code: [] for code in requests}
+
+
+@pytest.fixture
+def public(api: TestClient, fakes: None) -> Iterator[None]:
+    overrides = api.app.dependency_overrides  # type: ignore[attr-defined]
+    overrides[get_public_history_provider] = FakePublic
+    yield
+    overrides.pop(get_public_history_provider, None)
+
+
+def test_chosen_assets_sit_next_to_the_portfolio(api: TestClient, public: None) -> None:
+    sign_up(api)
+    buy(api, "2025-12-01", "ITSA4", "100", "10.00")
+
+    result = returns(api, "quotes=true&compare=vale3&compare=BTC-USD&compare=BTC&compare=PETR4")
+
+    assets = result["assets"]
+    assert isinstance(assets, list)
+    # O bitcoin tem preço em dólar: os 10% dele com os 10% do dólar.
+    assert [(a["code"], a["total"]) for a in assets] == [
+        ("VALE3", "10.00"),
+        ("BTC", "21.00"),
+        ("PETR4", "120.00"),
+    ]
+    assert len(assets[0]["values"]) == len(result["points"])  # type: ignore[arg-type]
+    assert assets[0]["values"][0] == "100.0000"
+    assert assets[0]["years"] == [{"year": 2025, "pct": "0.00"}, {"year": 2026, "pct": "10.00"}]
+
+
+def test_a_brazilian_asset_next_to_a_dollar_portfolio(api: TestClient, public: None) -> None:
+    sign_up(api)
+    buy(api, "2025-12-01", "VOO", "1", "500.00", currency="USD")
+
+    result = returns(api, "currency=USD&quotes=true&compare=VALE3&compare=AAPL")
+
+    # A ação subiu os mesmos 10% que o dólar: em dólar, ficou no lugar.
+    assert [a["total"] for a in result["assets"]] == ["0.00", "10.00"]  # type: ignore[union-attr]
+
+
+def test_an_asset_without_the_whole_answer_does_not_compare(api: TestClient, public: None) -> None:
+    sign_up(api)
+    buy(api, "2025-12-01", "ITSA4", "100", "10.00")
+
+    asset = returns(api, "quotes=true&compare=FAIL3")["assets"][0]  # type: ignore[index]
+
+    assert (asset["total"], asset["years"], set(asset["values"])) == (None, [], {None})
+
+
+def test_without_quotes_no_asset_is_asked(api: TestClient, public: None) -> None:
+    sign_up(api)
+    buy(api, "2025-12-01", "ITSA4", "100", "10.00")
+
+    result = returns(api, "currency=BRL&compare=VALE3")
+
+    assert result["assets"] == []
+
+
+@pytest.mark.parametrize(
+    "query", ["compare=A1&compare=A2&compare=A3&compare=A4", "compare=%5EBVSP", "compare="]
+)
+def test_too_many_or_invalid_codes_are_refused(api: TestClient, public: None, query: str) -> None:
+    sign_up(api)
+
+    response = api.get(f"/portfolio/returns?quotes=true&{query}", headers=WEB)
+
+    assert response.status_code == 422

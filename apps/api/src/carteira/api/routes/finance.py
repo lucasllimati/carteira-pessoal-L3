@@ -230,6 +230,7 @@ class AccountOut(BaseModel):
     due_day: int | None
     credit_limit: str | None
     payment_account_id: uuid.UUID | None
+    source: account_cases.AccountSource
 
 
 class CreatedOut(BaseModel):
@@ -259,6 +260,7 @@ def _account_out(item: account_cases.AccountView) -> AccountOut:
         due_day=item.due_day,
         credit_limit=money_out(item.credit_limit) if item.credit_limit else None,
         payment_account_id=item.payment_account_id,
+        source=item.source,
     )
 
 
