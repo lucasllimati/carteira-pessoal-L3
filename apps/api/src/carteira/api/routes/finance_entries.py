@@ -67,7 +67,7 @@ _NO_CONTENT = status.HTTP_204_NO_CONTENT
 Positive = Annotated[Decimal, Field(gt=0, max_digits=15, decimal_places=2)]
 
 
-type SaidWay = PaymentWay | Literal["auto"]
+SaidWay = PaymentWay | Literal["auto"]
 
 
 def said_way(value: SaidWay | None) -> PaymentWay | Literal[False] | None:
