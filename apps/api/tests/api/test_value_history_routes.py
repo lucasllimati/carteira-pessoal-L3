@@ -563,3 +563,47 @@ def test_contributions_say_how_much_passed_the_cdi_and_inflation(
     # O IPCA de abril ainda não saiu: sem comparação, em vez de inflação zero.
     assert recent
     assert all(r["above_ipca"] is None for r in recent)  # type: ignore[index]
+
+
+def monthly_gains(api: TestClient, query: str) -> list[dict[str, object]]:
+    response = api.get(f"/portfolio/monthly-gains?{query}", headers=WEB)
+    assert response.status_code == 200, response.text
+    return response.json()["months"]  # type: ignore[no-any-return]
+
+
+def test_monthly_gains_add_up_to_the_gain_of_the_year(
+    api: TestClient, fakes: tuple[FakeHistory, FakeQuotes]
+) -> None:
+    """Cada mês começa onde o anterior terminou: somados, dão o ganho do ano inteiro."""
+    login_with_portfolio(api)
+    body = {"pay_date": "2026-02-27", "ticker": "MXRF11", "kind": "rendimento", "amount": "8.00"}
+    assert api.post("/income", json=body, headers=WEB).status_code == 201
+
+    months = monthly_gains(api, "months=12&quotes=true")
+
+    assert months[-1]["month"] == "2026-04"  # o mês em curso, até hoje
+    total: dict[str, Decimal] = {}
+    for month in months:
+        for row in month["assets"]:  # type: ignore[attr-defined]
+            total[row["ticker"]] = total.get(row["ticker"], Decimal(0)) + Decimal(row["gain"])
+    assert total == {"ITSA4": Decimal("200.00"), "MXRF11": Decimal("-92.00")}
+
+
+def test_another_user_never_sees_my_monthly_gains(
+    api: TestClient, fakes: tuple[FakeHistory, FakeQuotes]
+) -> None:
+    login_with_portfolio(api, "ana@example.com")
+    assert monthly_gains(api, "months=3&quotes=true")
+    api.cookies.clear()
+    api.post("/auth/register", json={"email": "bia@example.com", "password": PASSWORD}, headers=WEB)
+
+    assert monthly_gains(api, "months=3&quotes=true") == []
+
+
+@pytest.mark.parametrize("query", ["months=0", "months=25", "currency=EUR"])
+def test_monthly_gains_refuse_a_bad_period(
+    api: TestClient, fakes: tuple[FakeHistory, FakeQuotes], query: str
+) -> None:
+    login_with_portfolio(api)
+
+    assert api.get(f"/portfolio/monthly-gains?{query}", headers=WEB).status_code == 422

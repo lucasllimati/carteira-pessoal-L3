@@ -9,6 +9,7 @@ from carteira.domain.portfolio.price_trend import (
     TREND_WINDOWS,
     price_path,
     price_trend,
+    volatility,
 )
 
 TODAY = date(2026, 12, 24)
@@ -121,3 +122,15 @@ def test_the_path_without_closes_is_empty() -> None:
     path = price_path({}, TODAY, (30,))
 
     assert (path.changes, path.points) == ((), ())
+
+
+def test_volatility_is_the_yearly_spread_of_the_daily_changes() -> None:
+    """Sobe 1% e cai 1% dia sim, dia não: 1% por dia vira perto de 16% ao ano."""
+    price, closes = Decimal(100), []
+    for n in range(101):
+        closes.append((TODAY - timedelta(days=200 - n), price))
+        price *= Decimal("1.01") if n % 2 == 0 else Decimal("0.99")
+
+    assert volatility(closes) == Decimal("15.95")
+    assert volatility(closes[:60]) is None  # pouco histórico
+    assert volatility([(day, Decimal(10)) for day, _ in closes]) == Decimal("0.00")

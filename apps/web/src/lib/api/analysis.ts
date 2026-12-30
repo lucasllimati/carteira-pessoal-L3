@@ -86,6 +86,18 @@ export const getContributions = (
   return request<Contributions>(`/portfolio/contributions?${params.toString()}`);
 };
 
+/** O ganho de cada ativo mês a mês; o mês em curso vem por último e vai até hoje. */
+export type MonthlyGains = {
+  currency: CurrencyCode;
+  quotes_requested: boolean;
+  months: { month: string; assets: Contributions["assets"] }[];
+};
+
+export const getMonthlyGains = (currency: CurrencyCode, months: 12 | 24) =>
+  request<MonthlyGains>(
+    `/portfolio/monthly-gains?currency=${currency}&months=${months}&quotes=true`,
+  );
+
 /** Um ativo numa das datas; `at_cost`: sem preço nela, o valor é o custo. */
 export type HoldingOnDay = { quantity: string; value: string; at_cost: boolean };
 
@@ -427,6 +439,8 @@ export type AssetPriceTrend = {
   changes: PriceChange[];
   /** Vazio com um possível desdobramento no período. */
   points: { date: string; close: string }[];
+  /** Oscilação do preço em um ano, em %; nula com pouco histórico ou possível desdobramento. */
+  volatility_pct: string | null;
 };
 
 export type PriceTrends = {

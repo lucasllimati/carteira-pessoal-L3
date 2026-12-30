@@ -2,6 +2,7 @@
 
 | Arquivo | Para que serve |
 | --- | --- |
+| `class-months.tsx` | `ClassMonths`: quanto cada tipo somou ou tirou por mês, abaixo de "De onde veio o ganho". |
 | `ui.ts` | **Padrão visual único** (`docs/plans/2026-12-11-padronizacao-e-historia.md`, seção 4): classes de cartão (`CARD`, `TILE`, `NOTICE`), títulos (`CARD_TITLE`, `SECTION_TITLE`, `SUBTITLE`), números em três níveis (`KPI_1`, `KPI_2`, `KPI_3`, `KPI_LABEL`), botões de altura única com 44 px no celular (`BTN_PRIMARY`, `BTN_SECONDARY`, `BTN_DANGER`, `BTN_LINK`, `BTN_ACCENT` e `BTN_PANEL` no painel verde; nas linhas, `ROW_ACTION`, `ROW_LINK` e `ROW_QUIET`) e campos com 16 px no celular (`FIELD`, `FIELD_BASE` sem largura, `LABEL`). Telas novas importam daqui em vez de redefinir constantes. `BTN_SELL`: o botão principal de uma venda, em vermelho. |
 | `ui.test.ts` | Guarda do padrão: nenhum `.tsx` copia à mão as classes do cartão, sem exceção, nem do botão principal (as exceções do botão estão listadas e só podem diminuir). |
 | `card.tsx` | `Card` (cartão padrão; `className` só para posição na grade), `CardHeader` (h2, subtítulo e ação no topo à direita, link ou botão), `Pulse` (bloco pulsando com `role="status"` e texto para leitor de tela; todo carregamento usa ele ou um grupo com o mesmo par) e `Skeleton` (o `Pulse` com fundo e canto de cartão), `EmptyState` (frase e ação) e `PendingLine` (as pendências em uma linha de altura fixa: conta quantos avisos apareceram, mostra o urgente em vermelho e abre a lista; sem nenhum, diz que não há pendência). |

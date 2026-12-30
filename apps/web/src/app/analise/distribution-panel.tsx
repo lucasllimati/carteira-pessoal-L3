@@ -14,6 +14,9 @@ import { DistributionCompare } from "./distribution-compare";
 
 const OTHER_KEY = "__outros__";
 
+/** Como cada visão se desenha; a lista com valor e % vem sempre junto. */
+export type PanelStyle = "rosca" | "barras" | "faixa";
+
 /** Onde a pessoa completa o que falta em cada visão. */
 function fixFor(dimension: Dimension): { text: string; label: string; href: string } {
   if (dimension === "corretora") {
@@ -40,7 +43,8 @@ function fixFor(dimension: Dimension): { text: string; label: string; href: stri
 /**
  * Um gráfico da distribuição: a rosca e a lista de uma visão (tipo, corretora, setor…). A lista
  * mostra as partes da rosca e abre as que ela junta em "Outros". Com metas, compara com elas
- * (e o gráfico passa a ocupar a linha toda).
+ * (e o gráfico passa a ocupar a linha toda). `look` troca a rosca por barras (com um traço na
+ * meta) ou por uma barra só, de 100%.
  */
 export function DistributionPanel({
   dimension,
@@ -49,7 +53,9 @@ export function DistributionPanel({
   target,
   currency,
   hidden,
+  look = "rosca",
 }: {
+  look?: PanelStyle;
   dimension: Dimension;
   title: string;
   result: ReturnType<typeof distribution>;
@@ -66,6 +72,14 @@ export function DistributionPanel({
   const id = `dist-${dimension}`;
   const totalLabel = result.quoted > 0 ? "Valor atual" : "Total";
   const folded = result.parts.filter((part) => part.folded).length;
+  // A meta de cada parte, ao lado do % de hoje (em centésimos de %).
+  const targets = new Map(
+    target.ready ? target.comparison.rows.map((row) => [row.key, row.target]) : [],
+  );
+  const largest = Math.max(
+    1,
+    ...result.parts.map((part) => Math.max(part.percent, (targets.get(part.key) ?? 0) / 100)),
+  );
   const missing = result.parts.some((part) => part.label.startsWith("Sem "));
   const fix = fixFor(dimension);
 
@@ -100,31 +114,57 @@ export function DistributionPanel({
           notes={target.notes}
         />
       ) : (
-        <div className="mt-3 grid items-center gap-4 @md:grid-cols-[9.5rem_minmax(0,1fr)] @lg:grid-cols-[11rem_minmax(0,1fr)]">
-          <div className="mx-auto w-full max-w-[13rem]">
-            <DonutChart
-              slices={result.slices.map((slice, index) => ({
-                key: slice.key,
-                label: slice.label,
-                percent: slice.percent,
-                text: formatMoney(slice.amount, currency, hidden),
-                color: sliceColor(index, Boolean(slice.other)),
-              }))}
-              totalLabel={totalLabel}
-              totalText={formatMoney(result.total, currency, hidden)}
-              active={active}
-              onActive={setHovered}
-              ariaLabel={`Distribuição por ${title.toLowerCase()}: ${result.parts
-                .map((s) => `${s.label} ${s.percent.toLocaleString("pt-BR")}%`)
-                .join(", ")}`}
-            />
-          </div>
+        <div
+          className={
+            look === "rosca"
+              ? "mt-3 grid items-center gap-4 @md:grid-cols-[9.5rem_minmax(0,1fr)] @lg:grid-cols-[11rem_minmax(0,1fr)]"
+              : "mt-3 flex flex-col gap-3"
+          }
+        >
+          {look === "faixa" && !hidden && (
+            <div aria-hidden="true" className="flex h-7 gap-0.5 overflow-hidden rounded-lg">
+              {result.slices.map((slice, index) => (
+                <span
+                  key={slice.key}
+                  onMouseEnter={() => setHovered(slice.key)}
+                  onMouseLeave={() => setHovered(null)}
+                  className={`h-full min-w-px forced-color-adjust-none ${active === null || active === slice.key ? "" : "opacity-40"}`}
+                  style={{
+                    flexGrow: slice.percent,
+                    flexBasis: 0,
+                    background: sliceColor(index, Boolean(slice.other)),
+                  }}
+                />
+              ))}
+            </div>
+          )}
+          {look === "rosca" && (
+            <div className="mx-auto w-full max-w-[13rem]">
+              <DonutChart
+                slices={result.slices.map((slice, index) => ({
+                  key: slice.key,
+                  label: slice.label,
+                  percent: slice.percent,
+                  text: formatMoney(slice.amount, currency, hidden),
+                  color: sliceColor(index, Boolean(slice.other)),
+                }))}
+                totalLabel={totalLabel}
+                totalText={formatMoney(result.total, currency, hidden)}
+                active={active}
+                onActive={setHovered}
+                ariaLabel={`Distribuição por ${title.toLowerCase()}: ${result.parts
+                  .map((s) => `${s.label} ${s.percent.toLocaleString("pt-BR")}%`)
+                  .join(", ")}`}
+              />
+            </div>
+          )}
           <div className="min-w-0">
             <ol className="flex flex-col">
               {result.parts.map((part, index) => {
                 if (part.folded && !all) return null;
                 const sliceKey = part.folded ? OTHER_KEY : part.key;
                 const highlighted = active === sliceKey;
+                const wanted = targets.get(part.key);
                 return (
                   <li key={part.key}>
                     <button
@@ -157,6 +197,31 @@ export function DistributionPanel({
                       <span className="text-muted text-right tabular-nums">
                         {part.percent.toLocaleString("pt-BR", { minimumFractionDigits: 1 })}%
                       </span>
+                      {wanted != null && (
+                        <span className="text-muted col-start-2 col-end-5 text-right text-xs tabular-nums">
+                          meta {(wanted / 100).toLocaleString("pt-BR")}%
+                        </span>
+                      )}
+                      {look === "barras" && !hidden && (
+                        <span
+                          aria-hidden="true"
+                          className="bg-mist relative col-start-2 col-end-5 h-2 rounded-full"
+                        >
+                          <span
+                            className="absolute inset-y-0 left-0 rounded-full forced-color-adjust-none"
+                            style={{
+                              width: `${(part.percent / largest) * 100}%`,
+                              background: sliceColor(index, part.folded),
+                            }}
+                          />
+                          {wanted != null && (
+                            <span
+                              className="bg-ink absolute -inset-y-0.5 w-0.5"
+                              style={{ left: `${(wanted / 100 / largest) * 100}%` }}
+                            />
+                          )}
+                        </span>
+                      )}
                     </button>
                   </li>
                 );

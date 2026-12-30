@@ -55,6 +55,7 @@ from carteira.api.report_gate import (
     ReportGate,
     get_contributions_gate,
     get_issues_gate,
+    get_monthly_gains_gate,
     get_series_gate,
 )
 from carteira.api.routes.holdings import ClassName
@@ -425,6 +426,21 @@ class ContributionOut(BaseModel):
     above_ipca: str | None = None
 
 
+def _contribution_out(row: value_history_cases.AssetContribution) -> ContributionOut:
+    return ContributionOut(
+        ticker=row.contribution.ticker,
+        asset_class=row.asset_class.value,
+        custom_class=custom_ref(row.asset_class),
+        start=money_out(row.contribution.start),
+        end=money_out(row.contribution.end),
+        money_in=money_out(row.contribution.money_in),
+        income=money_out(row.contribution.income),
+        gain=money_out(row.contribution.gain),
+        above_cdi=None if row.above_cdi is None else cents(row.above_cdi),
+        above_ipca=None if row.above_ipca is None else cents(row.above_ipca),
+    )
+
+
 class ContributionsOut(BaseModel):
     currency: str
     year: int | None
@@ -505,20 +521,73 @@ def portfolio_contributions(
         quotes_requested=quotes,
         start=start,
         end=end,
-        assets=[
-            ContributionOut(
-                ticker=row.contribution.ticker,
-                asset_class=row.asset_class.value,
-                custom_class=custom_ref(row.asset_class),
-                start=money_out(row.contribution.start),
-                end=money_out(row.contribution.end),
-                money_in=money_out(row.contribution.money_in),
-                income=money_out(row.contribution.income),
-                gain=money_out(row.contribution.gain),
-                above_cdi=None if row.above_cdi is None else cents(row.above_cdi),
-                above_ipca=None if row.above_ipca is None else cents(row.above_ipca),
+        assets=[_contribution_out(row) for row in rows],
+    )
+
+
+class MonthGainsOut(BaseModel):
+    month: str
+    assets: list[ContributionOut]
+
+
+class MonthlyGainsOut(BaseModel):
+    currency: str
+    quotes_requested: bool
+    months: list[MonthGainsOut]
+
+
+@router.get("/portfolio/monthly-gains", dependencies=[Depends(require_web_client)])
+def portfolio_monthly_gains(
+    *,
+    user_id: CurrentUserId,
+    gate: Annotated[ReportGate, Depends(get_monthly_gains_gate)],
+    repo: Ledger,
+    asset_repo: Assets,
+    more: Annotated[PortfolioExtras, Depends()],
+    prices: Annotated[PriceHistoryRepository, Depends(price_history)],
+    today: Today,
+    quote_provider: Annotated[QuoteProvider, Depends(get_quote_provider)],
+    history_provider: Annotated[PriceHistoryProvider, Depends(get_history_provider)],
+    currency: Literal["BRL", "USD"] = "BRL",
+    months: Annotated[int, Query(ge=1, le=24)] = 12,
+    quotes: Annotated[bool, Query(description="Busca preços (envia só os tickers)")] = False,
+) -> MonthlyGainsOut:
+    """O ganho de cada ativo mês a mês (valor no fim, menos o do começo, menos o dinheiro novo,
+    mais os proventos), o mês atual por último e até hoje. Mesma base de `contributions`."""
+    money = Currency(currency)
+    sources = value_history_cases.Sources(
+        ledger=repo,
+        assets=asset_repo,
+        income=more.income,
+        prices=prices,
+        history=history_provider if quotes else None,
+        quotes=quote_provider if quotes else None,
+    )
+    try:
+        with gate.slot(user_id):
+            found = value_history_cases.load_monthly_gains(
+                sources, user_id, currency=money, months=months, today=today
             )
-            for row in rows
+    except ReportBusyError as busy:
+        if busy.per_user:
+            raise HTTPException(
+                status.HTTP_429_TOO_MANY_REQUESTS, "A conta já está sendo montada. Aguarde."
+            ) from None
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE, "Servidor ocupado. Tente de novo em instantes."
+        ) from None
+    except value_history_cases.TooManyAssetsError as exc:
+        raise _unprocessable(str(exc)) from None
+    except (DomainError, ArithmeticError):
+        raise _unprocessable("Não foi possível montar a conta com os dados salvos.") from None
+    return MonthlyGainsOut(
+        currency=money,
+        quotes_requested=quotes,
+        months=[
+            MonthGainsOut(
+                month=str(item.month), assets=[_contribution_out(row) for row in item.assets]
+            )
+            for item in found
         ],
     )
 

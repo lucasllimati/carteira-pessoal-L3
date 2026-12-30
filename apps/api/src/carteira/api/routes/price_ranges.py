@@ -108,6 +108,8 @@ class AssetTrendOut(BaseModel):
     changes: list[ChangeOut]
     # Vazio quando há um salto de 30% ou mais no período (possível desdobramento).
     points: list[PointOut]
+    # Oscilação anual do preço, em %; nula com menos de 60 pregões ou com salto no período.
+    volatility_pct: str | None
 
 
 class PriceTrendsOut(BaseModel):
@@ -224,6 +226,7 @@ def _trend(ticker: str, trend: PriceTrend) -> AssetTrendOut:
             for change in trend.changes
         ],
         points=_points(trend.points),
+        volatility_pct=None if trend.volatility is None else str(trend.volatility),
     )
 
 

@@ -1,8 +1,9 @@
 "use client";
 
 import { TreemapChart, type TreemapGroup } from "@/components/charts/treemap-chart";
+import { ClassMonths } from "@/components/class-months";
 import { SignedMoney } from "@/components/finance";
-import type { AssetClass, CurrencySummary, CustomClass, Position } from "@/lib/api";
+import type { AssetClass, CurrencySummary, CustomClass, MonthlyGains, Position } from "@/lib/api";
 import { classColor, classKey, classNameOf, classOptions } from "@/lib/class-key";
 import { CLASS_LABEL } from "@/lib/classes";
 import {
@@ -29,6 +30,7 @@ export function PortfolioComposition({
   currency,
   hidden,
   custom = [],
+  months,
 }: {
   positions: Position[];
   summary: CurrencySummary;
@@ -36,6 +38,8 @@ export function PortfolioComposition({
   custom?: CustomClass[];
   currency: CurrencyCode;
   hidden: boolean;
+  /** O ganho mês a mês; sem ele (cotações desligadas ou ainda carregando), só a cascata. */
+  months?: MonthlyGains["months"];
 }) {
   const open = positions.filter((p) => toChartNumber(p.market_value ?? p.total_cost) > 0);
   // As classes das duas moedas: em "Tudo", ações e stocks aparecem lado a lado.
@@ -84,7 +88,12 @@ export function PortfolioComposition({
           <TreemapChart groups={groups} ariaLabel="Ativos por classe, pelo valor de hoje" />
         )}
       </div>
-      <GainWaterfall summary={summary} currency={currency} hidden={hidden} />
+      <div className="flex min-w-0 flex-col gap-8">
+        <GainWaterfall summary={summary} currency={currency} hidden={hidden} />
+        {months && months.length > 0 && (
+          <ClassMonths months={months} currency={currency} hidden={hidden} custom={custom} />
+        )}
+      </div>
     </section>
   );
 }

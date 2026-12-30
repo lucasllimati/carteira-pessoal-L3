@@ -67,6 +67,7 @@ const TREND: AssetPriceTrend = {
   ticker: "ITSA4",
   last_close: "11.9",
   last_date: "2026-12-23",
+  volatility_pct: null,
   changes: [
     { days: 30, change_pct: "3.10", since: "2026-11-24", unavailable: null },
     { days: 365, change_pct: null, since: null, unavailable: "possible_split" },

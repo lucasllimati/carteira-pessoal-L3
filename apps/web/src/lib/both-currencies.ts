@@ -7,7 +7,12 @@ import * as api from "./api";
 import type { ClassInCurrency } from "./class-key";
 import { CLASSES_BY_CURRENCY } from "./classes";
 import type { CurrencyCode } from "./format";
-import { contributionsInReais, snapshotInReais, valueHistoryInReais } from "./in-reais";
+import {
+  contributionsInReais,
+  monthlyGainsInReais,
+  snapshotInReais,
+  valueHistoryInReais,
+} from "./in-reais";
 import { whenFree } from "./when-free";
 
 export type { ClassInCurrency } from "./class-key";
@@ -54,6 +59,9 @@ export const contributionsIn = (
   period: number | { since: string } | null,
   quotes: boolean,
 ) => both(currency, rate, (c) => api.getContributions(c, period, quotes), contributionsInReais);
+
+export const monthlyGainsIn = (currency: CurrencyCode, rate: string | null, months: 12 | 24) =>
+  both(currency, rate, (c) => api.getMonthlyGains(c, months), monthlyGainsInReais);
 
 export const snapshotIn = (currency: CurrencyCode, rate: string | null, day: string) =>
   both(currency, rate, (c) => api.getSnapshot(c, day, true), snapshotInReais);

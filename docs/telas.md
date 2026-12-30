@@ -166,7 +166,9 @@ Qual rende mais depois do imposto? Compara até seis opções, com o imposto, a 
 - **Evolução** do valor de mercado e do aplicado, com o ganho em reais e em porcentagem.
 - **Rentabilidade** contra CDI, Selic, IPCA, Ibovespa, IFIX, dólar, S&P 500 ou até 3 ativos à escolha. Por mês e por ano.
 - **De onde veio o resultado:** por classe, e os ativos que mais ajudaram ou atrapalharam.
+- **Mês a mês:** quanto a bolsa ganhou ou perdeu em cada um dos últimos 12 meses, o melhor e o pior, e quantos foram positivos. Embaixo, o **Resumo do mês** de cada ativo ou tipo: começo, o que entrou, proventos, fim e ganho.
 - **Como a carteira mudou:** hoje contra uma data.
+- **De onde veio o ganho** e, abaixo, **Quanto cada tipo somou por mês**.
 - **Quanto custa a carteira por ano**, rankings e ganho do dólar.
 - **Resumo para o assessor:** um arquivo com ou sem valores.
 
@@ -193,9 +195,10 @@ Dois ativos da carteira na mesma tabela.
 - **Quedas da bolsa:** quanto está abaixo do pico, a maior queda, o tempo para voltar e o pior período de 12 meses.
 - **Cada queda, dia a dia:** gráfico da distância até o pico, com o Ibovespa ao lado.
 - **Contra o CDI:** quando foi o melhor momento e quanto a bolsa ficou para trás desde então.
+- **Risco e retorno:** cada ativo pela oscilação do preço e pela variação em 12 meses, do tamanho do que você tem, com a tabela ao lado. Compara a oscilação da sua bolsa com a do Ibovespa.
 - **E se o mercado cair?** Simula a queda na sua carteira.
 - **Concentração:** limite por ativo e por classe, e quem passou.
-- **Distribuição:** por tipo, categoria, corretora, ativo, setor, segmento, região, gestora e administrador, com a comparação hoje × meta.
+- **Distribuição:** por tipo, categoria, corretora, ativo, setor, segmento, região, gestora e administrador, com a meta ao lado. Em rosca, barras, barra de 100% ou diagrama (do tipo ao ativo, por setor ou segmento).
 - Exposição ao dólar, renda fixa por instituição e quanto falta em cada classe para voltar à meta.
 
 ## Análise: Simulador (`/analise/simulador`)
@@ -204,7 +207,8 @@ Quanto o patrimônio pode virar com aporte, prazo e rendimento, com faixas de ch
 
 ## Compras e vendas (`/lancamentos`)
 
-- Compras e vendas por mês, em gráfico.
+- Compras e vendas em gráfico: **por mês**, **por tipo** de ativo ou **ano a ano** (este ano contra o anterior, até o mesmo dia).
+- Atalho para o resumo do mês de cada ativo, na Análise.
 - Extrato com busca e filtros de período, tipo, origem e corretora.
 - Lançar, repetir, editar e excluir. A venda aparece em vermelho.
 - Definir a corretora de vários de uma vez.

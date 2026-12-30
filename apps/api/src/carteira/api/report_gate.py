@@ -115,6 +115,16 @@ def get_contributions_gate() -> ReportGate:
     return _CONTRIBUTIONS_GATE
 
 
+# O ganho mês a mês (`GET /portfolio/monthly-gains`): abre na mesma tela do resultado por
+# ativo e lê os mesmos dados; trava própria pelo mesmo motivo.
+_MONTHLY_GAINS_GATE = ReportGate()
+
+
+def get_monthly_gains_gate() -> ReportGate:
+    """Um por processo (substituível nos testes)."""
+    return _MONTHLY_GAINS_GATE
+
+
 # Como a carteira mudou (`GET /portfolio/snapshot`): reproduz o ledger e lê os fechamentos
 # de duas datas; abre na mesma tela da evolução e do resultado, então tem trava própria.
 _SNAPSHOT_GATE = ReportGate()

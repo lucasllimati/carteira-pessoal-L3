@@ -58,7 +58,7 @@ IDLE_IN_TRANSACTION_TIMEOUT_MS = 60_000
 # Pool (DE-1): as travas das leituras pesadas (`report_gate`, 20 x 2 hoje) mais folga para
 # os pedidos leves. O padrão do SQLAlchemy (5 + 10) era menor que só as travas.
 POOL_SIZE = 10
-POOL_MAX_OVERFLOW = 40
+POOL_MAX_OVERFLOW = 42
 LIGHT_REQUESTS_HEADROOM = 10
 # Sem conexão livre, falha em segundos (503) em vez de segurar o pedido 30 s.
 POOL_TIMEOUT_SECONDS = 10

@@ -22,6 +22,7 @@ valor da pessoa é gravado (ADR 0006).
   "na bolsa".
 - `load_contributions`: de onde veio o resultado de um período, por ativo e com a
   classe de cada um (`contributions`), com as mesmas fontes e a mesma regra de preço.
+- `load_monthly_gains`: a mesma conta mês a mês, com uma leitura só dos lançamentos e dos preços.
 - `load_snapshot`: a carteira numa data passada ao lado da de hoje (`compare_dates`).
 """
 
@@ -196,6 +197,50 @@ def load_contributions(
         )
         for row in rows
     ]
+
+
+@dataclass(frozen=True, slots=True)
+class MonthGains:
+    month: YearMonth
+    assets: list[AssetContribution]
+
+
+def load_monthly_gains(
+    sources: Sources, user_id: uuid.UUID, *, currency: Currency, months: int, today: date
+) -> list[MonthGains]:
+    """O ganho de cada ativo em cada um dos últimos `months` meses, o atual por último e só até
+    hoje. Os meses antes do primeiro lançamento da moeda ficam de fora."""
+    current = YearMonth.from_date(today)
+    wanted = [current.shift(-back) for back in range(months - 1, -1, -1)]
+    # O fim de cada mês é o começo do seguinte.
+    edges = [wanted[0].shift(-1).last_day(), *(min(m.last_day(), today) for m in wanted)]
+    base = _load_base(
+        sources, user_id, currency=currency, points=edges, today=today, with_live=True
+    )
+    if base is None:
+        return []
+    income = [e for e in sources.income.list_events(user_id) if e.pay_date <= today]
+    result = [
+        MonthGains(
+            month,
+            [
+                AssetContribution(row, base.classes[row.ticker])
+                for row in contributions(
+                    base.entries,
+                    base.closes,
+                    start=start,
+                    end=end,
+                    currency=currency,
+                    include=base.classes.__contains__,
+                    income=income,
+                    live=base.live if end == today else {},
+                )
+            ],
+        )
+        for month, start, end in zip(wanted, edges, edges[1:], strict=False)
+    ]
+    first = next((i for i, item in enumerate(result) if item.assets), len(result))
+    return result[first:]
 
 
 def _above[K](

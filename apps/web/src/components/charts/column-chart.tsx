@@ -16,7 +16,14 @@ import { count } from "@/lib/plural";
 import { TableDownload } from "../table-download";
 import { BTN_LINK } from "../ui";
 import { ChartHead, changeFrom, columnHelp } from "./chart-help";
-import { CHART_FIGURE, ChartTip, ChartTipStrip, type Tip, topParts } from "./chart-tip";
+import {
+  CHART_FIGURE,
+  ChartTip,
+  ChartTipStrip,
+  type Tip,
+  type TipRow,
+  topParts,
+} from "./chart-tip";
 
 /**
  * Colunas por mês (skill dataviz): marcas finas com ponta arredondada de 4px ancoradas
@@ -27,12 +34,20 @@ import { CHART_FIGURE, ChartTip, ChartTipStrip, type Tip, topParts } from "./cha
  * Com `stacked`, as séries sobem uma em cima da outra (2px de espaço entre elas); com
  * `markers`, um traço horizontal por coluna marca uma referência (ex.: o orçamento do
  * mês), descrito pela série de `kind: "mark"`.
+ * Com `signed` (pilha com ganho e perda), as partes positivas sobem e as negativas descem a
+ * partir do eixo, e o traço marca a soma.
  * No alto contraste do sistema, as barras guardam a cor delas (sem isso, sumiam).
  * Os números chegam prontos para desenhar; os textos (já formatados, ou ocultos)
  * vêm de quem chama.
  */
 /** O nome pode repetir (setor é texto da pessoa): a chave no React é a posição. */
-export type ChartSeries = { name: string; colorClass: string; kind?: "bar" | "mark" };
+export type ChartSeries = {
+  name: string;
+  colorClass: string;
+  /** Cor CSS no lugar da classe (a cor de uma classe de ativo). */
+  color?: string;
+  kind?: "bar" | "mark";
+};
 export type ChartColumn = {
   key: string;
   label: string;
@@ -71,7 +86,8 @@ export function ColumnChart({
   ariaLabel,
   formatTick,
   diverging = false,
-  stacked = false,
+  stacked: piled = false,
+  signed = false,
   markers,
   heightClass = "h-56",
   barClass = "max-w-7",
@@ -90,6 +106,8 @@ export function ColumnChart({
   formatTick: (value: number) => string;
   diverging?: boolean;
   stacked?: boolean;
+  /** Pilha com partes negativas, que descem abaixo do eixo. */
+  signed?: boolean;
   /** Um valor por coluna (null = sem traço), na mesma escala das colunas. */
   markers?: (number | null)[];
   heightClass?: string;
@@ -113,6 +131,7 @@ export function ColumnChart({
    * Só onde somar faz sentido: saldo e patrimônio não se somam. */
   footer?: ChartFooter<ChartColumn>;
 }) {
+  const stacked = piled || signed;
   const [active, setActive] = useState<number | null>(null);
   const [open, setOpen] = useState(false);
   const tableId = useId();
@@ -129,10 +148,14 @@ export function ColumnChart({
 
   const up = Math.max(
     0,
-    ...columns.map((c) => (stacked ? sum(c.values) : (c.values[0] ?? 0))),
+    ...columns.map((c) => (stacked ? sum(c.values.filter((v) => v > 0)) : (c.values[0] ?? 0))),
     ...(markers ?? []).map((m) => m ?? 0),
   );
-  const down = diverging ? Math.max(0, ...columns.map((c) => c.values[1] ?? 0)) : 0;
+  const down = signed
+    ? Math.max(0, ...columns.map((c) => -sum(c.values.filter((v) => v < 0))))
+    : diverging
+      ? Math.max(0, ...columns.map((c) => c.values[1] ?? 0))
+      : 0;
   if (up === 0 && down === 0) {
     return <p className="text-muted py-6 text-center text-sm">Nada no período.</p>;
   }
@@ -140,19 +163,19 @@ export function ColumnChart({
   // visíveis e os rótulos do teto, do eixo e do piso não se sobrepõem (mesma escala).
   const raw = { top: up > 0 ? niceCeiling(up) : 0, bottom: down > 0 ? niceCeiling(down) : 0 };
   const top = Math.max(raw.top, raw.bottom / 4);
-  const bottom = diverging && down > 0 ? Math.max(raw.bottom, top / 4) : 0;
+  const bottom = down > 0 ? Math.max(raw.bottom, top / 4) : 0;
   const span = top + bottom;
   const axis = (top / span) * 100; // % da altura acima do eixo
   const step = Math.ceil(columns.length / maxLabels);
   const current = active === null ? null : columns[active];
-  const latest = columns.findLastIndex((c) => c.values.some((value) => value > 0));
+  const latest = columns.findLastIndex((c) => c.values.some((value) => value !== 0));
 
   const focusable = active ?? Math.max(latest, 0);
 
   const sizeOf = (column: ChartColumn) => (stacked ? sum(column.values) : (column.values[0] ?? 0));
   const today = todayIso();
   const highest = columns.reduce((best, c) => (sizeOf(c) > sizeOf(best) ? c : best));
-  const drawn = columns.filter((c) => sizeOf(c) > 0).length;
+  const drawn = columns.filter((c) => sizeOf(c) !== 0).length;
   // Numa pilha, o total é a primeira linha a mais; sem ela, não há texto pronto para o total.
   const peakText = stacked && series.length > 1 ? highest.extras?.[0] : highest.texts[0];
   const help = columnHelp({
@@ -160,6 +183,7 @@ export function ColumnChart({
     series,
     diverging,
     stacked,
+    signed,
     peak: drawn > 1 && peakText ? `${highest.title}: ${peakText}` : null,
   });
 
@@ -194,16 +218,18 @@ export function ColumnChart({
     const parts = series.map((s, i) => ({
       name: s.name,
       value: column.texts[i],
-      colorClass: s.colorClass,
+      colorClass: s.color ? undefined : s.colorClass,
+      color: s.color,
       line: s.kind === "mark",
-      size: s.kind === "mark" ? 1 : (column.values[i] ?? 0),
+      size: s.kind === "mark" ? (signed ? Infinity : 1) : Math.abs(column.values[i] ?? 0),
     }));
     const { shown, rest } = stacked ? topParts(parts) : { shown: parts, rest: 0 };
     const extras = extraNames.map((name, i) => ({ name, value: column.extras?.[i] ?? "—" }));
-    const rows = shown.map(({ name, value, colorClass, line }) => ({
+    const rows: TipRow[] = shown.map(({ name, value, colorClass, color, line }) => ({
       name,
       value,
       colorClass,
+      color,
       line,
     }));
     if (rest > 0) rows.push({ name: `e mais ${rest}`, value: "", colorClass: "", line: false });
@@ -253,8 +279,9 @@ export function ColumnChart({
                 className={
                   s.kind === "mark"
                     ? `h-0.5 w-3 forced-color-adjust-none forced-colors:bg-[CanvasText] ${s.colorClass}`
-                    : `size-2.5 rounded-sm forced-color-adjust-none ${s.colorClass}`
+                    : `size-2.5 rounded-sm forced-color-adjust-none ${s.color ? "" : s.colorClass}`
                 }
+                style={s.color ? { background: s.color } : undefined}
               />
               {s.name}
             </li>
@@ -268,7 +295,7 @@ export function ColumnChart({
           <GridLine at={0} label={formatTick(top)} />
           <GridLine at={axis / 2} label={formatTick(top / 2)} />
           <GridLine at={axis} label={formatTick(0)} strong />
-          {bottom > 0 && <GridLine at={100} label={formatTick(bottom)} />}
+          {bottom > 0 && <GridLine at={100} label={formatTick(signed ? -bottom : bottom)} />}
         </div>
         <ol
           className="absolute inset-y-0 right-[4.5rem] left-0 grid touch-pan-y"
@@ -298,14 +325,25 @@ export function ColumnChart({
                   onBlur={() => setActive(null)}
                   className="focus-visible:outline-brand absolute inset-0 rounded-md forced-color-adjust-none focus-visible:outline-2"
                 >
+                  {signed && (
+                    <SignedParts
+                      column={column}
+                      series={series}
+                      axis={axis}
+                      span={span}
+                      className={`w-[58%] ${barClass} ${highlighted ? "" : "opacity-40"}`}
+                    />
+                  )}
                   <span
                     className={`absolute left-1/2 w-[58%] ${barClass} -translate-x-1/2 transition-opacity ${last > 0 ? "" : "rounded-t-[4px]"} ${series[0]?.colorClass} ${highlighted ? "" : "opacity-40"}`}
                     style={{
+                      background: series[0]?.color,
                       bottom: `${100 - axis}%`,
-                      height: first > 0 ? `max(2px, ${(first / span) * 100}%)` : 0,
+                      height: first > 0 && !signed ? `max(2px, ${(first / span) * 100}%)` : 0,
                     }}
                   />
                   {stacked &&
+                    !signed &&
                     column.values.slice(1).map((value, i) => {
                       if (value <= 0) return null;
                       const below = sum(column.values.slice(0, i + 1));
@@ -317,6 +355,7 @@ export function ColumnChart({
                           key={i}
                           className={`absolute left-1/2 w-[58%] ${barClass} -translate-x-1/2 transition-opacity ${last === i + 1 ? "rounded-t-[4px]" : ""} ${series[i + 1]?.colorClass} ${highlighted ? "" : "opacity-40"}`}
                           style={{
+                            background: series[i + 1]?.color,
                             bottom: `calc(${100 - axis + (below / span) * 100}% + ${gap}px)`,
                             height: `max(1px, calc(${(value / span) * 100}% - ${gap}px))`,
                           }}
@@ -334,7 +373,7 @@ export function ColumnChart({
                       {valueLabels[index]}
                     </span>
                   )}
-                  {marker !== null && marker > 0 && (
+                  {marker !== null && (signed || marker > 0) && (
                     <span
                       className={`absolute left-1/2 h-0.5 w-[78%] max-w-9 -translate-x-1/2 forced-colors:bg-[CanvasText] ${markClass} ${highlighted ? "" : "opacity-40"}`}
                       style={{ bottom: `${100 - axis + (marker / span) * 100}%` }}
@@ -465,6 +504,41 @@ export function ColumnChart({
       )}
     </figure>
   );
+}
+
+/** As partes de uma coluna com ganho e perda: as positivas sobem do eixo, as negativas descem. */
+function SignedParts({
+  column,
+  series,
+  axis,
+  span,
+  className,
+}: {
+  column: ChartColumn;
+  series: ChartSeries[];
+  axis: number;
+  span: number;
+  className: string;
+}) {
+  return column.values.map((value, i) => {
+    if (value === 0) return null;
+    const before = column.values.slice(0, i).filter((other) => other > 0 === value > 0);
+    const from = Math.abs(sum(before));
+    const gap = from > 0 ? 2 : 0;
+    const edge = value > 0 ? "bottom" : "top";
+    const base = (value > 0 ? 100 - axis : axis) + (from / span) * 100;
+    return (
+      <span
+        key={i}
+        className={`absolute left-1/2 -translate-x-1/2 rounded-[2px] transition-opacity ${series[i]?.color ? "" : series[i]?.colorClass} ${className}`}
+        style={{
+          [edge]: `calc(${base}% + ${gap}px)`,
+          height: `max(1px, calc(${(Math.abs(value) / span) * 100}% - ${gap}px))`,
+          background: series[i]?.color,
+        }}
+      />
+    );
+  });
 }
 
 function GridLine({ at, label, strong = false }: { at: number; label: string; strong?: boolean }) {

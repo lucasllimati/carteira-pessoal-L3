@@ -125,3 +125,24 @@ it("na tabela, o mês mais novo vem primeiro; na previsão, os meses seguem em o
   expect(order(["2024-01", "2024-02"])).toBe(false);
   expect(order(["2998-01", "2998-02"])).toBe(true);
 });
+
+it("com ganho e perda, a parte negativa desce do eixo e a escala tem os dois lados", () => {
+  const html = renderToStaticMarkup(
+    createElement(ColumnChart, {
+      signed: true,
+      columns: [
+        { key: "a", label: "jan", title: "Janeiro", values: [30, -10], texts: ["30", "-10"] },
+      ],
+      series: [
+        { name: "Ações", colorClass: "", color: "red" },
+        { name: "FIIs", colorClass: "", color: "blue" },
+      ],
+      markers: [20],
+      ariaLabel: "Ganho",
+      formatTick: String,
+    }),
+  );
+  expect(html).toMatch(/style="bottom:calc\([^"]*background:red/);
+  expect(html).toMatch(/style="top:calc\([^"]*background:blue/);
+  expect(html).toContain(">-10<");
+});
