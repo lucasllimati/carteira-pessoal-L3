@@ -104,7 +104,7 @@ export function followFixedIncome(points: readonly NetWorthPoint[], month: strin
         : divideMoney(subtractMoney(closed[months].holdings, closed[0].holdings), months),
     window: Math.max(months, 0),
     limit: false,
-    source: "tudo de Renda fixa e outros",
+    source: "Tudo de Renda fixa e outros",
   };
 }
 
@@ -128,7 +128,7 @@ export function followSpending(
     limit: true,
     source:
       categoryId === null
-        ? "a categoria foi apagada: escolha outra em Editar"
+        ? "A categoria foi apagada: escolha outra em Editar"
         : `média por mês dos últimos ${SPENDING} meses fechados`,
   };
 }
