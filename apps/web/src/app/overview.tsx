@@ -52,7 +52,7 @@ import { liquidReserve, monthsLabel, realSpending, reserveMonths } from "@/lib/i
 import { rollingAverages } from "@/lib/chart-stats";
 import { averageNote, estimatedNote } from "@/lib/income-story";
 import { overviewStory } from "@/lib/overview-story";
-import { gainSummary } from "@/lib/returns";
+import { gainSummary, returnsInReais } from "@/lib/returns";
 import type { CurrencyCode } from "@/lib/format";
 import {
   formatCompactMoney,
@@ -91,10 +91,7 @@ export function Overview() {
   // Uma busca só da rentabilidade: "Quanto a bolsa rendeu" e a frase-resumo do topo.
   const anyDollars = currencies.includes("USD");
   const loadReturns = useCallback(
-    () =>
-      quotes
-        ? whenFree(() => api.getReturns("BRL", true, null, anyDollars))
-        : Promise.resolve(null),
+    () => (quotes ? whenFree(() => returnsInReais(anyDollars)) : Promise.resolve(null)),
     [quotes, anyDollars],
   );
   const returns = useResource(loadReturns);
@@ -157,7 +154,10 @@ export function Overview() {
   };
   const story = overviewStory({
     month:
-      currency === "BRL" && returns.state.kind === "ready" && returns.state.data
+      currency === "BRL" &&
+      returns.state.kind === "ready" &&
+      returns.state.data &&
+      !returns.state.data.fx_missing
         ? (gainSummary(returns.state.data, todayIso())?.month ?? null)
         : null,
     incomeThisMonth:
@@ -237,7 +237,7 @@ export function Overview() {
           {/* Sem cotações não há rendimento a mostrar, e o convite já está em "Hoje no mercado". */}
           {quotes && (
             <Slot className="order-6 xl:order-none">
-              <ReturnsSnapshot returns={returns.state} />
+              <ReturnsSnapshot returns={returns.state} reload={returns.reload} />
             </Slot>
           )}
           <Slot className="order-3 xl:order-none">

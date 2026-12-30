@@ -82,9 +82,7 @@ def tickers(body: dict[str, object]) -> list[str]:
     return [item["ticker"] for item in body["items"]]  # type: ignore[attr-defined]
 
 
-def test_the_four_windows_of_each_held_and_watched_asset(
-    api: TestClient, history: FakeHistory
-) -> None:
+def test_the_windows_of_each_held_and_watched_asset(api: TestClient, history: FakeHistory) -> None:
     login_with_portfolio(api)
     watch(api, "TAEE11")
 
@@ -94,7 +92,7 @@ def test_the_four_windows_of_each_held_and_watched_asset(
     assert body["currency"] == "BRL"
     assert tickers(body) == ["ITSA4", "MXRF11", "TAEE11"]
     itsa = body["items"][0]  # type: ignore[index]
-    assert [w["days"] for w in itsa["windows"]] == [30, 60, 90, 120]
+    assert [w["days"] for w in itsa["windows"]] == [30, 60, 90, 120, 180, 365]
     for window in itsa["windows"]:
         assert window["unavailable"] is None
         # Sem zeros à direita (`plain`): a tela formata o dinheiro.
@@ -314,9 +312,10 @@ def test_ranges_bring_the_small_chart_of_open_and_watched_assets(
 
     assert tickers(body) == ["ITSA4", "MXRF11", "TAEE11"]
     for item in body["items"]:  # type: ignore[attr-defined]
-        assert item["month_change_pct"] == "0.00"
-        assert len(item["month_points"]) == 30
-        assert item["month_points"][-1]["date"] == "2026-04-01"
+        assert {w["change_pct"] for w in item["windows"]} == {"0.00"}
+        # 90 dias inteiros e, antes deles, um a cada três pregões.
+        assert len(item["points"]) == 90 + 92
+        assert item["points"][-1]["date"] == "2026-04-01"
     assert len(history.asked) == 1  # os mesmos fechamentos da faixa
 
 

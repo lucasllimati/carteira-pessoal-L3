@@ -3,11 +3,11 @@
 import { useState } from "react";
 
 import { ColumnChart } from "@/components/charts/column-chart";
-import { DonutChart } from "@/components/charts/donut-chart";
+import { DonutChart, type DonutSlice } from "@/components/charts/donut-chart";
 import { Segmented } from "@/components/segmented";
 import { BTN_LINK, CARD, CARD_TITLE, SUBTITLE } from "@/components/ui";
 import type { Holding } from "@/lib/api";
-import { sumMoney } from "@/lib/decimal";
+import { percentOf, sumMoney } from "@/lib/decimal";
 import {
   FIXED_TYPES,
   type FixedGroup,
@@ -85,10 +85,43 @@ export function FixedOverview({
   );
 }
 
+/** Cada divisão começa numa cor: trocar de "Banco" para "Prazo" muda a rosca mesmo com um grupo só. */
+const FIRST_COLOR: Record<GroupBy, number> = { type: 0, bank: 1, index: 3, when: 5 };
+const TOTAL_LABEL: Record<GroupBy, string> = {
+  type: "Por tipo",
+  bank: "Por banco",
+  index: "Por indexador",
+  when: "Por prazo",
+};
+
+const shifted = (index: number, first: number) =>
+  index >= MAX_SLICES ? "var(--cat-other)" : `var(--cat-${((index + first) % MAX_SLICES) + 1})`;
+
 /** Por tipo, a cor é sempre a do tipo; nas outras divisões, a da posição. */
 function colorOf(by: GroupBy, group: FixedGroup, index: number): string {
-  const at = by === "type" ? FIXED_TYPES.indexOf(group.label as FixedType) : index;
+  if (by !== "type") return shifted(index, FIRST_COLOR[by]);
+  const at = FIXED_TYPES.indexOf(group.label as FixedType);
   return at < 0 || index >= MAX_SLICES ? "var(--cat-other)" : `var(--cat-${at + 1})`;
+}
+
+/** As fatias de um grupo aberto: os investimentos dele, com os menores juntos em "Outros". */
+export function insideSlices(group: FixedGroup, money: (value: string) => string): DonutSlice[] {
+  const slice = (key: string, label: string, value: string, index: number): DonutSlice => ({
+    key,
+    label,
+    percent: Number(percentOf(value, group.total, 2) ?? "0"),
+    text: money(value),
+    color: shifted(index, 0),
+  });
+  const rest = group.items.slice(MAX_SLICES);
+  return [
+    ...group.items
+      .slice(0, MAX_SLICES)
+      .map((item, index) => slice(item.id, item.name, item.current_value, index)),
+    ...(rest.length > 0
+      ? [slice("outros", "Outros", sumMoney(rest.map((h) => h.current_value)), MAX_SLICES)]
+      : []),
+  ];
 }
 
 function Where({ holdings, hidden, onOpen }: Props) {
@@ -99,6 +132,16 @@ function Where({ holdings, hidden, onOpen }: Props) {
   const groups = fixedGroups(holdings, by, todayIso());
   const total = sumMoney(groups.map((g) => g.total));
   const inside = groups.find((g) => g.key === open);
+  // Aberto um grupo, a rosca mostra os investimentos dele, como a lista ao lado.
+  const slices = inside
+    ? insideSlices(inside, money)
+    : groups.map((group, index) => ({
+        key: group.key,
+        label: group.label,
+        percent: group.percent,
+        text: money(group.total),
+        color: colorOf(by, group, index),
+      }));
   const go = (key: string | null) => {
     setActive(null);
     setOpen(key);
@@ -129,20 +172,18 @@ function Where({ holdings, hidden, onOpen }: Props) {
       <div className="grid items-center gap-6 md:grid-cols-[14rem_minmax(0,1fr)]">
         {!hidden && (
           <DonutChart
-            slices={groups.map((group, index) => ({
-              key: group.key,
-              label: group.label,
-              percent: group.percent,
-              text: money(group.total),
-              color: colorOf(by, group, index),
-            }))}
-            totalLabel="Com a reserva"
-            totalText={formatCompactMoney(toChartNumber(total), "BRL", hidden)}
-            active={inside?.key ?? active}
+            slices={slices}
+            totalLabel={inside?.label ?? TOTAL_LABEL[by]}
+            totalText={formatCompactMoney(toChartNumber(inside?.total ?? total), "BRL", hidden)}
+            active={active}
             onActive={setActive}
-            onChoose={(key) => go(key === open ? null : key)}
-            ariaLabel={groups
-              .map((g) => `${g.label} ${g.percent.toLocaleString("pt-BR")}%`)
+            onChoose={(key) => {
+              if (!inside) return go(key);
+              const holding = inside.items.find((item) => item.id === key);
+              if (holding) onOpen(holding);
+            }}
+            ariaLabel={slices
+              .map((s) => `${s.label} ${s.percent.toLocaleString("pt-BR")}%`)
               .join(", ")}
           />
         )}
@@ -152,12 +193,16 @@ function Where({ holdings, hidden, onOpen }: Props) {
           </p>
           <ul className="divide-line divide-y text-sm">
             {inside
-              ? inside.items.map((holding) => (
+              ? inside.items.map((holding, index) => (
                   <Row
                     key={holding.id}
                     label={holding.name}
                     note={[holding.institution, holding.rate_label].filter(Boolean).join(" · ")}
                     value={money(holding.current_value)}
+                    color={hidden ? undefined : shifted(index, 0)}
+                    onHover={(on) =>
+                      setActive(on ? (index < MAX_SLICES ? holding.id : "outros") : null)
+                    }
                     onPress={() => onOpen(holding)}
                   />
                 ))

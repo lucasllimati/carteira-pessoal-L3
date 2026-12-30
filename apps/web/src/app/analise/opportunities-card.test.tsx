@@ -5,7 +5,9 @@ import { opportunities } from "@/lib/analysis";
 import type { Limits } from "@/lib/concentration";
 import type { AssetPriceRanges, Position, PriceRanges, PriceWindow, WatchItem } from "@/lib/api";
 
-import { MonthChart } from "./month-chart";
+import { DEFAULT_PERIOD } from "@/lib/price-range";
+
+import { PeriodChart } from "./period-chart";
 import { OpportunitiesCard, RangeBlock } from "./opportunities-card";
 import { usePriceRanges } from "./use-price-ranges";
 
@@ -29,6 +31,9 @@ vi.mock("@/components/use-resource", () => ({
   }),
 }));
 
+/** AAAA-MM-DD de `ago` dias atrás. */
+const day = (ago: number) => new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10);
+
 function window(days: number, over: Partial<PriceWindow> = {}): PriceWindow {
   return {
     days,
@@ -38,6 +43,7 @@ function window(days: number, over: Partial<PriceWindow> = {}): PriceWindow {
     high: "14.00",
     high_date: "2026-12-01",
     sessions: 40,
+    change_pct: null,
     unavailable: null,
     ...over,
   };
@@ -50,11 +56,17 @@ function ranges(over: Partial<PriceWindow> = {}): PriceRanges {
     items: [
       {
         ticker: "ITSA4",
-        windows: [window(30), window(60), window(90, over), window(120)],
-        month_change_pct: "-3.10",
-        month_points: [
-          { date: "2026-12-01", close: "12.00" },
-          { date: "2026-12-02", close: "11.63" },
+        windows: [
+          window(30, { change_pct: "-3.10" }),
+          window(60),
+          window(90, { change_pct: "8.00", ...over }),
+          window(120),
+          window(180),
+          window(365),
+        ],
+        points: [
+          { date: day(1), close: "11.63" },
+          { date: day(0), close: "12.00" },
         ],
       },
     ],
@@ -92,11 +104,21 @@ const watch: WatchItem = {
   ceiling_gap_pct: "11.11",
 };
 
-type CardProps = Omit<React.ComponentProps<typeof OpportunitiesCard>, "ranges">;
+type CardProps = Omit<
+  React.ComponentProps<typeof OpportunitiesCard>,
+  "ranges" | "period" | "onPeriod"
+>;
 
 /** Como na aba: a busca fica fora do card. */
 function Card(props: CardProps) {
-  return <OpportunitiesCard {...props} ranges={usePriceRanges(props.currency, props.quotes)} />;
+  return (
+    <OpportunitiesCard
+      {...props}
+      ranges={usePriceRanges(props.currency, props.quotes)}
+      period={DEFAULT_PERIOD}
+      onPeriod={() => undefined}
+    />
+  );
 }
 
 function render({
@@ -159,13 +181,13 @@ describe("OpportunitiesCard: preço médio sem viés e limite por ativo", () => 
 });
 
 describe("OpportunitiesCard: faixa de preço", () => {
-  it("mostra o gráfico de 30 dias com a variação escrita, e nada sem fechamentos", () => {
+  it("mostra o gráfico do período escolhido com a variação escrita, e nada sem fechamentos", () => {
     const html = render();
-    expect(html).toMatch(/aria-label="ITSA4 em 30 dias: [^"]*3,10%"/);
-    expect(html).toContain("em 30 dias");
+    expect(html).toMatch(/aria-label="ITSA4 em 90 dias: [^"]*8,00%"/);
+    expect(html).not.toContain("em 30 dias");
     // O WEGE3, só acompanhado, não tem fechamentos nesta resposta.
     expect(html.match(/<polyline/g)).toHaveLength(1);
-    expect(renderToStaticMarkup(<MonthChart item={undefined} />)).toBe("");
+    expect(renderToStaticMarkup(<PeriodChart item={undefined} period={90} />)).toBe("");
   });
 
   it("mostra a frase do período, o PM e o teto, e a variação sobre a média", () => {
@@ -177,10 +199,11 @@ describe("OpportunitiesCard: faixa de preço", () => {
     expect(html).toContain("Cotação de hoje 5,00% abaixo da média dos últimos 90 dias.");
   });
 
-  it("o período começa em 90 dias e os quatro botões existem", () => {
+  it("o período começa em 90 dias e os seis botões existem", () => {
     const html = render();
-    expect(html).toContain('aria-label="Período da média e da faixa de preço"');
-    for (const days of [30, 60, 90, 120]) expect(html).toContain(`${days} dias`);
+    expect(html).toContain('aria-label="Período do gráfico, da média e da faixa de preço"');
+    for (const name of ["30 dias", "60 dias", "120 dias", "6 meses", "12 meses"])
+      expect(html).toContain(`>${name}</button>`);
     expect(html).toMatch(/aria-pressed="true"[^>]*>90 dias/);
     expect(html).toMatch(/aria-pressed="false"[^>]*>30 dias/);
   });
@@ -195,9 +218,9 @@ describe("OpportunitiesCard: faixa de preço", () => {
     expect(html).toContain("preço teto");
   });
 
-  it("os quatro períodos ficam num detalhe fechado, com data da mínima e da máxima", () => {
+  it("os períodos ficam num detalhe fechado, com data da mínima e da máxima", () => {
     const html = render();
-    expect(html).toContain("Ver os quatro períodos");
+    expect(html).toContain("Ver todos os períodos");
     expect(html).not.toMatch(/<details[^>]* open/);
     expect(html).toContain("03/11/2026");
     expect(html).toContain("01/12/2026");
@@ -219,7 +242,7 @@ describe("OpportunitiesCard: faixa de preço", () => {
 
   it("o resumo do detalhe diz de qual ativo é (um por ativo na lista)", () => {
     const html = render({ items: [position("ITSA4"), position("PETR4")] });
-    expect(html).toContain("Ver os quatro períodos<span");
+    expect(html).toContain("Ver todos os períodos<span");
     expect(html).toContain("de ITSA4</span>");
   });
 
@@ -285,8 +308,7 @@ describe("OpportunitiesCard: faixa de preço", () => {
 describe("RangeBlock: o período escolhido manda", () => {
   const item: AssetPriceRanges = {
     ticker: "ITSA4",
-    month_change_pct: null,
-    month_points: [],
+    points: [],
     windows: [
       window(30, { average: "11.00", low: "10.50", high: "11.50" }),
       window(60, { average: "12.00", low: "10.40", high: "12.50" }),

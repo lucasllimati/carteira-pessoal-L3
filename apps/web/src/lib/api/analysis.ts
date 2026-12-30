@@ -391,15 +391,16 @@ export type PriceWindow = {
   high: string | null;
   high_date: string | null;
   sessions: number;
+  /** Variação do preço desde o começo da janela, em %. */
+  change_pct: string | null;
   unavailable: PriceWindowGap | null;
 };
 
 export type AssetPriceRanges = {
   ticker: string;
   windows: PriceWindow[];
-  /** O gráfico pequeno de 30 dias; vazio com um possível desdobramento no período. */
-  month_change_pct: string | null;
-  month_points: { date: string; close: string }[];
+  /** Fechamentos de 12 meses, em ordem de data: `pointsOf` corta no período. */
+  points: { date: string; close: string }[];
 };
 
 export type PriceRanges = {

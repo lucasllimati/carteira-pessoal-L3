@@ -2,7 +2,7 @@
 
 Tudo o que a Carteira faz, tela por tela e na ordem do menu. Este arquivo muda junto com o app: um teste (`apps/web/src/lib/screens-doc.test.ts`) falha se uma tela ou aba ficar de fora.
 
-**Última atualização:** 29/12/2026.
+**Última atualização:** 30/12/2026.
 
 ## Como o app é organizado
 
@@ -11,9 +11,9 @@ Tudo o que a Carteira faz, tela por tela e na ordem do menu. Este arquivo muda j
 | (topo)            | Visão geral                                                                                                |
 | **Investimentos** | Posições, Renda fixa e reserva, Proventos, Análise, Compras e vendas, Importar, Imposto de renda           |
 | **Dia a dia**     | Finanças, Patrimônio, Pendências, Agenda, Resumos                                                          |
-| **Rodapé**        | Carteiras e família, Glossário, Lixeira, Conta e privacidade e, para quem cuida do servidor, Administração |
+| **Seu avatar**    | Carteiras e família, Glossário, Lixeira, Conta e privacidade, tema e Sair; Administração para quem cuida do servidor |
 
-- **No computador**, o menu fica do lado esquerdo e as telas irmãs viram abas no topo.
+- **No computador**, o menu fica do lado esquerdo e as telas irmãs viram abas no topo. O que é de conta e ajuda fica no menu do avatar, no canto de cima.
 - **No celular**, a barra de baixo tem Início, Finanças, **+** (adicionar), Posições e Mais.
 - **Quem só usa Finanças** vê apenas o grupo Dia a dia.
 
@@ -39,7 +39,7 @@ O retrato dos investimentos hoje.
 - **O que fazer agora:** pendências, compras para rebalancear e oportunidades.
 - **Próximos 7 dias:** contas, faturas, DARF, proventos, vencimentos e lembretes. Mostra também o que mudou desde a sua última visita.
 - **Gráficos:** evolução do valor de mercado e do aplicado; proventos mês a mês; onde está o dinheiro.
-- **Quanto a bolsa rendeu:** no mês, no ano e desde o início, com o CDI ao lado.
+- **Quanto a bolsa rendeu:** no mês, no ano e desde o início, com o CDI ao lado. Se faltar a cotação do dólar, mostra a parte em reais e avisa.
 - **Hoje no mercado:** quais ativos mais mexeram no seu dinheiro.
 - **Reserva de emergência:** quantos meses de gasto ela cobre.
 - **Primeiros passos:** o que falta configurar, até terminar.
@@ -109,7 +109,7 @@ Compara a quantidade de cada ativo com a posição copiada da B3 e mostra só o 
 Tesouro, CDB, fundos, cripto, previdência e saldo em conta.
 
 - **Tudo junto:** caixinhas, CDB, LCI e LCA, Tesouro e fundos num quadro só, com três visões:
-  - **Onde está:** por tipo, banco, indexador ou prazo. Toque num grupo para ver os investimentos e num investimento para abrir.
+  - **Onde está:** por tipo, banco, indexador ou prazo. A rosca acompanha a divisão e o grupo aberto. Toque num grupo para ver os investimentos e num investimento para abrir.
   - **Quanto rende:** a taxa ao ano de cada um, da maior para a menor, e cerca de quanto dá por mês. Diz também quais estão sem taxa no cadastro.
   - **Próximos 12 meses:** quanto deve render por mês, por tipo, antes do imposto.
 - Valor de hoje, aplicado e rendimento, por classe.
@@ -119,7 +119,7 @@ Tesouro, CDB, fundos, cripto, previdência e saldo em conta.
 - **Cuidar só à mão:** desliga a comparação automática de uma caixinha com o banco. "Comparar com o banco" religa.
 - **Quando o dinheiro volta:** vencimentos por ano e por prazo.
 - **Venceu:** liga o dinheiro que caiu ao investimento vencido e encerra.
-- **Cobertura do FGC** por banco e **previdência** (PGBL e alíquotas).
+- **Cobertura do FGC** por banco, com as caixinhas somadas no banco delas (as de fundo ou Tesouro ficam fora), e **previdência** (PGBL e alíquotas).
 
 ## Renda fixa: Comparador (`/renda-fixa/comparador`)
 
@@ -165,7 +165,7 @@ Qual rende mais depois do imposto? Compara até seis opções, com o imposto, a 
 
 ## Análise: Oportunidades (`/analise/oportunidades`)
 
-- Cotação contra o preço médio e o preço teto, com a faixa de 30, 60, 90 ou 120 dias.
+- Cotação contra o preço médio e o preço teto. O período (30, 60, 90 e 120 dias, 6 e 12 meses) muda o gráfico, a variação e a faixa de preço de todos, também dos acompanhados.
 - Comprar para rebalancear, pelo que falta para a meta.
 - **Lista de acompanhamento:** ativos para comprar depois, com preço teto, P/VP máximo e nota.
 

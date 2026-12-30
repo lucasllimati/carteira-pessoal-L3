@@ -2,6 +2,7 @@
  * Rentabilidade (ADR 0015) na tela: começo do período escolhido, índice base 100 → %
  * e a grade ano × mês. Os % chegam prontos da API (string decimal); aqui só se arruma.
  */
+import { getReturns } from "./api";
 import type { ComparedAsset, PortfolioReturns, ReturnsBenchmark } from "./api";
 import { subtractMoney } from "./decimal";
 import { formatPercent } from "./format";
@@ -150,6 +151,16 @@ export function shareOfCdi(portfolioPct: string | null, cdiPct: string | null): 
   const cdi = Number(cdiPct);
   if (!(cdi > 0) || Number(portfolioPct) < 0) return null;
   return Math.round((Number(portfolioPct) / cdi) * 100).toString();
+}
+
+/**
+ * A carteira inteira em reais. Se faltar o dólar de algum dia, a soma não sai (ADR 0019): em
+ * vez de nada, vem só a parte em reais, ainda marcada com `fx_missing` para a tela avisar.
+ */
+export async function returnsInReais(dollars: boolean): Promise<PortfolioReturns> {
+  const whole = await getReturns("BRL", true, null, dollars);
+  if (!whole.fx_missing) return whole;
+  return { ...(await getReturns("BRL", true, null, false)), fx_missing: true };
 }
 
 export type GainLine = { gain: string; income: string; pct: string | null; cdi: string | null };

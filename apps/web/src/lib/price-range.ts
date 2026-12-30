@@ -1,6 +1,6 @@
 /**
  * Faixa de preço na tela Oportunidades: média, mínima e máxima dos fechamentos dos últimos
- * 30, 60, 90 e 120 dias, ao lado do preço médio (PM) e do preço teto. Funções puras: os
+ * 30, 60, 90 e 120 dias, 6 e 12 meses, ao lado do preço médio (PM) e do preço teto. Funções puras: os
  * números vêm da API (`GET /portfolio/price-ranges`) e só são formatados e posicionados aqui.
  * A variação sobre a média é exata (inteiros), nunca por `number`; só a posição dos
  * marcadores na trilha usa `toChartNumber`, porque é desenho.
@@ -9,9 +9,26 @@
 import type { AssetPriceRanges, PriceWindow, PriceWindowGap } from "./api";
 import { formatShare, toChartNumber } from "./format";
 
-export const PERIODS = [30, 60, 90, 120] as const;
+export const PERIODS = [30, 60, 90, 120, 180, 365] as const;
 export type Period = (typeof PERIODS)[number];
 export const DEFAULT_PERIOD: Period = 90;
+
+/** "90 dias", "6 meses", "12 meses". */
+export const periodName = (days: number): string =>
+  days === 180 ? "6 meses" : days === 365 ? "12 meses" : `${days} dias`;
+
+/** Os fechamentos do período, para o gráfico pequeno; vazio com um possível desdobramento. */
+export function pointsOf(
+  item: AssetPriceRanges,
+  days: number,
+  today: string,
+): AssetPriceRanges["points"] {
+  if (windowOf(item, days)?.unavailable === "possible_split") return [];
+  const start = new Date(`${today}T00:00:00Z`);
+  start.setUTCDate(start.getUTCDate() - days);
+  const from = start.toISOString().slice(0, 10);
+  return item.points.filter((point) => point.date >= from);
+}
 
 export function windowOf(item: AssetPriceRanges | undefined, days: number): PriceWindow | null {
   return item?.windows.find((window) => window.days === days) ?? null;
@@ -24,18 +41,18 @@ export function rangeSentence(
 ): string | null {
   if (window.unavailable !== null) return null;
   if (window.average === null || window.low === null || window.high === null) return null;
-  return `Últimos ${window.days} dias: média ${money(window.average)}, de ${money(window.low)} a ${money(window.high)}.`;
+  return `Últimos ${periodName(window.days)}: média ${money(window.average)}, de ${money(window.low)} a ${money(window.high)}.`;
 }
 
 /** Por que a janela está sem número, em palavras da pessoa. */
 export function unavailableText(reason: PriceWindowGap, days: number): string {
   switch (reason) {
     case "no_data":
-      return `Sem fechamentos nos últimos ${days} dias.`;
+      return `Sem fechamentos nos últimos ${periodName(days)}.`;
     case "short_history":
-      return `O histórico guardado é mais curto que ${days} dias.`;
+      return `O histórico guardado é mais curto que ${periodName(days)}.`;
     case "few_sessions":
-      return `Faltam fechamentos no meio dos últimos ${days} dias: faixa não mostrada.`;
+      return `Faltam fechamentos no meio dos últimos ${periodName(days)}: faixa não mostrada.`;
     case "possible_split":
       return "Variação de 30% ou mais de um dia para o outro (possível desdobramento ou grupamento): faixa não mostrada.";
   }
@@ -80,10 +97,10 @@ export function versusAverage(price: string, window: PriceWindow): string | null
   if (window.average === null) return null;
   const pct = percentFromBase(price, window.average);
   if (pct === null) return null;
-  if (pct === "0.00") return `na média dos últimos ${window.days} dias`;
+  if (pct === "0.00") return `na média dos últimos ${periodName(window.days)}`;
   const below = pct.startsWith("-");
   const size = formatShare(pct.replace("-", ""));
-  return `${size} ${below ? "abaixo da" : "acima da"} média dos últimos ${window.days} dias`;
+  return `${size} ${below ? "abaixo da" : "acima da"} média dos últimos ${periodName(window.days)}`;
 }
 
 export type TrackLayout = {

@@ -175,3 +175,37 @@ describe("fgcCoverage", () => {
     expect(fgcCoverage(holdings.slice(0, 4), []).aboveCeiling).toBe(false);
   });
 });
+
+describe("caixinhas", () => {
+  const box = (name: string, value: string, extra: object = {}) => ({
+    ...holding(name, value),
+    is_box: true,
+    institution: "Inter",
+    ...extra,
+  });
+
+  it("somam no banco do cadastro, junto com a conta e o CDB dele", () => {
+    const result = fgcCoverage(
+      [box("Viagem", "200000.00"), holding("CDB - BANCO INTER S.A.", "60000.00")],
+      [account("inter", "1000.00")],
+    );
+    expect(result.groups).toHaveLength(1);
+    expect(result.groups[0]).toMatchObject({ total: "261000.00", excess: "11000.00" });
+    expect(result.boxes).toBe(1);
+    expect(result.unclear).toEqual([]);
+  });
+
+  it("de fundo ou Tesouro ficam fora; sem banco, a conferir", () => {
+    const result = fgcCoverage(
+      [
+        box("Reserva", "100.00", { description: "É de fundo DI" }),
+        box("Casa", "50.00", { rate_label: "Tesouro Selic" }),
+        box("Festa", "30.00", { institution: null }),
+      ],
+      [],
+    );
+    expect(result.outside).toBe("150.00");
+    expect(result.unclear.map((item) => item.label)).toEqual(["Festa"]);
+    expect(result.boxes).toBe(0);
+  });
+});
