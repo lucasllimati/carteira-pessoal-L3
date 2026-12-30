@@ -3,7 +3,7 @@ import { expect, it, vi } from "vitest";
 
 import type { Holding } from "@/lib/api";
 
-import { FixedOverview } from "./fixed-overview";
+import { FixedOverview, insideSlices } from "./fixed-overview";
 
 const holding = (over: Partial<Holding>) =>
   ({
@@ -47,4 +47,17 @@ it("oculto, sem valores; sem nada, some", () => {
   for (const view of ["where", "yield", "next"] as const)
     expect(text(view, true)).not.toMatch(/R\$\s\d|75|3\.000/);
   expect(text("where", false, [])).toBe("");
+});
+
+it("um grupo aberto vira a própria rosca, com os menores em Outros", () => {
+  const items = Array.from({ length: 9 }, (_, i) =>
+    holding({ id: `h${i}`, name: `Caixinha ${i}`, current_value: i === 0 ? "200.00" : "100.00" }),
+  );
+  const slices = insideSlices(
+    { key: "caixinhas", label: "Caixinhas", total: "1000.00", percent: 60, items },
+    (value) => value,
+  );
+  expect(slices).toHaveLength(8);
+  expect(slices[0]).toMatchObject({ label: "Caixinha 0", percent: 20 });
+  expect(slices[7]).toMatchObject({ label: "Outros", percent: 20, text: "200.00" });
 });

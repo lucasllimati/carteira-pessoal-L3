@@ -9,14 +9,14 @@ import {
   buyHint,
   classBoxes,
   investedIn,
-  loadClassOrder,
-  loadClosedClasses,
-  moveClass,
+  boxPath,
+  loadBoxes,
+  moveBox,
   nextSort,
-  saveClassOrder,
-  saveClosedClasses,
+  orderBoxes,
+  saveBoxes,
   sortRows,
-  sortedClasses,
+  yieldOver,
 } from "./class-boxes";
 
 const NO_LIMIT = { asset: null, class: null };
@@ -109,7 +109,6 @@ describe("classBoxes", () => {
   const base = {
     currency: "BRL" as const,
     netWorth: "1000.00",
-    order: [],
     limits: NO_LIMIT,
     trends: new Map<string, AssetPriceTrend>(),
   };
@@ -145,18 +144,17 @@ describe("classBoxes", () => {
     expect(classBoxes({ ...base, positions: [], holdings, assetClass: "acoes" })).toEqual([]);
   });
 
-  it("segue a ordem escolhida e, sem total, não inventa o peso", () => {
+  it("uma caixa por classe e, sem total, não inventa o peso", () => {
     const boxes = classBoxes({
       ...base,
       netWorth: null,
-      order: ["fiis", "acoes"],
       positions: [position("ITSA4"), position("MXRF11", { asset_class: "fiis" })],
       holdings: [],
     });
 
     expect(boxes.map((b) => [b.assetClass, b.weight])).toEqual([
-      ["fiis", null],
       ["acoes", null],
+      ["fiis", null],
     ]);
   });
 
@@ -260,48 +258,87 @@ describe("ordem das caixas", () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it("move uma caixa para o lugar da outra, para cima e para baixo", () => {
-    expect(moveClass(["acoes", "fiis", "etfs"], "etfs", "acoes")).toEqual([
-      "etfs",
-      "acoes",
-      "fiis",
-    ]);
-    expect(moveClass(["acoes", "fiis", "etfs"], "acoes", "etfs")).toEqual([
-      "fiis",
-      "etfs",
-      "acoes",
-    ]);
-    expect(moveClass(["acoes", "fiis"], "acoes", "bdrs")).toEqual(["acoes", "fiis"]);
+    expect(moveBox(["acoes", "fiis", "etfs"], "etfs", "acoes")).toEqual(["etfs", "acoes", "fiis"]);
+    expect(moveBox(["acoes", "fiis", "etfs"], "acoes", "etfs")).toEqual(["fiis", "etfs", "acoes"]);
+    expect(moveBox(["acoes", "fiis"], "acoes", "bdrs")).toEqual(["acoes", "fiis"]);
   });
 
-  it("guarda por pessoa e moeda, sem o e-mail na chave", () => {
-    saveClassOrder("ana@example.com", "BRL", ["fiis", "acoes"]);
+  it("guarda por pessoa, sem o e-mail na chave", () => {
+    saveBoxes("ana@example.com", "order", ["USD:stocks", "BRL:fiis"]);
 
-    expect(loadClassOrder("ana@example.com", "BRL").slice(0, 2)).toEqual(["fiis", "acoes"]);
-    expect(loadClassOrder("ana@example.com", "USD")[0]).toBe("stocks");
-    expect(loadClassOrder("bia@example.com", "BRL")[0]).toBe("acoes");
+    expect(loadBoxes("ana@example.com", "order")).toEqual(["USD:stocks", "BRL:fiis"]);
+    expect(loadBoxes("ana@example.com", "closed")).toEqual([]);
+    expect(loadBoxes("bia@example.com", "order")).toEqual([]);
     expect([...saved.keys()].join()).not.toContain("ana");
   });
 
-  it("lembra as caixas recolhidas, só as classes que existem", () => {
-    saveClosedClasses("ana@example.com", "BRL", ["fiis"]);
-    expect(loadClosedClasses("ana@example.com", "BRL")).toEqual(["fiis"]);
-    expect(loadClosedClasses("bia@example.com", "BRL")).toEqual([]);
+  it("aproveita as listas antigas, uma por moeda, e ignora o que veio estragado", () => {
+    saveBoxes("ana@example.com", "order", []);
     const [key] = [...saved.keys()];
-    saved.set(key, '["inventada","acoes"]');
-    expect(loadClosedClasses("ana@example.com", "BRL")).toEqual(["acoes"]);
+    saved.delete(key);
+    saved.set(`${key}:BRL`, '["fiis","acoes","fiis"]');
+    saved.set(`${key}:USD`, '["reits"]');
+    expect(loadBoxes("ana@example.com", "order")).toEqual(["BRL:fiis", "BRL:acoes", "USD:reits"]);
     saved.set(key, "{");
-    expect(loadClosedClasses("ana@example.com", "BRL")).toEqual([]);
+    saved.set(`${key}:BRL`, "7");
+    expect(loadBoxes("ana@example.com", "order")).toEqual(["USD:reits"]);
   });
 
-  it("ignora o que não conhece e o que veio estragado", () => {
-    saveClassOrder("ana@example.com", "BRL", ["fiis"]);
-    const [key] = [...saved.keys()];
-    saved.set(key, '["inventada","fiis","fiis"]');
-    expect(loadClassOrder("ana@example.com", "BRL").filter((c) => c === "fiis")).toHaveLength(1);
-    expect(loadClassOrder("ana@example.com", "BRL")).not.toContain("inventada");
-    saved.set(key, "{");
-    expect(loadClassOrder("ana@example.com", "BRL")).toEqual([]);
-    expect(sortedClasses("USD", ["fiis", "reits"])[0]).toBe("reits");
+  it("quem não está na ordem guardada vai para o fim, na ordem de sempre", () => {
+    const boxes = ["a", "b", "c"].map((id) => ({ id }));
+    expect(orderBoxes(boxes, ["c"]).map((box) => box.id)).toEqual(["c", "a", "b"]);
+  });
+});
+
+describe("boxPath", () => {
+  const trend = (ticker: string, points: [string, string][]): [string, AssetPriceTrend] => [
+    ticker,
+    {
+      ticker,
+      last_close: "1",
+      last_date: "2026-12-30",
+      changes: [],
+      points: points.map(([date, close]) => ({ date, close })),
+    },
+  ];
+  const held = (ticker: string, quantity: string, market_value: string) =>
+    position(ticker, { quantity, market_value });
+
+  it("soma os preços pelas cotas de hoje; no dia sem fechamento vale o anterior", () => {
+    const path = boxPath(
+      [held("A", "10", "120.00"), held("B", "1", "50.00")],
+      new Map([
+        trend("A", [
+          ["2026-01-02", "10"],
+          ["2026-06-01", "11"],
+          ["2026-12-30", "12"],
+        ]),
+        trend("B", [
+          ["2026-01-05", "100"],
+          ["2026-12-30", "50"],
+        ]),
+      ]),
+    );
+    expect(path?.points.map((p) => p.close)).toEqual(["200.00", "200.00", "210.00", "170.00"]);
+    expect(path?.change).toBe("-15.00");
+  });
+
+  it("sem os 12 meses da maior parte do valor, não há linha", () => {
+    const trends = new Map([
+      trend("A", [
+        ["2026-01-02", "10"],
+        ["2026-12-30", "12"],
+      ]),
+      trend("NOVO", [
+        ["2026-11-02", "10"],
+        ["2026-12-30", "12"],
+      ]),
+    ]);
+    expect(boxPath([held("A", "1", "10.00"), held("NOVO", "1", "90.00")], trends)).toBeNull();
+    expect(boxPath([held("A", "1", "90.00"), held("NOVO", "1", "10.00")], trends)?.change).toBe(
+      "20.00",
+    );
+    expect(boxPath([held("C", "1", "1.00")], trends)).toBeNull();
   });
 });
 
@@ -349,5 +386,15 @@ describe("brokersText", () => {
     expect(brokersText(position("A", { brokers: ["Inter", "XP"] }))).toBe("Inter, XP");
     expect(brokersText(position("A", { brokers: [] }))).toBeNull();
     expect(brokersText(position("A"))).toBeNull();
+  });
+});
+
+describe("yieldOver", () => {
+  it("divide os proventos por cota pelo preço, e não inventa sem um dos dois", () => {
+    const paid = position("A", { recurring_per_share: "1.20" });
+    expect(yieldOver(paid, "20.00")).toBe("6.00");
+    expect(yieldOver(paid, null)).toBeNull();
+    expect(yieldOver(paid, "0.00")).toBeNull();
+    expect(yieldOver(position("A"), "20.00")).toBeNull();
   });
 });

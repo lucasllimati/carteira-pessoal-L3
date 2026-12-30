@@ -19,7 +19,9 @@ export function SectionTabs({ pathname }: { pathname: string }) {
   const all = sectionTabs(pathname, SECTIONS);
   const tabs = all && essential ? essentialTabs(all, pathname, ADVANCED) : all;
   const strip = useRef<HTMLElement>(null);
-  // No celular a faixa rola: a aba aberta começa à vista, sem mover a página.
+  // No celular a faixa rola (sem barra); no computador as abas quebram de linha se faltar espaço.
+  // Nada passa da altura da faixa: 1px a mais já criava uma mini rolagem.
+  // A aba aberta começa à vista, sem mover a página.
   useEffect(() => {
     const open = strip.current?.querySelector<HTMLElement>("[aria-current=page]");
     if (strip.current && open)
@@ -31,7 +33,7 @@ export function SectionTabs({ pathname }: { pathname: string }) {
     <nav
       ref={strip}
       aria-label="Telas desta seção"
-      className="border-line tabs-strip mb-6 flex gap-1 overflow-x-auto border-b print:hidden"
+      className="border-line tabs-strip mb-6 flex gap-1 overflow-x-auto overflow-y-hidden border-b sm:flex-wrap sm:overflow-visible print:hidden"
     >
       {tabs.map((tab) => {
         const active = tab.href === pathname;
@@ -40,7 +42,7 @@ export function SectionTabs({ pathname }: { pathname: string }) {
             key={tab.href}
             href={tab.href}
             aria-current={active ? "page" : undefined}
-            className={`focus-visible:outline-brand -mb-px flex min-h-11 shrink-0 items-center border-b-2 px-3 text-sm font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:-outline-offset-2 sm:min-h-10 ${
+            className={`focus-visible:outline-brand flex min-h-11 shrink-0 items-center border-b-2 px-3 text-sm font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:-outline-offset-2 sm:min-h-10 ${
               active ? "border-accent text-ink" : "text-muted hover:text-ink border-transparent"
             }`}
           >

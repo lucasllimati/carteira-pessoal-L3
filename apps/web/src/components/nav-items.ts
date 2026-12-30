@@ -89,7 +89,7 @@ export const ADMIN: NavItem = {
 /**
  * Grupos da barra lateral pelo que a pessoa procura: os investimentos e o dinheiro do dia a
  * dia. Telas irmãs viram abas de um item só (Reserva dentro de Renda fixa, Aluguel dentro de
- * Proventos…), para o menu caber sem rolar. Carteiras e família ficam no rodapé, com a conta.
+ * Proventos…), para o menu caber sem rolar. Carteiras, glossário, lixeira e conta ficam no menu do avatar.
  */
 export const GROUPS: { label: string | null; items: NavItem[] }[] = [
   { label: null, items: [OVERVIEW] },

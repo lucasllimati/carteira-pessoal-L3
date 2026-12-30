@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { Fold } from "@/components/fold";
 import { LoadError } from "@/components/load-error";
 import { CARD, SECTION_TITLE } from "@/components/ui";
 import { useResource } from "@/components/use-resource";
@@ -11,6 +12,7 @@ import { formatDate, formatMoney, formatPrice, formatQuantity } from "@/lib/form
 import { pick } from "@/lib/plural";
 import { isOpen, rightsKindText, rightsMoveText, rightsOutcome, sortRights } from "@/lib/rights";
 
+const TITLE = "Direitos e recibos de subscrição";
 const TOGGLE =
   "text-brand focus-visible:outline-brand inline-flex min-h-11 items-center rounded-sm text-sm font-semibold hover:underline focus-visible:outline-2";
 
@@ -43,14 +45,9 @@ export function RightsSection({
   const closed = all.length - open.length;
   const shown = showClosed ? all : open;
 
-  return (
-    <section aria-labelledby="direitos" className="flex flex-col gap-3">
-      <h2 id="direitos" className={`${SECTION_TITLE} flex items-baseline gap-2`}>
-        Direitos e recibos de subscrição
-        <span className="text-muted font-sans text-sm font-normal">
-          {open.length === 1 ? "1 em aberto" : `${open.length} em aberto`}
-        </span>
-      </h2>
+  const count = open.length === 1 ? "1 em aberto" : `${open.length} em aberto`;
+  const body = (
+    <>
       <p className="text-muted text-sm">
         Vêm do extrato de Movimentação da B3 e ficam à parte: não entram no preço médio nem na
         alocação. A venda de direitos entra no imposto do mês (15%, operações comuns, sem a isenção
@@ -76,6 +73,23 @@ export function RightsSection({
           {showClosed ? "Mostrar só os em aberto" : `Mostrar também os encerrados (${closed})`}
         </button>
       )}
+    </>
+  );
+  // Em Posições, uma linha que abre; na tela do ativo, aberta.
+  if (mainTicker === null) {
+    return (
+      <Fold id="direitos" title={TITLE} hint={count}>
+        {body}
+      </Fold>
+    );
+  }
+  return (
+    <section aria-labelledby="direitos" className="flex flex-col gap-3">
+      <h2 id="direitos" className={`${SECTION_TITLE} flex items-baseline gap-2`}>
+        {TITLE}
+        <span className="text-muted font-sans text-sm font-normal">{count}</span>
+      </h2>
+      {body}
     </section>
   );
 }

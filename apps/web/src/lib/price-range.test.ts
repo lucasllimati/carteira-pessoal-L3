@@ -10,6 +10,8 @@ import {
   unavailableText,
   versusAverage,
   windowOf,
+  periodName,
+  pointsOf,
 } from "./price-range";
 
 function window(days: number, over: Partial<PriceWindow> = {}): PriceWindow {
@@ -21,6 +23,7 @@ function window(days: number, over: Partial<PriceWindow> = {}): PriceWindow {
     high: "14.00",
     high_date: "2026-12-01",
     sessions: 40,
+    change_pct: null,
     unavailable: null,
     ...over,
   };
@@ -29,8 +32,8 @@ function window(days: number, over: Partial<PriceWindow> = {}): PriceWindow {
 const money = (value: string) => `R$ ${value.replace(".", ",")}`;
 
 describe("períodos", () => {
-  it("são 30, 60, 90 e 120 dias, e 90 é o de partida", () => {
-    expect([...PERIODS]).toEqual([30, 60, 90, 120]);
+  it("são 30, 60, 90 e 120 dias, 6 e 12 meses, e 90 dias é o de partida", () => {
+    expect([...PERIODS]).toEqual([30, 60, 90, 120, 180, 365]);
     expect(DEFAULT_PERIOD).toBe(90);
   });
 });
@@ -39,8 +42,7 @@ describe("windowOf", () => {
   const item: AssetPriceRanges = {
     ticker: "ITSA4",
     windows: [window(30), window(90)],
-    month_change_pct: null,
-    month_points: [],
+    points: [],
   };
 
   it("acha a janela pelos dias", () => {
@@ -173,5 +175,30 @@ describe("trackLayout", () => {
     expect(layout.price).toBe(50);
     expect(layout.band.width).toBeGreaterThanOrEqual(0);
     expect(Number.isFinite(layout.band.left)).toBe(true);
+  });
+});
+
+describe("pointsOf", () => {
+  const points = [
+    { date: "2026-01-05", close: "8.00" },
+    { date: "2026-07-10", close: "9.00" },
+    { date: "2026-12-20", close: "10.00" },
+  ];
+
+  it("corta os fechamentos no período escolhido", () => {
+    const item = { ticker: "ITSA4", windows: [window(30), window(180), window(365)], points };
+    const closes = (days: number) => pointsOf(item, days, "2026-12-30").map((p) => p.close);
+    expect(closes(30)).toEqual(["10.00"]);
+    expect(closes(180)).toEqual(["9.00", "10.00"]);
+    expect(closes(365)).toEqual(["8.00", "9.00", "10.00"]);
+  });
+
+  it("com um possível desdobramento no período, sem linha", () => {
+    const item = { ticker: "X", windows: [window(365, { unavailable: "possible_split" })], points };
+    expect(pointsOf(item, 365, "2026-12-30")).toEqual([]);
+  });
+
+  it("6 e 12 meses pelo nome", () => {
+    expect([90, 180, 365].map(periodName)).toEqual(["90 dias", "6 meses", "12 meses"]);
   });
 });

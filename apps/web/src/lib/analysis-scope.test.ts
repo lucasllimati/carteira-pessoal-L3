@@ -41,6 +41,7 @@ function watchItem(ticker: string, currency: "BRL" | "USD" = "BRL"): WatchItem {
   return {
     ticker,
     currency,
+    asset_class: "acoes",
     ceiling_price: null,
     max_price_to_book: null,
     note: null,

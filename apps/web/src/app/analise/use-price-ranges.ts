@@ -8,7 +8,7 @@ import { priceRangesIn } from "@/lib/both-currencies";
 import type { CurrencyCode } from "@/lib/format";
 
 /**
- * A faixa de preço e o gráfico de 30 dias dos ativos abertos e acompanhados: uma busca só para
+ * A faixa de preço e o gráfico do período dos ativos abertos e acompanhados: uma busca só para
  * Oportunidades e Acompanhar, que ficam na mesma aba. Sem `asked`, nada é pedido.
  */
 export function usePriceRanges(currency: CurrencyCode | null, asked: boolean) {

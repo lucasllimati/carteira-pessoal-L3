@@ -1,4 +1,4 @@
-"""Faixa de preço (30, 60, 90 e 120 dias) dos ativos da carteira e da lista de acompanhamento.
+"""Faixa de preço (30 a 120 dias, 6 e 12 meses) dos ativos da carteira e da lista de acompanhamento.
 
 Lê os fechamentos diários do cache global (`price_history`, ADR 0006) e calcula média, mínima
 e máxima por janela (`domain/portfolio/price_range`). Nada da pessoa é gravado.
@@ -28,8 +28,14 @@ from carteira.domain.ledger import LedgerEntry
 from carteira.domain.market import PriceHistoryProvider
 from carteira.domain.money import Currency
 from carteira.domain.portfolio.position import build_portfolio
-from carteira.domain.portfolio.price_range import WINDOWS, Unavailable, WindowRange, price_ranges
-from carteira.domain.portfolio.price_trend import PriceTrend, price_trend
+from carteira.domain.portfolio.price_range import (
+    HISTORY_SLACK_DAYS,
+    WINDOWS,
+    Unavailable,
+    WindowRange,
+    price_ranges,
+)
+from carteira.domain.portfolio.price_trend import PricePath, price_path
 
 # O provedor atende até 100 códigos por chamada (`MAX_QUOTED_TICKERS`): acima disso, os últimos
 # em ordem alfabética ficariam sem fechamento em silêncio, então o pedido é recusado.
@@ -41,9 +47,6 @@ FRESH_DAYS = 7
 
 class TooManyRangeAssetsError(DomainError):
     """Mais ativos do que o limite do pedido."""
-
-
-TREND_DAYS = 30
 
 
 class WatchedRow(Protocol):
@@ -74,7 +77,7 @@ class RangeSources:
 class AssetRanges:
     ticker: str
     windows: list[WindowRange]
-    trend: PriceTrend | None = None  # os últimos `TREND_DAYS`, para o gráfico pequeno
+    path: PricePath  # a variação de cada janela e o gráfico pequeno
 
 
 def load_price_ranges(
@@ -87,7 +90,7 @@ def load_price_ranges(
     if len(tickers) > MAX_RANGE_TICKERS:
         raise TooManyRangeAssetsError(f"A faixa de preço aceita até {MAX_RANGE_TICKERS} ativos.")
     # Um ponto por dia da maior janela: a leitura é um intervalo só, no cache.
-    points = [today - timedelta(days=n) for n in range(max(WINDOWS), 0, -1)]
+    points = [today - timedelta(days=n) for n in range(max(WINDOWS) + HISTORY_SLACK_DAYS, 0, -1)]
     closes = closes_for(
         sources.prices,
         sources.history,
@@ -98,7 +101,7 @@ def load_price_ranges(
     fresh = fresh_tickers(sources.prices, tickers, currency, today)
     found = [(t, price_ranges(closes.get(t, {}), today)) for t in tickers if t in fresh]
     return [
-        AssetRanges(ticker, windows, price_trend(closes.get(ticker, {}), today, chart=TREND_DAYS))
+        AssetRanges(ticker, windows, price_path(closes.get(ticker, {}), today, WINDOWS))
         for ticker, windows in found
         if any(w.unavailable is not Unavailable.NO_DATA for w in windows)
     ]

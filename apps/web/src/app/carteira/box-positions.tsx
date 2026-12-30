@@ -24,6 +24,7 @@ import {
   nextSort,
   sortRows,
   trendChange,
+  yieldOver,
 } from "@/lib/class-boxes";
 import type { CurrencyCode } from "@/lib/format";
 import { formatMoney, formatQuantity, formatShare } from "@/lib/format";
@@ -32,7 +33,7 @@ import { periodLabel } from "@/lib/price-trend";
 
 import { CostPending, Dash } from "./shared";
 
-// Mais estreitas que as das outras tabelas: aqui são quinze colunas.
+// Mais estreitas que as das outras tabelas: aqui são dezessete colunas.
 const th = "px-3 py-3 font-medium whitespace-nowrap first:pl-4 last:pr-4";
 const td = "px-3 py-3 text-right tabular-nums whitespace-nowrap";
 
@@ -47,6 +48,8 @@ const COLUMNS: ColumnKey[] = [
   "value",
   "cost",
   "income",
+  "yield",
+  "yield_on_cost",
   "class_weight",
   "weight",
   "target",
@@ -129,7 +132,7 @@ export function BoxPositions({
         tabIndex={0}
         className="focus-visible:outline-brand relative hidden overflow-x-auto rounded-b-2xl focus-visible:outline-2 md:block"
       >
-        <table aria-labelledby={`caixa-${currency}-${box.assetClass}`} className="w-full text-sm">
+        <table aria-labelledby={`caixa-${box.id}`} className="w-full text-sm">
           <thead className="border-line text-muted border-y text-left">
             <tr>
               {columns.map((key) => (
@@ -256,6 +259,15 @@ function Trend({ row, days }: Pick<CellProps, "row" | "days">) {
   );
 }
 
+function Yield({
+  position,
+  price,
+  hidden,
+}: Pick<CellProps, "hidden"> & { position: Position; price: string | null }) {
+  const value = yieldOver(position, price);
+  return value === null ? <Dash /> : <>{formatShare(value, hidden)}</>;
+}
+
 function Buy({ row }: Pick<CellProps, "row">) {
   const { kind, reason } = row.buy;
   if (kind === "none") return <span className="text-muted text-xs">{reason}</span>;
@@ -350,6 +362,10 @@ function Cell({
         return formatMoney(p.total_cost, p.currency, hidden);
       case "income":
         return formatMoney(p.income_received, p.currency, hidden);
+      case "yield":
+        return <Yield position={p} price={p.market_price} hidden={hidden} />;
+      case "yield_on_cost":
+        return <Yield position={p} price={p.average_cost} hidden={hidden} />;
       case "class_weight":
         return formatShare(p.class_weight_pct, hidden);
       case "weight":
@@ -494,6 +510,12 @@ function Details({ row, showMarket, hidden }: Pick<CellProps, "row" | "showMarke
       <Pair label={weightLabel(p.currency)}>{formatShare(p.weight_pct, hidden)}</Pair>
       <Pair label={COLUMN_LABEL.cost}>{money(p.total_cost)}</Pair>
       <Pair label={COLUMN_LABEL.income}>{money(p.income_received)}</Pair>
+      <Pair label={COLUMN_LABEL.yield}>
+        <Yield position={p} price={p.market_price} hidden={hidden} />
+      </Pair>
+      <Pair label={COLUMN_LABEL.yield_on_cost}>
+        <Yield position={p} price={p.average_cost} hidden={hidden} />
+      </Pair>
       <Pair label={COLUMN_LABEL.class_weight}>
         {formatShare(p.class_weight_pct, hidden)}
         {p.target_pct !== null && (

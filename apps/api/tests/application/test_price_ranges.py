@@ -178,7 +178,7 @@ def test_an_asset_both_held_and_watched_appears_once() -> None:
     assert tickers(found) == ["ITSA4"]
 
 
-def test_the_four_windows_come_from_the_cached_closes() -> None:
+def test_the_windows_come_from_the_cached_closes() -> None:
     ledger = {ANA: [trade("ITSA4", TradeSide.BUY, "2026-01-10")]}
 
     found = load_price_ranges(
@@ -186,13 +186,13 @@ def test_the_four_windows_come_from_the_cached_closes() -> None:
     )
 
     windows = found[0].windows
-    assert [w.days for w in windows] == [30, 60, 90, 120]
+    assert [w.days for w in windows] == [30, 60, 90, 120, 180, 365]
     for window in windows:
         assert window.unavailable is None
         assert window.average == Decimal("11.00")
         assert window.low == window.high == Decimal(11)
     assert windows[0].sessions == 30
-    assert windows[3].sessions == 120
+    assert windows[5].sessions == 365
 
 
 def test_only_the_codes_go_to_the_provider_and_never_today() -> None:

@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import { SignedMoney } from "@/components/finance";
-import { BTN_SECONDARY, CARD, CARD_TITLE, SUBTITLE } from "@/components/ui";
+import { BTN_SECONDARY, SUBTITLE } from "@/components/ui";
 import * as api from "@/lib/api";
 import { sumMoney } from "@/lib/decimal";
 import { formatDate, formatMoney, formatQuantity, type CurrencyCode } from "@/lib/format";
@@ -28,17 +28,12 @@ export function UnsoldCard({ hidden }: { hidden: boolean }) {
   }
 
   return (
-    <section aria-labelledby="nao-vendido" className={CARD}>
+    <section aria-labelledby="nao-vendido" className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 flex-1 basis-64">
-          <h2 id="nao-vendido" className={CARD_TITLE}>
-            E se eu não tivesse vendido?
-          </h2>
-          <p className={SUBTITLE}>
-            Cada venda contra o valor de hoje das mesmas ações, com os proventos que elas pagaram
-            depois.
-          </p>
-        </div>
+        <p className={`${SUBTITLE} min-w-0 flex-1 basis-64`}>
+          Cada venda contra o valor de hoje das mesmas ações, com os proventos que elas pagaram
+          depois.
+        </p>
         <button
           type="button"
           disabled={busy}

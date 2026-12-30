@@ -38,7 +38,7 @@ describe("nome do custo nas telas", () => {
   it("as telas de custo dizem Valor aplicado (custo)", () => {
     for (const file of [
       "app/carteira/positions-view.tsx",
-      "app/overview.tsx",
+      "app/overview-hero.tsx",
       "app/analise/analysis-view.tsx",
       "app/ativo/asset-view.tsx",
       "lib/class-boxes.ts",

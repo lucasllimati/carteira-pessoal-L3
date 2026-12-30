@@ -27,7 +27,7 @@ from itertools import pairwise
 from carteira.domain.fixed_income import business_days
 from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT
 
-WINDOWS: tuple[int, ...] = (30, 60, 90, 120)
+WINDOWS: tuple[int, ...] = (30, 60, 90, 120, 180, 365)
 SPLIT_JUMP = Decimal("0.30")
 HISTORY_SLACK_DAYS = 7
 MIN_SESSIONS_PCT = 70

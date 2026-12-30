@@ -2,7 +2,7 @@
 
 Tudo o que a Carteira faz, tela por tela e na ordem do menu. Este arquivo muda junto com o app: um teste (`apps/web/src/lib/screens-doc.test.ts`) falha se uma tela ou aba ficar de fora.
 
-**Última atualização:** 29/12/2026.
+**Última atualização:** 30/12/2026.
 
 ## Como o app é organizado
 
@@ -11,9 +11,9 @@ Tudo o que a Carteira faz, tela por tela e na ordem do menu. Este arquivo muda j
 | (topo)            | Visão geral                                                                                                |
 | **Investimentos** | Posições, Renda fixa e reserva, Proventos, Análise, Compras e vendas, Importar, Imposto de renda           |
 | **Dia a dia**     | Finanças, Patrimônio, Pendências, Agenda, Resumos                                                          |
-| **Rodapé**        | Carteiras e família, Glossário, Lixeira, Conta e privacidade e, para quem cuida do servidor, Administração |
+| **Seu avatar**    | Carteiras e família, Glossário, Lixeira, Conta e privacidade, tema e Sair; Administração para quem cuida do servidor |
 
-- **No computador**, o menu fica do lado esquerdo e as telas irmãs viram abas no topo.
+- **No computador**, o menu fica do lado esquerdo e as telas irmãs viram abas no topo. O que é de conta e ajuda fica no menu do avatar, no canto de cima.
 - **No celular**, a barra de baixo tem Início, Finanças, **+** (adicionar), Posições e Mais.
 - **Quem só usa Finanças** vê apenas o grupo Dia a dia.
 
@@ -34,12 +34,15 @@ Tudo o que a Carteira faz, tela por tela e na ordem do menu. Este arquivo muda j
 
 O retrato dos investimentos hoje.
 
-- **Investido hoje:** o valor da carteira, com o resultado e os proventos.
+- **Investido hoje:** o valor da carteira em Tudo, Reais ou Dólares, com a bolsa em 12 meses desenhada ao fundo.
+- **Quatro números:** lucro na bolsa, proventos em 12 meses, rentabilidade (12 meses e total) e dividend yield, com o yield on cost.
 - **Frase-resumo:** como a bolsa foi no mês contra o CDI, os proventos e quantos ativos estão abaixo do preço teto.
-- **O que fazer agora:** pendências, compras para rebalancear e oportunidades.
-- **Próximos 7 dias:** contas, faturas, DARF, proventos, vencimentos e lembretes. Mostra também o que mudou desde a sua última visita.
-- **Gráficos:** evolução do valor de mercado e do aplicado; proventos mês a mês; onde está o dinheiro.
-- **Quanto a bolsa rendeu:** no mês, no ano e desde o início, com o CDI ao lado.
+- **O que fazer agora:** pendências, compras para rebalancear e oportunidades, com filtro por tipo (ações, FIIs, stocks...).
+- **Próximos 7 dias:** contas, faturas, DARF, proventos, vencimentos e lembretes. As cobranças da mesma pessoa viram uma linha com a soma, e embaixo fica o total a receber e a pagar. Mostra também o que mudou desde a sua última visita.
+- **Gráficos:** evolução do valor de mercado e do aplicado; proventos mês a mês.
+- **Onde está o dinheiro:** por classe ou por ativo, com o peso de hoje, a meta e quanto falta ou passa.
+- **Quanto a bolsa cresceu:** em 1, 3, 6, 12 e 24 meses e no total, separando dinheiro novo de valorização.
+- **Quanto a bolsa rendeu:** no mês, no ano e desde o início, com o CDI ao lado. Se faltar a cotação do dólar, mostra a parte em reais e avisa.
 - **Hoje no mercado:** quais ativos mais mexeram no seu dinheiro.
 - **Reserva de emergência:** quantos meses de gasto ela cobre.
 - **Primeiros passos:** o que falta configurar, até terminar.
@@ -53,11 +56,12 @@ O retrato dos investimentos hoje.
 Tudo o que você tem na bolsa.
 
 - **Coisas para conferir:** preço estranho, custo faltando, provento que não bate ou código que mudou, com o botão para corrigir.
-- **Visão Por classe:** uma caixa por classe, com peso, valor, rentabilidade, meta e quanto falta. Dá para arrastar as caixas e recolher.
-- **Tabela de ativos:** quantidade, preço médio, preço atual, variação, rentabilidade com proventos, valor, peso, meta, "Comprar?" com o motivo e corretora. Toda coluna ordena.
+- **Visão Por classe:** uma caixa por classe, reais e dólares na mesma lista, com valor, variação, rentabilidade, proventos, peso, meta e a linha do preço em 12 meses. Clique em qualquer ponto da caixa para abrir ou recolher; arraste pelos seis pontinhos (ou use as setas do teclado neles) para mudar a ordem.
+- **Tabela de ativos:** quantidade, preço médio, preço atual, variação, rentabilidade com proventos, dividend yield, yield on cost, valor, peso, meta, "Comprar?" com o motivo e corretora. Toda coluna ordena.
 - **Preço atual:** toque para ver a variação de hoje, 7, 30, 60, 90 dias e 12 meses.
 - **Visão Balanceamento:** meta de cada ativo, quanto falta ou sobra, preço teto e troca de classe.
 - **Metas por classe:** a divisão desejada, o plano de aporte e a meta Brasil × exterior. Aceita classes criadas por você.
+- **Vendas**, **E se eu não tivesse vendido?** e **Direitos e recibos** ficam recolhidos numa linha cada; toque para abrir.
 - **Vendas:** cada venda, por ano e por ativo, com resultado e custos. "E se eu não tivesse vendido?" compara com hoje.
 - **Direitos e recibos de subscrição:** abertos e encerrados.
 
@@ -82,7 +86,7 @@ Quantas cotas fazem o rendimento de um mês comprar uma cota nova.
 
 ## Posições: Cadastro dos ativos (`/cadastro`)
 
-- Categoria sua, setor, segmento, gestora, administrador e região de cada ativo.
+- Setor, segmento, gestora, administrador e região de cada ativo, em ordem alfabética e com filtro por tipo. Para separar um grupo seu, crie uma classe em Posições, nos pesos-alvo; a categoria só aparece para quem já tinha escrito alguma.
 - Sugestão automática de setor pela B3 e de gestora dos FIIs pela CVM.
 - Preenchimento de vários ativos de uma vez e filtro "Só o que falta cadastrar".
 - **Códigos que mudaram:** junta o histórico do código antigo com o do novo.
@@ -109,7 +113,7 @@ Compara a quantidade de cada ativo com a posição copiada da B3 e mostra só o 
 Tesouro, CDB, fundos, cripto, previdência e saldo em conta.
 
 - **Tudo junto:** caixinhas, CDB, LCI e LCA, Tesouro e fundos num quadro só, com três visões:
-  - **Onde está:** por tipo, banco, indexador ou prazo. Toque num grupo para ver os investimentos e num investimento para abrir.
+  - **Onde está:** por tipo, banco, indexador ou prazo. A rosca acompanha a divisão e o grupo aberto. Toque num grupo para ver os investimentos e num investimento para abrir.
   - **Quanto rende:** a taxa ao ano de cada um, da maior para a menor, e cerca de quanto dá por mês. Diz também quais estão sem taxa no cadastro.
   - **Próximos 12 meses:** quanto deve render por mês, por tipo, antes do imposto.
 - Valor de hoje, aplicado e rendimento, por classe.
@@ -119,7 +123,7 @@ Tesouro, CDB, fundos, cripto, previdência e saldo em conta.
 - **Cuidar só à mão:** desliga a comparação automática de uma caixinha com o banco. "Comparar com o banco" religa.
 - **Quando o dinheiro volta:** vencimentos por ano e por prazo.
 - **Venceu:** liga o dinheiro que caiu ao investimento vencido e encerra.
-- **Cobertura do FGC** por banco e **previdência** (PGBL e alíquotas).
+- **Cobertura do FGC** por banco, com as caixinhas somadas no banco delas (as de fundo ou Tesouro ficam fora), e **previdência** (PGBL e alíquotas).
 
 ## Renda fixa: Comparador (`/renda-fixa/comparador`)
 
@@ -165,7 +169,7 @@ Qual rende mais depois do imposto? Compara até seis opções, com o imposto, a 
 
 ## Análise: Oportunidades (`/analise/oportunidades`)
 
-- Cotação contra o preço médio e o preço teto, com a faixa de 30, 60, 90 ou 120 dias.
+- Cotação contra o preço médio e o preço teto. O período (30, 60, 90 e 120 dias, 6 e 12 meses) muda o gráfico, a variação e a faixa de preço de todos, também dos acompanhados.
 - Comprar para rebalancear, pelo que falta para a meta.
 - **Lista de acompanhamento:** ativos para comprar depois, com preço teto, P/VP máximo e nota.
 

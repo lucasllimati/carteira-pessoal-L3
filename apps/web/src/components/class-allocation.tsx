@@ -8,6 +8,7 @@ import * as api from "@/lib/api";
 import type { ClassSlice, CustomClass, PlanItem } from "@/lib/api";
 import { buyHref, opensPlan } from "@/lib/buy-link";
 import { classKey, classNameOf, classOptions } from "@/lib/class-key";
+import { classWhere } from "@/lib/where-money";
 import { savedTargets, splitTargets } from "@/lib/class-targets";
 import { CLASS_LABEL, CLASSES_BY_CURRENCY, targetsError } from "@/lib/classes";
 import type { CurrencyCode } from "@/lib/format";
@@ -19,6 +20,7 @@ import { CurrencySwitch } from "./currency-switch";
 import { CustomClassManager } from "./custom-classes";
 import { Modal } from "./modal";
 import { usePortfolio } from "./portfolio-provider";
+import { WhereLine } from "./where-card";
 import { FIELD, LABEL, PRIMARY } from "./trade-form";
 import { BTN_LINK, BTN_SECONDARY, CARD } from "./ui";
 
@@ -33,6 +35,7 @@ export function ClassAllocation({
   hidden,
   custom = [],
   currency: only = null,
+  whole,
 }: {
   slices: ClassSlice[];
   hidden: boolean;
@@ -40,6 +43,8 @@ export function ClassAllocation({
   custom?: CustomClass[];
   /** O filtro da tela; `null` = as duas moedas, cada uma com as suas metas. */
   currency?: CurrencyCode | null;
+  /** Em "Tudo": as classes das duas moedas somadas em reais, numa lista só. */
+  whole?: ClassSlice[];
 }) {
   const currencies = useMemo(
     () =>
@@ -67,6 +72,7 @@ export function ClassAllocation({
   }, [firstPlan]);
 
   if (currencies.length === 0) return null;
+  const together = currencies.length > 1 ? whole : undefined;
 
   return (
     <section aria-labelledby="por-classe" className={CARD}>
@@ -76,11 +82,36 @@ export function ClassAllocation({
         </h2>
         <p className="text-muted text-sm">
           {withTargets.length > 0
-            ? "O traço marca o seu peso-alvo."
+            ? together
+              ? "Em reais, sobre a carteira inteira. Cada meta é da moeda dela."
+              : "O traço marca o seu peso-alvo."
             : "Defina o peso-alvo de cada classe para saber onde aportar."}
         </p>
       </div>
-      {currencies.map((currency) => {
+      {together && (
+        <>
+          <ol className="@container flex flex-col gap-3.5">
+            {classWhere(together, slices).map((row) => (
+              <WhereLine key={row.key} row={row} currency="BRL" hidden={hidden} />
+            ))}
+          </ol>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => setDialog("targets")} className={BTN_SECONDARY}>
+              {withTargets.length > 0 ? "Ajustar pesos-alvo" : "Definir pesos-alvo"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setDialog("plan")}
+              disabled={withTargets.length === 0}
+              title={withTargets.length > 0 ? undefined : "Defina os pesos-alvo primeiro"}
+              className={`${PRIMARY} disabled:cursor-not-allowed`}
+            >
+              Planejar aporte
+            </button>
+          </div>
+        </>
+      )}
+      {(together ? [] : currencies).map((currency) => {
         const hasTargets = withTargets.includes(currency);
         const suffix =
           currencies.length > 1 ? (currency === "BRL" ? " em reais" : " em dólares") : "";
@@ -151,6 +182,16 @@ export function ClassAllocation({
         onClose={() => setDialog(null)}
         title={`Planejar aporte em ${planCurrency === "BRL" ? "reais" : "dólares"}`}
       >
+        {withTargets.length > 1 && (
+          <div>
+            <CurrencySwitch
+              options={withTargets}
+              value={planCurrency}
+              onChange={setPlanCurrency}
+              tone="surface"
+            />
+          </div>
+        )}
         <PlanForm key={planCurrency} currency={planCurrency} hidden={hidden} />
       </Modal>
     </section>

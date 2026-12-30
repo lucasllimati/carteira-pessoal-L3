@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { QuotesInvite } from "@/components/quotes-invite";
 import { Card, CardHeader } from "@/components/card";
+import { LoadError } from "@/components/load-error";
 import { SignedMoney } from "@/components/finance";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { TermHint } from "@/components/term-hint";
@@ -20,7 +21,13 @@ import { gainSummary, type GainLine } from "@/lib/returns";
  * convite para ligá-las (a conta precisa delas). A rentabilidade vem da Visão geral, que a
  * busca uma vez para este cartão e para a frase-resumo do topo.
  */
-export function ReturnsSnapshot({ returns }: { returns: Resource<PortfolioReturns | null> }) {
+export function ReturnsSnapshot({
+  returns,
+  reload,
+}: {
+  returns: Resource<PortfolioReturns | null>;
+  reload: () => Promise<void>;
+}) {
   const { quotes, refresh, status, hidden } = usePortfolio();
   const [refreshing, setRefreshing] = useState(false);
   const busy = refreshing || status.kind === "loading";
@@ -40,14 +47,14 @@ export function ReturnsSnapshot({ returns }: { returns: Resource<PortfolioReturn
       />
       {quotes ? (
         <>
-          <Gains state={returns} hidden={hidden} />
+          <Gains state={returns} hidden={hidden} reload={reload} />
           <div>
             <button
               type="button"
               disabled={busy}
               onClick={() => {
                 setRefreshing(true);
-                void refresh().finally(() => setRefreshing(false));
+                void Promise.all([refresh(), reload()]).finally(() => setRefreshing(false));
               }}
               className={BTN_SECONDARY}
             >
@@ -62,7 +69,15 @@ export function ReturnsSnapshot({ returns }: { returns: Resource<PortfolioReturn
   );
 }
 
-function Gains({ state, hidden }: { state: Resource<PortfolioReturns | null>; hidden: boolean }) {
+export function Gains({
+  state,
+  hidden,
+  reload,
+}: {
+  state: Resource<PortfolioReturns | null>;
+  hidden: boolean;
+  reload: () => Promise<void>;
+}) {
   if (state.kind === "loading") {
     return (
       <p role="status" className="text-muted text-sm">
@@ -70,12 +85,35 @@ function Gains({ state, hidden }: { state: Resource<PortfolioReturns | null>; hi
       </p>
     );
   }
-  const summary = state.kind === "ready" && state.data ? gainSummary(state.data, todayIso()) : null;
+  // Erro não é "sem dados": diz o que houve e deixa tentar de novo.
+  if (state.kind === "error") {
+    return (
+      <LoadError
+        message={`Não deu para calcular agora. ${state.message}`}
+        onRetry={reload}
+        className="bg-mist"
+      />
+    );
+  }
+  const partial = state.data?.fx_missing === true;
+  const summary = state.data ? gainSummary(state.data, todayIso()) : null;
   if (!summary) {
-    return <p className="text-muted text-sm">Ainda sem rentabilidade para mostrar.</p>;
+    return (
+      <p className="text-muted text-sm">
+        {partial
+          ? "Faltou a cotação do dólar no Banco Central, e a carteira não tem ativos em reais para mostrar à parte. Tente de novo em alguns minutos."
+          : "Sem histórico de preços dos seus ativos ainda. Confira se as compras foram importadas."}
+      </p>
+    );
   }
   return (
     <>
+      {partial && (
+        <p role="status" className="bg-warn-bg text-warn-ink rounded-xl p-3 text-sm">
+          Só a parte em reais: faltou a cotação do dólar no Banco Central. Tente de novo em alguns
+          minutos para ver a carteira inteira.
+        </p>
+      )}
       <dl className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Line label="Este mês" line={summary.month} hidden={hidden} />
         <Line label="Este ano" line={summary.year} hidden={hidden} />

@@ -71,6 +71,7 @@ const watch: WatchItem[] = [
   {
     ticker: "WEGE3",
     currency: "BRL",
+    asset_class: "acoes",
     ceiling_price: "40",
     max_price_to_book: null,
     note: "comprar em breve",
@@ -82,6 +83,7 @@ const watch: WatchItem[] = [
   {
     ticker: "SCHD",
     currency: "USD",
+    asset_class: "acoes",
     ceiling_price: "30",
     max_price_to_book: null,
     note: null,

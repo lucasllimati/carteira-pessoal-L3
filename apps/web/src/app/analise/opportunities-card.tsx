@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 
 import { LoadError } from "@/components/load-error";
 import { NotAdvice } from "@/components/not-advice";
@@ -14,8 +14,8 @@ import type { AssetPriceRanges, Position, PriceRanges, WatchItem } from "@/lib/a
 import type { CurrencyCode } from "@/lib/format";
 import { formatMoney, formatPercent, isNegative, toChartNumber } from "@/lib/format";
 import {
-  DEFAULT_PERIOD,
   PERIODS,
+  periodName,
   rangeSentence,
   trackLayout,
   unavailableText,
@@ -24,7 +24,7 @@ import {
   type Period,
 } from "@/lib/price-range";
 
-import { MonthChart } from "./month-chart";
+import { PeriodChart } from "./period-chart";
 import { PriceRangeDetails } from "./price-range-details";
 import { PriceRangeLegend, PriceRangeTrack } from "./price-range-track";
 import { Tags } from "./tags";
@@ -39,8 +39,8 @@ type RangeStatus = "loading" | "error" | "ready";
  * carteira e da lista de acompanhamento. Abaixo do teto vem primeiro, do mais folgado ao
  * mais apertado; o preço médio é o que a pessoa pagou e não ordena nem ganha cor. Quem já
  * passou do limite por ativo traz o aviso de concentração. Com as cotações
- * ligadas, cada ativo traz também a faixa de preço dos últimos 30, 60, 90 ou 120 dias
- * (média, mínima e máxima dos fechamentos), escolhida num só lugar para a lista toda. A
+ * ligadas, cada ativo traz também a gráfico e a faixa de preço do período (30 dias a 12 meses;
+ * média, mínima e máxima dos fechamentos), escolhida num só lugar para a lista toda. A
  * faixa chega à parte: a lista aparece logo e a faixa entra quando a API responde.
  */
 export function OpportunitiesCard({
@@ -51,6 +51,8 @@ export function OpportunitiesCard({
   quotes,
   limits,
   ranges,
+  period,
+  onPeriod,
 }: {
   positions: Position[];
   watch: WatchItem[];
@@ -59,10 +61,12 @@ export function OpportunitiesCard({
   hidden: boolean;
   quotes: boolean;
   limits: Limits;
-  /** A faixa e o gráfico de 30 dias, que a aba busca uma vez (`usePriceRanges`). */
+  /** A faixa e o gráfico de 12 meses, que a aba busca uma vez (`usePriceRanges`). */
   ranges: { state: Resource<PriceRanges>; reload: () => Promise<void> };
+  /** O mesmo período vale para a lista de acompanhamento, na mesma aba. */
+  period: Period;
+  onPeriod: (period: Period) => void;
 }) {
-  const [period, setPeriod] = useState<Period>(DEFAULT_PERIOD);
   const rows = opportunities(
     positions,
     watch.filter((item) => currency === null || item.currency === currency),
@@ -96,7 +100,7 @@ export function OpportunitiesCard({
           <div className="flex flex-col gap-2">
             <div
               role="group"
-              aria-label="Período da média e da faixa de preço"
+              aria-label="Período do gráfico, da média e da faixa de preço"
               className="flex flex-wrap items-center gap-2"
             >
               <span className="text-muted text-sm">Período</span>
@@ -105,10 +109,10 @@ export function OpportunitiesCard({
                   key={days}
                   type="button"
                   aria-pressed={period === days}
-                  onClick={() => setPeriod(days)}
+                  onClick={() => onPeriod(days)}
                   className={CHIP}
                 >
-                  {days} dias
+                  {periodName(days)}
                 </button>
               ))}
             </div>
@@ -172,7 +176,7 @@ function OpportunityRow({
           )}
         </span>
         <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <MonthChart item={item} />
+          <PeriodChart item={item} period={period} />
           <span className="text-sm tabular-nums">{money(row.price)}</span>
         </span>
       </div>
@@ -247,7 +251,7 @@ export function RangeBlock({
         <p className="text-muted text-xs">
           {window?.unavailable
             ? unavailableText(window.unavailable, window.days)
-            : `Sem faixa para os últimos ${period} dias.`}
+            : `Sem faixa para os últimos ${periodName(period)}.`}
         </p>
       )}
       <PriceRangeDetails item={item} currency={row.currency} hidden={hidden} ticker={row.ticker} />

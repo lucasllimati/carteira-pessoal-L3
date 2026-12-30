@@ -32,9 +32,9 @@ def by_days(ranges: list[WindowRange]) -> dict[int, WindowRange]:
     return {r.days: r for r in ranges}
 
 
-def test_the_four_windows_come_in_order() -> None:
-    assert [r.days for r in price_ranges(flat("10"), TODAY)] == [30, 60, 90, 120]
-    assert WINDOWS == (30, 60, 90, 120)
+def test_the_windows_come_in_order() -> None:
+    assert [r.days for r in price_ranges(flat("10"), TODAY)] == [30, 60, 90, 120, 180, 365]
+    assert WINDOWS == (30, 60, 90, 120, 180, 365)
 
 
 def test_average_low_and_high_of_the_closes_in_the_window() -> None:
@@ -107,7 +107,7 @@ def test_no_closes_at_all_is_no_data() -> None:
 
 
 def test_closes_only_older_than_every_window_are_no_data() -> None:
-    old = {days_ago(n): Decimal("10") for n in range(200, 260)}
+    old = {days_ago(n): Decimal("10") for n in range(400, 460)}
 
     assert {r.unavailable for r in price_ranges(old, TODAY)} == {Unavailable.NO_DATA}
 
@@ -152,9 +152,9 @@ def test_a_hole_in_the_middle_of_the_window_refuses_it() -> None:
 
 
 def test_a_normal_calendar_with_a_few_missing_days_is_enough() -> None:
-    ranges = price_ranges(weekdays(130, skip=range(15, 19)), TODAY)
+    ranges = price_ranges(weekdays(375, skip=range(15, 19)), TODAY)
 
-    assert [r.unavailable for r in ranges] == [None] * 4
+    assert [r.unavailable for r in ranges] == [None] * len(WINDOWS)
 
 
 def test_a_jump_like_a_split_refuses_every_window_that_contains_it() -> None:
@@ -171,7 +171,7 @@ def test_a_jump_like_a_split_refuses_every_window_that_contains_it() -> None:
 
 
 def test_a_reverse_split_is_detected_too() -> None:
-    closes = flat("10", 130)
+    closes = flat("10", 375)
     for n in range(1, 20):
         closes[days_ago(n)] = Decimal("100")  # grupamento 10 para 1
 

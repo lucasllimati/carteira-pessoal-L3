@@ -1,27 +1,29 @@
 "use client";
 
-import { type ReactNode, useCallback, useMemo, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useEffectEvent, useMemo, useState } from "react";
 
 import { SignedPercent } from "@/components/finance";
 import { Modal } from "@/components/modal";
-import { BTN_LINK, ROW_ACTION } from "@/components/ui";
+import { ChevronRightIcon } from "@/components/icons";
+import { Sparkline } from "@/components/sparkline";
+import { BTN_LINK } from "@/components/ui";
 import { useConcentrationLimits } from "@/components/use-concentration-limits";
 import { useResource } from "@/components/use-resource";
 import { compareDecimal } from "@/lib/analysis";
 import * as api from "@/lib/api";
 import type { AssetPriceTrend, ClassSlice, CustomClass, Holding, Position } from "@/lib/api";
 import {
+  boxPath,
   type ClassBox,
   classBoxes,
-  loadClassOrder,
-  loadClosedClasses,
-  moveClass,
-  saveClassOrder,
-  saveClosedClasses,
-  sortedClasses,
+  loadBoxes,
+  moveBox,
+  orderBoxes,
+  saveBoxes,
   weightLabel,
 } from "@/lib/class-boxes";
 import type { ClassKey } from "@/lib/class-key";
+import { convertMoney, percentOf } from "@/lib/decimal";
 import type { CurrencyCode } from "@/lib/format";
 import { formatMoney, formatPercent, formatShare, isNegative } from "@/lib/format";
 import { bookValues, fundTickers } from "@/lib/fund-report";
@@ -34,20 +36,30 @@ import { HoldingRows } from "./holding-rows";
 import { PriceChanges } from "./price-changes";
 import { Segmented } from "@/components/segmented";
 
-/** Variações e pontos do gráfico pequeno, só com as cotações ligadas. */
-function usePriceTrends(currency: CurrencyCode, days: TrendDays, quotes: boolean) {
-  const load = useCallback(
-    (): Promise<api.PriceTrends> =>
-      quotes
-        ? whenFree(() => api.getPriceTrends(currency, days))
-        : Promise.resolve({ currency, quotes_requested: false, days, items: [] }),
-    [currency, days, quotes],
-  );
+type Trends = ReadonlyMap<string, AssetPriceTrend>;
+const NO_TRENDS: Trends = new Map();
+
+/** Variações e pontos do gráfico pequeno de cada moeda, só com as cotações ligadas. */
+function usePriceTrends(currencies: readonly CurrencyCode[], days: TrendDays, quotes: boolean) {
+  const asked = quotes ? currencies.join(",") : "";
+  const load = useCallback(async () => {
+    const lists: api.PriceTrends[] = [];
+    // Uma moeda por vez: as leituras de preço dividem a mesma fila no servidor.
+    for (const currency of asked === "" ? [] : (asked.split(",") as CurrencyCode[])) {
+      lists.push(await whenFree(() => api.getPriceTrends(currency, days)));
+    }
+    return { days, lists };
+  }, [asked, days]);
   const { state } = useResource(load);
-  // O recurso guarda a resposta anterior até a nova chegar: nunca mostra a de outra moeda.
-  const data = state.kind === "ready" && state.data.currency === currency ? state.data : null;
+  const data = state.kind === "ready" ? state.data : null;
   const trends = useMemo(
-    () => new Map<string, AssetPriceTrend>((data?.items ?? []).map((i) => [i.ticker, i])),
+    () =>
+      new Map<CurrencyCode, Trends>(
+        (data?.lists ?? []).map((list) => [
+          list.currency,
+          new Map(list.items.map((item) => [item.ticker, item])),
+        ]),
+      ),
     [data],
   );
   return { trends, drawn: data?.days ?? days, failed: state.kind === "error" };
@@ -67,121 +79,116 @@ function useBookValues(positions: Position[], quotes: boolean) {
   return useMemo(() => bookValues(state.kind === "ready" ? state.data.items : []), [state]);
 }
 
+/** Os ativos de uma moeda, já filtrados, e o total dela (a base dos pesos e das metas). */
+export type BoxGroup = { currency: CurrencyCode; positions: Position[]; netWorth: string | null };
+
 /**
- * Posições por classe: uma caixa por classe, que se arrasta pelo cabeçalho (ou anda com as
- * setas) e guarda a ordem neste navegador; dentro dela, a lista ordena por qualquer coluna.
- * O cabeçalho traz os totais da classe, e a lista recolhe (também lembrado no navegador).
+ * Posições por classe: uma caixa por classe, as duas moedas na mesma lista. O cabeçalho inteiro
+ * abre e recolhe a caixa; os seis pontinhos mudam a ordem (arrastando com o mouse ou o dedo, ou
+ * com as setas do teclado). Ordem e caixas recolhidas ficam neste navegador.
  */
 export function ClassBoxes({
-  tips = true,
   full = false,
-  disclaimer = true,
-  positions,
+  groups,
+  rate = null,
+  whole = null,
   holdings,
   classes,
-  currency,
   assetClass,
   search,
-  netWorth,
   showMarket,
   hidden,
   email,
   custom = [],
 }: {
-  /** Só a primeira parte da tela explica como arrastar e ordenar. */
-  tips?: boolean;
   /** No celular: cartões completos em vez de uma linha por ativo. */
   full?: boolean;
-  /** O aviso do "Comprar?" sai uma vez, embaixo da última parte. */
-  disclaimer?: boolean;
-  /** Já filtradas (moeda, classe e busca). */
-  positions: Position[];
+  groups: BoxGroup[];
+  /** Em "Tudo": reais por dólar. O cabeçalho sai em reais; dentro, cada ativo na sua moeda. */
+  rate?: string | null;
+  /** Em "Tudo": a carteira inteira em reais, base do peso de cada caixa. */
+  whole?: string | null;
   holdings: Holding[];
   classes: ClassSlice[];
-  currency: CurrencyCode;
   assetClass: ClassKey | null;
   search: string;
-  netWorth: string | null;
   showMarket: boolean;
   hidden: boolean;
   email: string;
   /** Classes criadas pela pessoa. */
   custom?: CustomClass[];
 }) {
-  const [order, setOrder] = useState(() => loadClassOrder(email, currency, custom));
-  const [closed, setClosed] = useState(() => loadClosedClasses(email, currency, custom));
+  const [order, setOrder] = useState(() => loadBoxes(email, "order"));
+  const [closed, setClosed] = useState(() => loadBoxes(email, "closed"));
   const searching = search.trim() !== "";
   const [days, setDays] = useState<TrendDays>(DEFAULT_TREND);
-  const [dragging, setDragging] = useState<ClassKey | null>(null);
+  const [dragging, setDragging] = useState<string | null>(null);
   const [showing, setShowing] = useState<Position | null>(null);
   const [moved, setMoved] = useState("");
   const limits = useConcentrationLimits();
-  const { trends, drawn, failed } = usePriceTrends(currency, days, showMarket);
+  const currencies = groups.map((group) => group.currency);
+  const { trends, drawn, failed } = usePriceTrends(currencies, days, showMarket);
+  const year = usePriceTrends(currencies, 365, showMarket).trends;
+  const positions = groups.flatMap((group) => group.positions);
   const books = useBookValues(positions, showMarket);
-  const boxes = classBoxes({
-    positions,
-    holdings,
-    currency,
-    netWorth,
+  const boxes = orderBoxes(
+    groups.flatMap((group) =>
+      classBoxes({
+        ...group,
+        holdings,
+        assetClass,
+        search,
+        classes,
+        limits,
+        trends: trends.get(group.currency) ?? NO_TRENDS,
+        custom,
+      }),
+    ),
     order,
-    assetClass,
-    search,
-    classes,
-    limits,
-    trends,
-    custom,
-  });
+  );
+  const shown = boxes.map((box) => box.id);
+  const allClosed = shown.every((id) => closed.includes(id));
 
-  function place(source: ClassKey, target: ClassKey) {
-    const next = moveClass(sortedClasses(currency, order, custom), source, target);
+  function place(source: string, target: string) {
+    // As caixas fora do filtro atual continuam na ordem guardada.
+    const next = moveBox([...order.filter((id) => !shown.includes(id)), ...shown], source, target);
     setOrder(next);
-    saveClassOrder(email, currency, next);
-    setMoved(
-      `${boxes.find((box) => box.assetClass === source)?.name ?? "A classe"} mudou de lugar.`,
-    );
+    saveBoxes(email, "order", next);
+    const name = boxes.find((box) => box.id === source)?.name ?? "A classe";
+    setMoved(`${name} foi para o lugar ${shown.indexOf(target) + 1} de ${shown.length}.`);
   }
 
-  function close(next: ClassKey[]) {
+  function close(next: string[]) {
     setClosed(next);
-    saveClosedClasses(email, currency, next);
+    saveBoxes(email, "closed", next);
   }
-  const shown = boxes.map((box) => box.assetClass);
-  const allClosed = shown.every((value) => closed.includes(value));
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         {!searching && shown.length > 1 && (
           <button
             type="button"
             onClick={() =>
               // As classes fora do filtro atual ficam como estavam.
-              close([
-                ...closed.filter((value) => !shown.includes(value)),
-                ...(allClosed ? [] : shown),
-              ])
+              close([...closed.filter((id) => !shown.includes(id)), ...(allClosed ? [] : shown)])
             }
             className={BTN_LINK}
           >
             {allClosed ? "Abrir todas" : "Recolher todas"}
           </button>
         )}
-        <p className={tips ? "text-muted hidden flex-1 text-sm md:block" : "hidden"}>
-          Arraste uma caixa pelo título, ou use as setas, para mudar a ordem.
-          <span className="hidden md:inline">
-            {" "}
-            Clique no nome de uma coluna para ordenar por ela.
-          </span>
-        </p>
-        {showMarket && (
-          <Segmented
-            label="Período do gráfico de preço"
-            value={String(days)}
-            onChange={(next) =>
-              setDays(TREND_PERIODS.find((p) => String(p.days) === next)?.days ?? days)
-            }
-            options={TREND_PERIODS.map((p) => ({ value: String(p.days), label: p.label }))}
-          />
+        {showMarket && !allClosed && (
+          <div className="ml-auto">
+            <Segmented
+              label="Período do gráfico de preço de cada ativo"
+              value={String(days)}
+              onChange={(next) =>
+                setDays(TREND_PERIODS.find((p) => String(p.days) === next)?.days ?? days)
+              }
+              options={TREND_PERIODS.map((p) => ({ value: String(p.days), label: p.label }))}
+            />
+          </div>
         )}
       </div>
       {failed && (
@@ -193,48 +200,54 @@ export function ClassBoxes({
         {moved}
       </p>
       {boxes.map((box, index) => {
-        const open = searching || !closed.includes(box.assetClass);
+        const open = searching || !closed.includes(box.id);
+        const own = groups.find((group) => group.currency === box.currency)?.netWorth ?? null;
         return (
           <section
-            key={box.assetClass}
-            aria-labelledby={`caixa-${currency}-${box.assetClass}`}
-            onDragOver={(event) => {
-              if (dragging !== null && dragging !== box.assetClass) event.preventDefault();
-            }}
-            onDrop={(event) => {
-              event.preventDefault();
-              if (dragging !== null) place(dragging, box.assetClass);
-              setDragging(null);
-            }}
+            key={box.id}
+            data-box={box.id}
+            aria-labelledby={`caixa-${box.id}`}
             className={`bg-surface flex min-w-0 flex-col rounded-2xl ${
-              dragging === box.assetClass ? "opacity-60" : ""
+              dragging === box.id ? "ring-brand ring-2" : ""
             }`}
           >
             <BoxHeader
               box={box}
-              currency={currency}
+              rate={rate}
+              whole={whole}
+              path={boxPath(
+                box.rows.map((row) => row.position),
+                year.get(box.currency) ?? NO_TRENDS,
+              )}
+              showMarket={showMarket}
               hidden={hidden}
               open={open}
               onToggle={
                 searching
                   ? null
-                  : () =>
-                      close(
-                        open
-                          ? [...closed, box.assetClass]
-                          : closed.filter((value) => value !== box.assetClass),
-                      )
+                  : () => close(open ? [...closed, box.id] : closed.filter((id) => id !== box.id))
               }
-              onDrag={setDragging}
-              previous={boxes[index - 1]?.assetClass ?? null}
-              next={boxes[index + 1]?.assetClass ?? null}
-              onPlace={place}
+              grip={
+                shown.length > 1 && (
+                  <Grip
+                    name={box.name}
+                    onHold={(held) => setDragging(held ? box.id : null)}
+                    onOver={(target) => {
+                      if (target !== box.id && shown.includes(target)) place(box.id, target);
+                    }}
+                    onStep={(step) => {
+                      const target = boxes[index + step];
+                      if (target) place(box.id, target.id);
+                    }}
+                  />
+                )
+              }
             />
-            <div id={`lista-${currency}-${box.assetClass}`} hidden={!open}>
+            <div id={`lista-${box.id}`} hidden={!open}>
               {open && box.rows.length > 0 && (
                 <BoxPositions
                   box={box}
-                  currency={currency}
+                  currency={box.currency}
                   days={drawn}
                   full={full}
                   showMarket={showMarket}
@@ -244,18 +257,17 @@ export function ClassBoxes({
                 />
               )}
               {open && box.holdings.length > 0 && (
-                <HoldingRows holdings={box.holdings} netWorth={netWorth} hidden={hidden} />
+                <HoldingRows holdings={box.holdings} netWorth={own} hidden={hidden} />
               )}
             </div>
           </section>
         );
       })}
-      {disclaimer && (
-        <p className="text-muted text-xs">
-          &quot;Comprar?&quot; usa só o seu peso-alvo, o preço teto e o limite por ativo. Não é
-          recomendação de compra.
-        </p>
-      )}
+      <p className="text-muted text-xs">
+        &quot;Comprar?&quot; usa só o seu peso-alvo, o preço teto e o limite por ativo. Não é
+        recomendação de compra.
+        {showMarket && " A linha de cada caixa é o preço em 12 meses, com as cotas de hoje."}
+      </p>
       <Modal
         open={showing !== null}
         onClose={() => setShowing(null)}
@@ -264,7 +276,7 @@ export function ClassBoxes({
         {showing && (
           <PriceChanges
             position={showing}
-            trend={trends.get(showing.ticker) ?? null}
+            trend={trends.get(showing.currency)?.get(showing.ticker) ?? null}
             days={drawn}
           />
         )}
@@ -273,7 +285,7 @@ export function ClassBoxes({
   );
 }
 
-/** Um número do cabeçalho, com a nota pequena embaixo. */
+/** Um número do cabeçalho, com a nota pequena embaixo; sem o dado, um traço no lugar. */
 function Total({
   label,
   hint,
@@ -293,175 +305,219 @@ function Total({
         {label}
       </dt>
       <dd className="font-semibold whitespace-nowrap tabular-nums">
-        {children}
-        {note && <span className="text-muted block text-xs font-normal">{note}</span>}
+        {children ?? <span className="text-muted font-normal">—</span>}
+        <span className="text-muted block min-h-4 truncate text-xs font-normal">{note}</span>
       </dd>
     </div>
   );
 }
 
+/** As mesmas colunas em toda caixa, para os números ficarem um embaixo do outro. */
 function BoxHeader({
   box,
-  currency,
+  rate,
+  whole,
+  path,
+  showMarket,
   hidden,
   open,
   onToggle,
-  onDrag,
-  previous,
-  next,
-  onPlace,
+  grip,
 }: {
   box: ClassBox;
-  currency: CurrencyCode;
+  rate: string | null;
+  whole: string | null;
+  path: ReturnType<typeof boxPath>;
+  showMarket: boolean;
   hidden: boolean;
   open: boolean;
   /** `null` durante uma busca: as caixas ficam abertas para mostrar o que foi achado. */
   onToggle: (() => void) | null;
-  onDrag: (assetClass: ClassKey | null) => void;
-  previous: ClassKey | null;
-  next: ClassKey | null;
-  onPlace: (source: ClassKey, target: ClassKey) => void;
+  grip: ReactNode;
 }) {
-  const { name } = box;
-  const { totals } = box;
-  const money = (value: string) => formatMoney(value, currency, hidden);
+  const { name, totals } = box;
+  const own = (value: string) => formatMoney(value, box.currency, hidden);
+  const abroad = rate !== null && box.currency === "USD";
+  const inView = (value: string) => (abroad ? convertMoney(value, rate) : value);
+  const money = (value: string) =>
+    formatMoney(inView(value), abroad ? "BRL" : box.currency, hidden);
+  // Em "Tudo" o peso é sobre a carteira inteira; a meta continua sendo a da moeda dela.
+  const weight = whole === null ? box.weight : percentOf(inView(box.value), whole, 2);
+  const assets = box.rows.length + box.holdings.length;
   return (
-    <header
-      draggable
-      onDragStart={(event) => {
-        event.dataTransfer.effectAllowed = "move";
-        event.dataTransfer.setData("text/plain", name);
-        onDrag(box.assetClass);
-      }}
-      onDragEnd={() => onDrag(null)}
-      className="flex cursor-grab flex-wrap items-center gap-x-6 gap-y-3 p-4 active:cursor-grabbing"
-    >
-      <div className="flex min-w-0 flex-1 items-center gap-3">
-        <Grip />
+    <header className="hover:bg-mist/40 relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-5 gap-y-3 rounded-2xl p-4 xl:grid-cols-[minmax(12rem,1fr)_auto_6rem_1.25rem]">
+      <div className="flex min-w-0 items-center gap-3">
+        {grip}
         <span
           aria-hidden="true"
           className="h-8 w-1.5 shrink-0 rounded-full"
           style={{ background: box.color }}
         />
-        <h3
-          id={`caixa-${currency}-${box.assetClass}`}
-          className="font-display text-lg font-semibold"
-        >
-          {name}
-          {/* Com "Tudo", a mesma classe pode ter uma caixa em cada moeda. */}
-          {currency === "USD" && <span className="sr-only"> em dólares</span>}
-        </h3>
-        <span className="text-muted text-sm sm:hidden">
-          {count(box.rows.length + box.holdings.length, "ativo")}
-        </span>
+        <div className="min-w-0">
+          <h3 id={`caixa-${box.id}`} className="font-display text-lg leading-tight font-semibold">
+            {onToggle ? (
+              // O botão cobre o cabeçalho inteiro: clicar em qualquer ponto abre ou recolhe.
+              <button
+                type="button"
+                aria-expanded={open}
+                aria-controls={`lista-${box.id}`}
+                onClick={onToggle}
+                className="focus-visible:after:outline-brand text-left after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none focus-visible:after:outline-2"
+              >
+                {name}
+              </button>
+            ) : (
+              name
+            )}
+          </h3>
+          <p className="text-muted truncate text-xs">
+            {count(assets, "ativo")}
+            {box.currency === "USD" && (rate === null ? " em dólares" : ` · ${own(box.value)}`)}
+          </p>
+        </div>
       </div>
-      <dl className="order-last grid w-full grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-3 xl:order-none xl:flex xl:w-auto xl:items-start">
-        <Total label="Ativos" className="hidden sm:block">
-          {box.rows.length + box.holdings.length}
-        </Total>
+      <dl className="order-last col-span-2 grid grid-cols-2 gap-x-5 gap-y-2 text-sm sm:grid-cols-5 xl:order-none xl:col-span-1 xl:grid-cols-[8.5rem_6rem_6.5rem_7.5rem_9.5rem]">
         <Total label="Valor total" note={<>aplicado {money(box.cost)}</>}>
           {money(box.value)}
         </Total>
-        {totals.change !== null && (
-          <Total
-            label="Variação"
-            hint="Valor de hoje contra o aplicado, sem os proventos"
-            note={totals.day !== null && <>hoje {formatPercent(totals.day, hidden)}</>}
-          >
-            <SignedPercent value={totals.change} hidden={hidden} />
-          </Total>
-        )}
-        {totals.returned !== null && (
-          <Total
-            label="Rentabilidade"
-            hint="A variação somada aos proventos recebidos e ao rendimento da renda fixa"
-            note={totals.left_out > 0 && `sem ${count(totals.left_out, "ativo")}`}
-          >
+        <Total
+          label="Variação"
+          hint="Valor de hoje contra o aplicado, sem os proventos"
+          note={totals.day !== null && <>hoje {formatPercent(totals.day, hidden)}</>}
+        >
+          {totals.change === null ? null : <SignedPercent value={totals.change} hidden={hidden} />}
+        </Total>
+        <Total
+          label="Rentabilidade"
+          hint="A variação somada aos proventos recebidos e ao rendimento da renda fixa"
+          note={
+            totals.returned !== null &&
+            totals.left_out > 0 &&
+            `sem ${count(totals.left_out, "ativo")}`
+          }
+        >
+          {totals.returned === null ? null : (
             <SignedPercent value={totals.returned} hidden={hidden} />
-          </Total>
-        )}
-        {totals.income !== "0.00" && (
-          <Total label="Proventos" hint="Recebidos dos ativos desta classe que você tem hoje">
-            {money(totals.income)}
-          </Total>
-        )}
-        {box.weight !== null && (
-          <Total
-            label={`${weightLabel(currency)}${box.target === null ? "" : " / meta"}`}
-            hint="Parte da classe no que você tem nesta moeda, com a renda fixa e sem a reserva"
-            note={box.gap !== null && gapText(box.gap, money)}
-          >
-            {formatShare(box.weight, hidden)}
-            {box.target !== null && (
-              <span className="text-muted font-normal"> / {formatShare(box.target, hidden)}</span>
-            )}
-          </Total>
-        )}
+          )}
+        </Total>
+        <Total
+          label="Proventos"
+          hint="Recebidos dos ativos desta classe que você tem hoje"
+          className="max-sm:hidden"
+        >
+          {totals.income === "0.00" ? null : money(totals.income)}
+        </Total>
+        <Total
+          label={whole === null ? weightLabel(box.currency) : "% da carteira"}
+          hint="Parte da classe no que você tem, com a renda fixa e sem a reserva"
+          note={
+            box.target !== null && (
+              <>
+                meta {formatShare(box.target, hidden)}
+                {whole !== null && (box.currency === "BRL" ? " dos reais" : " dos dólares")}
+              </>
+            )
+          }
+        >
+          {weight === null ? null : formatShare(weight, hidden)}
+        </Total>
       </dl>
-      <div className="flex shrink-0 gap-1">
-        <button
-          type="button"
-          disabled={previous === null}
-          onClick={() => previous !== null && onPlace(box.assetClass, previous)}
-          aria-label={`Mover ${name} para cima`}
-          className={ROW_ACTION}
-        >
-          ↑
-        </button>
-        <button
-          type="button"
-          disabled={next === null}
-          onClick={() => next !== null && onPlace(box.assetClass, next)}
-          aria-label={`Mover ${name} para baixo`}
-          className={ROW_ACTION}
-        >
-          ↓
-        </button>
-        {onToggle && (
-          <button
-            type="button"
-            aria-expanded={open}
-            aria-controls={`lista-${currency}-${box.assetClass}`}
-            aria-label={`Lista de ${name}`}
-            onClick={onToggle}
-            className={ROW_ACTION}
-          >
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 16 16"
-              className={`size-4 ${open ? "rotate-180" : ""}`}
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M4 6l4 4 4-4" />
-            </svg>
-          </button>
+      <span className="flex justify-end max-xl:hidden">
+        {showMarket && path && (
+          <Sparkline
+            points={path.points}
+            change={path.change}
+            label={`Preço de ${name} em 12 meses, com as cotas de hoje`}
+          />
         )}
-      </div>
+      </span>
+      {onToggle ? (
+        <ChevronRightIcon
+          className={`text-muted size-5 shrink-0 transition-transform motion-reduce:transition-none ${open ? "rotate-90" : ""}`}
+        />
+      ) : (
+        <span />
+      )}
+      {open && box.gap !== null && (
+        <p className="text-muted order-last col-span-full text-xs">{gapText(box.gap, own)}</p>
+      )}
     </header>
   );
 }
 
 function gapText(gap: string, money: (value: string) => string): string {
-  if (compareDecimal(gap, "0") === 0) return "na meta";
-  return isNegative(gap) ? `sobram ${money(gap.slice(1))}` : `faltam ${money(gap)}`;
+  if (compareDecimal(gap, "0") === 0) return "A classe está na meta.";
+  return isNegative(gap)
+    ? `Sobram ${money(gap.slice(1))} para a classe voltar à meta.`
+    : `Faltam ${money(gap)} para a classe chegar à meta.`;
 }
 
-/** Os pontinhos à esquerda: mostram por onde a caixa se arrasta. */
-function Grip() {
+/**
+ * Os seis pontinhos: arraste com o mouse ou o dedo, ou use as setas do teclado. A caixa troca
+ * de lugar assim que passa por cima da outra.
+ */
+function Grip({
+  name,
+  onHold,
+  onOver,
+  onStep,
+}: {
+  name: string;
+  onHold: (held: boolean) => void;
+  onOver: (target: string) => void;
+  onStep: (step: 1 | -1) => void;
+}) {
+  const [held, setHeld] = useState(false);
+  const over = useEffectEvent(onOver);
+  const hold = useEffectEvent(onHold);
+
+  // Na janela, e não no botão: trocar a caixa de lugar move o botão na página, e o navegador
+  // soltaria o ponteiro no meio do arraste.
+  useEffect(() => {
+    if (!held) return;
+    const stop = new AbortController();
+    const { signal } = stop;
+    let last: string | undefined;
+    const release = () => setHeld(false);
+    hold(true);
+    window.addEventListener(
+      "pointermove",
+      (event) => {
+        const under = document
+          .elementFromPoint(event.clientX, event.clientY)
+          ?.closest<HTMLElement>("[data-box]")?.dataset.box;
+        // Só ao entrar noutra caixa: sobre uma mais alta, as duas ficariam trocando sem parar.
+        if (under && under !== last) over(under);
+        last = under;
+      },
+      { signal },
+    );
+    window.addEventListener("pointerup", release, { signal });
+    window.addEventListener("pointercancel", release, { signal });
+    return () => {
+      stop.abort();
+      hold(false);
+    };
+  }, [held]);
+
   return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 10 16"
-      className="text-muted hidden h-4 w-2.5 shrink-0 sm:block"
-      fill="currentColor"
+    <button
+      type="button"
+      aria-label={`Mudar ${name} de lugar (setas para cima e para baixo)`}
+      title="Arraste para mudar a ordem"
+      onPointerDown={() => setHeld(true)}
+      onKeyDown={(event) => {
+        if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+        event.preventDefault();
+        onStep(event.key === "ArrowUp" ? -1 : 1);
+      }}
+      className="text-muted hover:text-ink focus-visible:outline-brand relative z-10 -my-2 -ml-2 flex h-11 w-8 shrink-0 cursor-grab touch-none items-center justify-center rounded-lg focus-visible:outline-2 active:cursor-grabbing"
     >
-      {[3, 8, 13].flatMap((y) =>
-        [2, 8].map((x) => <circle key={`${x}-${y}`} cx={x} cy={y} r="1.4" />),
-      )}
-    </svg>
+      <svg aria-hidden="true" viewBox="0 0 10 16" className="h-4 w-2.5" fill="currentColor">
+        {[3, 8, 13].flatMap((y) =>
+          [2, 8].map((x) => <circle key={`${x}-${y}`} cx={x} cy={y} r="1.4" />),
+        )}
+      </svg>
+    </button>
   );
 }

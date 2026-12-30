@@ -19,7 +19,9 @@ import { Pulse } from "@/components/card";
 import { belowBook, multiplesText } from "@/lib/watch-multiples";
 import { BTN_SECONDARY, CARD } from "@/components/ui";
 
-import { MonthChart } from "./month-chart";
+import type { Period } from "@/lib/price-range";
+
+import { PeriodChart } from "./period-chart";
 
 const ROW_ACTION =
   "focus-visible:outline-brand inline-flex min-h-11 items-center rounded-full px-2 text-xs font-semibold focus-visible:outline-2 sm:min-h-8";
@@ -35,13 +37,15 @@ export function WatchlistCard({
   currency,
   hidden,
   prices,
+  period,
 }: {
   state: Resource<{ quotes_requested: boolean; items: WatchItem[] }>;
   reload: () => Promise<void>;
   /** `null` = "Tudo": a pessoa escolhe a moeda de cada ativo novo. */
   currency: CurrencyCode | null;
   hidden: boolean;
-  /** O gráfico de 30 dias de cada ativo; vazio enquanto não chega ou sem cotações. */
+  period: Period;
+  /** O gráfico de cada ativo; vazio enquanto não chega ou sem cotações. */
   prices: readonly AssetPriceRanges[];
 }) {
   const items = state.kind === "ready" ? state.data.items : [];
@@ -85,6 +89,7 @@ export function WatchlistCard({
               key={item.ticker}
               item={item}
               price={prices.find((p) => p.ticker === item.ticker)}
+              period={period}
               multiples={
                 reports.state.kind === "ready" ? multiplesText(item, reports.state.data) : null
               }
@@ -110,6 +115,7 @@ export function WatchlistCard({
 function WatchRow({
   item,
   price,
+  period,
   multiples,
   cheap,
   hidden,
@@ -118,6 +124,7 @@ function WatchRow({
 }: {
   item: WatchItem;
   price: AssetPriceRanges | undefined;
+  period: Period;
   /** P/L e P/VP; `null` enquanto carrega ou sem número confiável. */
   multiples: string | null;
   /** No P/VP máximo que a pessoa definiu, ou abaixo. */
@@ -194,7 +201,7 @@ function WatchRow({
           )}
         </p>
       )}
-      <MonthChart item={price} />
+      <PeriodChart item={price} period={period} />
       <StaleQuoteNote quotedOn={item.quote_as_of} />
       {error && (
         <p role="alert" className="text-loss text-xs">

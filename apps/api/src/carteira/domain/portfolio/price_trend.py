@@ -20,6 +20,8 @@ from carteira.domain.portfolio.price_range import HISTORY_SLACK_DAYS, Unavailabl
 TREND_WINDOWS: tuple[int, ...] = (7, 30, 60, 90, 365)
 CHART_WINDOWS: tuple[int, ...] = (30, 90, 365)
 MAX_POINTS = 60  # pontos por gráfico pequeno: acima disso, um a cada tantos pregões
+DAILY_DAYS = 90  # `price_path`: até aqui, todos os pregões
+OLDER_STEP = 3
 _HUNDRED = Decimal(100)
 _CENT = Decimal("0.01")
 
@@ -71,6 +73,27 @@ def _change(ordered: list[Close], today: date, days: int) -> WindowChange:
     with localcontext(DOMAIN_DECIMAL_CONTEXT):
         pct = ((last / base - 1) * _HUNDRED).quantize(_CENT, rounding=ROUND_HALF_EVEN)
     return WindowChange(days, pct, since)
+
+
+@dataclass(frozen=True, slots=True)
+class PricePath:
+    """A variação de cada janela e o caminho do preço na maior delas: um gráfico por período,
+    cortado na tela sem pedir de novo."""
+
+    changes: tuple[WindowChange, ...] = ()
+    points: tuple[Close, ...] = ()
+
+
+def price_path(closes: Mapping[date, Decimal], today: date, windows: Sequence[int]) -> PricePath:
+    """Todos os pregões dos últimos `DAILY_DAYS` dias e, antes deles, um a cada
+    `OLDER_STEP`: detalhe onde o período é curto, poucos pontos onde é longo."""
+    ordered = sorted((day, close) for day, close in closes.items() if day < today and close > 0)
+    if not ordered:
+        return PricePath()
+    start, recent = today - timedelta(days=max(windows)), today - timedelta(days=DAILY_DAYS)
+    older = [point for point in ordered if start <= point[0] < recent]
+    points = (*reversed(older[::-1][::OLDER_STEP]), *(p for p in ordered if p[0] >= recent))
+    return PricePath(tuple(_change(ordered, today, days) for days in windows), points)
 
 
 def _thin(points: Sequence[Close]) -> tuple[Close, ...]:

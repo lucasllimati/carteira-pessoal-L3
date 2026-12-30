@@ -4,7 +4,12 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from carteira.domain.portfolio.price_range import Unavailable
-from carteira.domain.portfolio.price_trend import MAX_POINTS, TREND_WINDOWS, price_trend
+from carteira.domain.portfolio.price_trend import (
+    MAX_POINTS,
+    TREND_WINDOWS,
+    price_path,
+    price_trend,
+)
 
 TODAY = date(2026, 12, 24)
 
@@ -90,3 +95,29 @@ def test_an_asset_that_stopped_trading_has_no_recent_change() -> None:
 def test_today_and_missing_prices_do_not_count() -> None:
     assert price_trend({TODAY: Decimal(10)}, TODAY, chart=30) is None
     assert price_trend({}, TODAY, chart=30) is None
+
+
+def test_the_path_brings_each_window_and_more_detail_in_the_recent_days() -> None:
+    closes = daily(400)
+    closes[TODAY - timedelta(days=1)] = Decimal(12)
+    closes[TODAY - timedelta(days=180)] = Decimal(8)
+
+    path = price_path(closes, TODAY, (30, 180, 365))
+
+    assert {c.days: c.change_pct for c in path.changes} == {
+        30: Decimal("20.00"),
+        180: Decimal("50.00"),
+        365: Decimal("20.00"),
+    }
+    days = [day for day, _ in path.points]
+    assert days == sorted(days)
+    assert days[-1] == TODAY - timedelta(days=1)
+    assert days[0] >= TODAY - timedelta(days=365)
+    assert len([d for d in days if d >= TODAY - timedelta(days=90)]) == 90
+    assert len([d for d in days if d < TODAY - timedelta(days=90)]) == 92
+
+
+def test_the_path_without_closes_is_empty() -> None:
+    path = price_path({}, TODAY, (30,))
+
+    assert (path.changes, path.points) == ((), ())

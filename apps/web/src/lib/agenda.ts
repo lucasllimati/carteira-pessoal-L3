@@ -26,6 +26,8 @@ export type AgendaItem = {
   estimated: boolean;
   /** De onde vem o valor estimado, quando não é óbvio (vencimentos, DARF a conferir). */
   note?: string;
+  /** De quem se cobra ou a quem se paga: a mesma pessoa vira uma linha só. */
+  who?: string;
   /** Entra ou sai, quando o tipo não decide (recorrente: pelo sinal do modelo). */
   incoming?: boolean;
 };
@@ -224,6 +226,7 @@ function receivableItems(
     kind: "receivable" as const,
     date: r.remind_on < today ? today : r.remind_on,
     title: `Cobrar ${r.who}`,
+    who: r.who,
     amount: r.amount,
     currency: r.currency,
     estimated: false,
@@ -240,6 +243,7 @@ function payableItems(
     kind: "payable" as const,
     date: p.remind_on < today ? today : p.remind_on,
     title: `Pagar ${p.who}`,
+    who: p.who,
     amount: p.amount,
     currency: "BRL",
     estimated: false,
@@ -388,19 +392,56 @@ export function groupAgenda(items: AgendaItem[], today: string): AgendaGroup[] {
     .filter((g) => g.items.length > 0);
 }
 
+/** Uma linha dos próximos dias; `parts`, quando ela soma várias cobranças da mesma pessoa. */
+export type NextDayItem = AgendaItem & { overdue: boolean; parts?: AgendaItem[] };
+
 /**
  * "Próximos dias" da Visão geral: o que venceu e não foi pago primeiro (marcado), depois o
- * que vem, até `limit` itens; `more` conta o que ficou de fora (está na Agenda).
+ * que vem, até `limit` itens; `more` conta o que ficou de fora (está na Agenda). As cobranças
+ * da mesma pessoa viram uma linha com a soma (`parts` guarda cada uma) e `totals` soma tudo,
+ * inclusive o que ficou de fora.
  */
 export function nextDays(
   agenda: { overdue: AgendaItem[]; upcoming: AgendaItem[] },
   limit = 5,
-): { items: (AgendaItem & { overdue: boolean })[]; more: number } {
-  const all = [
+): {
+  items: NextDayItem[];
+  more: number;
+  totals: { currency: CurrencyCode; incoming: string; outgoing: string }[];
+} {
+  const each = [
     ...agenda.overdue.map((item) => ({ ...item, overdue: true })),
     ...agenda.upcoming.map((item) => ({ ...item, overdue: false })),
   ];
-  return { items: all.slice(0, limit), more: Math.max(0, all.length - limit) };
+  const all: NextDayItem[] = [];
+  for (const item of each) {
+    const same =
+      item.who === undefined
+        ? undefined
+        : all.find(
+            (other) =>
+              other.who === item.who &&
+              other.kind === item.kind &&
+              other.currency === item.currency &&
+              other.overdue === item.overdue,
+          );
+    if (!same) {
+      all.push({ ...item });
+      continue;
+    }
+    same.parts = [...(same.parts ?? [{ ...same }]), item];
+    same.amount = sumMoney(same.parts.map((part) => part.amount ?? "0.00"));
+  }
+  const totals = [...new Set(each.map((item) => item.currency))].sort().map((currency) => {
+    const sum = (incoming: boolean) =>
+      sumMoney(
+        each
+          .filter((item) => item.currency === currency && isIncoming(item) === incoming)
+          .map((item) => item.amount ?? "0.00"),
+      );
+    return { currency, incoming: sum(true), outgoing: sum(false) };
+  });
+  return { items: all.slice(0, limit), more: Math.max(0, all.length - limit), totals };
 }
 
 const MAX_LINE = 75;

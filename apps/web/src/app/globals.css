@@ -397,6 +397,7 @@ details[open] > summary::before {
 /* Abas que rolam de lado: a borda direita esmaece no celular para mostrar que há mais. */
 @media (max-width: 39.99rem) {
   .tabs-strip {
+    scrollbar-width: none;
     mask-image: linear-gradient(to right, black calc(100% - 2rem), transparent);
     padding-right: 2rem;
   }

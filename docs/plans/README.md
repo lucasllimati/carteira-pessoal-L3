@@ -58,3 +58,4 @@ Ficam como registro do porquê; não precisa ler para trabalhar.
 | `2026-12-29-aperto-dividas-e-diario.md` | O modelo de planejador completo comparado com o app, e o que entrou: dinheiro por prazo, teste de aperto, ordem das dívidas, quedas dia a dia e diário de decisões. Regras, rotina e pontos cegos. | Implementado |
 | `2026-12-29-triagem-de-ideias.md` | Lista de ideias de fora comparada com o app: o que entrou, o que já existia e o que ficou de fora, com o motivo. | Implementado |
 | `2026-12-29-lancamento-que-falta.md` | Criar a compra devolvida na tela do lançamento, separá-la da fatura sem contar duas vezes, data de referência e tabela com títulos fixos. | Implementado |
+| `2026-12-30-investimentos-mais-claros.md` | Menu, Visão geral, Posições, Proventos, Análise, Oportunidades, imposto e metas: o que foi achado no código e seis entregas. | Em andamento: as duas primeiras estão feitas |

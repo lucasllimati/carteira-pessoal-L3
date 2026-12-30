@@ -64,7 +64,10 @@ export function BatchFill({
           }}
           className={FIELD_BASE}
         >
-          {BATCH_FIELDS.map((option) => (
+          {BATCH_FIELDS.filter(
+            // A categoria só para quem já escreveu alguma: as classes tomaram o lugar dela.
+            ({ value }) => value !== "category" || profiles.some((p) => p.category),
+          ).map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}
             </option>

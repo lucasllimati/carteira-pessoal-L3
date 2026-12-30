@@ -2,7 +2,7 @@ import type { AssetPriceRanges, PriceWindow } from "@/lib/api";
 import type { CurrencyCode } from "@/lib/format";
 import { formatDate, formatMoney } from "@/lib/format";
 import { count } from "@/lib/plural";
-import { unavailableText } from "@/lib/price-range";
+import { periodName, unavailableText } from "@/lib/price-range";
 
 const CELL = "px-2 py-1.5 align-top";
 
@@ -19,7 +19,7 @@ function WindowRow({
   return (
     <tr>
       <th scope="row" className={`${CELL} text-left font-medium`}>
-        {window.days} dias
+        {periodName(window.days)}
         {window.unavailable === null && (
           <span className="text-muted block font-normal">
             {count(window.sessions, "pregão", "pregões")}
@@ -55,7 +55,7 @@ function WindowRow({
 }
 
 /**
- * Os quatro períodos de um ativo (30, 60, 90 e 120 dias): média, mínima e máxima com a data
+ * Todos os períodos de um ativo (30 dias a 12 meses): média, mínima e máxima com a data
  * de cada extremo. Fica fechado: a frase do período escolhido já responde o dia a dia.
  */
 export function PriceRangeDetails({
@@ -72,7 +72,7 @@ export function PriceRangeDetails({
   return (
     <details className="text-xs">
       <summary className="text-brand focus-visible:outline-brand inline-flex min-h-11 cursor-pointer items-center rounded-sm font-semibold hover:underline focus-visible:outline-2">
-        Ver os quatro períodos
+        Ver todos os períodos
         <span className="sr-only"> de {ticker}</span>
       </summary>
       <div
@@ -83,7 +83,7 @@ export function PriceRangeDetails({
       >
         <table className="w-full">
           <caption className="sr-only">
-            Média, mínima e máxima dos fechamentos de {ticker} em 30, 60, 90 e 120 dias
+            Média, mínima e máxima dos fechamentos de {ticker} em cada período
           </caption>
           <thead className="bg-mist text-muted text-left">
             <tr>

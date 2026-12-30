@@ -1,8 +1,8 @@
 """Faixa de preço (Oportunidades) e variação do preço com o gráfico pequeno (Posições).
 
 - `GET /portfolio/price-ranges?currency=BRL|USD&quotes=true`: os ativos abertos na carteira em
-  uso e os da lista de acompanhamento, na moeda pedida, com uma faixa por janela e os pontos
-  do gráfico pequeno de 30 dias. Sempre com o
+  uso e os da lista de acompanhamento, na moeda pedida, com a faixa e a variação de cada
+  janela e os pontos do gráfico pequeno de 12 meses. Sempre com o
   header anti-CSRF e uma conta por pessoa de cada vez.
 - `GET /portfolio/price-trends?currency=...&days=30|90|365&quotes=true`: para cada ativo aberto,
   quanto o preço variou em 7, 30, 60, 90 dias e 12 meses e os pontos do gráfico pequeno de
@@ -12,7 +12,7 @@
   revela que ativos outra pessoa da instalação já consultou).
 """
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from datetime import date
 from decimal import Decimal
@@ -45,7 +45,7 @@ from carteira.domain.errors import DomainError
 from carteira.domain.market import PriceHistoryProvider
 from carteira.domain.money import Currency
 from carteira.domain.portfolio.price_range import WindowRange
-from carteira.domain.portfolio.price_trend import PriceTrend
+from carteira.domain.portfolio.price_trend import PricePath, PriceTrend
 
 router = APIRouter(tags=["carteira"], dependencies=[Depends(require_web_client)])
 Ledger = Annotated[LedgerRepository, Depends(ledger)]
@@ -65,6 +65,8 @@ class WindowOut(BaseModel):
     high: str | None
     high_date: date | None
     sessions: int
+    # Variação do preço em % desde o começo da janela; nula sem o pregão de onde partir.
+    change_pct: str | None
     # Por que a janela não tem número: sem pregão na janela, histórico mais curto que ela,
     # menos de 70% dos pregões esperados, ou um salto de 30% ou mais num pregão (possível
     # desdobramento ou grupamento).
@@ -95,9 +97,8 @@ class PointOut(BaseModel):
 class AssetRangesOut(BaseModel):
     ticker: str
     windows: list[WindowOut]
-    # O gráfico pequeno de 30 dias, com os mesmos fechamentos da faixa.
-    month_change_pct: str | None
-    month_points: list[PointOut]
+    # Os fechamentos de 12 meses para o gráfico pequeno: a tela corta no período escolhido.
+    points: list[PointOut]
 
 
 class AssetTrendOut(BaseModel):
@@ -126,7 +127,7 @@ def _plain(value: Decimal | None) -> str | None:
     return None if value is None else plain(value)
 
 
-def _window(window: WindowRange) -> WindowOut:
+def _window(window: WindowRange, change: Decimal | None) -> WindowOut:
     return WindowOut(
         days=window.days,
         average=_plain(window.average),
@@ -135,6 +136,7 @@ def _window(window: WindowRange) -> WindowOut:
         high=_plain(window.high),
         high_date=window.high_date,
         sessions=window.sessions,
+        change_pct=None if change is None else str(change),
         unavailable=None if window.unavailable is None else window.unavailable.value,
     )
 
@@ -175,7 +177,7 @@ def price_ranges(
     currency: Literal["BRL", "USD"] = "BRL",
     quotes: Annotated[bool, Query(description="Busca preços (envia só os tickers)")] = False,
 ) -> PriceRangesOut:
-    """Média e faixa de fechamento dos últimos 30, 60, 90 e 120 dias de cada ativo."""
+    """Média e faixa de fechamento de cada ativo nos últimos 30, 60, 90 e 120 dias, 6 e 12 meses."""
     money = Currency(currency)
     if not quotes:
         return PriceRangesOut(currency=money, quotes_requested=False, items=[])
@@ -190,23 +192,20 @@ def price_ranges(
         items=[
             AssetRangesOut(
                 ticker=asset.ticker,
-                windows=[_window(w) for w in asset.windows],
-                month_change_pct=_month_change(asset.trend),
-                month_points=_points(asset.trend),
+                windows=[_window(w, _change(asset.path, w.days)) for w in asset.windows],
+                points=_points(asset.path.points),
             )
             for asset in found
         ],
     )
 
 
-def _month_change(trend: PriceTrend | None) -> str | None:
-    changes = trend.changes if trend else ()
-    found = next((c.change_pct for c in changes if c.days == cases.TREND_DAYS), None)
-    return None if found is None else str(found)
+def _change(path: PricePath, days: int) -> Decimal | None:
+    return next((c.change_pct for c in path.changes if c.days == days), None)
 
 
-def _points(trend: PriceTrend | None) -> list[PointOut]:
-    return [PointOut(date=day, close=plain(close)) for day, close in trend.points] if trend else []
+def _points(points: Sequence[tuple[date, Decimal]]) -> list[PointOut]:
+    return [PointOut(date=day, close=plain(close)) for day, close in points]
 
 
 def _trend(ticker: str, trend: PriceTrend) -> AssetTrendOut:
@@ -224,7 +223,7 @@ def _trend(ticker: str, trend: PriceTrend) -> AssetTrendOut:
             )
             for change in trend.changes
         ],
-        points=_points(trend),
+        points=_points(trend.points),
     )
 
 

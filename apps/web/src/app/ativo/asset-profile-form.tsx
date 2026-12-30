@@ -154,29 +154,32 @@ function ProfileFields({
   return (
     <form onSubmit={save} className="flex flex-col gap-4">
       <div className="grid gap-4 sm:grid-cols-2">
-        <div className="flex min-w-0 flex-col gap-1 sm:col-span-2">
-          <label className={LABEL}>
-            Categoria (sua)
-            <input
-              value={draft.category}
-              maxLength={MAX_CATEGORY}
-              list={`${categoryId}-lista`}
-              aria-describedby={`${categoryId}-ajuda`}
-              placeholder="Escolha ou escreva uma nova"
-              onChange={(event) => setDraft({ ...draft, category: event.target.value })}
-              className={FIELD}
-            />
-          </label>
-          <datalist id={`${categoryId}-lista`}>
-            {categoryOptions(others).map((name) => (
-              <option key={name} value={name} />
-            ))}
-          </datalist>
-          <p id={`${categoryId}-ajuda`} className="text-muted text-xs">
-            O nome que você quiser, para agrupar os ativos em Análise → Risco. O imposto e as metas
-            continuam seguindo a classe.
-          </p>
-        </div>
+        {/* Deu lugar às classes: só quem já escreveu uma ainda a vê, para trocar ou apagar. */}
+        {item.category && (
+          <div className="flex min-w-0 flex-col gap-1 sm:col-span-2">
+            <label className={LABEL}>
+              Categoria (sua)
+              <input
+                value={draft.category}
+                maxLength={MAX_CATEGORY}
+                list={`${categoryId}-lista`}
+                aria-describedby={`${categoryId}-ajuda`}
+                placeholder="Escolha ou escreva uma nova"
+                onChange={(event) => setDraft({ ...draft, category: event.target.value })}
+                className={FIELD}
+              />
+            </label>
+            <datalist id={`${categoryId}-lista`}>
+              {categoryOptions(others).map((name) => (
+                <option key={name} value={name} />
+              ))}
+            </datalist>
+            <p id={`${categoryId}-ajuda`} className="text-muted text-xs">
+              O nome que você quiser, para agrupar os ativos em Análise → Risco. O imposto e as
+              metas continuam seguindo a classe.
+            </p>
+          </div>
+        )}
         {TEXT_FIELDS.filter(
           ([field]) =>
             (field !== "manager" && field !== "administrator") ||

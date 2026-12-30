@@ -9,6 +9,7 @@ import { useOnlySpending } from "@/lib/menu-mode";
 import { FINANCE_SHORTCUTS } from "@/lib/go-to";
 import { currentDestination, isActive, isEntryActive } from "@/lib/navigation";
 
+import { AccountMenu } from "./account-menu";
 import { AuthScreen } from "./auth-screen";
 import { SecondStepGate } from "./second-step-gate";
 import { BudgetMenuBadge } from "./budget-attention";
@@ -18,17 +19,14 @@ import { PriceAlertBadge } from "./price-alert-badge";
 import { OpenAtStartScreen } from "./start-screen";
 import { BrandMark, Wordmark } from "./brand";
 import { GoTo } from "./go-to";
-import { EyeIcon, EyeOffIcon, LogoutIcon, PlusIcon } from "./icons";
+import { EyeIcon, EyeOffIcon, PlusIcon } from "./icons";
 import { Modal } from "./modal";
 import {
   ACCOUNT,
   ADMIN,
   DESTINATIONS,
-  GLOSSARY,
   GROUPS,
   mobileBar,
-  PORTFOLIOS,
-  TRASH,
   SPENDING_GROUPS,
   type NavItem,
 } from "./nav-items";
@@ -38,7 +36,6 @@ import { OfflineBanner, UnavailableScreen } from "./service-status";
 import { SectionTabs } from "./section-tabs";
 import { IdleSignOut } from "./idle-sign-out";
 import { SecurityNotice } from "./security-notice";
-import { ThemeCycleButton } from "./theme-picker";
 
 const ADD_ACTIONS = [
   {
@@ -69,10 +66,6 @@ const ADD_ACTIONS = [
   { href: "/importar", label: "Importar investimentos", hint: "Excel da B3 ou modelo CSV" },
   { href: "/aluguel", label: "Nota de empréstimo (aluguel)", hint: "PDF da corretora" },
 ];
-
-function initialOf(email: string): string {
-  return email.trim().charAt(0).toUpperCase() || "?";
-}
 
 function ActiveDot() {
   return <span aria-hidden="true" className="bg-accent size-1.5 rounded-full" />;
@@ -142,7 +135,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 /** A moldura de quem entrou: menu, cabeçalho e a barra do celular. */
 function Frame({ account, children }: { account: Account; children: React.ReactNode }) {
   const pathname = usePathname();
-  const { hidden, toggleHidden, signOut, offline, activePortfolioId } = usePortfolio();
+  const { hidden, toggleHidden, offline, activePortfolioId } = usePortfolio();
   const email = account.email;
   const onlySpending = useOnlySpending(email);
   const groups = onlySpending ? SPENDING_GROUPS : GROUPS;
@@ -188,37 +181,6 @@ function Frame({ account, children }: { account: Account; children: React.ReactN
                 </div>
               ))}
             </nav>
-            <div className="border-line mt-6 flex flex-col gap-1 border-t pt-4 [@media(max-height:900px)]:mt-2 [@media(max-height:900px)]:gap-0 [@media(max-height:900px)]:pt-2">
-              <SideLink item={PORTFOLIOS} pathname={pathname} />
-              <SideLink item={GLOSSARY} pathname={pathname} />
-              <SideLink item={TRASH} pathname={pathname} />
-              {account.admin && <SideLink item={ADMIN} pathname={pathname} />}
-              <Link
-                href={ACCOUNT.href}
-                aria-current={isActive(pathname, ACCOUNT.href) ? "page" : undefined}
-                className="hover:bg-surface/60 focus-visible:outline-brand aria-[current=page]:bg-surface flex items-center gap-3 rounded-xl px-2 py-2 focus-visible:outline-2"
-              >
-                <span
-                  aria-hidden="true"
-                  className="bg-mist text-ink grid size-8 shrink-0 place-items-center rounded-full text-sm font-semibold"
-                >
-                  {initialOf(email)}
-                </span>
-                <span className="min-w-0">
-                  <span className="block truncate text-sm font-medium">{email}</span>
-                  <span className="text-muted block text-xs">Conta e privacidade</span>
-                </span>
-              </Link>
-              <button
-                type="button"
-                onClick={() => void signOut()}
-                className="text-muted hover:text-ink focus-visible:outline-brand flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium focus-visible:outline-2"
-              >
-                <LogoutIcon className="size-[18px]" />
-                Sair
-              </button>
-              <ThemeCycleButton />
-            </div>
           </aside>
 
           <div className="flex min-w-0 flex-1 flex-col">
@@ -245,13 +207,7 @@ function Frame({ account, children }: { account: Account; children: React.ReactN
                   </span>
                 </button>
                 {/* Em 360 px o título precisa do espaço: a conta está em "Mais". */}
-                <Link
-                  href={ACCOUNT.href}
-                  aria-label={`Conta e privacidade (${email})`}
-                  className="bg-mist text-ink focus-visible:outline-brand hidden size-9 shrink-0 place-items-center rounded-full text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 sm:grid lg:hidden"
-                >
-                  {initialOf(email)}
-                </Link>
+                <AccountMenu email={email} admin={account.admin === true} pathname={pathname} />
               </div>
             </header>
             {offline && (

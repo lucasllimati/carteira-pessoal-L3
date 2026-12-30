@@ -27,6 +27,11 @@ type HoldingLike = {
   asset_class: AssetClass;
   currency: CurrencyCode;
   closed: boolean;
+  /** Caixinha: o banco vem do cadastro, não do nome. */
+  is_box?: boolean;
+  institution?: string | null;
+  rate_label?: string | null;
+  description?: string | null;
 };
 
 type AccountLike = {
@@ -72,6 +77,19 @@ export function classifyProduct(name: string, assetClass: AssetClass): FgcProduc
   const text = plain(name);
   if (OUTSIDE.test(text)) return "not_covered";
   return COVERED.test(text) ? "covered" : "unknown";
+}
+
+const FUND_WORDS = /\b(FUNDOS?|TESOURO|DEBENTURES?)\b/;
+
+/**
+ * A caixinha tem nome livre ("Viagem"), então o produto não sai do nome. O comum é o banco
+ * guardar em RDB ou CDB, que têm garantia: conta assim, no banco do cadastro. Se o nome, a
+ * taxa ou a descrição falam em fundo ou Tesouro, fica fora; sem banco no cadastro, a conferir.
+ */
+function classifyBox(box: HoldingLike): FgcProduct {
+  const text = plain([box.name, box.rate_label, box.description].filter(Boolean).join(" "));
+  if (box.asset_class !== "renda_fixa" || FUND_WORDS.test(text)) return "not_covered";
+  return box.institution?.trim() ? "covered" : "unknown";
 }
 
 const LOOKS_LIKE_BANK = /\b(BANCO|BCO|FINANCEIRA|S\/A|S\.A\.?|CAIXA)(\s|$)/;
@@ -120,6 +138,7 @@ export function fgcCoverage(holdings: HoldingLike[], accounts: AccountLike[]) {
   const noIssuer: (FgcItem & { excess: string })[] = [];
   const unclear: FgcItem[] = [];
   let outside = ZERO;
+  let boxes = 0;
 
   const add = (issuer: string, item: FgcItem) => {
     const key = issuerKey(issuer);
@@ -132,8 +151,12 @@ export function fgcCoverage(holdings: HoldingLike[], accounts: AccountLike[]) {
     const value = toCents(holding.current_value);
     if (holding.closed || holding.currency !== "BRL" || value <= ZERO) continue;
     const item = { label: holding.name, value: holding.current_value };
-    const product = classifyProduct(holding.name, holding.asset_class);
-    const issuer = issuerOf(holding.name);
+    const product = holding.is_box
+      ? classifyBox(holding)
+      : classifyProduct(holding.name, holding.asset_class);
+    // Fora das caixinhas, o banco do cadastro pode ser só a corretora: vale o nome.
+    const issuer = holding.is_box ? (holding.institution ?? null) : issuerOf(holding.name);
+    if (holding.is_box && product === "covered") boxes += 1;
     if (product === "not_covered") outside += value;
     else if (product === "unknown") unclear.push(item);
     else if (issuer === null) noIssuer.push({ ...item, excess: excessOver(value) });
@@ -163,6 +186,8 @@ export function fgcCoverage(holdings: HoldingLike[], accounts: AccountLike[]) {
     groups: listed,
     noIssuer,
     unclear,
+    /** Quantas caixinhas entraram na soma como RDB ou CDB. */
+    boxes,
     outside: fromCents(outside),
     protected: fromCents(protectedTotal),
     aboveCeiling: protectedTotal > toCents(FGC_CEILING),

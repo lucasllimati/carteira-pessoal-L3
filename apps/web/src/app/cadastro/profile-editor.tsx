@@ -438,7 +438,9 @@ export function ProfileEditor({
                     )}
                   </legend>
                   <div className="grid grid-cols-1 gap-2 @md:grid-cols-2 @3xl:grid-cols-4">
-                    {TEXT_FIELDS.map(([key, label, list, max]) =>
+                    {TEXT_FIELDS.filter(
+                      ([key]) => key !== "category" || item.category || draft.category,
+                    ).map(([key, label, list, max]) =>
                       editable(item, key, draft[key]) ? (
                         <label key={key} className="flex flex-col gap-1 text-xs">
                           <span className="text-muted">{label}</span>

@@ -42,6 +42,8 @@ import { ResultSourcesCard } from "./result-sources-card";
 import { RiskCard } from "./risk-card";
 import { SnapshotCard } from "./snapshot-card";
 import { usePriceRanges } from "./use-price-ranges";
+import { DEFAULT_PERIOD, type Period } from "@/lib/price-range";
+
 import { WatchlistCard } from "./watchlist-card";
 import { TILE } from "@/components/ui";
 
@@ -100,6 +102,8 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
   const view = useMoneyView(currencies, useTabFilter<MoneyChoice>("analise:moeda", "ALL"));
   const [assetClass, setAssetClass] = useTabFilter<ClassKey>("analise:classe", "all");
   const [search, setSearch] = useTabFilter<string>("analise:busca", "");
+  const [periodText, setPeriod] = useTabFilter<`${Period}`>("analise:periodo", `${DEFAULT_PERIOD}`);
+  const period = Number(periodText) as Period;
   const loadWatch = useCallback(() => api.getWatchlist(quotes), [quotes]);
   const watch = useResource(loadWatch);
   const ranges = usePriceRanges(
@@ -138,6 +142,7 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
             state={watch.state}
             reload={watchChanged}
             prices={prices}
+            period={period}
             currency={null}
             hidden={hidden}
           />
@@ -305,6 +310,8 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
                   quotes={quotes}
                   limits={limits}
                   ranges={ranges}
+                  period={period}
+                  onPeriod={(days) => setPeriod(`${days}`)}
                 />
               </Stretch>
               <Stretch>
@@ -323,6 +330,7 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
             state={watch.state}
             reload={watchChanged}
             prices={prices}
+            period={period}
             currency={only}
             hidden={hidden}
           />

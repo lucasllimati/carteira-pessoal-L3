@@ -102,6 +102,12 @@ export function FgcCard({ holdings, hidden }: { holdings: Holding[]; hidden: boo
         </div>
       )}
       {result.unclear.length > 0 && <Unclear items={result.unclear} hidden={hidden} />}
+      {result.boxes > 0 && (
+        <p className="text-muted text-sm">
+          As caixinhas entram no banco delas como RDB ou CDB, que é o comum. Se alguma for de fundo
+          ou Tesouro, escreva isso na descrição dela e ela sai da soma.
+        </p>
+      )}
       <p className="text-muted text-xs">
         Usa o último saldo informado. O app não sabe quais bancos são do mesmo conglomerado (eles
         dividem um limite só) nem se a conta é conjunta. Confira antes de decidir.

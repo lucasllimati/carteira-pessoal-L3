@@ -49,6 +49,7 @@ const slice = (target: string | null): ClassSlice => ({
 const watch = (ticker: string, gap: string | null): WatchItem => ({
   ticker,
   currency: "BRL",
+  asset_class: "acoes",
   ceiling_price: "10",
   max_price_to_book: null,
   note: null,
