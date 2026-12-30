@@ -4,6 +4,7 @@
  */
 import type { IncomeAnnounced, IncomeKind, IncomeOutlookAsset, IncomeOutlookMonth } from "./api";
 import { divideMoney, fromCents, percentOf, toCents } from "./decimal";
+import { type IncomePicks, picked } from "./income-picks";
 import { NOTHING, projectedPart, type ProjectionMode } from "./income-projection";
 
 export type HistoryScope = "received" | "forecast" | "all";
@@ -36,9 +37,7 @@ export type HistoryFilters = {
   by: HistoryBy;
   /** Ano das colunas de meses; "all" põe um ano por coluna. Sem efeito em `by: "year"`. */
   year: string;
-  ticker: string | null;
-  classKey: string | null;
-  kind: IncomeKind | null;
+  picks: IncomePicks;
 };
 
 export type HistoryCell = {
@@ -160,12 +159,7 @@ export function incomeHistory(
   today: string,
 ): HistoryTable {
   const { scope, by } = filters;
-  const wanted = payments.filter(
-    (p) =>
-      (filters.ticker === null || p.ticker === filters.ticker) &&
-      (filters.classKey === null || p.classKey === filters.classKey) &&
-      (filters.kind === null || p.kind === filters.kind),
-  );
+  const wanted = payments.filter((p) => picked(filters.picks, p));
   const byMonths = by === "year" || filters.year !== "all";
   const inScope = (day: string) =>
     scope === "all" || (scope === "received" ? day <= today : day > today);
@@ -188,12 +182,11 @@ export function incomeHistory(
     cell.payments.push(p);
   }
   // A projeção junta dividendo e JCP: não dá para separar por tipo.
-  if (scope !== "received" && by !== "kind" && filters.kind === null) {
+  if (scope !== "received" && by !== "kind" && filters.picks.kinds.length === 0) {
     for (const p of projections) {
       const year = p.month.slice(0, 4);
       if (
-        (filters.ticker !== null && p.ticker !== filters.ticker) ||
-        (filters.classKey !== null && p.classKey !== filters.classKey) ||
+        !picked(filters.picks, { ticker: p.ticker, classKey: p.classKey }) ||
         (by !== "year" && byMonths && year !== filters.year)
       ) {
         continue;

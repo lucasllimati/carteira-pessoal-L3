@@ -8,6 +8,7 @@ import {
   lastPayments,
   projectedIncome,
 } from "./income-history";
+import { NO_PICKS } from "./income-picks";
 import { outlookAsset, outlookMonth } from "./income-projection-fixture";
 
 const pay = (
@@ -39,9 +40,7 @@ const ALL: HistoryFilters = {
   scope: "all",
   by: "year",
   year: "2026",
-  ticker: null,
-  classKey: null,
-  kind: null,
+  picks: NO_PICKS,
 };
 const table = (over: Partial<HistoryFilters> = {}) =>
   incomeHistory(PAYMENTS, projected(), { ...ALL, ...over }, "2026-03-15");
@@ -80,9 +79,9 @@ describe("incomeHistory", () => {
   });
 
   it("filtra por classe e ativo com a projeção; por tipo, sem ela", () => {
-    expect(table({ classKey: "fiis" }).footer.total).toBe("135.00");
-    expect(table({ ticker: "ITSA4" }).footer.total).toBe("120.00");
-    expect(table({ kind: "dividendo" }).footer.total).toBe("110.00");
+    expect(table({ picks: { ...NO_PICKS, classes: ["fiis"] } }).footer.total).toBe("135.00");
+    expect(table({ picks: { ...NO_PICKS, tickers: ["ITSA4"] } }).footer.total).toBe("120.00");
+    expect(table({ picks: { ...NO_PICKS, kinds: ["dividendo"] } }).footer.total).toBe("110.00");
     expect(table({ by: "class" }).rows.map((r) => r.key)).toEqual(["fiis", "acoes"]);
     const may = table({ by: "ticker" }).rows.find((r) => r.key === "HGLG11")!.cells[4];
     expect(may).toMatchObject({ amount: "45.00", projections: [{ ticker: "HGLG11" }] });

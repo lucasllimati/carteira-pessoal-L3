@@ -371,6 +371,12 @@
 | `income-projection.test.ts` | Testes de `income-projection.ts`. |
 | `income-projection-fixture.ts` | Ativo e mês de projeção para os testes. |
 | `income-history.test.ts` | Testes de `income-history.ts`: recebido e previsto, filtros, média sem o mês em curso, variações e últimos pagamentos. |
+| `income-picks.ts` | O filtro único de Proventos: `picked` (passa ou não), `incomeNames` (ativo e classe de cada código), `outlookOf` (a projeção só de alguns ativos) e `receivedSums` (mês, ano, 12 meses e total do extrato). |
+| `income-picks.test.ts` | Testes de `income-picks.ts`. |
+| `income-calendar.ts` | Calendário de proventos: `calendarItems` (pagamento e data com), `followedItems` (data-ex dos acompanhados), `monthWeeks` e `addMonths`. |
+| `income-calendar.test.ts` | Testes de `income-calendar.ts`: semanas, virada de ano, anúncio em dois dias e acompanhado. |
+| `table-sort.ts` | Ordem de tabela pelo cabeçalho: `nextOrder` e `orderRows` (sem o dado, sempre no fim). |
+| `table-sort.test.ts` | Testes de `table-sort.ts`. |
 | `installments.ts` | À vista ou parcelado (`compareInstallments`): custo de hoje das parcelas e a taxa embutida. Simulação, em `number`. |
 | `installments.test.ts` | Sem juros, com desconto, primeira parcela na compra e campos inválidos. |
 | `last-visit.ts` | `nextVisit` (as duas datas guardadas no navegador) e `sinceLastVisit` (proventos e faturas entre elas). |

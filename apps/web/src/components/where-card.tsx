@@ -69,7 +69,9 @@ export function WhereCard({
         {view === "assets"
           ? " A meta de um ativo é dentro da classe dele. Renda fixa e outros estão em Por classe."
           : anyGoal
-            ? " O traço na barra é a meta."
+            ? rows.some((row) => markOf(row) !== null)
+              ? " O traço na barra é a meta."
+              : ""
             : " Defina as metas em Posições para ver quanto falta em cada classe."}
       </p>
       <Link href="/carteira" className={BTN_LINK}>
@@ -78,6 +80,10 @@ export function WhereCard({
     </Card>
   );
 }
+
+/** O traço só faz sentido quando a meta é % da mesma carteira que a barra. */
+const markOf = (row: WhereRow) =>
+  row.base === null && row.goals.length === 1 ? row.goals[0].target : null;
 
 export function WhereLine({
   row,
@@ -88,8 +94,7 @@ export function WhereLine({
   currency: CurrencyCode;
   hidden: boolean;
 }) {
-  // O traço só faz sentido quando a meta é % da mesma carteira que a barra.
-  const mark = row.base === null && row.goals.length === 1 ? row.goals[0].target : null;
+  const mark = markOf(row);
   return (
     <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 @lg:grid-cols-[7.5rem_minmax(0,1fr)_4rem_8rem]">
       <span className="truncate text-sm font-semibold">{row.label}</span>

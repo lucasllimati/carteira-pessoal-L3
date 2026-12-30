@@ -137,14 +137,17 @@ Qual rende mais depois do imposto? Compara até seis opções, com o imposto, a 
 
 ## Proventos (`/proventos`)
 
-- **Indicadores:** últimos 12 meses, média, este mês, total, dividend yield e yield on cost.
-- **O que vem pela frente:** os próximos 12 meses por ativo, separados em confirmado, anunciado e projetado, com a projeção normal, a pessimista e o eventual à parte. Embaixo de cada valor aparece quanto por cota foi usado; passar o mouse ou tocar abre a conta mês a mês e de onde ela saiu.
-- **Projetado e o que caiu:** meses fechados, ativo por ativo.
-- **Esperado e o que caiu na corretora:** o extrato da corretora ligada ao lado dos proventos, com o que faltou em destaque. "Lançar" grava o valor que caiu.
-- **Histórico mês a mês:** por ano, ativo, classe ou tipo, com filtros, melhores meses e planilha.
+- **Filtros da tela:** tipo, classe e ativo, numa linha no topo. Valem para tudo abaixo, também para o extrato.
+- **Indicadores:** este mês, este ano, 12 meses fechados (com média, dividend yield e yield on cost) e total.
+- **O que você recebeu:** o período à escolha, em colunas por mês ou por ano, dividido por classe, tipo ou setor. Por ativo, traz a média por mês e por cota; passar o mouse ou tocar num valor abre o que entrou na conta.
+- **O que vem pela frente:** os próximos 12 meses, com a escolha entre **Tudo**, **Confirmado** (já tem data e valor) e **Projeção** (pelo que cada ativo costuma pagar). Abra um mês para ver quais ativos pagam, quanto, em que dia e de onde saiu cada projeção.
+- **A conta de cada ativo, por cota** e **Projetado e o que caiu** ficam dentro de "O que vem pela frente".
+- **Calendário:** o mês com os pagamentos e as datas com. Toque num dia para ver só ele. "Incluir os que acompanho" traz a data-ex dos ativos da lista de acompanhamento.
+- **Histórico mês a mês:** por ano, ativo, classe ou tipo, com melhores meses e planilha.
 - **Evolução contra o ano passado**, em porcentagem e em reais.
 - **Últimos pagamentos:** 3, 6, 12 ou 24 de cada ativo, por cota ou pelo valor que caiu, com média, menor e maior.
-- **Análise com filtros:** por período, tipo, classe, setor e ativo. Por ativo, traz a média por mês e por cota; passar o mouse ou tocar num valor abre o que entrou na conta, mês a mês.
+- **Ordem das tabelas:** toque no nome da coluna para ordenar; de novo, inverte. O extrato tem a escolha da ordem ao lado do título.
+- **Esperado e o que caiu na corretora:** o extrato da corretora ligada ao lado dos proventos, com o que faltou em destaque. "Lançar" grava o valor que caiu.
 - **Buscar proventos:** procura na B3 e no Yahoo o que falta e o que está diferente.
 - **De quem os seus proventos dependem:** o maior pagador, os três maiores e a média por mês se o maior parar.
 - **Quais contas os proventos já pagam** e quanto falta investir para pagar mais uma.

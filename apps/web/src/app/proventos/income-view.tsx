@@ -32,6 +32,8 @@ import { HistoryCard } from "./history-card";
 import { DependenceCard } from "./dependence-card";
 import { BrokerCheckCard } from "./broker-check-card";
 import { OutlookCard } from "./outlook-card";
+import { IncomeCalendar } from "./income-calendar";
+import { IncomePicker } from "./income-picker";
 import * as api from "@/lib/api";
 import { paidOnExDate } from "@/lib/income-check";
 import type { IncomeEventItem, IncomeOverview } from "@/lib/api";
@@ -56,7 +58,17 @@ import {
 } from "@/lib/income-yield";
 import { todayIso } from "@/lib/forms";
 import { partsText } from "@/lib/income-groups";
-import { BTN_ACCENT, BTN_PANEL, CARD, ROW_LINK, ROW_QUIET } from "@/components/ui";
+import { CLASS_LABEL } from "@/lib/classes";
+import {
+  incomeNames,
+  NO_PICKS,
+  outlookOf,
+  pickCount,
+  picked,
+  receivedSums,
+} from "@/lib/income-picks";
+import { orderRows } from "@/lib/table-sort";
+import { BTN_ACCENT, BTN_PANEL, CARD, FIELD_BASE, ROW_LINK, ROW_QUIET } from "@/components/ui";
 
 export function IncomeView() {
   const { hidden, refresh, activePortfolioId } = usePortfolio();
@@ -331,24 +343,69 @@ function IncomeDashboard({
   // Em "Tudo", os totais somam em reais e o extrato mostra cada provento na moeda dele.
   const shown = useMemo(() => (rate ? incomeInReais(data, rate) : data), [data, rate]);
   const summary = shown.summary.find((s) => s.currency === currency);
-  const tickers = shown.tickers.filter((t) => t.currency === currency);
-  const events = data.events.filter((e) => all || e.currency === currency);
+  const [asked, setPicks] = useState(NO_PICKS);
+  const [order, setOrder] = useState<EventOrder>("new");
+  const today = todayIso();
+  const names = useMemo(
+    () => incomeNames(shown.tickers, portfolio?.positions ?? []),
+    [shown.tickers, portfolio?.positions],
+  );
+  const { options, picks } = useMemo(() => {
+    const items = shown.events
+      .filter((e) => e.currency === currency)
+      .map((e) => ({ kind: e.kind, ticker: names.mainOf(e.ticker) }));
+    const unique = <T extends string>(values: T[]) => [...new Set(values)].sort();
+    const custom = new Map((portfolio?.custom_classes ?? []).map((c) => [c.id, c.name]));
+    const className = (key: string) =>
+      custom.get(key) ?? CLASS_LABEL[key as api.AssetClass] ?? "Classe apagada";
+    const kinds = unique(items.map((e) => e.kind));
+    const codes = unique(items.map((e) => e.ticker));
+    const classes = unique(codes.map(names.classOf));
+    return {
+      options: {
+        kinds: kinds.map((kind) => [kind, KIND_LABEL[kind]] as const),
+        classes: classes.map((key) => [key, className(key)] as const),
+        tickers: codes.map((code) => [code, code] as const),
+      },
+      // Trocar a moeda pode deixar um filtro sem opção: ele deixa de valer.
+      picks: {
+        kinds: asked.kinds.filter((kind) => kinds.includes(kind)),
+        classes: asked.classes.filter((key) => classes.includes(key)),
+        tickers: asked.tickers.filter((code) => codes.includes(code)),
+      },
+    };
+  }, [shown.events, currency, names, portfolio?.custom_classes, asked]);
+  const filtered = pickCount(picks) > 0;
+  const keep = (code: string, kind?: api.IncomeKind) => {
+    const ticker = names.mainOf(code);
+    return picked(picks, { ticker, classKey: names.classOf(ticker), kind });
+  };
+  const mine = shown.events.filter((e) => e.currency === currency && keep(e.ticker, e.kind));
+  const received = receivedSums(mine, today);
+  const tickers = shown.tickers.filter((t) => t.currency === currency && keep(t.ticker));
+  const events = orderEvents(
+    data.events.filter((e) => (all || e.currency === currency) && keep(e.ticker, e.kind)),
+    order,
+  );
+  const upcoming = (months: IncomeOverview["outlook"]) =>
+    filtered ? outlookOf(months, (ticker) => keep(ticker)) : months;
   const heldPositions = (portfolio?.positions ?? []).filter((p) => all || p.currency === currency);
   const money = (value: string) => formatMoney(value, currency, hidden);
   const stock =
     portfolio && rate
       ? portfolioInReais(portfolio, rate).summary[0]
       : portfolio?.summary.find((s) => s.currency === currency);
+  // Com um filtro, o rendimento sobre a carteira inteira não diria nada.
   // DY e YoC só com os ativos que a carteira tem hoje (os vendidos ficam de fora).
   const held = heldIncome(
     tickers,
     heldPositions.map((p) => p.ticker),
   );
-  const dy = summary ? portfolioYield(held, stock) : null;
-  const yoc = summary && stock ? portfolioYieldOnCost(held, stock.total_cost) : null;
+  const dy = summary && !filtered ? portfolioYield(held, stock) : null;
+  const yoc = summary && stock && !filtered ? portfolioYieldOnCost(held, stock.total_cost) : null;
   const yocNote =
     yoc !== null ? `YoC: ${formatPercent(yoc, hidden).replace("+", "")} do custo` : null;
-  const story = summary ? incomeStory(summary, hidden) : null;
+  const story = summary && !filtered ? incomeStory(summary, hidden) : null;
 
   return (
     <>
@@ -356,6 +413,7 @@ function IncomeDashboard({
         {story ? <Story text={story} /> : <span />}
         <MoneyFilter view={view} />
       </div>
+      {summary && <IncomePicker picks={picks} options={options} onChange={setPicks} />}
       {!summary && (
         <NoIncomeYet
           currency={currency}
@@ -366,20 +424,41 @@ function IncomeDashboard({
       {summary && (
         <dl className="grid grid-cols-2 gap-3 xl:grid-cols-4">
           <Kpi
-            label="12 meses fechados"
-            value={money(summary.last_12_months)}
+            label="Este mês"
+            value={money(received.thisMonth)}
             note={
-              [
-                dy !== null
-                  ? `DY: ${formatPercent(dy, hidden).replace("+", "")} do valor de hoje`
-                  : quotes
-                    ? null
-                    : "Ligue as cotações para ver o DY",
-                yocNote,
-                estimatedNote(summary.estimated_12_months, money),
-              ]
-                .filter(Boolean)
-                .join(" · ") || undefined
+              filtered
+                ? "Só o que passa no filtro"
+                : [
+                    estimatedNote(summary.estimated_this_month, money),
+                    `Mês passado: ${money(summary.previous_month)}`,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")
+            }
+          />
+          <Kpi
+            label="Este ano"
+            value={money(received.thisYear)}
+            note={`Ano passado inteiro: ${money(received.lastYear)}`}
+          />
+          <Kpi
+            label="12 meses fechados"
+            value={money(filtered ? received.closedYear : summary.last_12_months)}
+            note={
+              filtered
+                ? undefined
+                : [
+                    `${money(summary.monthly_average)} por mês (${averageNote(summary.average_months)})`,
+                    dy !== null
+                      ? `DY: ${formatPercent(dy, hidden).replace("+", "")} do valor de hoje`
+                      : quotes
+                        ? null
+                        : "Ligue as cotações para ver o DY",
+                    yocNote,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")
             }
             hint={
               dy !== null ? "Dividend yield (DY)" : yoc !== null ? "Yield on cost (YoC)" : undefined
@@ -387,28 +466,13 @@ function IncomeDashboard({
             highlight
           />
           <Kpi
-            label="Média por mês"
-            value={money(summary.monthly_average)}
-            note={averageNote(summary.average_months)}
-          />
-          <Kpi
-            label="Este mês"
-            value={money(summary.this_month)}
-            note={[
-              estimatedNote(summary.estimated_this_month, money),
-              `Mês passado: ${money(summary.previous_month)}`,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          />
-          <Kpi
             label="Total recebido"
-            value={money(summary.total)}
+            value={money(received.total)}
             note={[
-              estimatedNote(summary.estimated_total, money),
-              summary.upcoming === "0.00"
+              filtered ? null : estimatedNote(summary.estimated_total, money),
+              received.upcoming === "0.00"
                 ? "Só o que já caiu"
-                : `A receber: ${money(summary.upcoming)}`,
+                : `A receber: ${money(received.upcoming)}`,
             ]
               .filter(Boolean)
               .join(" · ")}
@@ -430,28 +494,14 @@ function IncomeDashboard({
 
       {summary && (
         <>
-          <OutlookCard
-            outlook={shown.outlook}
-            thisMonth={shown.this_month}
-            checked={shown.checked}
-            events={shown.events}
-            announced={data.announced}
-            currency={currency}
-            today={todayIso()}
-            hidden={hidden}
-          />
-
-          {activePortfolio?.is_main && currency === "BRL" && (
-            <BrokerCheckCard hidden={hidden} onRegistered={onChanged} />
-          )}
-
-          <PhoneFold title="Análise com filtros" hint="Por período, tipo e ativo">
+          <PhoneFold title="O que você recebeu" hint="Por mês ou ano, tipo e ativo">
             <IncomeAnalysisCard
               currency={currency}
               rate={rate}
               hidden={hidden}
               revision={data}
               events={shown.events}
+              picks={picks}
               firstIncome={data.events.reduce<string | null>(
                 (first, e) => (first === null || e.pay_date < first ? e.pay_date : first),
                 null,
@@ -459,26 +509,28 @@ function IncomeDashboard({
             />
           </PhoneFold>
 
-          {currency === "BRL" && <RealGrowthCard hidden={hidden} />}
-          {activePortfolio?.is_main && currency === "BRL" && (
-            <BillsCard
-              lastTwelve={data.summary.find((s) => s.currency === "BRL")?.last_12_months ?? "0.00"}
-              yearlyPct={all ? null : (dy ?? yoc)}
-              hidden={hidden}
-            />
-          )}
+          <OutlookCard
+            outlook={upcoming(shown.outlook)}
+            thisMonth={upcoming(shown.this_month)}
+            // A conferência soma a carteira inteira.
+            checked={filtered ? [] : shown.checked}
+            events={mine}
+            announced={data.announced.filter((a) => keep(a.ticker, a.kind))}
+            currency={currency}
+            today={today}
+            hidden={hidden}
+          />
 
-          <section aria-labelledby="por-ativo" className="bg-surface rounded-2xl p-5 sm:p-6">
-            <h2 id="por-ativo" className="font-display mb-1 text-lg font-semibold">
-              Quem mais pagou
-            </h2>
-            <p className="text-muted mb-4 text-sm">
-              Nos 12 meses fechados (sem o mês em curso). Yield on cost é o rendimento sobre o que
-              você pagou: proventos ÷ custo do ativo.
-            </p>
-            <TickerRanking tickers={tickers} money={money} hidden={hidden} />
-          </section>
-          <DependenceCard tickers={tickers} money={money} hidden={hidden} />
+          <IncomeCalendar
+            events={mine}
+            announced={
+              currency === "BRL" ? data.announced.filter((a) => keep(a.ticker, a.kind)) : []
+            }
+            currency={currency}
+            today={today}
+            hidden={hidden}
+          />
+
           <PhoneFold title="Histórico mês a mês" hint="Todos os meses, em gráfico e tabela">
             <HistoryCard
               events={shown.events}
@@ -487,23 +539,70 @@ function IncomeDashboard({
                 (m) => m.currency === currency,
               )}
               tickers={shown.tickers}
+              picks={picks}
               currency={currency}
               hidden={hidden}
             />
           </PhoneFold>
+
+          <div className="grid gap-6 xl:grid-cols-2">
+            <section aria-labelledby="por-ativo" className={CARD}>
+              <div>
+                <h2 id="por-ativo" className="font-display text-lg font-semibold">
+                  Quem mais pagou
+                </h2>
+                <p className="text-muted text-sm">
+                  Nos 12 meses fechados (sem o mês em curso). Yield on cost é o rendimento sobre o
+                  que você pagou: proventos ÷ custo do ativo.
+                </p>
+              </div>
+              <TickerRanking tickers={tickers} money={money} hidden={hidden} />
+            </section>
+            <DependenceCard tickers={tickers} money={money} hidden={hidden} />
+          </div>
+          <div className="grid items-start gap-6 xl:grid-cols-2">
+            {currency === "BRL" && <RealGrowthCard hidden={hidden} />}
+            {activePortfolio?.is_main && currency === "BRL" && (
+              <BillsCard
+                lastTwelve={
+                  data.summary.find((s) => s.currency === "BRL")?.last_12_months ?? "0.00"
+                }
+                yearlyPct={all ? null : (dy ?? yoc)}
+                hidden={hidden}
+              />
+            )}
+          </div>
+
+          {activePortfolio?.is_main && currency === "BRL" && (
+            <BrokerCheckCard hidden={hidden} onRegistered={onChanged} />
+          )}
 
           <section aria-labelledby="extrato-proventos" className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 id="extrato-proventos" className="font-display text-xl font-semibold">
                 Extrato de proventos
               </h2>
-              <TableDownload
-                hidden={hidden}
-                screen="proventos"
-                what="os proventos"
-                columns={INCOME_COLUMNS}
-                rows={events}
-              />
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  aria-label="Ordem do extrato"
+                  value={order}
+                  onChange={(event) => setOrder(event.target.value as EventOrder)}
+                  className={FIELD_BASE}
+                >
+                  {Object.entries(ORDERS).map(([key, label]) => (
+                    <option key={key} value={key}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+                <TableDownload
+                  hidden={hidden}
+                  screen="proventos"
+                  what="os proventos"
+                  columns={INCOME_COLUMNS}
+                  rows={events}
+                />
+              </div>
             </div>
             <p className="text-muted -mt-2 text-sm">
               Quando há valor por cota, o total muda sozinho se você corrigir as compras.
@@ -527,6 +626,20 @@ function IncomeDashboard({
       )}
     </>
   );
+}
+
+const ORDERS = {
+  new: "Mais novo primeiro",
+  old: "Mais antigo primeiro",
+  amount: "Maior valor primeiro",
+  ticker: "Ativo (A a Z)",
+} as const;
+type EventOrder = keyof typeof ORDERS;
+
+function orderEvents(events: IncomeEventItem[], order: EventOrder): IncomeEventItem[] {
+  if (order === "new") return events; // é a ordem da API
+  if (order === "amount") return orderRows(events, (e) => toChartNumber(e.amount), true);
+  return orderRows(events, (e) => (order === "ticker" ? e.ticker : e.pay_date), false);
 }
 
 function Kpi({

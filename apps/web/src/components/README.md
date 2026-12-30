@@ -175,6 +175,7 @@
 | `use-scoped-resource.ts` | `useScopedResource(load, scope)`: `useResource` que volta a "carregando" quando a moeda ou a classe muda, para não mostrar os números de antes. |
 | `phone-fold.tsx` | `PhoneFold`: no celular, um cartão longo começa recolhido numa linha; de `md` para cima nada muda. |
 | `phone-fold.test.tsx` | Começa recolhido, com o conteúdo na página. |
+| `sort-head.tsx` | `SortHead`: cabeçalho de tabela que ordena no toque e inverte no segundo (`aria-sort`); a conta está em `lib/table-sort.ts`. |
 | `fold.tsx` | `Fold`: seção secundária recolhida numa linha em qualquer largura (`details` do navegador): Vendas, "E se eu não tivesse vendido?" e Direitos, em Posições. |
 | `fund-quote.tsx` | `FundQuote`: valor de hoje do fundo pela cota da CVM, com "Usar como saldo". |
 | `fund-quote.test.tsx` | A conta, o saldo já usado, valores ocultos e sem cota. |
