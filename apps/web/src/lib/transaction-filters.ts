@@ -3,12 +3,13 @@
  * guarda neste navegador, a soma do que apareceu e o CSV. O texto procurado (às vezes um
  * nome) nunca vai à API.
  */
-import type { FinanceTransaction } from "./api";
+import type { FinanceTransaction, PaymentWay } from "./api";
 import { csvCell } from "./csv";
 import { sumMoney, toCents } from "./decimal";
 import type { CurrencyCode } from "./format";
 import { formatDate } from "./format";
 import { parseDecimalInput } from "./forms";
+import { WAY_LABELS } from "./payment-ways";
 
 export type Filters = {
   account: string;
@@ -39,6 +40,8 @@ export type Filters = {
   installments?: boolean;
   /** Só o que tem parte de outra pessoa. */
   others?: boolean;
+  /** Como foi pago. */
+  paid?: PaymentWay;
   /** Só os que têm lembrete. */
   reminder?: boolean;
 };
@@ -48,6 +51,7 @@ export type Extra = {
   people?: readonly string[];
   linked?: boolean;
   bank?: string;
+  way?: PaymentWay;
 };
 export const SOURCES: { value: FinanceTransaction["origin"]; label: string }[] = [
   { value: "bank", label: "Open Finance" },
@@ -83,7 +87,8 @@ export const hasFilter = (f: Filters) =>
 
 /** Quantos dos "Mais filtros" estão em uso. */
 export const countMore = (f: Filters) =>
-  [f.person, f.link, f.min, f.max, f.installments, f.others, f.reminder].filter(Boolean).length;
+  [f.person, f.link, f.min, f.max, f.installments, f.others, f.reminder, f.paid].filter(Boolean)
+    .length;
 
 /** Sem os "Mais filtros". */
 export const NO_MORE = {
@@ -94,6 +99,7 @@ export const NO_MORE = {
   installments: undefined,
   others: undefined,
   reminder: undefined,
+  paid: undefined,
 } satisfies Partial<Filters>;
 
 const limit = (text: string | undefined) => {
@@ -113,6 +119,7 @@ export function matches(item: FinanceTransaction, filters: Filters, extra: Extra
   if (filters.way && filters.way !== (item.amount.startsWith("-") ? "out" : "in")) return false;
   if (filters.person && !extra.people?.includes(filters.person)) return false;
   if (filters.bank && filters.bank !== extra.bank) return false;
+  if (filters.paid && filters.paid !== extra.way) return false;
   if (filters.source && filters.source !== item.origin) return false;
   if (
     filters.subcategory &&
@@ -155,6 +162,7 @@ export function readSaved(text: string | null): SavedFilter[] {
           ["account", "category", "q"].every((key) => typeof item.filters?.[key] === "string") &&
           ["pending", "year"].every((key) => typeof item.filters?.[key] === "boolean") &&
           [undefined, "in", "out"].includes(item.filters.way) &&
+          (item.filters.paid === undefined || item.filters.paid in WAY_LABELS) &&
           [undefined, "with", "without"].includes(item.filters.link) &&
           [undefined, ...SOURCES.map((s) => s.value)].includes(item.filters.source) &&
           (["person", "min", "max", "bank", "subcategory"] as const).every((key) =>

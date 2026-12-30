@@ -18,6 +18,7 @@ import { entryOf } from "@/lib/entry-name";
 import { MAX_REMINDER } from "@/lib/entry-reminders";
 import { formatMoney } from "@/lib/format";
 import type { Hint } from "@/lib/reconcile";
+import { AUTO_WAY, WAY_CHOICES } from "@/lib/payment-ways";
 import { parseTags, tagError } from "@/lib/tags";
 
 import { CategoryOptions } from "./category-options";
@@ -366,6 +367,29 @@ function Cell({
       </select>
     );
   }
+  if (id === "way" && item.transfer_id === null && context.ways?.get(item.id) !== "card")
+    return (
+      <select
+        aria-label={`Forma de pagamento de ${name}`}
+        value={item.paid_with ?? AUTO_WAY}
+        disabled={busy}
+        onChange={(event) =>
+          onEdit({
+            paid_with: WAY_CHOICES.find((c) => c.value === event.target.value)?.value ?? AUTO_WAY,
+          })
+        }
+        className={`${CONTROL} w-40`}
+      >
+        <option value={AUTO_WAY}>
+          {value && item.paid_with === null ? `${value} (automático)` : "Automático"}
+        </option>
+        {WAY_CHOICES.map((choice) => (
+          <option key={choice.value} value={choice.value}>
+            {choice.label}
+          </option>
+        ))}
+      </select>
+    );
   if (id === "checked" || id === "fixed")
     return (
       <input

@@ -253,7 +253,7 @@ O mês fica escolhido no topo. As abas se dividem em **Dia a dia** e **Configura
   - No Caminho, o dinheiro que alguém devolveu e você ligou a um gasto aparece como **Reembolsos**, apontando para o gasto que ele pagou, também no cartão. Ali o gasto aparece inteiro; nos totais do mês continua valendo só a sua parte.
   - **Cascata:** do que entrou, menos cada gasto, até o que sobrou.
   - **Categorias:** para onde foi cada real, no mês ou em 12 meses; gastos por categoria e subcategoria, em horas de trabalho se você quiser; essencial × escolha.
-  - **Cartão, Pix e investido:** por onde saiu o dinheiro do mês: cartão de crédito (cada cartão com o banco, à vista e parcelas), Pix, transferência, boleto, débito, dinheiro, tarifas e impostos, e o que o banco não diz. Em **Ver e trocar a forma** você diz a forma de um lançamento ou de todos os daquela conta, e os próximos com o mesmo texto já vêm iguais; também dá na janela do lançamento, em **Forma de pagamento**. No cartão de crédito, a forma vem da conta. Ao lado, o que foi investido ou guardado (pela categoria fora dos totais, ou transferido para a conta da corretora) e o que voltou em resgates, que não contam como gasto.
+  - **Cartão, Pix e investido:** por onde saiu o dinheiro do mês, com o total do mês anterior ao lado: cartão de crédito (cada cartão com o banco, à vista e parcelas), Pix, transferência, boleto, débito, dinheiro, tarifas e impostos, e o que o banco não diz. Em **Ver e trocar a forma** você diz a forma de um lançamento ou de todos os daquela conta, e os próximos com o mesmo texto já vêm iguais; também dá na janela do lançamento, em **Forma de pagamento**. No cartão de crédito, a forma vem da conta. Ao lado, o que foi investido ou guardado (pela categoria fora dos totais, ou transferido para a conta da corretora) e o que voltou em resgates, que não contam como gasto.
   - **Contra o normal:** o ritmo do mês, dia a dia, e cada categoria contra a sua média.
   - **6 meses:** receitas e gastos mês a mês, com as médias.
 - **Quanto dá para gastar por dia** até o fim do mês.
@@ -268,7 +268,7 @@ O mês fica escolhido no topo. As abas se dividem em **Dia a dia** e **Configura
 ### Lançamentos
 
 - Lista ou tabela, com colunas à sua escolha, filtros guardados e busca.
-- **Filtros:** período, entradas ou saídas, banco, conta, fonte (Open Finance, extrato, planilha ou à mão), categoria, subcategoria, pessoa, vínculo e valor.
+- **Filtros:** período, entradas ou saídas, banco, conta, fonte (Open Finance, extrato, planilha ou à mão), categoria, subcategoria, pessoa, vínculo, forma de pagamento e valor.
 - **Limpar vínculos do mês:** solta devoluções, transferências e de onde saiu o dinheiro, para você refazer. Nome, categoria, subcategoria e o resto ficam.
 - **Todos, Para resolver, Lembretes e Por renda.**
 - **Lembretes** (`?aba=lembretes`): os lançamentos que você quer rever (dividir, decidir, acompanhar), de qualquer mês, em "Para agora", "Mais adiante" e "Sem dia marcado". Cada um tem **Resolvido**, **Lembrar de novo** e **Abrir**. No dia marcado, aparece também em Pendências.
@@ -279,7 +279,7 @@ O mês fica escolhido no topo. As abas se dividem em **Dia a dia** e **Configura
   - **Escolher gastos** troca o que cada entrada pagou, e **Mudar a ordem** diz qual renda paga primeiro.
 - Na **tabela**, os títulos ficam parados no alto e a descrição, à esquerda, e o **Abrir**, à direita, ficam no lugar enquanto você rola; as duas barras de rolagem ficam sempre na tela.
 - **Gráficos do que está na lista** (Todos → **Ver gráficos**): seguem os filtros da tela.
-  - **Comparar:** o gasto ou a renda por categoria (ou subcategoria, com uma categoria no filtro), loja ou pessoa e conta, ao lado do mês ou do ano de antes, com o que mais subiu e o que mais caiu. No mês que ainda corre, os dois lados vão só até o mesmo dia. Toque num nome para filtrar a lista por ele.
+  - **Comparar:** o gasto ou a renda por categoria (ou subcategoria, com uma categoria no filtro), loja ou pessoa, conta e forma de pagamento, ao lado do mês ou do ano de antes, com o que mais subiu e o que mais caiu. No mês que ainda corre, os dois lados vão só até o mesmo dia. Toque num nome para filtrar a lista por ele.
   - **Dia a dia** (ou mês a mês, no ano inteiro): os gastos, a renda ou **Os dois**, com quanto sobrou até ali.
   - Só conta a sua parte: transferências, dinheiro guardado e o que é de outra pessoa ficam de fora.
 - **Escreva numa frase** (Novo lançamento): "mercado 120 ontem no pix", "tênis 300 em 3x no cartão", "recebi 200 dia 5". O app preenche nome, valor, data, conta, parcelas, forma de pagamento e a categoria que você usou da última vez. Se já houver um de mesmo valor em dias próximos, ele avisa. Nada é salvo até você conferir.
@@ -298,6 +298,7 @@ O mês fica escolhido no topo. As abas se dividem em **Dia a dia** e **Configura
   - **Lançar a compra que falta** (ou a entrada, se o lançamento for um gasto): com data, conta ou cartão, categoria, quem devolveu e observação. Entra já ligada ao salvar. Se voltou só uma parte, o resto pode ficar a receber da pessoa.
   - **Separar só a compra** de uma fatura paga: a compra vira um lançamento dela e o pagamento passa a contar só o resto, sem contar duas vezes.
   - **Uma pessoa me devia**: marca o que falta receber, ou lança na hora e já liga.
+- **Forma de pagamento:** também é uma coluna da tabela, que se troca ali mesmo, e um campo em Mudar vários.
 - Mudar vários de uma vez, ligar lançamentos e ver o que mudou em cada um.
 - **Recorrentes do mês:** lançar, pular ou mudar o valor.
 

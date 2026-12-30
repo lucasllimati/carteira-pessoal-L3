@@ -2,11 +2,15 @@
 
 import { MoneyInput } from "@/components/number-input";
 import { FIELD_BASE, ROW_LINK } from "@/components/ui";
+import type * as api from "@/lib/api";
+import { WAY_LABELS } from "@/lib/payment-ways";
 import { countMore, type Filters, NO_MORE } from "@/lib/transaction-filters";
 
 const PICK = `${FIELD_BASE} min-w-0 max-sm:flex-1 max-sm:basis-36 sm:max-w-52`;
 
-/** Pessoa, ligação, faixa de valor, parcelados, parte de terceiros e lembrete. */
+const WAYS = Object.keys(WAY_LABELS) as api.PaymentWay[];
+
+/** Pessoa, ligação, forma de pagamento, faixa de valor, parcelados, parte de terceiros e lembrete. */
 export function MoreFilters({
   filters,
   people,
@@ -47,6 +51,19 @@ export function MoreFilters({
           <option value="">Com e sem vínculo</option>
           <option value="with">Só com vínculo</option>
           <option value="without">Só sem vínculo</option>
+        </select>
+        <select
+          aria-label="Forma de pagamento"
+          value={filters.paid ?? ""}
+          onChange={(e) => onChange({ paid: WAYS.find((way) => way === e.target.value) })}
+          className={PICK}
+        >
+          <option value="">Qualquer forma de pagamento</option>
+          {WAYS.map((way) => (
+            <option key={way} value={way}>
+              {WAY_LABELS[way]}
+            </option>
+          ))}
         </select>
         {(["min", "max"] as const).map((key) => (
           <MoneyInput

@@ -359,6 +359,8 @@ class Changes:
     is_fixed: bool | None = None
     reconciled: bool | None = None
     add_tags: Sequence[str] = ()
+    # Falso = fica como está; nulo = a do texto do banco.
+    paid_with: PaymentWay | Literal[False] | None = False
 
 
 def update_several(fin: Finance, ids: Collection[uuid.UUID], changes: Changes) -> None:
@@ -384,6 +386,8 @@ def update_several(fin: Finance, ids: Collection[uuid.UUID], changes: Changes) -
             row.is_fixed = changes.is_fixed
         if changes.reconciled is not None:
             row.reconciled = changes.reconciled
+        if changes.paid_with is not False:
+            put_paid_with(fin, row, changes.paid_with)
     fin.audit.record(fin.user_id, "finance.entries_changed", f"{len(rows)} lançamentos")
 
 
@@ -399,6 +403,7 @@ class Fields:
     reconciled: bool
     tags: Sequence[str]
     title: str | None
+    paid_with: PaymentWay | Literal[False] | None = False  # falso = deixa como está
 
 
 def set_fields(fin: Finance, items: Sequence[Fields]) -> None:
@@ -424,6 +429,8 @@ def set_fields(fin: Finance, items: Sequence[Fields]) -> None:
         row.is_fixed = item.is_fixed
         row.reconciled = item.reconciled
         row.tags = clean_tags(item.tags)
+        if item.paid_with is not False and item.paid_with != row.paid_with:
+            put_paid_with(fin, row, item.paid_with)
     fin.audit.record(fin.user_id, "finance.entries_changed", f"{len(rows)} lançamentos")
 
 

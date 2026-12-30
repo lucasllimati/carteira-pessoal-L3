@@ -146,6 +146,7 @@ describe("colunas da tabela", () => {
       "category_source",
       "id",
       "is_fixed",
+      "paid_with",
       "reconciled",
       "subcategory_id",
       "tags",

@@ -30,6 +30,7 @@ import { formatDate, formatDay, formatMoney } from "@/lib/format";
 import { linkPlan, type LinkPlan, owedBy } from "@/lib/link-marked";
 import { firstPage, limitFor, remaining, showMore } from "@/lib/paging";
 import { readOwn, writeOwn } from "@/lib/person-store";
+import { waysById } from "@/lib/payment-ways";
 import { count } from "@/lib/plural";
 import { leftOf } from "@/lib/reconcile";
 import {
@@ -195,6 +196,7 @@ export function TransactionsTab({
     filters.installments,
     filters.others,
     filters.reminder,
+    filters.paid,
     filters.bank,
     filters.source,
     filters.subcategory,
@@ -230,6 +232,16 @@ export function TransactionsTab({
     [needsLinks, month, review, chosen.year],
   );
   const links = useResource(loadLinks);
+  const needsWays =
+    filters.paid !== undefined || (table && view.columns.some((c) => c.id === "way" && c.on));
+  const loadWays = useCallback(
+    async () =>
+      needsWays
+        ? waysById(await whenFree(() => api.listEntryWays(month, !review && chosen.year)))
+        : null,
+    [needsWays, month, review, chosen.year],
+  );
+  const wayList = useResource(loadWays);
   const [open, setOpen] = useState<Open | null>(null);
   // Resolvidos na própria linha: ficam até a pessoa sair daqui, para "aplicar a parecidos".
   const [kept, setKept] = useState<ReadonlySet<string>>(NONE);
@@ -257,6 +269,7 @@ export function TransactionsTab({
       subs.reload(),
       debts.reload(),
       links.reload(),
+      wayList.reload(),
       onChanged(),
     ]);
     setVersion((n) => n + 1);
@@ -302,6 +315,7 @@ export function TransactionsTab({
   const inCategory = subcategories.filter((sub) => sub.category_id === filters.category);
   const people = debts.state.kind === "ready" ? debts.state.data : NO_PEOPLE;
   const linked = links.state.kind === "ready" ? links.state.data : null;
+  const ways = wayList.state.kind === "ready" ? wayList.state.data : null;
   const context: Context = {
     accounts: names,
     categories,
@@ -309,15 +323,17 @@ export function TransactionsTab({
     people,
     links: linked ?? new Map(),
     boxed,
+    ways: ways ?? undefined,
   };
-  const keep = (item: api.FinanceTransaction) =>
+  const keep = (item: api.FinanceTransaction, known = ways) =>
     matches(item, filters, {
       text: searchText(item, subcategories, people),
       people: peopleIn(item, people),
       linked: linked?.has(item.id),
       bank: bankOf.get(item.account_id),
+      way: known?.get(item.id),
     });
-  const matching = all.filter(keep);
+  const matching = all.filter((item) => keep(item));
   const shown = table ? sortEntries(matching, view.sort, context) : matching;
   const columns = view.columns.filter((c) => c.on).map((c) => c.id);
   const everyone = [
@@ -884,6 +900,9 @@ export function TransactionsTab({
                 onAccept={accept}
                 onClear={() => setPicked(null)}
               />
+            )}
+            {wayList.state.kind === "error" && (
+              <LoadError message={wayList.state.message} onRetry={wayList.reload} />
             )}
             {table && links.state.kind === "error" && (
               <LoadError message={links.state.message} onRetry={links.reload} />

@@ -34,6 +34,7 @@ import {
   formatMonthLong,
   toChartNumber,
 } from "@/lib/format";
+import { WAY_LABELS, waysById } from "@/lib/payment-ways";
 import { count } from "@/lib/plural";
 import type { Filters } from "@/lib/transaction-filters";
 import { whenFree } from "@/lib/when-free";
@@ -47,6 +48,7 @@ const SERIES: Record<Way, ChartSeries> = {
 const zero = (value: string) => toCents(value) === BigInt(0);
 const abs = (value: string) => value.replace("-", "");
 
+type Ways = ReadonlyMap<string, api.PaymentWay>;
 type Common = {
   /** Os que a lista mostra, já filtrados. */
   items: api.FinanceTransaction[];
@@ -67,7 +69,7 @@ export function EntryInsights({
   ...common
 }: Common & {
   /** O mesmo filtro da lista, para o período anterior. */
-  keep: (item: api.FinanceTransaction) => boolean;
+  keep: (item: api.FinanceTransaction, ways: Ways) => boolean;
   onPath: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -101,25 +103,26 @@ function Loaded({
   keep,
   onPath,
   ...common
-}: Common & { keep: (item: api.FinanceTransaction) => boolean; onPath: () => void }) {
+}: Common & { keep: (item: api.FinanceTransaction, ways: Ways) => boolean; onPath: () => void }) {
   const { filters, month } = common;
   const compare = canCompare(filters);
-  const load = useCallback(
-    async () =>
-      compare
-        ? whenFree(() =>
-            api.listFinanceTransactions({
-              month: monthBefore(month, filters.year),
-              account_id: filters.account || undefined,
-              category_id:
-                filters.category && filters.category !== "none" ? filters.category : undefined,
-              uncategorized: filters.category === "none",
-              whole_year: filters.year,
-            }),
-          )
-        : null,
-    [compare, month, filters.account, filters.category, filters.year],
-  );
+  const load = useCallback(async () => {
+    const earlier = monthBefore(month, filters.year);
+    // Um de cada vez: a API decifra os textos do período em cada pedido.
+    const ways = await whenFree(() => api.listEntryWays(month, filters.year));
+    if (!compare) return { before: null, ways: waysById(ways) };
+    const old = await whenFree(() => api.listEntryWays(earlier, filters.year));
+    const before = await whenFree(() =>
+      api.listFinanceTransactions({
+        month: earlier,
+        account_id: filters.account || undefined,
+        category_id: filters.category && filters.category !== "none" ? filters.category : undefined,
+        uncategorized: filters.category === "none",
+        whole_year: filters.year,
+      }),
+    );
+    return { before, ways: waysById([...ways, ...old]) };
+  }, [compare, month, filters.account, filters.category, filters.year]);
   const { state, reload } = useResource(load);
   if (state.kind === "loading")
     return (
@@ -132,7 +135,12 @@ function Loaded({
       {state.kind === "error" && <LoadError message={state.message} onRetry={reload} />}
       <InsightCharts
         {...common}
-        before={state.kind === "ready" ? (state.data?.filter(keep) ?? null) : null}
+        before={
+          state.kind === "ready"
+            ? (state.data.before?.filter((item) => keep(item, state.data.ways)) ?? null)
+            : null
+        }
+        ways={state.kind === "ready" ? state.data.ways : undefined}
         today={todayIso()}
       />
       <button type="button" onClick={onPath} className={`${BTN_LINK} self-start`}>
@@ -152,11 +160,14 @@ export function InsightCharts({
   subcategories,
   hidden,
   today,
+  ways: paid,
   onFilter,
 }: Common & {
   /** O período anterior com os mesmos filtros; nulo = não dá para comparar. */
   before: api.FinanceTransaction[] | null;
   today: string;
+  /** A forma de cada um, dos dois períodos. */
+  ways?: Ways;
 }) {
   const [view, setView] = useState<View>("groups");
   const [picked, setPicked] = useState<GroupBy | null>(null);
@@ -197,20 +208,22 @@ export function InsightCharts({
       : { value: "category", label: "Categoria" },
     { value: "place", label: way === "out" ? "Loja ou pessoa" : "Quem pagou" },
     { value: "account", label: "Conta" },
+    { value: "way", label: "Forma" },
   ];
   const by = groupings.find((g) => g.value === picked)?.value ?? groupings[0].value;
   const lists = {
     category: new Map(categories.map((c) => [c.id, c.name])),
     subcategory: new Map(subcategories.map((s) => [s.id, s.name])),
     account: new Map(accounts.map((a) => [a.id, a.name])),
+    way: new Map<string, string>(Object.entries(WAY_LABELS)),
   };
-  const rows = groupRows(now, old, way, by, (kind, id) =>
+  const nameOf = (kind: GroupBy, id: string | null) =>
     id === null
       ? kind === "subcategory"
         ? "Sem subcategoria"
         : "Sem categoria"
-      : ((kind === "place" ? undefined : lists[kind].get(id)) ?? "Apagada"),
-  );
+      : ((kind === "place" ? undefined : lists[kind].get(id)) ?? "Apagada");
+  const rows = groupRows(now, old, way, by, nameOf, paid);
   const show = (value: string) => formatMoney(value, currency, hidden);
   const [total, last] = [totalOf(now, way), totalOf(old, way)];
   const diff = subtractMoney(total, last);
@@ -227,7 +240,9 @@ export function InsightCharts({
           ? { subcategory: key }
           : by === "account"
             ? { account: key }
-            : { q: label },
+            : by === "way"
+              ? { paid: (Object.keys(WAY_LABELS) as api.PaymentWay[]).find((w) => w === key) }
+              : { q: label },
     );
 
   return (

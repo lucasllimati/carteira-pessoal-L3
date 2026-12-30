@@ -19,6 +19,10 @@ export const AUTO_WAY = "auto";
 const CHOICES: PaidWith[] = ["pix", "boleto", "transfer", "debit", "cash", "fee"];
 export const WAY_CHOICES = CHOICES.map((value) => ({ value, label: WAY_LABELS[value] }));
 
+export const waysById = (
+  rows: readonly { transaction_id: string; way: PaymentWay }[],
+): ReadonlyMap<string, PaymentWay> => new Map(rows.map((row) => [row.transaction_id, row.way]));
+
 export type WayAccount = {
   id: string;
   name: string;

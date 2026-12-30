@@ -4,6 +4,7 @@
   gasto acumulado do mês contra o normal.
 - `GET /finance/payment-ways?month=AAAA-MM`: por onde saiu o dinheiro (cartão, Pix, boleto) e o
   que foi investido.
+- `GET /finance/entry-ways?month=`: a forma de cada lançamento do mês (ou do ano).
 - `PUT /finance/payment-ways`: a pessoa diz a forma de um ou mais lançamentos.
 - `GET /finance/cards/{id}/upcoming?month=AAAA-MM`: o que já está comprometido nas próximas
   faturas do cartão (alheio = 404).
@@ -32,7 +33,7 @@ from carteira.api.routes.finance import (
 from carteira.application.finance.budgets import move_budget
 from carteira.application.finance.cards import upcoming_invoices
 from carteira.application.finance.insights import month_insights
-from carteira.application.finance.payment_ways import choose_way, month_payment_ways
+from carteira.application.finance.payment_ways import choose_way, entry_ways, month_payment_ways
 from carteira.domain.finance.payment_way import PaymentWay
 
 router = APIRouter(prefix="/finance", tags=["finanças"], dependencies=[Depends(require_web_client)])
@@ -171,6 +172,25 @@ def payment_ways(fin: Fin, gate: Gate, month: Month) -> PaymentWaysOut:
             for s in found.saved
         ],
     )
+
+
+class EntryWayOut(BaseModel):
+    transaction_id: uuid.UUID
+    way: PaymentWay
+
+
+@router.get("/entry-ways")
+def list_entry_ways(
+    *, fin: Fin, gate: Gate, month: Month, whole_year: bool = False
+) -> list[EntryWayOut]:
+    period = calendar_month(month)
+    start, end = period.first_day(), period.last_day()
+    if whole_year:
+        start, end = date(period.year, 1, 1), date(period.year, 12, 31)
+    with finance_slot(gate, fin.user_id), finance_errors():
+        return [
+            EntryWayOut(transaction_id=key, way=way) for key, way in entry_ways(fin, start, end)
+        ]
 
 
 @router.put("/payment-ways", status_code=status.HTTP_204_NO_CONTENT)

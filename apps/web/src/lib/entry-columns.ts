@@ -2,13 +2,14 @@
  * A tabela de Lançamentos: as colunas, o que cada uma mostra, a ordem das linhas, a soma dos
  * marcados e o CSV. As escolhas da pessoa (colunas e ordem) ficam só neste navegador.
  */
-import type { EntryFields, EntryLink, FinanceTransaction, Subcategory } from "./api";
+import type { EntryFields, EntryLink, FinanceTransaction, PaymentWay, Subcategory } from "./api";
 import { csvCell } from "./csv";
 import { sumMoney, subtractMoney, toCents } from "./decimal";
 import { entryOf } from "./entry-name";
 import { reminderText } from "./entry-reminders";
 import type { FinanceCategory } from "./finance";
 import { type CurrencyCode, formatDate, formatMonthLong } from "./format";
+import { WAY_LABELS } from "./payment-ways";
 import { missingOf, ownOf } from "./reconcile";
 import { isFixed, type People } from "./transaction-details";
 
@@ -27,6 +28,7 @@ export const COLUMNS = [
   { id: "reminder", label: "Lembrete", on: false },
   { id: "waiting", label: "Falta receber", on: false, money: true },
   { id: "refunded", label: "Devolução ligada", on: false, money: true },
+  { id: "way", label: "Forma de pagamento", on: false },
   { id: "installment", label: "Parcela", on: false },
   { id: "invoice", label: "Fatura", on: false },
   { id: "reference", label: "Data de referência", on: false },
@@ -103,6 +105,8 @@ export type Context = {
   people: People;
   links: ReadonlyMap<string, readonly EntryLink[]>;
   boxed: ReadonlySet<string>;
+  /** Só quando a tela precisa: a forma de cada um. */
+  ways?: ReadonlyMap<string, PaymentWay>;
 };
 
 export function linksById(links: readonly EntryLink[]): Map<string, EntryLink[]> {
@@ -193,6 +197,10 @@ export function cellValue(id: ColumnId, item: FinanceTransaction, context: Conte
       return peopleIn(item, context.people).join(", ");
     case "reminder":
       return reminderText(item);
+    case "way": {
+      const way = context.ways?.get(item.id);
+      return way ? WAY_LABELS[way] : "";
+    }
     case "installment":
       return item.installment ? `${item.installment.number} de ${item.installment.total}` : "";
     case "invoice":
@@ -284,6 +292,7 @@ export const fieldsOf = (item: FinanceTransaction): EntryFields => ({
   reconciled: item.reconciled,
   tags: item.tags,
   title: item.title,
+  paid_with: item.paid_with ?? "auto",
 });
 
 /** As colunas ligadas, na ordem da pessoa, para o Excel em português. */
