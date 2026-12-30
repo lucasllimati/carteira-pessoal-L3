@@ -147,6 +147,18 @@ export function toChartNumber(amount: string): number {
   return Number.isFinite(value) ? value : 0;
 }
 
+/** Fechamento ou valor por cota para ler: 2 casas, ou 4 abaixo de 1. A fonte manda até 8. */
+export function formatClose(amount: string, currency: CurrencyCode): string {
+  const value = Number(amount);
+  const decimals = Math.abs(value) >= 1 || value === 0 ? 2 : 4;
+  return new Intl.NumberFormat("pt-BR", {
+    style: "currency",
+    currency,
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  }).format(value);
+}
+
 /**
  * Preço por unidade com as casas que vieram (2 a partir de R$ 1, 4 abaixo disso): o
  * mesmo número que vai para o campo do lançamento, sem arredondar de novo.

@@ -80,8 +80,14 @@ export function irpfSheets(irpf: Irpf): IrpfSheet[] {
       key: "bens",
       title: "Bens e Direitos",
       path: ["Bens e Direitos", "Novo", "Grupo e código de cada bem"],
-      detail:
-        irpf.assets.length === 0 ? "Nenhum ativo da bolsa" : count(irpf.assets.length, "ativo"),
+      detail: [
+        irpf.assets.length === 0
+          ? "Nenhum ativo da bolsa brasileira"
+          : `${count(irpf.assets.length, "ativo")} da bolsa brasileira`,
+        ...(irpf.pending.length > 0
+          ? [`fora desta soma: ${count(irpf.pending.length, "bem", "bens")} para conferir abaixo`]
+          : []),
+      ].join("; "),
       totals: [
         {
           label: `Em 31/12/${before}`,
@@ -113,7 +119,10 @@ export function irpfSheets(irpf: Irpf): IrpfSheet[] {
         "Novo",
         codes.length > 0 ? `Código ${codes.join(", ")}` : "Código do rendimento",
       ],
-      detail: "Dividendos, FIIs, bonificação e lucro isento",
+      detail:
+        exempt.length === 0 && !hasGains
+          ? "Nenhum rendimento isento no ano"
+          : "Dividendos, FIIs, bonificação e lucro isento",
       totals: [
         {
           label: "Total",
@@ -137,7 +146,7 @@ export function irpfSheets(irpf: Irpf): IrpfSheet[] {
         "Novo",
         jcp.code ? `Código ${jcp.code}` : "Código do rendimento",
       ],
-      detail: "JCP e aluguel de ações",
+      detail: exclusive === 0 ? "Nenhum JCP nem aluguel no ano" : "JCP e aluguel de ações",
       totals: [{ label: "Total", value: sumMoney([jcp.total, irpf.lending?.net ?? "0.00"]) }],
       copy: lines([
         ...groupRows(jcp),

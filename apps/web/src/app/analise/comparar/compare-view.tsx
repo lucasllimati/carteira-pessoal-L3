@@ -17,7 +17,7 @@ import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import type { Position } from "@/lib/api";
 import { comparedCodes, MAX_SIDE, ownLines, withCode } from "@/lib/compare-assets";
-import { formatDate, formatMonth, formatPercent, formatPrice, toChartNumber } from "@/lib/format";
+import { formatDate, formatMonth, formatPercent, formatClose, toChartNumber } from "@/lib/format";
 import { type Facts, loadFacts, placesOf, usedIndicators } from "@/lib/indicators";
 import { count } from "@/lib/plural";
 import { indexPct } from "@/lib/returns";
@@ -293,7 +293,7 @@ export function CompareTable({
     label: "Último preço",
     hint: "O fechamento mais novo, na moeda do ativo",
     cells: facts.map(({ side }) => ({
-      text: side?.last_close ? formatPrice(side.last_close, side.currency) : "—",
+      text: side?.last_close ? formatClose(side.last_close, side.currency) : "—",
       place: null,
     })),
   };

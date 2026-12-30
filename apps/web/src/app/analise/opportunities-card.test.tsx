@@ -201,8 +201,10 @@ describe("OpportunitiesCard: faixa de preço", () => {
     const html = render();
     expect(html).toMatch(/aria-label="ITSA4 em 90 dias: [^"]*8,00%"/);
     expect(html).not.toContain("em 30 dias");
-    // O WEGE3, só acompanhado, não tem fechamentos nesta resposta.
-    expect(html.match(/<polyline/g)).toHaveLength(1);
+    // O WEGE3, só acompanhado, não tem fechamentos nesta resposta. O ITSA4 aparece duas vezes:
+    // na linha (computador) e no detalhe (celular), uma de cada vez na tela.
+    expect(html.match(/<polyline/g)).toHaveLength(2);
+    expect(html).toMatch(/hidden sm:contents[\s\S]*sm:hidden/);
     expect(renderToStaticMarkup(<PeriodChart item={undefined} period={90} />)).toBe("");
   });
 

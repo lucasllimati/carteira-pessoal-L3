@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   formatCompactQuantity,
+  formatClose,
   formatDate,
   formatMoney,
   formatPercent,
@@ -101,5 +102,13 @@ describe("formatPrice", () => {
     expect(formatPrice("10.48", "BRL")).toBe("R$ 10,48");
     expect(formatPrice("0.0123", "BRL")).toBe("R$ 0,0123");
     expect(formatPrice("100", "USD")).toBe("US$ 100,00");
+  });
+});
+
+describe("formatClose", () => {
+  it("corta as casas que a fonte manda a mais", () => {
+    const plain = (text: string) => text.replace(/\u00a0/g, " ");
+    expect(plain(formatClose("12.89999962", "BRL"))).toBe("R$ 12,90");
+    expect(plain(formatClose("0.399333", "BRL"))).toBe("R$ 0,3993");
   });
 });

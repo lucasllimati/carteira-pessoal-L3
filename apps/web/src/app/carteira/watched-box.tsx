@@ -14,7 +14,7 @@ import * as api from "@/lib/api";
 import type { ClassSlice, Position, SideAsset, WatchItem } from "@/lib/api";
 import { CLASS_LABEL } from "@/lib/classes";
 import type { CurrencyCode } from "@/lib/format";
-import { formatPrice, formatShare } from "@/lib/format";
+import { formatClose, formatShare } from "@/lib/format";
 import { count } from "@/lib/plural";
 import { notHeld } from "@/lib/what-if";
 import { whenFree } from "@/lib/when-free";
@@ -144,11 +144,11 @@ export function WatchedRow({
 }) {
   const price = item.market_price ?? side?.last_close ?? null;
   const facts: [string, React.ReactNode][] = [
-    ["Preço", price === null ? null : formatPrice(price, item.currency)],
+    ["Preço", price === null ? null : formatClose(price, item.currency)],
     ["Em 12 meses", side?.price_total == null ? null : <SignedPercent value={side.price_total} />],
     [
-      "Proventos em 12 meses",
-      side?.paid_12m == null ? null : `${formatPrice(side.paid_12m, item.currency)} por cota`,
+      "Proventos por unidade, 12 meses",
+      side?.paid_12m == null ? null : formatClose(side.paid_12m, item.currency),
     ],
     ["Yield", side?.yield_pct == null ? null : formatShare(side.yield_pct)],
   ];

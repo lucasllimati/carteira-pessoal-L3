@@ -12,6 +12,7 @@ const group = (code: string | null = null, items: [string, string][] = [], total
 const EMPTY = {
   year: 2026,
   assets: [],
+  pending: [],
   months: [],
   income: {
     dividends: group(),
@@ -42,6 +43,10 @@ describe("irpfSheets", () => {
     const bens = sheet({ assets: [asset, asset] }, "bens");
     expect(bens.totals.map((t) => t.value)).toEqual(["21.00", "40.00"]);
     expect(bens.copy.split("\n")[0]).toBe("03.01\tITSA4\tsem CNPJ\t100 ações\t10,50\t20,00");
+  });
+  it("diz quantos bens ficaram fora da soma e quando a ficha não tem nada", () => {
+    expect(sheet({ pending: [{}] }, "bens").detail).toContain("fora desta soma: 1 bem");
+    expect(sheet({}, "exclusiva").detail).toBe("Nenhum JCP nem aluguel no ano");
   });
   it("isentos juntam os códigos e o lucro isento", () => {
     const income = {

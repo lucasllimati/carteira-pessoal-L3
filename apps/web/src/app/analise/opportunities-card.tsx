@@ -202,7 +202,10 @@ function OpportunityRow({
               </span>
             )}
           </span>
-          <PeriodChart item={item} period={period} />
+          {/* No celular a linha do preço vai para o detalhe: aqui não cabe. */}
+          <span className="hidden sm:contents">
+            <PeriodChart item={item} period={period} />
+          </span>
           <span className="flex shrink-0 flex-col items-end text-sm tabular-nums">
             <span className="font-semibold">{money(row.price)}</span>
             {row.ceilingGap !== null && (
@@ -216,6 +219,9 @@ function OpportunityRow({
           <ChevronRightIcon className="text-muted size-4 shrink-0 transition-transform group-open/linha:rotate-90 motion-reduce:transition-none" />
         </summary>
         <div className="flex flex-col gap-2 pb-4">
+          <div className="sm:hidden">
+            <PeriodChart item={item} period={period} />
+          </div>
           {row.vsAverage !== null && <AverageBar pct={row.vsAverage} />}
           {levels.length > 0 && (
             <p className="text-muted text-xs tabular-nums">{levels.join(" · ")}</p>

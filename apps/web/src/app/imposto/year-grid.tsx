@@ -48,7 +48,7 @@ export function YearGrid({
         ) : (
           <li
             key={month}
-            className="border-line text-muted flex items-baseline justify-between gap-3 rounded-xl border border-dashed p-4 text-sm"
+            className="border-line text-muted flex items-baseline justify-between gap-3 self-start rounded-xl border border-dashed p-4 text-sm"
           >
             <span>{monthTitle(month).split(" ")[0]}</span>
             <span className="text-xs">{month > today.slice(0, 7) ? "Ainda não" : "Sem venda"}</span>
@@ -149,7 +149,9 @@ function MonthTile({ item, hidden }: { item: TaxMonth; hidden: boolean }) {
         </div>
         {!hidden && (item.payment || (positive(item.darf) && item.due_date)) && (
           <div className="text-right">
-            <dt className="text-muted text-xs">{item.payment ? "Pago em" : "Vence em"}</dt>
+            <dt className="text-muted text-xs">
+              {item.payment ? "Pago em" : item.status === "overdue" ? "Venceu em" : "Vence em"}
+            </dt>
             <dd className="tabular-nums">{formatDate(item.payment?.paid_on ?? item.due_date!)}</dd>
           </div>
         )}
