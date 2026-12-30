@@ -100,3 +100,14 @@ export function yearSummary(months: TaxMonth[], year: number): YearSummary {
     months: mine.length,
   };
 }
+
+/** Janeiro a dezembro, com a apuração dos meses que têm venda. */
+export function yearMonths(
+  months: TaxMonth[],
+  year: number,
+): { month: string; item: TaxMonth | null }[] {
+  return Array.from({ length: 12 }, (_, i) => {
+    const month = `${year}-${String(i + 1).padStart(2, "0")}`;
+    return { month, item: months.find((m) => m.month === month) ?? null };
+  });
+}

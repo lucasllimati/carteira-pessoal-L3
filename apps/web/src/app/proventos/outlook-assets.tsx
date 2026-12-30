@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { SortHead } from "@/components/sort-head";
 import { ShowMore } from "@/components/show-more";
 import { FIELD, LABEL } from "@/components/ui";
 import type { IncomeOutlookMonth } from "@/lib/api";
@@ -16,12 +17,23 @@ import {
 } from "@/lib/format";
 import { type AssetOutlook, assetsOutlook, basisText, NOTHING } from "@/lib/income-projection";
 
+import { orderRows, type SortState } from "@/lib/table-sort";
+
 import { EventualTag } from "./eventual-tag";
 import { AccountValue } from "./projection-account";
 
 const COLUMNS = ["confirmed", "announced", "projected", "expected", "low"] as const;
+const HEADS = [
+  ["quantity", "Cotas hoje"],
+  ["confirmed", "Confirmado"],
+  ["announced", "Anunciado"],
+  ["projected", "Projetado"],
+  ["expected", "Total normal"],
+  ["low", "Total pessimista"],
+  ["against", "Certo contra a projeção"],
+] as const;
+type Order = "ticker" | (typeof HEADS)[number][0];
 const ROWS = 10;
-const HEAD = "py-2 pl-3 text-right font-medium";
 const NUMBER = "py-2.5 pl-3 text-right align-top";
 
 /** Quais ativos, quantas cotas e de onde sai cada valor: os 12 meses somados ou um mês só. */
@@ -38,9 +50,19 @@ export function OutlookAssets({
 }) {
   const [chosen, setChosen] = useState("");
   const [limit, setLimit] = useState(ROWS);
+  const [sort, setSort] = useState<SortState<Order>>({ key: "expected", down: true });
   const every = [...current, ...months];
   const month = every.find((m) => m.month === chosen);
-  const assets = assetsOutlook(month ? [month] : months);
+  const assets = orderRows(
+    assetsOutlook(month ? [month] : months),
+    (a) =>
+      sort.key === "ticker"
+        ? a.ticker
+        : sort.key === "against"
+          ? a.against && Number(a.against.difference)
+          : Number(a[sort.key]),
+    sort.down,
+  );
   const money = (value: string) => formatMoney(value, currency, hidden);
   return (
     <div className="flex flex-col gap-3">
@@ -81,21 +103,23 @@ export function OutlookAssets({
           <table className="w-full min-w-[60rem] text-sm tabular-nums">
             <thead className="text-muted text-xs">
               <tr>
-                <th scope="col" className="py-2 text-left font-medium">
-                  Ativo
-                </th>
-                {[
-                  "Cotas hoje",
-                  "Confirmado",
-                  "Anunciado",
-                  "Projetado",
-                  "Total normal",
-                  "Total pessimista",
-                  "Certo contra a projeção",
-                ].map((name) => (
-                  <th key={name} scope="col" className={HEAD}>
-                    {name}
-                  </th>
+                <SortHead
+                  column="ticker"
+                  label="Ativo"
+                  text
+                  className="text-left"
+                  sort={sort}
+                  onSort={setSort}
+                />
+                {HEADS.map(([column, label]) => (
+                  <SortHead
+                    key={column}
+                    column={column}
+                    label={label}
+                    className="pl-3 text-right"
+                    sort={sort}
+                    onSort={setSort}
+                  />
                 ))}
               </tr>
             </thead>

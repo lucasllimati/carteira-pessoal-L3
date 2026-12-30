@@ -132,6 +132,7 @@ export function NetWorthView() {
         onRetry={() => {
           void Promise.all([reserve.reload(), finance.reload(), income.reload()]);
         }}
+        incomeMonths={incomeData?.months.filter((m) => m.currency === "BRL") ?? null}
         netWorthHistory={recent.state.kind === "ready" ? recent.state.data : null}
         hidden={hidden}
       />

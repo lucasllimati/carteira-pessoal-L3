@@ -6,13 +6,15 @@ pequeno da lista de posições.
   `HISTORY_SLACK_DAYS` antes). Hoje não entra: a variação do dia vem da cotação.
 - Preço da época, sem ajuste (ADR 0006): um pregão com variação de 30% ou mais dentro da janela
   parece desdobramento ou grupamento, e a janela fica sem número e sem gráfico, como em
-  `price_range`. Proventos não entram: é a variação do preço, não a rentabilidade.
+  `price_range`. A oscilação (`volatility`) segue a mesma regra. Proventos não entram: é a
+  variação do preço, não a rentabilidade.
 """
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import ROUND_HALF_EVEN, Decimal, localcontext
+from itertools import pairwise
 
 from carteira.domain.money import DOMAIN_DECIMAL_CONTEXT
 from carteira.domain.portfolio.price_range import HISTORY_SLACK_DAYS, Unavailable, has_jump
@@ -22,6 +24,9 @@ CHART_WINDOWS: tuple[int, ...] = (30, 90, 365)
 MAX_POINTS = 60  # pontos por gráfico pequeno: acima disso, um a cada tantos pregões
 DAILY_DAYS = 90  # `price_path`: até aqui, todos os pregões
 OLDER_STEP = 3
+# Pregões num ano, para a oscilação de cada dia virar anual; menos que `MIN_DAILY` não diz nada.
+TRADING_DAYS = Decimal(252)
+MIN_DAILY = 60
 _HUNDRED = Decimal(100)
 _CENT = Decimal("0.01")
 
@@ -41,6 +46,8 @@ class PriceTrend:
     last: Close
     changes: tuple[WindowChange, ...]
     points: tuple[Close, ...]
+    # Quanto o preço costuma oscilar em um ano, em %, pelos pregões da janela do gráfico.
+    volatility: Decimal | None = None
 
 
 def price_trend(closes: Mapping[date, Decimal], today: date, *, chart: int) -> PriceTrend | None:
@@ -51,8 +58,21 @@ def price_trend(closes: Mapping[date, Decimal], today: date, *, chart: int) -> P
     changes = tuple(_change(ordered, today, days) for days in TREND_WINDOWS)
     start = today - timedelta(days=chart)
     inside = [(day, close) for day, close in ordered if day >= start]
-    points = () if has_jump(ordered, start) else _thin(inside)
-    return PriceTrend(ordered[-1], changes, points)
+    if has_jump(ordered, start):
+        return PriceTrend(ordered[-1], changes, ())
+    return PriceTrend(ordered[-1], changes, _thin(inside), volatility(inside))
+
+
+def volatility(closes: Sequence[Close]) -> Decimal | None:
+    """Desvio-padrão da variação de cada pregão, levado a um ano (raiz de 252), em %."""
+    if len(closes) <= MIN_DAILY:
+        return None
+    with localcontext(DOMAIN_DECIMAL_CONTEXT):
+        steps = [after / before - 1 for (_, before), (_, after) in pairwise(closes)]
+        mean = sum(steps, Decimal(0)) / len(steps)
+        variance = sum(((step - mean) ** 2 for step in steps), Decimal(0)) / (len(steps) - 1)
+        yearly = (variance * TRADING_DAYS).sqrt() * _HUNDRED
+        return yearly.quantize(_CENT, rounding=ROUND_HALF_EVEN)
 
 
 def _change(ordered: list[Close], today: date, days: int) -> WindowChange:

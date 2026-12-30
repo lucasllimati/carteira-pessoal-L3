@@ -17,6 +17,8 @@
 | `sales-section.tsx` | `SalesSection`: as vendas de uma moeda por vez, com vendido, resultado (e % sobre o custo) e **custos de negociação** somados em cima; a lista troca entre **Cada venda**, **Por ano** (com os custos de cada ano, inclusive ano sem venda) e **Por ativo**, com linha de total. Com custo a informar, não mostra percentual. |
 | `unsold-card.tsx` | "E se eu não tivesse vendido?": busca só pelo clique e mostra a diferença de cada venda, uma moeda por vez. |
 | `unsold-card.test.tsx` | Testes de marcação: diferença, moedas, o que fica de fora e oculto. |
+| `watched-box.tsx` | `WatchedBox`: "Acompanhando", no fim de Posições, em cinza e fora de toda soma: preço, 12 meses, proventos e yield de cada acompanhado (`GET /market/side-by-side`, na moeda dele, só com as cotações), cadastro na janela `WatchModal` e "Ver na minha carteira". |
+| `watched-box.test.tsx` | Linha com dado, sem resposta e carregando; a simulação diz que não grava e respeita os valores ocultos. |
 | `sales-section.test.tsx` | Testes Vitest das três visões, sem venda, custo a informar e valores ocultos. |
 
 - Os dados vêm do `PortfolioProvider` (carteira salva do usuário logado).

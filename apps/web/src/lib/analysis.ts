@@ -181,6 +181,12 @@ export function opportunities(
   return rows;
 }
 
+/** A situação do preço pelos critérios da pessoa: o que pagou e o teto que definiu. */
+export type Situation = "all" | "below_average" | "below_ceiling" | "above_ceiling";
+
+export const inSituation = (rows: readonly Opportunity[], situation: Situation) =>
+  situation === "all" ? [...rows] : rows.filter((row) => row.tags.includes(situation));
+
 export type HomeOpportunity = Opportunity;
 
 /**

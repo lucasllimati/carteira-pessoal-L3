@@ -30,6 +30,7 @@ erDiagram
     users ||--o{ objectives : "persegue"
     finance_accounts |o--o{ objectives : "guarda"
     holdings |o--o{ objectives : "acompanha"
+    finance_categories |o--o{ objectives : "limita"
     brokerage_notes ||--o{ brokerage_note_fees : "mudou"
     trades ||--o| brokerage_note_fees : "recebe taxa de"
     users ||--o{ imports : "faz"
@@ -471,6 +472,9 @@ Objetivo com nome e prazo (desde a 0035), em reais.
 | target_month | DATE | sim | P3 | Mês-alvo (dia 1º, check) |
 | account_id | UUID | sim | P3 | Conta das finanças cujo saldo conta (FK composta; apagar a conta só desliga) |
 | holding_id | UUID | sim | P3 | Caixinha cujo saldo conta (desde a 0105; FK composta; não junto com a conta) |
+| follows | VARCHAR(12) | sim | P2 | O número do app que a meta segue: `asset`, `fixed_income` ou `spending` (desde a 0115; check; não junto com conta ou caixinha) |
+| ticker | VARCHAR(12) | sim | P2 | O ativo, só com `asset` (desde a 0115; check) |
+| category_id | UUID | sim | P3 | A categoria, só com `spending` (desde a 0115; FK composta; apagar a categoria só desliga) |
 | created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
 
 ## Colunas somadas depois

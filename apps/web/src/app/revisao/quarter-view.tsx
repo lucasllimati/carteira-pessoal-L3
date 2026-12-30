@@ -463,7 +463,9 @@ function ObjectivesStep(state: StepState) {
               <li key={item.id}>
                 <strong>{item.name}</strong>:{" "}
                 {view.unknown
-                  ? "a conta ligada não carregou"
+                  ? item.follows
+                    ? "veja o andamento em Objetivos"
+                    : "a conta ligada não carregou"
                   : `${formatMoney(view.current, "BRL", hidden)} de ${formatMoney(item.target, "BRL", hidden)}`}
                 {!view.unknown && !hidden && ` (${formatShare(view.pct)})`}
               </li>

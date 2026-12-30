@@ -47,6 +47,7 @@ import { CompanyReportCard } from "./company-report-card";
 import { FundReportCard } from "./fund-report-card";
 import { PublicHistoryCard } from "./public-history-card";
 import { AssetIssues } from "./asset-issues";
+import { AssetRankCard } from "./asset-rank-card";
 import { AssetShortcuts } from "./asset-shortcuts";
 import { AssetNotes } from "./asset-notes";
 import { AssetDecisions } from "./asset-decisions";
@@ -213,6 +214,8 @@ function AssetPage({ code }: { code: string }) {
         onFixed={changed}
       />
 
+      <AssetRankCard code={code} />
+
       <EvolutionCard
         currency={currency}
         assetClass={null}
@@ -343,6 +346,7 @@ function UnknownAsset({
           </Link>
         </div>
       </section>
+      <AssetRankCard code={code} />
       <PublicHistoryCard ticker={code} currency={currency} quotes={quotes} price={null} />
     </div>
   );

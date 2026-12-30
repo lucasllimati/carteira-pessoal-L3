@@ -130,7 +130,7 @@ export function defaultRegion(assetClass: AssetClass, currency: CurrencyCode): R
   return currency !== "BRL" || FOREIGN.includes(assetClass) ? "internacional" : "nacional";
 }
 
-function positionLabel(
+export function positionLabel(
   position: DistributionInput["positions"][number],
   dimension: Exclude<Dimension, "corretora">,
   profile: ProfileInfo | undefined,
@@ -159,7 +159,7 @@ function positionLabel(
   }
 }
 
-function holdingLabel(holding: DistributionInput["holdings"][number], dimension: Dimension) {
+export function holdingLabel(holding: DistributionInput["holdings"][number], dimension: Dimension) {
   switch (dimension) {
     case "classe":
       return classNameOf(holding);

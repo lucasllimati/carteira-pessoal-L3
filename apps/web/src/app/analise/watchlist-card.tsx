@@ -2,19 +2,18 @@
 
 import { useState } from "react";
 
-import { PriceInput } from "@/components/number-input";
 import { SignedPercent } from "@/components/finance";
 import { LoadError } from "@/components/load-error";
 import { StaleQuoteNote } from "@/components/stale-quotes";
-import { FIELD, LABEL, PRIMARY } from "@/components/trade-form";
 import type { Resource } from "@/components/use-resource";
+import { WatchModal } from "@/components/watch-form";
 import { useWatchReports } from "@/components/use-watch-reports";
 import * as api from "@/lib/api";
 import type { AssetPriceRanges, WatchItem } from "@/lib/api";
 import { formatPriceToBook } from "@/lib/fund-report";
 import type { CurrencyCode } from "@/lib/format";
 import { formatMoney, formatPercent, isNegative } from "@/lib/format";
-import { DECIMAL_HINT, parseDecimalInput, todayIso } from "@/lib/forms";
+import { todayIso } from "@/lib/forms";
 import { Pulse } from "@/components/card";
 import { belowBook, multiplesText } from "@/lib/watch-multiples";
 import { BTN_SECONDARY, CARD } from "@/components/ui";
@@ -49,29 +48,31 @@ export function WatchlistCard({
   prices: readonly AssetPriceRanges[];
 }) {
   const items = state.kind === "ready" ? state.data.items : [];
-  const [editing, setEditing] = useState<WatchItem | null>(null);
+  const [editing, setEditing] = useState<WatchItem | "new" | null>(null);
   const reports = useWatchReports(items);
   return (
     <section aria-labelledby="acompanhar" className={`${CARD} scroll-mt-24`}>
       <div>
-        <h2 id="acompanhar" className="font-display text-lg font-semibold">
-          Acompanhar
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="acompanhar" className="font-display text-lg font-semibold">
+            Acompanhar
+          </h2>
+          <button type="button" onClick={() => setEditing("new")} className={BTN_SECONDARY}>
+            Acompanhar um ativo
+          </button>
+        </div>
         <p className="text-muted text-sm">
           Ativos para comprar no futuro ou ver se compensam. Com preço teto, eles aparecem em
           Oportunidades quando ficam abaixo dele. Com P/VP máximo, você recebe um aviso na Visão
           geral.
         </p>
       </div>
-      <AddForm
-        key={editing?.ticker ?? "novo"}
+      <WatchModal
+        open={editing !== null}
         currency={currency}
-        editing={editing}
-        onCancel={() => setEditing(null)}
-        onSaved={async () => {
-          setEditing(null);
-          await reload();
-        }}
+        editing={editing === "new" ? null : editing}
+        onClose={() => setEditing(null)}
+        onSaved={reload}
       />
       {state.kind === "loading" && (
         <Pulse label="Carregando a lista de observação…" className="bg-mist h-16 rounded-xl" />
@@ -209,146 +210,5 @@ function WatchRow({
         </p>
       )}
     </li>
-  );
-}
-
-function AddForm({
-  currency: given,
-  editing,
-  onCancel,
-  onSaved,
-}: {
-  currency: CurrencyCode | null;
-  /** O ativo da lista que a pessoa abriu para mudar; `null` = um novo. */
-  editing: WatchItem | null;
-  onCancel: () => void;
-  onSaved: () => Promise<void>;
-}) {
-  const fixed = editing?.currency ?? given;
-  const [picked, setPicked] = useState<CurrencyCode>("BRL");
-  const currency = fixed ?? picked;
-  const [ticker, setTicker] = useState(editing?.ticker ?? "");
-  const [ceiling, setCeiling] = useState((editing?.ceiling_price ?? "").replace(".", ","));
-  const [book, setBook] = useState((editing?.max_price_to_book ?? "").replace(".", ","));
-  const [note, setNote] = useState(editing?.note ?? "");
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  async function save(event: React.FormEvent) {
-    event.preventDefault();
-    const code = ticker.trim().toUpperCase();
-    if (!code) {
-      setError("Informe o código do ativo, como WEGE3.");
-      return;
-    }
-    const price = ceiling.trim() === "" ? null : parseDecimalInput(ceiling, 8);
-    if (ceiling.trim() !== "" && (price === null || /^0+(?:\.0*)?$/.test(price))) {
-      setError(`Preço teto inválido; ${DECIMAL_HINT}.`);
-      return;
-    }
-    const maxBook = book.trim() === "" ? null : parseDecimalInput(book, 2);
-    if (
-      book.trim() !== "" &&
-      (maxBook === null || Number(maxBook) <= 0 || Number(maxBook) >= 1000)
-    ) {
-      setError("P/VP máximo inválido; use um número como 0,95.");
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    try {
-      await api.saveWatchItem(code, {
-        currency,
-        ceiling_price: price,
-        max_price_to_book: currency === "BRL" ? maxBook : null,
-        note: note.trim() || null,
-      });
-      setTicker("");
-      setCeiling("");
-      setBook("");
-      setNote("");
-      await onSaved();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Não foi possível salvar.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <form onSubmit={(event) => void save(event)} className="flex flex-col gap-3" noValidate>
-      <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:items-end [&>label]:min-w-0 sm:[&>label]:w-32">
-        <label className={LABEL}>
-          Código
-          <input
-            value={ticker}
-            onChange={(event) => setTicker(event.target.value)}
-            placeholder="WEGE3"
-            autoCapitalize="characters"
-            maxLength={12}
-            readOnly={editing !== null}
-            className={FIELD}
-          />
-        </label>
-        {fixed === null && (
-          <label className={LABEL}>
-            Moeda
-            <select
-              value={picked}
-              onChange={(event) => setPicked(event.target.value as CurrencyCode)}
-              className={FIELD}
-            >
-              <option value="BRL">Reais</option>
-              <option value="USD">Dólares</option>
-            </select>
-          </label>
-        )}
-        <label className={LABEL}>
-          Preço teto ({currency === "BRL" ? "R$" : "US$"})
-          <PriceInput
-            value={ceiling}
-            onChange={(event) => setCeiling(event.target.value)}
-            placeholder="opcional"
-            className={FIELD}
-          />
-        </label>
-        {currency === "BRL" && (
-          <label className={LABEL}>
-            P/VP máximo
-            <PriceInput
-              value={book}
-              onChange={(event) => setBook(event.target.value)}
-              placeholder="ex.: 0,95"
-              maxLength={6}
-              className={FIELD}
-            />
-          </label>
-        )}
-        <label className={`${LABEL} col-span-2 sm:w-auto! sm:flex-1`}>
-          Nota
-          <input
-            value={note}
-            onChange={(event) => setNote(event.target.value)}
-            placeholder="ex.: comprar em breve"
-            maxLength={120}
-            className={FIELD}
-          />
-        </label>
-        <button type="submit" disabled={busy} className={`${PRIMARY} col-span-2`}>
-          {busy ? "Salvando…" : editing ? `Salvar ${editing.ticker}` : "Acompanhar"}
-        </button>
-        {editing && (
-          <button type="button" onClick={onCancel} className={`${BTN_SECONDARY} col-span-2`}>
-            Cancelar
-          </button>
-        )}
-      </div>
-      <p className="text-muted text-xs">Não coloque número de conta, agência ou CPF na nota.</p>
-      {error && (
-        <p role="alert" className="text-loss text-sm">
-          {error}
-        </p>
-      )}
-    </form>
   );
 }

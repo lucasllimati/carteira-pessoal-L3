@@ -94,6 +94,7 @@ const trend = (ticker: string, pct: string | null): AssetPriceTrend => ({
   ticker,
   last_close: "10",
   last_date: "2026-12-23",
+  volatility_pct: null,
   changes: [{ days: 30, change_pct: pct, since: "2026-11-24", unavailable: null }],
   points: [],
 });
@@ -297,6 +298,7 @@ describe("boxPath", () => {
       ticker,
       last_close: "1",
       last_date: "2026-12-30",
+      volatility_pct: null,
       changes: [],
       points: points.map(([date, close]) => ({ date, close })),
     },

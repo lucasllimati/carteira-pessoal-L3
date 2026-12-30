@@ -93,6 +93,21 @@ describe("RecommendationsCard: limite por ativo", () => {
   });
 });
 
+describe("RecommendationsCard: a sugestão vem antes da lista", () => {
+  it("diz em quem falta mais, quem vem depois e o total, com a lista fechada", () => {
+    const html = render([
+      position("AAA", { target_gap: "900.00" }),
+      position("BBB", { target_gap: "100.00" }),
+    ]);
+
+    expect(html).toContain("Mais longe da meta");
+    expect(html).toContain("; depois, BBB");
+    expect(html).toContain("1.000,00");
+    expect(html.indexOf("Mais longe da meta")).toBeLessThan(html.indexOf("<details"));
+    expect(html).not.toMatch(/<details[^>]* open/);
+  });
+});
+
 describe("RecommendationsCard: busca por ativo", () => {
   const items = [
     position("BIG", { weight_pct: "30.00", target_gap: "900.00" }),

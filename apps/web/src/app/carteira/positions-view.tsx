@@ -43,6 +43,7 @@ import { IssuesCard } from "./issues-card";
 import { RightsSection } from "./rights-section";
 import { SalesSection } from "./sales-section";
 import { UnsoldCard } from "./unsold-card";
+import { WatchedBox } from "./watched-box";
 import { BTN_SECONDARY } from "@/components/ui";
 import { Segmented } from "@/components/segmented";
 
@@ -78,6 +79,15 @@ export function PositionsView() {
           Cada ativo da bolsa com quantidade, preço médio, valor, proventos e quanto pesa na
           carteira. Envie o extrato da B3 ou lance a primeira compra.
         </EmptyScreen>
+        {data && (
+          <WatchedBox
+            positions={[]}
+            classes={data.classes.filter((c) => c.currency === "BRL")}
+            currency="BRL"
+            hidden={hidden}
+            quotes={data.quotes_requested}
+          />
+        )}
       </div>
     );
   }
@@ -272,6 +282,14 @@ export function PositionsView() {
           )}
         </section>
       )}
+
+      <WatchedBox
+        positions={(inReais ?? data).positions.filter((p) => p.currency === currency)}
+        classes={(inReais ?? data).classes.filter((c) => c.currency === currency)}
+        currency={currency}
+        hidden={hidden}
+        quotes={data.quotes_requested}
+      />
 
       <PhoneFold title="Alocação" hint="Por classe e por região, com as metas">
         <div className="flex flex-col gap-8 md:contents">

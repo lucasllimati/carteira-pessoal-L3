@@ -5,6 +5,7 @@ import { useState } from "react";
 import { CheckTag, CostGapNotice } from "./cost-gap-notice";
 import { DarfPaymentSummary, DarfPayButton } from "./darf-payment";
 import { TaxStepsCard } from "./tax-steps-card";
+import { POOL_LABEL, YearGrid } from "./year-grid";
 
 import { MoneyInput } from "@/components/number-input";
 import { CopyButton } from "@/components/copy-button";
@@ -39,11 +40,6 @@ const KIND_LABEL: Record<string, string> = {
   bdr: "BDR",
   fii: "FII",
   direito: "Direito de subscrição",
-};
-const POOL_LABEL: Record<string, string> = {
-  comum: "Ações, ETF e BDR",
-  fii: "FII",
-  day_trade: "Day trade",
 };
 
 const money = (value: string, hidden: boolean) => formatMoney(value, "BRL", hidden);
@@ -456,7 +452,7 @@ function YearSection({
     <section aria-labelledby="meses" className={CARD}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="meses" className="font-display text-lg font-semibold">
-          Meses com venda
+          O ano mês a mês
         </h2>
         <div role="group" aria-label="Ano" className="flex flex-wrap gap-2">
           {years.map((y) => (
@@ -489,6 +485,8 @@ function YearSection({
         <Kpi label="IR devido" value={money(summary.taxDue, hidden)} />
         <Kpi label="DARF do ano" value={money(summary.darf, hidden)} />
       </dl>
+      <YearGrid months={months} year={year} today={today} hidden={hidden} />
+      <h3 className="font-semibold">Detalhe dos meses com venda</h3>
       <ul className="flex flex-col gap-3">
         {mine.map((m) => (
           <MonthItem key={m.month} item={m} hidden={hidden} today={today} onChanged={onChanged} />
@@ -534,7 +532,7 @@ function MonthItem({
   const dayTrade = item.day_trade ? item.pools.find((p) => p.pool === "day_trade") : undefined;
   const doubt = doubtText(item);
   return (
-    <li className="border-line rounded-xl border">
+    <li id={`apuracao-${item.month}`} className="border-line scroll-mt-24 rounded-xl border">
       <button
         type="button"
         aria-expanded={open}

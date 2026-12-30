@@ -54,6 +54,14 @@ export type Objective = {
   holding_id: string | null;
   /** O nome da caixinha ligada. */
   box: string | null;
+  /**
+   * O número do app que a meta segue: o valor de um ativo, a renda fixa e outros, ou o gasto
+   * médio de uma categoria (o alvo é um limite). `null` = guardado, conta ou caixinha.
+   */
+  follows: "asset" | "fixed_income" | "spending" | null;
+  ticker: string | null;
+  /** `null` em `spending`: a categoria foi apagada. */
+  category_id: string | null;
 };
 export type ObjectiveInput = Omit<Objective, "id" | "box">;
 

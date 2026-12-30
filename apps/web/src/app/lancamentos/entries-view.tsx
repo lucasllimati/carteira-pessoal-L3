@@ -24,7 +24,7 @@ import { BTN_SECONDARY, CARD, ROW_LINK, ROW_QUIET } from "@/components/ui";
 import { useResource } from "@/components/use-resource";
 import { type BuyPrefill, buyFromParams } from "@/lib/buy-link";
 import * as api from "@/lib/api";
-import type { MonthFlow, TradeInput, TradeItem } from "@/lib/api";
+import type { CustomClass, MonthFlow, Position, TradeInput, TradeItem } from "@/lib/api";
 import { tradeStats } from "@/lib/chart-stats";
 import { lastBuy } from "@/lib/trade-repeat";
 import { subtractMoney } from "@/lib/decimal";
@@ -54,11 +54,13 @@ import {
   inTradePeriod,
   tradeYears,
 } from "@/lib/trade-periods";
+import { movedIn } from "@/lib/trade-breakdown";
 import { Pulse } from "@/components/card";
 
 import { IssuesCard } from "../carteira/issues-card";
 import { BrokerBatch } from "./broker-batch";
 import { EditEffect } from "./edit-effect";
+import { ByKind, YearAgainst } from "./flow-views";
 import { Segmented } from "@/components/segmented";
 
 type Side = "all" | "buy" | "sell";
@@ -72,7 +74,7 @@ const SELECT =
 const loadHistory = () => api.getHistory();
 
 export function EntriesView() {
-  const { hidden, quotes, refresh, session } = usePortfolio();
+  const { data, hidden, quotes, refresh, session } = usePortfolio();
   const trades = useResource(api.listTrades);
   const history = useResource(loadHistory);
   const [editing, setEditing] = useState<TradeItem | null>(null);
@@ -148,7 +150,13 @@ export function EntriesView() {
         <LoadError message={history.state.message} onRetry={history.reload} />
       )}
       {history.state.kind === "ready" && history.state.data.length > 0 && (
-        <FlowsCard flows={history.state.data} hidden={hidden} />
+        <FlowsCard
+          flows={history.state.data}
+          trades={trades.state.kind === "ready" ? trades.state.data : []}
+          positions={data?.positions ?? NONE}
+          custom={data?.custom_classes ?? []}
+          hidden={hidden}
+        />
       )}
 
       {trades.state.kind === "loading" && (
@@ -226,7 +234,23 @@ export function EntriesView() {
   );
 }
 
-function FlowsCard({ flows, hidden }: { flows: MonthFlow[]; hidden: boolean }) {
+const NONE: Position[] = [];
+type FlowLook = "mes" | "tipo" | "ano";
+
+function FlowsCard({
+  flows,
+  trades,
+  positions,
+  custom,
+  hidden,
+}: {
+  flows: MonthFlow[];
+  trades: TradeItem[];
+  positions: Position[];
+  custom: CustomClass[];
+  hidden: boolean;
+}) {
+  const [look, setLook] = useState<FlowLook>("mes");
   const currencies = useMemo(() => [...new Set(flows.map((f) => f.currency))], [flows]);
   const view = useMoneyView(currencies);
   const { currency, rate } = view;
@@ -239,15 +263,25 @@ function FlowsCard({ flows, hidden }: { flows: MonthFlow[]; hidden: boolean }) {
   const stats = tradeStats(months);
   const firstMove = columns.find((c) => toChartNumber(c.bought) > 0 || toChartNumber(c.sold) > 0);
   const money = (value: string) => formatMoney(value, currency, hidden);
+  const moved = useMemo(
+    () => movedIn(trades, positions, currency, rate),
+    [trades, positions, currency, rate],
+  );
 
   return (
     <section aria-labelledby="aportes" className={CARD}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 id="aportes" className="font-display text-lg font-semibold">
-            {yearly ? "Compras e vendas por ano" : "Compras e vendas por mês"}
+            {look === "ano"
+              ? "Este ano contra o anterior"
+              : `Compras e vendas por ${look === "tipo" ? "tipo" : yearly ? "ano" : "mês"}`}
           </h2>
-          <p className="text-muted text-sm">Compras (com custos) acima da linha; vendas abaixo.</p>
+          {look === "mes" && (
+            <p className="text-muted text-sm">
+              Compras (com custos) acima da linha; vendas abaixo.
+            </p>
+          )}
           <p className="text-muted text-sm">
             Aplicado hoje, somando todo o período:{" "}
             <span className="text-ink font-semibold whitespace-nowrap tabular-nums">
@@ -259,14 +293,37 @@ function FlowsCard({ flows, hidden }: { flows: MonthFlow[]; hidden: boolean }) {
         <div className="flex flex-wrap items-start gap-2">
           <MoneyFilter view={view} />
           <Segmented
-            label="Período das compras e vendas"
-            value={period}
-            onChange={setPeriod}
-            options={FLOW_PERIODS}
+            label="O que ver das compras e vendas"
+            value={look}
+            onChange={setLook}
+            options={[
+              { value: "mes", label: "Por mês" },
+              { value: "tipo", label: "Por tipo" },
+              { value: "ano", label: "Ano a ano" },
+            ]}
           />
+          {look !== "ano" && (
+            <Segmented
+              label="Período das compras e vendas"
+              value={period}
+              onChange={setPeriod}
+              options={FLOW_PERIODS}
+            />
+          )}
         </div>
       </div>
-      {stats && (
+      {look === "tipo" && (
+        <ByKind
+          months={months}
+          moved={moved}
+          positions={positions}
+          custom={custom}
+          currency={currency}
+          hidden={hidden}
+        />
+      )}
+      {look === "ano" && <YearAgainst moved={moved} currency={currency} hidden={hidden} />}
+      {look === "mes" && stats && (
         <StatRow
           stats={[
             { label: "Comprado", value: money(stats.bought), note: "nos meses do gráfico" },
@@ -280,31 +337,41 @@ function FlowsCard({ flows, hidden }: { flows: MonthFlow[]; hidden: boolean }) {
           ]}
         />
       )}
-      <ColumnChart
-        hidden={hidden}
-        extraNames={["Líquido"]}
-        // A mesma base da "Média líquida por mês": desde o primeiro mês com movimento.
-        footer={{
-          total: [0, 1, 2],
-          mean: yearly ? [] : [0, 1, 2],
-          counts: (c) => c.key >= (firstMove?.key ?? ""),
-        }}
-        ariaLabel={`Compras e vendas por ${yearly ? "ano" : "mês"}, em ${currency === "BRL" ? "reais" : "dólares"}`}
-        diverging
-        series={[
-          { name: "Compras", colorClass: "bg-series-1" },
-          { name: "Vendas", colorClass: "bg-series-2" },
-        ]}
-        formatTick={(value) => formatCompactMoney(value, currency, hidden)}
-        columns={columns.map((m) => ({
-          key: m.key,
-          label: m.label,
-          title: m.title,
-          values: [toChartNumber(m.bought), toChartNumber(m.sold)],
-          texts: [money(m.bought), money(m.sold)],
-          extras: [money(subtractMoney(m.bought, m.sold))],
-        }))}
-      />
+      {look === "mes" && (
+        <ColumnChart
+          hidden={hidden}
+          extraNames={["Líquido"]}
+          // A mesma base da "Média líquida por mês": desde o primeiro mês com movimento.
+          footer={{
+            total: [0, 1, 2],
+            mean: yearly ? [] : [0, 1, 2],
+            counts: (c) => c.key >= (firstMove?.key ?? ""),
+          }}
+          ariaLabel={`Compras e vendas por ${yearly ? "ano" : "mês"}, em ${currency === "BRL" ? "reais" : "dólares"}`}
+          diverging
+          series={[
+            { name: "Compras", colorClass: "bg-series-1" },
+            { name: "Vendas", colorClass: "bg-series-2" },
+          ]}
+          formatTick={(value) => formatCompactMoney(value, currency, hidden)}
+          columns={columns.map((m) => ({
+            key: m.key,
+            label: m.label,
+            title: m.title,
+            values: [toChartNumber(m.bought), toChartNumber(m.sold)],
+            texts: [money(m.bought), money(m.sold)],
+            extras: [money(subtractMoney(m.bought, m.sold))],
+          }))}
+        />
+      )}
+      <p className="text-sm">
+        <Link
+          href="/analise#mes-a-mes"
+          className="text-brand focus-visible:outline-brand rounded-sm font-semibold hover:underline focus-visible:outline-2"
+        >
+          Ver o resumo do mês de cada ativo
+        </Link>
+      </p>
     </section>
   );
 }

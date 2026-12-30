@@ -2478,6 +2478,24 @@ class ObjectiveRow(_Timestamps, Base):
             "target_month IS NULL OR EXTRACT(DAY FROM target_month) = 1",
             name="target_month_first_day",
         ),
+        ForeignKeyConstraint(
+            ["user_id", "category_id"],
+            ["finance_categories.user_id", "finance_categories.id"],
+            ondelete="SET NULL (category_id)",
+        ),
+        CheckConstraint(
+            "follows IS NULL OR follows IN ('asset', 'fixed_income', 'spending')",
+            name="follows_valid",
+        ),
+        CheckConstraint(
+            "follows IS NULL OR (account_id IS NULL AND holding_id IS NULL)", name="one_origin"
+        ),
+        CheckConstraint(
+            "(ticker IS NOT NULL) = (COALESCE(follows, '') = 'asset')", name="ticker_of_asset"
+        ),
+        CheckConstraint(
+            "category_id IS NULL OR COALESCE(follows, '') = 'spending'", name="category_of_spending"
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
@@ -2488,6 +2506,12 @@ class ObjectiveRow(_Timestamps, Base):
     target_month: Mapped[date | None] = mapped_column(Date)
     account_id: Mapped[uuid.UUID | None] = mapped_column()
     holding_id: Mapped[uuid.UUID | None] = mapped_column()  # a caixinha que o objetivo acompanha
+    # O número do app que a meta segue: o valor de um ativo, a renda fixa e outros, ou o gasto
+    # médio de uma categoria (aí o alvo é um limite). Nulo = guardado, conta ou caixinha.
+    follows: Mapped[str | None] = mapped_column(String(12))
+    ticker: Mapped[str | None] = mapped_column(String(12))
+    # Apagar a categoria deixa a meta sem ela, para a pessoa escolher outra.
+    category_id: Mapped[uuid.UUID | None] = mapped_column()
 
 
 class SimulatorScenarioRow(_Timestamps, Base):

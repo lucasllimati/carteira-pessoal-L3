@@ -9,7 +9,11 @@ import { LoadError } from "@/components/load-error";
 import { usePortfolio } from "@/components/portfolio-provider";
 import * as api from "@/lib/api";
 import { amountStats } from "@/lib/chart-stats";
-import { subtractMoney } from "@/lib/decimal";
+import { subtractMoney, sumMoney } from "@/lib/decimal";
+import type { IncomePicks } from "@/lib/income-picks";
+import { orderRows, type SortState } from "@/lib/table-sort";
+import { Segmented } from "@/components/segmented";
+import { SortHead } from "@/components/sort-head";
 import type { IncomeAnalysis, IncomeGroup, IncomeKind } from "@/lib/api";
 import { CLASS_LABEL } from "@/lib/classes";
 import type { AssetClass } from "@/lib/api";
@@ -27,7 +31,7 @@ import type { IncomeFilterState, IncomeSplit, PeriodPreset } from "@/lib/income-
 import { analysisQuery, periodRange, toggle } from "@/lib/income-filters";
 import { monthParts, rowsByMonth, splitParts } from "@/lib/income-split";
 import { Pulse } from "@/components/card";
-import { BTN_SECONDARY, CARD, CHIP } from "@/components/ui";
+import { BTN_LINK, CARD, CHIP } from "@/components/ui";
 import { partsText } from "@/lib/income-groups";
 import { codeChoices, hasSubscriptionCodes, originLabel, originSummary } from "@/lib/income-origin";
 import { type PaidFilters, paidByAsset } from "@/lib/income-paid";
@@ -52,6 +56,18 @@ const SPLITS: { value: IncomeSplit | null; label: string; needsSubscription?: bo
   { value: "origin", label: "Normal × subscrição", needsSubscription: true },
   { value: "code", label: "Código", needsSubscription: true },
 ];
+const GRAINS = [
+  { value: "month", label: "Mensal" },
+  { value: "year", label: "Anual" },
+] as const;
+const PAID_COLUMNS = [
+  ["total", "Total"],
+  ["mean", "Média por mês"],
+  ["unit", "Média por cota"],
+  ["months", "Meses com provento"],
+  ["share", "% do total"],
+] as const;
+type PaidColumn = "ticker" | "total" | "mean" | "unit" | "months" | "share";
 const INPUT =
   "border-line bg-bg focus-visible:outline-brand rounded-xl border px-3 py-2 text-base focus-visible:outline-2 sm:text-sm";
 const TICKERS_SHOWN = 15;
@@ -92,6 +108,7 @@ export function IncomeAnalysisCard({
   firstIncome,
   revision,
   events,
+  picks,
 }: {
   currency: CurrencyCode;
   /** Em "Tudo", a cotação que soma os dólares em reais. */
@@ -103,6 +120,8 @@ export function IncomeAnalysisCard({
   revision: unknown;
   /** Os proventos um a um, na moeda da tela: abrem a conta de cada ativo. */
   events: readonly api.IncomeEventItem[];
+  /** O filtro da tela: tipo, classe e ativo. */
+  picks: IncomePicks;
 }) {
   const id = useId();
   const { retry, data: portfolio } = usePortfolio();
@@ -116,14 +135,14 @@ export function IncomeAnalysisCard({
   const [preset, setPreset] = useState<PeriodPreset | "custom">("12m");
   const initial = periodRange("12m", new Date());
   const [custom, setCustom] = useState(initial);
-  const [kinds, setKinds] = useState<string[]>([]);
-  const [classes, setClasses] = useState<string[]>([]);
-  const [tickers, setTickers] = useState<string[]>([]);
+  const { kinds, classes, tickers } = picks;
   const [sectors, setSectors] = useState<string[]>([]);
   const [codes, setCodes] = useState<string[]>([]);
   const [byCode, setByCode] = useState(false);
-  /** Só no celular: os filtros ocupam a tela inteira, então começam fechados. */
+  /** Setor e código são de vez em quando: começam fechados. */
   const [showFilters, setShowFilters] = useState(false);
+  const [grain, setGrain] = useState<"month" | "year">("month");
+  const [sort, setSort] = useState<SortState<PaidColumn>>({ key: "total", down: true });
   const [split, setSplit] = useState<IncomeSplit | null>(null);
   const [loaded, setLoaded] = useState<Loaded>({ kind: "loading" });
   const [showAll, setShowAll] = useState(false);
@@ -164,8 +183,7 @@ export function IncomeAnalysisCard({
   // Filtro trocado ou provento novo: os números na tela ainda são da consulta anterior.
   const updating =
     loaded.kind === "ready" && (loaded.query !== query || loaded.revision !== revision);
-  const chosen = kinds.length + classes.length + tickers.length + sectors.length + codes.length;
-  const filtered = chosen > 0;
+  const chosen = sectors.length + codes.length;
   const money = (value: string) => formatMoney(value, currency, hidden);
   const ofCurrency = <T extends { currency: string }>(items: T[]) =>
     items.filter((item) => item.currency === currency);
@@ -184,6 +202,20 @@ export function IncomeAnalysisCard({
     const mine = events.filter((event) => event.currency === currency);
     return usedFilters ? paidByAsset(mine, usedFilters, mainOf, todayIso()) : null;
   }, [events, usedFilters, raw, separate, currency]);
+  const ordered = orderRows(
+    byTicker,
+    (group) => {
+      if (sort.key === "ticker") return group.key;
+      if (sort.key === "mean") return toChartNumber(group.monthly_average);
+      if (sort.key === "months") return group.months_paid;
+      if (sort.key === "unit") {
+        const unit = paid?.get(group.key)?.unit;
+        return unit ? Number(unit.average) : null;
+      }
+      return toChartNumber(group.total);
+    },
+    sort.down,
+  );
   const origin = data ? originSummary(data, currency) : null;
   const codeOptions = data ? codeChoices(data.available_codes, tickers, codes) : [];
   const receipts = new Set(
@@ -212,7 +244,17 @@ export function IncomeAnalysisCard({
           portfolio?.custom_classes,
         )
       : [];
-  const splitRows = data && parts.length > 0 ? rowsByMonth(data, currency) : null;
+  const yearly = grain === "year";
+  const splitRows =
+    data && parts.length > 0
+      ? rowsByMonth(
+          yearly
+            ? { month_split: data.month_split.map((r) => ({ ...r, month: r.month.slice(0, 4) })) }
+            : data,
+          currency,
+        )
+      : null;
+  const periods = yearly ? byYear(months) : months;
   const bars = (month: string, amount: string) => {
     if (!splitRows) return { values: [toChartNumber(amount)], texts: [money(amount)] };
     const paid = monthParts(splitRows.get(month) ?? [], parts);
@@ -228,12 +270,11 @@ export function IncomeAnalysisCard({
     <section aria-labelledby={`${id}-titulo`} className={CARD}>
       <div>
         <h2 id={`${id}-titulo`} className="font-display text-lg font-semibold">
-          Análise com filtros
+          O que você recebeu
         </h2>
         <p className="text-muted text-sm">
-          Escolha o período e filtre por tipo, classe, setor ou ativo: os números e os gráficos
-          acompanham. A média mensal divide o total por todos os meses do período, inclusive os sem
-          provento. No gráfico, o traço de cada mês é a média dos 12 meses que terminam nele.
+          A média mensal divide o total por todos os meses do período, inclusive os sem provento. No
+          gráfico, o traço de cada mês é a média dos 12 meses que terminam nele.
         </p>
       </div>
 
@@ -284,37 +325,20 @@ export function IncomeAnalysisCard({
             </span>
           )}
         </div>
-        {data && (
+        {data && (data.available_sectors.length > 1 || codeOptions.length > 1) && (
           <button
             type="button"
             aria-expanded={showFilters}
             aria-controls={`${id}-filtros`}
             onClick={() => setShowFilters(!showFilters)}
-            className={`${BTN_SECONDARY} self-start sm:hidden`}
+            className={`${BTN_LINK} self-start`}
           >
-            {showFilters ? "Fechar filtros" : "Mais filtros"}
+            {showFilters ? "Fechar" : codeOptions.length > 1 ? "Setor e código" : "Setor"}
             {chosen > 0 && ` (${chosen} em uso)`}
           </button>
         )}
         {data && (
-          <div
-            id={`${id}-filtros`}
-            className={`${showFilters ? "flex" : "hidden"} flex-col gap-3 sm:flex`}
-          >
-            <ChipGroup
-              label="Tipo"
-              options={data.available_kinds}
-              chosen={kinds}
-              name={kindLabel}
-              onToggle={(value) => setKinds(toggle(kinds, value))}
-            />
-            <ChipGroup
-              label="Classe"
-              options={data.available_classes}
-              chosen={classes}
-              name={classLabel}
-              onToggle={(value) => setClasses(toggle(classes, value))}
-            />
+          <div id={`${id}-filtros`} className={`${showFilters ? "flex" : "hidden"} flex-col gap-3`}>
             <ChipGroup
               label="Setor"
               options={data.available_sectors}
@@ -322,56 +346,6 @@ export function IncomeAnalysisCard({
               name={sectorLabel}
               onToggle={(value) => setSectors(toggle(sectors, value))}
             />
-            <div className="flex flex-wrap items-center gap-2">
-              <label htmlFor={`${id}-ativo`} className="text-muted text-sm">
-                Ativo
-              </label>
-              <select
-                id={`${id}-ativo`}
-                value=""
-                onChange={(event) => {
-                  if (event.target.value) setTickers(toggle(tickers, event.target.value));
-                }}
-                className={INPUT}
-              >
-                <option value="">
-                  {tickers.length > 0 ? "Adicionar outro ativo" : "Todos os ativos"}
-                </option>
-                {data.available_tickers
-                  .filter((ticker) => !tickers.includes(ticker))
-                  .map((ticker) => (
-                    <option key={ticker} value={ticker}>
-                      {ticker}
-                    </option>
-                  ))}
-              </select>
-              {tickers.map((ticker) => (
-                <button
-                  key={ticker}
-                  type="button"
-                  onClick={() => setTickers(toggle(tickers, ticker))}
-                  aria-label={`Tirar ${ticker} do filtro`}
-                  className={`${CHIP} border-brand bg-mist font-semibold`}
-                >
-                  {ticker} <span aria-hidden="true">×</span>
-                </button>
-              ))}
-              {filtered && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setKinds([]);
-                    setClasses([]);
-                    setTickers([]);
-                    setSectors([]);
-                    setCodes([]);
-                  }}
-                  className="text-brand text-sm font-medium underline underline-offset-2"
-                >
-                  Limpar filtros
-                </button>
-              )}
-            </div>
             <ChipGroup
               label="Código"
               options={codeOptions}
@@ -443,6 +417,14 @@ export function IncomeAnalysisCard({
 
           <div className="flex flex-col gap-1">
             <div className="flex flex-wrap items-center gap-2">
+              {byYear(months).length > 1 && (
+                <Segmented
+                  label="Uma coluna por mês ou por ano"
+                  options={GRAINS}
+                  value={grain}
+                  onChange={setGrain}
+                />
+              )}
               <span className="text-muted text-sm">Dividir por</span>
               <div role="group" aria-label="Dividir por" className="flex flex-wrap gap-1.5">
                 {SPLITS.filter((option) => !option.needsSubscription || hasGroups).map((option) => (
@@ -469,37 +451,57 @@ export function IncomeAnalysisCard({
             hidden={hidden}
             stacked={parts.length > 0}
             // As partes e, com a pilha, o "Total do mês" (depois do traço da média móvel).
-            footer={{
-              total: parts.length > 0 ? [...parts.map((_, i) => i), parts.length + 1] : [0],
-              mean: parts.length > 0 ? [...parts.map((_, i) => i), parts.length + 1] : [0],
-            }}
-            extraNames={[...(parts.length > 0 ? ["Total do mês"] : []), "Diferença da média"]}
-            markers={months.map((m) => {
+            footer={
+              yearly
+                ? undefined
+                : {
+                    total: parts.length > 0 ? [...parts.map((_, i) => i), parts.length + 1] : [0],
+                    mean: parts.length > 0 ? [...parts.map((_, i) => i), parts.length + 1] : [0],
+                  }
+            }
+            columnName={yearly ? "Ano" : "Mês"}
+            extraNames={[
+              ...(parts.length > 0 ? [yearly ? "Total do ano" : "Total do mês"] : []),
+              ...(yearly ? [] : ["Diferença da média"]),
+            ]}
+            markers={periods.map((m) => {
               const r = rollingOf.get(m.month);
               return r ? toChartNumber(r.amount) : null;
             })}
             compare
-            ariaLabel={`Proventos por mês no período filtrado, em ${currency === "BRL" ? "reais" : "dólares"}`}
+            ariaLabel={`Proventos por ${yearly ? "ano" : "mês"} no período filtrado, em ${currency === "BRL" ? "reais" : "dólares"}`}
             series={[
               ...(parts.length > 0
                 ? parts.map((p) => ({ name: p.label, colorClass: p.colorClass }))
                 : [{ name: "Recebido", colorClass: "bg-series-1" }]),
-              { name: "Média dos 12 meses até o mês", colorClass: "bg-ink", kind: "mark" },
+              ...(yearly
+                ? []
+                : [
+                    {
+                      name: "Média dos 12 meses até o mês",
+                      colorClass: "bg-ink",
+                      kind: "mark" as const,
+                    },
+                  ]),
             ]}
             formatTick={(value) => formatCompactMoney(value, currency, hidden)}
-            columns={months.map((m) => {
+            columns={periods.map((m) => {
               const { values, texts } = bars(m.month, m.amount);
               return {
                 key: m.month,
-                label: formatMonth(m.month),
-                title: formatMonthLong(m.month),
+                label: yearly ? m.month : formatMonth(m.month),
+                title: yearly ? m.month : formatMonthLong(m.month),
                 values,
-                texts: [...texts, rollingText(m.month)],
+                texts: yearly ? texts : [...texts, rollingText(m.month)],
                 extras: [
                   ...(parts.length > 0 ? [money(m.amount)] : []),
-                  rollingOf.has(m.month)
-                    ? money(subtractMoney(m.amount, rollingOf.get(m.month)!.amount))
-                    : "—",
+                  ...(yearly
+                    ? []
+                    : [
+                        rollingOf.has(m.month)
+                          ? money(subtractMoney(m.amount, rollingOf.get(m.month)!.amount))
+                          : "—",
+                      ]),
                 ],
               };
             })}
@@ -554,28 +556,28 @@ export function IncomeAnalysisCard({
               </caption>
               <thead className="text-muted text-xs">
                 <tr>
-                  <th scope="col" className="py-1 pr-3 font-medium">
-                    {byCode && hasGroups ? "Código" : "Ativo"}
-                  </th>
-                  <th scope="col" className="py-1 pr-3 text-right font-medium">
-                    Total
-                  </th>
-                  <th scope="col" className="py-1 pr-3 text-right font-medium">
-                    Média por mês
-                  </th>
-                  <th scope="col" className="py-1 pr-3 text-right font-medium">
-                    Média por cota
-                  </th>
-                  <th scope="col" className="py-1 pr-3 text-right font-medium">
-                    Meses com provento
-                  </th>
-                  <th scope="col" className="py-1 text-right font-medium">
-                    % do total
-                  </th>
+                  <SortHead
+                    column="ticker"
+                    label={separate ? "Código" : "Ativo"}
+                    text
+                    className="pr-3"
+                    sort={sort}
+                    onSort={setSort}
+                  />
+                  {PAID_COLUMNS.map(([column, label]) => (
+                    <SortHead
+                      key={column}
+                      column={column}
+                      label={label}
+                      className="pr-3 text-right last:pr-0"
+                      sort={sort}
+                      onSort={setSort}
+                    />
+                  ))}
                 </tr>
               </thead>
               <tbody>
-                {(showAll ? byTicker : byTicker.slice(0, TICKERS_SHOWN)).map((group) => {
+                {(showAll ? ordered : ordered.slice(0, TICKERS_SHOWN)).map((group) => {
                   const mine = paid?.get(group.key);
                   const account = {
                     group,
@@ -652,6 +654,16 @@ export function IncomeAnalysisCard({
       )}
     </section>
   );
+}
+
+/** Os meses somados por ano, com o ano no lugar do mês. */
+function byYear(months: readonly { month: string; amount: string }[]) {
+  const years = new Map<string, string[]>();
+  for (const { month, amount } of months) {
+    const year = month.slice(0, 4);
+    years.set(year, [...(years.get(year) ?? []), amount]);
+  }
+  return [...years].map(([month, amounts]) => ({ month, amount: sumMoney(amounts) }));
 }
 
 function ChipGroup({

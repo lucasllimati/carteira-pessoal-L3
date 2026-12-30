@@ -34,6 +34,7 @@ import {
   incomeHistory,
   projectedIncome,
 } from "@/lib/income-history";
+import { incomeNames, type IncomePicks, NO_PICKS, picked } from "@/lib/income-picks";
 import { basisText, type ProjectionMode } from "@/lib/income-projection";
 import { yearOverYear } from "@/lib/income-yield";
 import { count } from "@/lib/plural";
@@ -65,27 +66,21 @@ const ROW_HEAD: Record<HistoryBy, string> = {
   class: "Classe",
   kind: "Tipo",
 };
-const START: HistoryFilters = {
-  scope: "received",
-  by: "year",
-  year: "all",
-  ticker: null,
-  classKey: null,
-  kind: null,
-};
+const START = { scope: "received", by: "year", year: "all" } as const;
 const longMonth = (key: string) => formatMonthLong(`2000-${key}`).split(" ")[0];
 const monthName = (key: string) => MONTHS[Number(key) - 1] ?? key;
 
 /**
  * Histórico mês a mês dos proventos: a tabela (ano, ativo, classe ou tipo por mês), a
- * evolução contra o mês e o ano anteriores e o resumo dos últimos pagamentos. Os filtros do
- * topo valem para os três.
+ * evolução contra o mês e o ano anteriores e o resumo dos últimos pagamentos. Tipo, classe e
+ * ativo vêm do filtro da tela.
  */
 export function HistoryCard({
   events,
   announced,
   outlook,
   tickers,
+  picks = NO_PICKS,
   currency,
   hidden,
   today = todayIso(),
@@ -96,22 +91,19 @@ export function HistoryCard({
   /** O que falta neste mês e os próximos 12. */
   outlook: IncomeOverview["outlook"];
   tickers: IncomeOverview["tickers"];
+  /** O filtro da tela. */
+  picks?: IncomePicks;
   currency: CurrencyCode;
   hidden: boolean;
   today?: string;
 }) {
   const { data: portfolio } = usePortfolio();
-  const [filters, setFilters] = useState(START);
+  const [filters, setFilters] = useState<Omit<HistoryFilters, "picks">>(START);
   const [mode, setMode] = useState<ProjectionMode>("normal");
-  const change = (patch: Partial<HistoryFilters>) => setFilters((old) => ({ ...old, ...patch }));
+  const change = (patch: Partial<typeof filters>) => setFilters((old) => ({ ...old, ...patch }));
 
   const { payments, projections } = useMemo(() => {
-    const main = new Map(tickers.flatMap((t) => (t.parts ?? []).map((p) => [p.ticker, t.ticker])));
-    const classes = new Map<string, string>();
-    for (const p of portfolio?.positions ?? []) classes.set(p.ticker, p.asset_class);
-    for (const t of tickers) if (t.class_key) classes.set(t.ticker, t.class_key);
-    const mainOf = (ticker: string) => main.get(ticker) ?? ticker;
-    const classOf = (ticker: string) => classes.get(ticker) ?? "outros";
+    const { mainOf, classOf } = incomeNames(tickers, portfolio?.positions ?? []);
     const payments = [
       ...events
         .filter((e) => e.currency === currency)
@@ -135,11 +127,6 @@ export function HistoryCard({
   const className = (key: string) =>
     names.get(key) ?? CLASS_LABEL[key as AssetClass] ?? "Classe apagada";
   const unique = (values: string[]) => [...new Set(values)];
-  const tickerOptions = unique(payments.map((p) => p.ticker)).sort();
-  const classKeys = unique(payments.map((p) => p.classKey)).sort((a, b) =>
-    className(a).localeCompare(className(b)),
-  );
-  const kinds = unique(payments.map((p) => p.kind)) as IncomeKind[];
   const years = unique([
     ...payments.map((p) => p.day.slice(0, 4)),
     ...(filters.scope === "received" ? [] : projections.map((p) => p.month.slice(0, 4))),
@@ -147,24 +134,13 @@ export function HistoryCard({
     .sort()
     .reverse();
 
-  // Trocar a moeda no topo pode deixar um filtro sem opção: ele deixa de valer.
-  const keep = <T extends string>(value: T | null, options: readonly string[]) =>
-    value !== null && options.includes(value) ? value : null;
   const valid: HistoryFilters = {
     ...filters,
-    ticker: keep(filters.ticker, tickerOptions),
-    classKey: keep(filters.classKey, classKeys),
-    kind: keep(filters.kind, kinds),
-    year: keep(filters.year, years) ?? "all",
+    picks,
+    year: years.includes(filters.year) ? filters.year : "all",
   };
   const table = incomeHistory(payments, projections, valid, today);
-  const wanted = payments.filter(
-    (p) =>
-      (valid.ticker === null || p.ticker === valid.ticker) &&
-      (valid.classKey === null || p.classKey === valid.classKey) &&
-      (valid.kind === null || p.kind === valid.kind),
-  );
-  const chosen = [valid.ticker, valid.classKey, valid.kind].filter((v) => v !== null).length;
+  const wanted = payments.filter((p) => picked(picks, p));
   const label = (key: string) =>
     valid.by === "class"
       ? className(key)
@@ -179,10 +155,7 @@ export function HistoryCard({
           <h2 id="historico" className={CARD_TITLE}>
             Histórico mês a mês
           </h2>
-          <p className={`${SUBTITLE} mt-1`}>
-            Toque num mês para ver o que caiu nele. Os filtros valem para a tabela, a evolução e os
-            últimos proventos.
-          </p>
+          <p className={`${SUBTITLE} mt-1`}>Toque num mês para ver o que caiu nele.</p>
         </div>
         <TableDownload
           hidden={hidden}
@@ -220,8 +193,6 @@ export function HistoryCard({
             />
           </Choice>
         )}
-      </div>
-      <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:items-end">
         {valid.by !== "year" && (
           <Pick
             label="Ano"
@@ -231,41 +202,11 @@ export function HistoryCard({
             onChange={(year) => change({ year: year ?? "all" })}
           />
         )}
-        <Pick
-          label="Ativo"
-          all="Todos"
-          value={valid.ticker}
-          options={tickerOptions.map((ticker) => [ticker, ticker])}
-          onChange={(ticker) => change({ ticker })}
-        />
-        <Pick
-          label="Classe"
-          all="Todas"
-          value={valid.classKey}
-          options={classKeys.map((key) => [key, className(key)])}
-          onChange={(classKey) => change({ classKey })}
-        />
-        <Pick
-          label="Tipo"
-          all="Todos"
-          value={valid.kind}
-          options={kinds.map((kind) => [kind, KIND_LABEL[kind]])}
-          onChange={(kind) => change({ kind: kind as IncomeKind | null })}
-        />
-        {chosen > 0 && (
-          <button
-            type="button"
-            className={CHIP}
-            onClick={() => change({ ticker: null, classKey: null, kind: null })}
-          >
-            Limpar {count(chosen, "filtro")}
-          </button>
-        )}
       </div>
 
       {valid.scope !== "received" && (
         <p className="text-muted text-sm">
-          {valid.by === "kind" || valid.kind !== null
+          {valid.by === "kind" || picks.kinds.length > 0
             ? "Por tipo, só aparece o que já foi lançado ou anunciado: a projeção junta dividendo e JCP."
             : mode === "low"
               ? "Pessimista: o menor valor por cota dos últimos 3 anos, só nos meses em que o ativo costuma pagar, vezes as suas cotas de hoje."

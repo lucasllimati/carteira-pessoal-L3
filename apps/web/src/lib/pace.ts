@@ -5,6 +5,7 @@
 import { divideMoney, subtractMoney, toCents } from "./decimal";
 import { shiftMonth } from "./finance";
 import { formatMoney, formatMonthLong } from "./format";
+import { incomePace, monthAtPace } from "./goal-pace";
 import { pick } from "./plural";
 
 const WINDOW = 12;
@@ -60,4 +61,21 @@ export function arrivalText(arrival: ReturnType<typeof goalArrival>): string | n
   return toCents(arrival.missing) <= BigInt(0)
     ? "Pelo histórico mês a mês, com a bolsa pelo custo, a meta já está batida: o que falta acima vem das cotações de hoje, abaixo do que você pagou."
     : `No ritmo atual (${pace}), chega em ${formatMonthLong(arrival.month)}.`;
+}
+
+/** O mesmo para a renda passiva: a média mensal de agora contra a do período anterior. */
+export function incomeArrival(
+  missing: string,
+  months: Parameters<typeof incomePace>[0],
+  currentMonth: string,
+): string {
+  const pace = incomePace(months, currentMonth);
+  if (!pace) return "Ainda não há um ano de proventos para estimar a data.";
+  if (toCents(pace.perMonth) <= BigInt(0))
+    return `A média dos últimos ${pace.window} meses não subiu contra os ${pace.window} anteriores: sem data no ritmo atual.`;
+  const month = monthAtPace(missing, pace.perMonth, currentMonth);
+  const speed = `a média sobe ${formatMoney(pace.perMonth, "BRL", false)} por mês, comparando ${pace.window} meses com os ${pace.window} anteriores`;
+  return month === null
+    ? `No ritmo atual (${speed}), levaria mais de 50 anos.`
+    : `No ritmo atual (${speed}), chega em ${formatMonthLong(month)}.`;
 }

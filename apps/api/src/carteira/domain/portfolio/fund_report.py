@@ -55,6 +55,38 @@ class FundReport:
 
 
 @dataclass(frozen=True, slots=True)
+class FundPlace:
+    """O lugar de um fundo entre todos os que têm o dado no mês: 1 é o maior."""
+
+    place: int
+    total: int
+
+
+def fund_places(
+    reports: Mapping[str, FundReport], root: str
+) -> tuple[FundPlace | None, FundPlace | None]:
+    """Lugar em patrimônio e em cotistas. Só entram os informes tão novos quanto o do fundo:
+    um fundo que parou de entregar não conta."""
+    own = reports.get(root)
+    if own is None:
+        return None, None
+    current = [r for r in reports.values() if r.reference >= own.reference]
+
+    def place(values: list[Decimal], mine: Decimal | None) -> FundPlace | None:
+        if mine is None:
+            return None
+        return FundPlace(1 + sum(1 for value in values if value > mine), len(values))
+
+    return (
+        place([r.net_worth for r in current if r.net_worth is not None], own.net_worth),
+        place(
+            [Decimal(r.holders) for r in current if r.holders is not None],
+            None if own.holders is None else Decimal(own.holders),
+        ),
+    )
+
+
+@dataclass(frozen=True, slots=True)
 class MonthlyBook:
     """O informe de um mês, como o fundo entregou."""
 

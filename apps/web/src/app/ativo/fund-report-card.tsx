@@ -46,10 +46,33 @@ export function FundReportCard({
       ) : (
         <>
           <FundReportBody ticker={ticker} report={state.data.items[0] ?? null} price={price} />
+          {state.data.items.length > 0 && <MarketPlace ticker={ticker} />}
           {state.data.items.length > 0 && <History ticker={ticker} quotes={quotes} />}
         </>
       )}
     </section>
+  );
+}
+
+/** O tamanho do fundo entre todos os FIIs; sem a resposta, a linha só não aparece. */
+function MarketPlace({ ticker }: { ticker: string }) {
+  const load = useCallback(() => api.getFundPlaces(ticker), [ticker]);
+  const { state } = useResource(load);
+  return state.kind === "ready" ? <MarketPlaceText places={state.data} /> : null;
+}
+
+export function MarketPlaceText({ places }: { places: api.FundPlaces }) {
+  const parts = [
+    places.net_worth && `${places.net_worth.place}º em patrimônio`,
+    places.holders && `${places.holders.place}º em cotistas`,
+  ].filter(Boolean);
+  const total = places.net_worth?.total ?? places.holders?.total;
+  if (parts.length === 0) return null;
+  return (
+    <p className="text-sm">
+      Entre os {total} FIIs do mercado com informe: <strong>{parts.join(" e ")}</strong>. É tamanho,
+      não qualidade.
+    </p>
   );
 }
 

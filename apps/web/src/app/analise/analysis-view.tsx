@@ -11,9 +11,11 @@ import { usePortfolio } from "@/components/portfolio-provider";
 import { PortfolioUnavailable } from "@/components/service-status";
 import { useConcentrationLimits } from "@/components/use-concentration-limits";
 import { useResource } from "@/components/use-resource";
+import { useScopedResource } from "@/components/use-scoped-resource";
 import * as api from "@/lib/api";
 import type { Position } from "@/lib/api";
 import { type ClassKey, classKey, classNameOf, heldClasses } from "@/lib/class-key";
+import { monthlyGainsIn } from "@/lib/both-currencies";
 import { portfolioInReais } from "@/lib/in-reais";
 import { analysisScope } from "@/lib/analysis-scope";
 import { sumMoney } from "@/lib/decimal";
@@ -39,7 +41,9 @@ import { OpportunitiesCard } from "./opportunities-card";
 import { RankingsCard } from "./rankings-card";
 import { RecommendationsCard } from "./recommendations-card";
 import { ResultSourcesCard } from "./result-sources-card";
+import { MonthsCard } from "./months-card";
 import { RiskCard } from "./risk-card";
+import { RiskReturnCard } from "./risk-return-card";
 import { SnapshotCard } from "./snapshot-card";
 import { usePriceRanges } from "./use-price-ranges";
 import { DEFAULT_PERIOD, type Period } from "@/lib/price-range";
@@ -110,6 +114,13 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
     data?.positions.length && !view.all ? view.currency : null,
     quotes && tab === "oportunidades",
   );
+  const wantsMonths = quotes && tab === "desempenho" && Boolean(data?.positions.length);
+  const { currency: monthsCurrency, rate: monthsRate } = view;
+  const loadMonths = useCallback(
+    () => (wantsMonths ? monthlyGainsIn(monthsCurrency, monthsRate, 12) : Promise.resolve(null)),
+    [wantsMonths, monthsCurrency, monthsRate],
+  );
+  const months = useScopedResource(loadMonths, `${monthsCurrency} ${monthsRate} ${wantsMonths}`);
   const prices = ranges.state.kind === "ready" ? ranges.state.data.items : [];
   const watchChanged = async () => {
     await watch.reload();
@@ -180,7 +191,8 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
+        {/* Cede espaço ao filtro de moeda, que assim fica sempre à direita e em cima da nota dele. */}
+        <div className="min-w-0 flex-1 basis-72">
           <h1 className="sr-only">Análise</h1>
           <p className="text-muted text-sm">{INTRO[tab]}</p>
         </div>
@@ -265,6 +277,13 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
             hidden={hidden}
             quotes={quotes}
           />
+          <MonthsCard
+            months={months}
+            assetClass={selectedKey}
+            currency={currency}
+            hidden={hidden}
+            quotes={quotes}
+          />
           <SnapshotCard
             currency={currency}
             rate={rate}
@@ -286,6 +305,7 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
               currency={currency}
               hidden={hidden}
               custom={data?.custom_classes}
+              months={months.state.kind === "ready" ? months.state.data?.months : undefined}
             />
           )}
           {!scope.nothingFound && (
@@ -340,6 +360,12 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
       {tab === "risco" && (
         <>
           <RiskCard currency={currency} combined={all} />
+          <RiskReturnCard
+            positions={inCurrency}
+            custom={data.custom_classes}
+            currency={currency}
+            combined={all}
+          />
           <ConcentrationCard
             positions={shown.positions}
             classes={shown.classes}
@@ -362,6 +388,7 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
             holdings={shown.holdings}
             classSlices={shown.classes}
             tickerTargets={all ? [] : data.ticker_targets}
+            custom={data.custom_classes}
             currency={currency}
             combined={all}
             hidden={hidden}

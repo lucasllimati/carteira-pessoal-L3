@@ -265,6 +265,7 @@ export function Overview() {
           positions={shown.positions.filter((p) => p.currency === currency)}
           classes={shown.classes.filter((c) => c.currency === currency)}
           own={{ positions, classes }}
+          watch={watchItems}
           currency={currency}
           hidden={hidden}
         />

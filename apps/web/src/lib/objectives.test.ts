@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Objective } from "./api";
-import { addSaved, objectiveView, sharedAccounts } from "./objectives";
+import { addSaved, objectivePace, objectiveView, sharedAccounts } from "./objectives";
 
 const objective = (extra: Partial<Objective> = {}): Objective => ({
   id: "o1",
@@ -11,6 +11,9 @@ const objective = (extra: Partial<Objective> = {}): Objective => ({
   target_month: "2027-06",
   account_id: null,
   holding_id: null,
+  follows: null,
+  ticker: null,
+  category_id: null,
   box: null,
   ...extra,
 });
@@ -70,5 +73,47 @@ describe("addSaved", () => {
     expect(addSaved("10.00", "0")).toBeNull();
     expect(addSaved("10.00", "-5")).toBeNull();
     expect(addSaved("10.00", "abc")).toBeNull();
+  });
+});
+
+describe("metas que seguem um número do app", () => {
+  const followed = {
+    current: "3000.00",
+    perMonth: "500.00",
+    window: 12,
+    limit: false,
+    source: "",
+  };
+  const asset = objective({ follows: "asset", ticker: "ITSA4", saved: "0.00" });
+
+  it("sem o número, não inventa progresso", () => {
+    expect(objectiveView(asset, [], "2026-12-05").unknown).toBe(true);
+    expect(objectiveView(asset, [], "2026-12-05", { ...followed, current: null }).unknown).toBe(
+      true,
+    );
+    expect(objectiveView(asset, [], "2026-12-05", followed)).toMatchObject({
+      current: "3000.00",
+      unknown: false,
+    });
+  });
+
+  it("diz quanto falta e o mês em que chega", () => {
+    expect(objectivePace(asset, followed, "2026-12")).toMatchObject({
+      missing: "5000.00",
+      month: "2027-10",
+      reached: false,
+    });
+    expect(objectivePace(asset, null, "2026-12")).toBeNull();
+  });
+
+  it("no gasto, chega quem desce até o limite", () => {
+    const spending = objective({ follows: "spending", target: "600.00" });
+    const now = { ...followed, current: "800.00", perMonth: "50.00", limit: true };
+    expect(objectivePace(spending, now, "2026-12")).toMatchObject({
+      missing: "200.00",
+      month: "2027-04",
+    });
+    expect(objectivePace(spending, { ...now, current: "500.00" }, "2026-12")?.reached).toBe(true);
+    expect(objectivePace(spending, { ...now, perMonth: "-5.00" }, "2026-12")?.month).toBeNull();
   });
 });

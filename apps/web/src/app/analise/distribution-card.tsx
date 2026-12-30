@@ -6,7 +6,7 @@ import { useMemo, useState } from "react";
 import { EmptyState } from "@/components/card";
 import { LoadError } from "@/components/load-error";
 import { useAssetProfiles } from "@/components/use-asset-profiles";
-import type { ClassSlice, Holding, Position, TickerTarget } from "@/lib/api";
+import type { ClassSlice, CustomClass, Holding, Position, TickerTarget } from "@/lib/api";
 import { type ClassKey, classKey, classNameOf } from "@/lib/class-key";
 import {
   DIMENSIONS,
@@ -14,13 +14,20 @@ import {
   distributionBasis,
   profileMap,
   saysSomething,
+  sharePercent,
   type Dimension,
 } from "@/lib/distribution";
 import type { CurrencyCode } from "@/lib/format";
 import { count } from "@/lib/plural";
 import { targetView } from "@/lib/target-compare";
 
-import { DistributionPanel } from "./distribution-panel";
+import { SankeyChart } from "@/components/charts/sankey-chart";
+import { Segmented } from "@/components/segmented";
+import { classColor } from "@/lib/class-key";
+import { formatMoney } from "@/lib/format";
+import { sankey, type SankeyMiddle } from "@/lib/sankey";
+
+import { DistributionPanel, type PanelStyle } from "./distribution-panel";
 import { BTN_SECONDARY, CHIP } from "@/components/ui";
 
 /** No celular, quantos gráficos aparecem antes do botão. */
@@ -46,7 +53,10 @@ export function DistributionCard({
   currency,
   combined = false,
   hidden,
+  custom = [],
 }: {
+  /** As classes criadas pela pessoa, para a cor de cada uma. */
+  custom?: CustomClass[];
   positions: Position[];
   holdings: Holding[];
   /** Totais e metas por classe (`Portfolio.classes`), para comparar o tipo com a meta. */
@@ -61,6 +71,8 @@ export function DistributionCard({
   const profiles = useAssetProfiles();
   const [assetClass, setAssetClass] = useState<ClassKey | null>(null);
   const [all, setAll] = useState(false);
+  const [look, setLook] = useState<PanelStyle | "diagrama">("rosca");
+  const [middle, setMiddle] = useState<SankeyMiddle>("setor");
 
   const byTicker = useMemo(
     () => (profiles.state.kind === "ready" ? profileMap(profiles.state.data) : {}),
@@ -135,6 +147,30 @@ export function DistributionCard({
         {distributionBasis(whole)} Renda fixa e outros entram pelo saldo informado, e a reserva fica
         de fora.
       </p>
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <Segmented
+          label="Como mostrar a distribuição"
+          value={look}
+          onChange={setLook}
+          options={[
+            { value: "rosca", label: "Rosca" },
+            { value: "barras", label: "Barras" },
+            { value: "faixa", label: "Barra 100%" },
+            { value: "diagrama", label: "Diagrama" },
+          ]}
+        />
+        {look === "diagrama" && (
+          <Segmented
+            label="O meio do diagrama"
+            value={middle}
+            onChange={setMiddle}
+            options={[
+              { value: "setor", label: "Por setor" },
+              { value: "segmento", label: "Por segmento" },
+            ]}
+          />
+        )}
+      </div>
       {classes.length > 1 && (
         <div
           role="group"
@@ -162,6 +198,28 @@ export function DistributionCard({
             Nada investido nesta moeda ainda.
           </EmptyState>
         </div>
+      ) : look === "diagrama" ? (
+        <div className="mt-5">
+          {hidden ? (
+            <p className="bg-mist text-muted rounded-xl p-4 text-sm">
+              Gráfico escondido junto com os valores. Toque no olho no topo (&quot;Mostrar
+              valores&quot;) para ver.
+            </p>
+          ) : (
+            <SankeyChart
+              ariaLabel={`Do tipo ao ativo, passando pelo ${middle}`}
+              names={["Tipo", middle === "setor" ? "Setor" : "Segmento", "Ativo"]}
+              data={sankey(
+                { currency, positions, holdings, profiles: byTicker, assetClass: chosenClass },
+                middle,
+              )}
+              textOf={(node) =>
+                `${formatMoney(node.amount, currency)} (${sharePercent(node.amount, whole.total).toLocaleString("pt-BR")}%)`
+              }
+              colorOf={(item) => (item === null ? "var(--cat-other)" : classColor(item, custom))}
+            />
+          )}
+        </div>
       ) : (
         <div className="mt-5 grid items-start gap-4 @4xl/grade:grid-cols-2">
           {/* Outra classe ou moeda: partes diferentes, então o destaque e a lista recomeçam. */}
@@ -177,6 +235,7 @@ export function DistributionCard({
                 target={target}
                 currency={currency}
                 hidden={hidden}
+                look={look}
               />
             </div>
           ))}

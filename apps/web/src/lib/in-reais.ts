@@ -21,6 +21,7 @@ import type {
   IncomeOverview,
   IncomeSummary,
   MonthFlow,
+  MonthlyGains,
   Portfolio,
   Position,
   Sale,
@@ -272,6 +273,33 @@ export function contributionsInReais(
         gain: convert(a.gain),
       })),
     ],
+  };
+}
+
+export function monthlyGainsInReais(
+  brl: MonthlyGains,
+  usd: MonthlyGains,
+  rate: string,
+): MonthlyGains {
+  const byMonthOf = (side: MonthlyGains) => new Map(side.months.map((m) => [m.month, m.assets]));
+  const [reais, dollars] = [byMonthOf(brl), byMonthOf(usd)];
+  const convert = (value: string) => convertMoney(value, rate);
+  return {
+    ...brl,
+    months: [...new Set([...reais.keys(), ...dollars.keys()])].sort().map((month) => ({
+      month,
+      assets: [
+        ...(reais.get(month) ?? []),
+        ...(dollars.get(month) ?? []).map((a) => ({
+          ...a,
+          start: convert(a.start),
+          end: convert(a.end),
+          money_in: convert(a.money_in),
+          income: convert(a.income),
+          gain: convert(a.gain),
+        })),
+      ],
+    })),
   };
 }
 

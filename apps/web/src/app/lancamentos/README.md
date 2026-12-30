@@ -4,6 +4,7 @@
 | --- | --- |
 | `page.tsx` | Rota e título; `instant = false` porque só aparece com sessão. |
 | `entries-view.tsx` | A tela de lançamentos, descrita abaixo. |
+| `flow-views.tsx` | `ByKind` (compras ou vendas de cada mês por tipo de ativo) e `YearAgainst` (este ano contra o anterior, até o mesmo dia), do cartão de compras e vendas. |
 | `edit-effect.tsx` | Aviso depois de salvar: desde quando tudo foi refeito, quantos proventos acompanharam e o link para conferir os outros. |
 | `broker-batch.tsx` | `BrokerBatch`: a mesma corretora em todos os lançamentos do filtro atual; por padrão só nos que estão sem nenhuma, e avisa quantos trocariam. |
 | `broker-batch.test.tsx` | Testes do lote: só os sem corretora, todos sem corretora e o aviso de troca. |

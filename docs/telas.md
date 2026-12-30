@@ -40,7 +40,7 @@ O retrato dos investimentos hoje.
 - **O que fazer agora:** pendências, compras para rebalancear e oportunidades, com filtro por tipo (ações, FIIs, stocks...).
 - **Próximos 7 dias:** contas, faturas, DARF, proventos, vencimentos e lembretes. As cobranças da mesma pessoa viram uma linha com a soma, e embaixo fica o total a receber e a pagar. Mostra também o que mudou desde a sua última visita.
 - **Gráficos:** evolução do valor de mercado e do aplicado; proventos mês a mês.
-- **Onde está o dinheiro:** por classe ou por ativo, com o peso de hoje, a meta e quanto falta ou passa.
+- **Onde está o dinheiro:** por classe ou por ativo, com o peso de hoje, a meta e quanto falta ou passa. **Ver na minha carteira** simula o peso dos ativos que você acompanha.
 - **Quanto a bolsa cresceu:** em 1, 3, 6, 12 e 24 meses e no total, separando dinheiro novo de valorização.
 - **Quanto a bolsa rendeu:** no mês, no ano e desde o início, com o CDI ao lado. Se faltar a cotação do dólar, mostra a parte em reais e avisa.
 - **Hoje no mercado:** quais ativos mais mexeram no seu dinheiro.
@@ -62,6 +62,7 @@ Tudo o que você tem na bolsa.
 - **Visão Balanceamento:** meta de cada ativo, quanto falta ou sobra, preço teto e troca de classe.
 - **Metas por classe:** a divisão desejada, o plano de aporte e a meta Brasil × exterior. Aceita classes criadas por você.
 - **Vendas**, **E se eu não tivesse vendido?** e **Direitos e recibos** ficam recolhidos numa linha cada; toque para abrir.
+- **Acompanhando:** os ativos que você segue sem ter, em cinza e fora das somas, com preço, 12 meses, proventos e yield. **Ver na minha carteira** simula quanto cada um pesaria, sem gravar.
 - **Vendas:** cada venda, por ano e por ativo, com resultado e custos. "E se eu não tivesse vendido?" compara com hoje.
 - **Direitos e recibos de subscrição:** abertos e encerrados.
 
@@ -99,6 +100,7 @@ Abre ao tocar no código de qualquer ativo.
 - **Proventos:** recebidos por mês e tipo, yield on cost e o que vai cair.
 - **O que o ativo já pagou:** proventos por ação e desdobramentos desde 2000.
 - **Ações:** P/L, P/VP e lucro em 5 anos. **FIIs:** P/VP, vacância, cotistas e histórico.
+- **Indicadores e colocação:** rentabilidade, proventos, P/L, P/VP, ROE, vacância, oscilação e maior queda, com o lugar dele entre os seus do mesmo tipo e os acompanhados. Toque num deles para ver a lista. Num FII, também o lugar em patrimônio e cotistas entre todos do mercado.
 - Rentabilidade contra os índices e, no exterior, ganho do preço × ganho do dólar.
 - **Por que comprei ou vendi:** as decisões daquele ativo no diário.
 - Anotações livres, cadastro e simulação de venda.
@@ -137,14 +139,17 @@ Qual rende mais depois do imposto? Compara até seis opções, com o imposto, a 
 
 ## Proventos (`/proventos`)
 
-- **Indicadores:** últimos 12 meses, média, este mês, total, dividend yield e yield on cost.
-- **O que vem pela frente:** os próximos 12 meses por ativo, separados em confirmado, anunciado e projetado, com a projeção normal, a pessimista e o eventual à parte. Embaixo de cada valor aparece quanto por cota foi usado; passar o mouse ou tocar abre a conta mês a mês e de onde ela saiu.
-- **Projetado e o que caiu:** meses fechados, ativo por ativo.
-- **Esperado e o que caiu na corretora:** o extrato da corretora ligada ao lado dos proventos, com o que faltou em destaque. "Lançar" grava o valor que caiu.
-- **Histórico mês a mês:** por ano, ativo, classe ou tipo, com filtros, melhores meses e planilha.
+- **Filtros da tela:** tipo, classe e ativo, numa linha no topo. Valem para tudo abaixo, também para o extrato.
+- **Indicadores:** este mês, este ano, 12 meses fechados (com média, dividend yield e yield on cost) e total.
+- **O que você recebeu:** o período à escolha, em colunas por mês ou por ano, dividido por classe, tipo ou setor. Por ativo, traz a média por mês e por cota; passar o mouse ou tocar num valor abre o que entrou na conta.
+- **O que vem pela frente:** os próximos 12 meses, com a escolha entre **Tudo**, **Confirmado** (já tem data e valor) e **Projeção** (pelo que cada ativo costuma pagar). Abra um mês para ver quais ativos pagam, quanto, em que dia e de onde saiu cada projeção.
+- **A conta de cada ativo, por cota** e **Projetado e o que caiu** ficam dentro de "O que vem pela frente".
+- **Calendário:** o mês com os pagamentos e as datas com. Toque num dia para ver só ele. "Incluir os que acompanho" traz a data-ex dos ativos da lista de acompanhamento.
+- **Histórico mês a mês:** por ano, ativo, classe ou tipo, com melhores meses e planilha.
 - **Evolução contra o ano passado**, em porcentagem e em reais.
 - **Últimos pagamentos:** 3, 6, 12 ou 24 de cada ativo, por cota ou pelo valor que caiu, com média, menor e maior.
-- **Análise com filtros:** por período, tipo, classe, setor e ativo. Por ativo, traz a média por mês e por cota; passar o mouse ou tocar num valor abre o que entrou na conta, mês a mês.
+- **Ordem das tabelas:** toque no nome da coluna para ordenar; de novo, inverte. O extrato tem a escolha da ordem ao lado do título.
+- **Esperado e o que caiu na corretora:** o extrato da corretora ligada ao lado dos proventos, com o que faltou em destaque. "Lançar" grava o valor que caiu.
 - **Buscar proventos:** procura na B3 e no Yahoo o que falta e o que está diferente.
 - **De quem os seus proventos dependem:** o maior pagador, os três maiores e a média por mês se o maior parar.
 - **Quais contas os proventos já pagam** e quanto falta investir para pagar mais uma.
@@ -163,15 +168,17 @@ Qual rende mais depois do imposto? Compara até seis opções, com o imposto, a 
 - **Evolução** do valor de mercado e do aplicado, com o ganho em reais e em porcentagem.
 - **Rentabilidade** contra CDI, Selic, IPCA, Ibovespa, IFIX, dólar, S&P 500 ou até 3 ativos à escolha. Por mês e por ano.
 - **De onde veio o resultado:** por classe, e os ativos que mais ajudaram ou atrapalharam.
+- **Mês a mês:** quanto a bolsa ganhou ou perdeu em cada um dos últimos 12 meses, o melhor e o pior, e quantos foram positivos. Embaixo, o **Resumo do mês** de cada ativo ou tipo: começo, o que entrou, proventos, fim e ganho.
 - **Como a carteira mudou:** hoje contra uma data.
+- **De onde veio o ganho** e, abaixo, **Quanto cada tipo somou por mês**.
 - **Quanto custa a carteira por ano**, rankings e ganho do dólar.
 - **Resumo para o assessor:** um arquivo com ou sem valores.
 
 ## Análise: Oportunidades (`/analise/oportunidades`)
 
-- Cotação contra o preço médio e o preço teto. O período (30, 60, 90 e 120 dias, 6 e 12 meses) muda o gráfico, a variação e a faixa de preço de todos, também dos acompanhados.
-- Comprar para rebalancear, pelo que falta para a meta.
-- **Lista de acompanhamento:** ativos para comprar depois, com preço teto, P/VP máximo e nota.
+- Cotação contra o preço médio e o preço teto, uma linha por ativo; toque para abrir a faixa de preço. Filtros por tipo, ativo e situação (abaixo do que paguei, abaixo ou acima do teto). O período (30, 60, 90 e 120 dias, 6 e 12 meses) muda o gráfico, a variação e a faixa de preço de todos, também dos acompanhados.
+- **Comprar para rebalancear:** primeiro a sugestão (o mais longe da meta e quem vem depois); a lista inteira abre no toque.
+- **Lista de acompanhamento:** ativos para comprar depois, com preço teto, P/VP máximo e nota. Cadastra na mesma janela de Posições.
 
 ## Análise: Ações (`/analise/acoes`)
 
@@ -183,16 +190,20 @@ Os seus fundos lado a lado: P/VP de hoje e médio, rendimento, vacância, cotist
 
 ## Análise: Comparar (`/analise/comparar`)
 
-Dois ativos da carteira na mesma tabela.
+Até cinco ativos lado a lado, da carteira ou de fora (precisa das cotações):
+
+- **Gráfico:** a rentabilidade em 12 meses, 2 ou 5 anos, com proventos ou só o preço, em reais.
+- **Tabela:** rentabilidade, proventos em 12 meses, P/L, P/VP, ROE, vacância, oscilação e maior queda, com a colocação de cada um. Embaixo, o que você tem de cada um.
 
 ## Análise: Risco (`/analise/risco`)
 
 - **Quedas da bolsa:** quanto está abaixo do pico, a maior queda, o tempo para voltar e o pior período de 12 meses.
 - **Cada queda, dia a dia:** gráfico da distância até o pico, com o Ibovespa ao lado.
 - **Contra o CDI:** quando foi o melhor momento e quanto a bolsa ficou para trás desde então.
+- **Risco e retorno:** cada ativo pela oscilação do preço e pela variação em 12 meses, do tamanho do que você tem, com a tabela ao lado. Compara a oscilação da sua bolsa com a do Ibovespa.
 - **E se o mercado cair?** Simula a queda na sua carteira.
 - **Concentração:** limite por ativo e por classe, e quem passou.
-- **Distribuição:** por tipo, categoria, corretora, ativo, setor, segmento, região, gestora e administrador, com a comparação hoje × meta.
+- **Distribuição:** por tipo, categoria, corretora, ativo, setor, segmento, região, gestora e administrador, com a meta ao lado. Em rosca, barras, barra de 100% ou diagrama (do tipo ao ativo, por setor ou segmento).
 - Exposição ao dólar, renda fixa por instituição e quanto falta em cada classe para voltar à meta.
 
 ## Análise: Simulador (`/analise/simulador`)
@@ -201,7 +212,8 @@ Quanto o patrimônio pode virar com aporte, prazo e rendimento, com faixas de ch
 
 ## Compras e vendas (`/lancamentos`)
 
-- Compras e vendas por mês, em gráfico.
+- Compras e vendas em gráfico: **por mês**, **por tipo** de ativo ou **ano a ano** (este ano contra o anterior, até o mesmo dia).
+- Atalho para o resumo do mês de cada ativo, na Análise.
 - Extrato com busca e filtros de período, tipo, origem e corretora.
 - Lançar, repetir, editar e excluir. A venda aparece em vermelho.
 - Definir a corretora de vários de uma vez.
@@ -232,7 +244,8 @@ No Android, recebe um arquivo pelo "Compartilhar" e pergunta para onde mandar.
 ## Imposto de renda (`/imposto`)
 
 - **Mensal (DARF):** vendas do mês contra o limite de isenção, valor, código e vencimento, prejuízo a compensar e registro do pagamento.
-- **Declaração (IRPF):** ficha por ativo na ordem do programa, rendimentos por código com botão de copiar, o que falta para declarar e o pacote para o contador.
+  - **O ano mês a mês:** os 12 meses numa grade, com base e imposto de cada tipo (ações, FII e day trade), situação, pagamento e quanto as vendas ocuparam do limite de isenção. Tocar no mês leva ao detalhe.
+- **Declaração (IRPF):** abre com o resumo por ficha do programa da Receita: onde clicar, subtotal, copiar e a marca de "preenchida" (fica só neste navegador). Depois, ficha por ativo na ordem do programa, rendimentos por código com botão de copiar, o que falta para declarar e o pacote para o contador.
 - **Exterior (anual):** vendas, proventos e bens do exterior, com a PTAX.
 - **Prejuízo que pode ser usado:** o efeito de cada posição no negativo.
 
@@ -384,7 +397,13 @@ O que cada pessoa com quem você divide gastou, pagou e ainda deve, para conferi
 
 ## Patrimônio: Objetivos (`/objetivos`)
 
-Nome, valor e prazo, com o progresso e quanto guardar por mês. Pode acompanhar uma conta ou caixinha.
+Nome, valor e prazo, com o progresso e quanto guardar por mês. A meta pode acompanhar:
+
+- **O que você guardou**, informado por você, ou o saldo de uma conta ou caixinha.
+- **O valor de um ativo** ou **tudo de Renda fixa e outros**: quanto falta e quando chega no ritmo do último ano.
+- **O gasto de uma categoria:** o alvo é um limite por mês, comparado com a média dos últimos 3 meses fechados.
+
+No fim da tela ficam as metas de patrimônio e de renda passiva, as mesmas da tela Patrimônio, também com a data no ritmo atual. O ritmo olha só para o que já aconteceu: não é promessa.
 
 ## Pendências (`/pendencias`)
 

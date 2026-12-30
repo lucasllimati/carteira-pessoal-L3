@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 
-import type { ClassSlice, Position } from "@/lib/api";
+import type { ClassSlice, Position, WatchItem } from "@/lib/api";
 import type { CurrencyCode } from "@/lib/format";
 import { formatMoney, formatShare, toChartNumber } from "@/lib/format";
 import { targetGap } from "@/lib/rebalance";
@@ -12,6 +12,7 @@ import { assetWhere, classWhere, type WhereGoal, type WhereRow } from "@/lib/whe
 import { Card, CardHeader } from "./card";
 import { Segmented } from "./segmented";
 import { BTN_LINK } from "./ui";
+import { WhatIfButton } from "./what-if-modal";
 
 const FIRST = 7;
 
@@ -22,6 +23,7 @@ export function WhereCard({
   own,
   currency,
   hidden,
+  watch = [],
 }: {
   /** Já na moeda da tela. */
   positions: Position[];
@@ -30,6 +32,8 @@ export function WhereCard({
   own: { positions: Position[]; classes: ClassSlice[] };
   currency: CurrencyCode;
   hidden: boolean;
+  /** Os acompanhados, para "Ver na minha carteira". */
+  watch?: WatchItem[];
 }) {
   const [view, setView] = useState<"classes" | "assets">("classes");
   const [everything, setEverything] = useState(false);
@@ -69,15 +73,30 @@ export function WhereCard({
         {view === "assets"
           ? " A meta de um ativo é dentro da classe dele. Renda fixa e outros estão em Por classe."
           : anyGoal
-            ? " O traço na barra é a meta."
+            ? rows.some((row) => markOf(row) !== null)
+              ? " O traço na barra é a meta."
+              : ""
             : " Defina as metas em Posições para ver quanto falta em cada classe."}
       </p>
-      <Link href="/carteira" className={BTN_LINK}>
-        Ver posições e metas
-      </Link>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Link href="/carteira" className={BTN_LINK}>
+          Ver posições e metas
+        </Link>
+        <WhatIfButton
+          watch={watch}
+          positions={positions}
+          classes={classes}
+          currency={currency}
+          hidden={hidden}
+        />
+      </div>
     </Card>
   );
 }
+
+/** O traço só faz sentido quando a meta é % da mesma carteira que a barra. */
+const markOf = (row: WhereRow) =>
+  row.base === null && row.goals.length === 1 ? row.goals[0].target : null;
 
 export function WhereLine({
   row,
@@ -88,8 +107,7 @@ export function WhereLine({
   currency: CurrencyCode;
   hidden: boolean;
 }) {
-  // O traço só faz sentido quando a meta é % da mesma carteira que a barra.
-  const mark = row.base === null && row.goals.length === 1 ? row.goals[0].target : null;
+  const mark = markOf(row);
   return (
     <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 @lg:grid-cols-[7.5rem_minmax(0,1fr)_4rem_8rem]">
       <span className="truncate text-sm font-semibold">{row.label}</span>

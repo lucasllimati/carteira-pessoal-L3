@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { ColumnChart } from "@/components/charts/column-chart";
 import { Segmented } from "@/components/segmented";
+import { SortHead } from "@/components/sort-head";
 import { ShowMore } from "@/components/show-more";
 import { Sparkline } from "@/components/sparkline";
 import { BTN_LINK, KPI_3, KPI_LABEL } from "@/components/ui";
@@ -22,6 +23,7 @@ import {
   type PaymentMeasure,
 } from "@/lib/income-history";
 import { count } from "@/lib/plural";
+import { orderRows, type SortState } from "@/lib/table-sort";
 
 import { Change } from "./history-card";
 
@@ -31,6 +33,15 @@ const COUNTS = [
   { value: "12", label: "12" },
   { value: "24", label: "24" },
 ] as const;
+const COLUMNS = [
+  ["last", "Último"],
+  ["day", "Pago em"],
+  ["average", "Média"],
+  ["min", "Menor"],
+  ["max", "Maior"],
+  ["change", "Último contra a média"],
+] as const;
+type PaidColumn = "ticker" | (typeof COLUMNS)[number][0];
 const ROWS = 8;
 const MEASURES: { value: PaymentMeasure; label: string }[] = [
   { value: "unit", label: "Por cota" },
@@ -55,6 +66,7 @@ export function LastPaymentsPanel({
   const [size, setSize] = useState<(typeof COUNTS)[number]["value"]>("12");
   const [limit, setLimit] = useState(ROWS);
   const [measure, setMeasure] = useState<PaymentMeasure>("unit");
+  const [sort, setSort] = useState<SortState<PaidColumn>>({ key: "last", down: true });
   const [open, setOpen] = useState<string | null>(null);
   const { all, tickers, unknown } = lastPayments(payments, Number(size), today, measure);
   if (all === null && unknown === 0) return null;
@@ -62,6 +74,17 @@ export function LastPaymentsPanel({
   const money = (value: string) =>
     perUnit ? formatPerUnit(value, currency, hidden) : formatMoney(value, currency, hidden);
   const single = tickers.length === 1;
+  const ordered = orderRows(
+    tickers,
+    (t) => {
+      if (sort.key === "ticker") return t.ticker;
+      if (sort.key === "change") return t.lastVsAverage === null ? null : Number(t.lastVsAverage);
+      if (sort.key === "average") return Number(t.average);
+      if (sort.key === "day") return t.last.day;
+      return Number(t[sort.key].amount);
+    },
+    sort.down,
+  );
   const shown = single ? tickers[0] : tickers.find((t) => t.ticker === open);
   const when = (p: PaidOnce) => (single ? formatDate(p.day) : `${p.ticker}, ${formatDate(p.day)}`);
   return (
@@ -121,20 +144,31 @@ export function LastPaymentsPanel({
           <table className="w-full min-w-[42rem] text-sm tabular-nums">
             <thead className="text-muted text-xs">
               <tr>
-                <th scope="col" className="py-2 text-left font-medium">
-                  Ativo
+                <SortHead
+                  column="ticker"
+                  label="Ativo"
+                  text
+                  className="text-left"
+                  sort={sort}
+                  onSort={setSort}
+                />
+                {COLUMNS.map(([column, label]) => (
+                  <SortHead
+                    key={column}
+                    column={column}
+                    label={label}
+                    className="pl-3 text-right"
+                    sort={sort}
+                    onSort={setSort}
+                  />
+                ))}
+                <th scope="col" className="pl-3 text-right font-medium">
+                  Evolução
                 </th>
-                {["Último", "Média", "Menor", "Maior", "Evolução", "Último contra a média"].map(
-                  (name) => (
-                    <th key={name} scope="col" className="py-2 pl-3 text-right font-medium">
-                      {name}
-                    </th>
-                  ),
-                )}
               </tr>
             </thead>
             <tbody className="divide-line divide-y">
-              {tickers.slice(0, limit).map((t) => (
+              {ordered.slice(0, limit).map((t) => (
                 <tr key={t.ticker}>
                   <th scope="row" className="py-2.5 text-left font-semibold">
                     <button
@@ -150,10 +184,8 @@ export function LastPaymentsPanel({
                       {count(t.count, "pagamento")}
                     </span>
                   </th>
-                  <td className="py-2.5 pl-3 text-right">
-                    {money(t.last.amount)}
-                    <span className="text-muted block text-xs">{formatDate(t.last.day)}</span>
-                  </td>
+                  <td className="py-2.5 pl-3 text-right">{money(t.last.amount)}</td>
+                  <td className="text-muted py-2.5 pl-3 text-right">{formatDate(t.last.day)}</td>
                   <td className="py-2.5 pl-3 text-right">{money(t.average)}</td>
                   <td className="py-2.5 pl-3 text-right">
                     {money(t.min.amount)}
@@ -162,6 +194,9 @@ export function LastPaymentsPanel({
                   <td className="py-2.5 pl-3 text-right">
                     {money(t.max.amount)}
                     <span className="text-muted block text-xs">{formatDate(t.max.day)}</span>
+                  </td>
+                  <td className="py-2.5 pl-3 text-right">
+                    <Change value={t.count > 1 ? t.lastVsAverage : null} hidden={hidden} />
                   </td>
                   <td className="py-2.5 pl-3">
                     {!hidden && (
@@ -173,9 +208,6 @@ export function LastPaymentsPanel({
                         />
                       </span>
                     )}
-                  </td>
-                  <td className="py-2.5 pl-3 text-right">
-                    <Change value={t.count > 1 ? t.lastVsAverage : null} hidden={hidden} />
                   </td>
                 </tr>
               ))}

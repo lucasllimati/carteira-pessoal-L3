@@ -36,19 +36,23 @@ export function columnHelp({
   series,
   diverging,
   stacked,
+  signed = false,
   peak,
 }: {
   columnName: string;
   series: Series[];
   diverging: boolean;
   stacked: boolean;
+  signed?: boolean;
   /** A coluna mais alta, já escrita ("nov/26: R$ 120,00"). */
   peak: string | null;
 }): string[] {
   const bars = series.filter((s) => s.kind !== "mark");
   const mark = series.find((s) => s.kind === "mark");
   return [
-    `Cada coluna é um ${columnName.toLowerCase()}: quanto mais alta, maior o valor.`,
+    signed
+      ? `Cada coluna é um ${columnName.toLowerCase()}: acima da linha, ganho; abaixo, perda.`
+      : `Cada coluna é um ${columnName.toLowerCase()}: quanto mais alta, maior o valor.`,
     ...(diverging && bars.length > 1
       ? [`${bars[0].name} sobe acima da linha; ${bars[1].name} desce abaixo dela.`]
       : []),

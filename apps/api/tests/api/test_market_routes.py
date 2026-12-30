@@ -376,6 +376,28 @@ def test_fund_reports_limit_and_failure(api: TestClient, reports: FakeReports) -
     assert api.get("/market/fund-reports?ticker=ZZZZ11", headers=WEB).status_code == 503
 
 
+def test_the_place_of_a_fund_counts_only_the_ones_that_still_report(
+    api: TestClient, reports: FakeReports
+) -> None:
+    sign_up(api)
+    now, old = date(2026, 11, 1), date(2024, 1, 1)
+    reports.found |= {
+        "MAIS": FundReport(now, Decimal(10), Decimal(9000), 500),
+        "SEMN": FundReport(now, Decimal(10), None, None),
+        "VELH": FundReport(old, Decimal(10), Decimal(99000), 9000),
+    }
+
+    found = api.get("/market/fund-places?ticker=zzzz11", headers=WEB).json()
+
+    assert found == {
+        "ticker": "ZZZZ11",
+        "net_worth": {"place": 2, "total": 2},
+        "holders": {"place": 1, "total": 2},
+    }
+    unknown = api.get("/market/fund-places?ticker=NADA11", headers=WEB).json()
+    assert (unknown["net_worth"], unknown["holders"]) == (None, None)
+
+
 class FakeBalances:
     def __init__(self) -> None:
         self.found = {
