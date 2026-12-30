@@ -20,6 +20,7 @@ import { AccountantPackage } from "./accountant-package";
 import { AssetsCard } from "./asset-sheet";
 import { CheckTag, CostGapNotice } from "./cost-gap-notice";
 import { IrpfChecklistCard } from "./irpf-checklist-card";
+import { IrpfSheetsCard } from "./irpf-sheets-card";
 import { HighIncomeNote } from "./high-income-note";
 import { CARD } from "@/components/ui";
 
@@ -96,6 +97,7 @@ export function AnnualTaxPanel({
       )}
       <CostGapNotice gaps={data.cost_gaps} year={data.year} />
       <IrpfChecklistCard irpf={data} onTab={onTab} />
+      <IrpfSheetsCard irpf={data} hidden={hidden} />
       <AssetsCard data={data} hidden={hidden} />
       {data.pending.length > 0 && (
         <PendingCard pending={data.pending} year={data.year} hidden={hidden} />

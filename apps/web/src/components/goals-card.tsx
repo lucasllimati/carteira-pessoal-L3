@@ -16,7 +16,7 @@ import { currentMonth } from "@/lib/finance";
 import { formatMoney, formatMonthLong, formatShare } from "@/lib/format";
 import { DECIMAL_HINT, parseDecimalInput } from "@/lib/forms";
 import { goalPace, goalProgress } from "@/lib/goals";
-import { arrivalText, goalArrival } from "@/lib/pace";
+import { arrivalText, goalArrival, incomeArrival } from "@/lib/pace";
 import { CARD } from "./ui";
 
 const LABELS: Record<api.GoalKind, string> = {
@@ -32,12 +32,15 @@ const LABELS: Record<api.GoalKind, string> = {
 export function GoalsCard({
   current,
   netWorthHistory = null,
+  incomeMonths = null,
   withoutDollars = false,
   hidden,
 }: {
   current: Record<api.GoalKind, string | null>;
   /** Mês a mês do patrimônio: com ele, a meta de patrimônio diz quando chega no ritmo atual. */
   netWorthHistory?: api.NetWorthPoint[] | null;
+  /** Proventos por mês, em reais: com eles, a renda passiva também ganha a data. */
+  incomeMonths?: api.IncomeOverview["months"] | null;
   /** Há proventos em dólar que ficaram fora da média, por falta de cotação. */
   withoutDollars?: boolean;
   hidden: boolean;
@@ -127,6 +130,11 @@ export function GoalsCard({
                       {progress.dueNow && " · vence este mês"}
                       {progress.late && " · o mês-alvo já passou"}
                     </p>
+                    {kind === "passive_income" && !progress.reached && incomeMonths && (
+                      <p className="text-sm">
+                        {incomeArrival(progress.missing, incomeMonths, currentMonth())}
+                      </p>
+                    )}
                     {kind === "net_worth" && !progress.reached && netWorthHistory && (
                       <p className="text-sm empty:hidden">
                         {arrivalText(goalArrival(netWorthHistory, goal.target, currentMonth()))}
@@ -148,8 +156,8 @@ export function GoalsCard({
           ? "(sem a cotação agora, o que cai em dólar ficou de fora)"
           : "(o que cai em dólar entra convertido pela cotação de hoje)"}
         . O &quot;por mês&quot; até o mês-alvo divide o que falta, sem rendimento; o &quot;ritmo
-        atual&quot; é quanto o patrimônio cresceu (aportes e valorização). Para incluir rendimento,
-        use o{" "}
+        atual&quot; é quanto o patrimônio cresceu (aportes e valorização) ou quanto a média de
+        proventos subiu. Para incluir rendimento, use o{" "}
         <Link href="/analise/simulador" className="text-brand font-medium hover:underline">
           simulador
         </Link>

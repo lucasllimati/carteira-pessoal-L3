@@ -244,7 +244,8 @@ No Android, recebe um arquivo pelo "Compartilhar" e pergunta para onde mandar.
 ## Imposto de renda (`/imposto`)
 
 - **Mensal (DARF):** vendas do mês contra o limite de isenção, valor, código e vencimento, prejuízo a compensar e registro do pagamento.
-- **Declaração (IRPF):** ficha por ativo na ordem do programa, rendimentos por código com botão de copiar, o que falta para declarar e o pacote para o contador.
+  - **O ano mês a mês:** os 12 meses numa grade, com base e imposto de cada tipo (ações, FII e day trade), situação, pagamento e quanto as vendas ocuparam do limite de isenção. Tocar no mês leva ao detalhe.
+- **Declaração (IRPF):** abre com o resumo por ficha do programa da Receita: onde clicar, subtotal, copiar e a marca de "preenchida" (fica só neste navegador). Depois, ficha por ativo na ordem do programa, rendimentos por código com botão de copiar, o que falta para declarar e o pacote para o contador.
 - **Exterior (anual):** vendas, proventos e bens do exterior, com a PTAX.
 - **Prejuízo que pode ser usado:** o efeito de cada posição no negativo.
 
@@ -396,7 +397,13 @@ O que cada pessoa com quem você divide gastou, pagou e ainda deve, para conferi
 
 ## Patrimônio: Objetivos (`/objetivos`)
 
-Nome, valor e prazo, com o progresso e quanto guardar por mês. Pode acompanhar uma conta ou caixinha.
+Nome, valor e prazo, com o progresso e quanto guardar por mês. A meta pode acompanhar:
+
+- **O que você guardou**, informado por você, ou o saldo de uma conta ou caixinha.
+- **O valor de um ativo** ou **tudo de Renda fixa e outros**: quanto falta e quando chega no ritmo do último ano.
+- **O gasto de uma categoria:** o alvo é um limite por mês, comparado com a média dos últimos 3 meses fechados.
+
+No fim da tela ficam as metas de patrimônio e de renda passiva, as mesmas da tela Patrimônio, também com a data no ritmo atual. O ritmo olha só para o que já aconteceu: não é promessa.
 
 ## Pendências (`/pendencias`)
 

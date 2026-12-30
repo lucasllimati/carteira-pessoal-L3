@@ -6,10 +6,21 @@ import { MoneyInput } from "@/components/number-input";
 import { FIELD, LABEL, PRIMARY } from "@/components/trade-form";
 import * as api from "@/lib/api";
 import type { FinanceAccount, Holding, Objective, ObjectiveInput } from "@/lib/api";
+import type { FinanceCategory } from "@/lib/finance";
 import { DECIMAL_HINT, parseDecimalInput } from "@/lib/forms";
 
-/** `source`: vazio, "conta:<id>" ou "caixinha:<id>". */
-type Values = { name: string; target: string; saved: string; month: string; source: string };
+/** `source`: vazio, "conta:<id>", "caixinha:<id>" ou o que a meta segue (`follows`). */
+type Values = {
+  name: string;
+  target: string;
+  saved: string;
+  month: string;
+  source: string;
+  ticker: string;
+  category: string;
+};
+const FOLLOWS = ["asset", "fixed_income", "spending"] as const;
+const followsOf = (source: string) => FOLLOWS.find((kind) => kind === source) ?? null;
 const idOf = (source: string, kind: string) =>
   source.startsWith(`${kind}:`) ? source.slice(kind.length + 1) : null;
 
@@ -22,6 +33,10 @@ function toInput(values: Values): ObjectiveInput | string {
   const saved = values.saved.trim() === "" ? "0" : parseDecimalInput(values.saved, 2);
   if (saved === null || saved.startsWith("-"))
     return `Já guardado: valor inválido (${DECIMAL_HINT}).`;
+  const follows = followsOf(values.source);
+  const ticker = values.ticker.trim().toUpperCase();
+  if (follows === "asset" && !ticker) return "Diga o código do ativo, como ITSA4.";
+  if (follows === "spending" && !values.category) return "Escolha a categoria do gasto.";
   return {
     name,
     target,
@@ -29,6 +44,9 @@ function toInput(values: Values): ObjectiveInput | string {
     target_month: values.month || null,
     account_id: idOf(values.source, "conta"),
     holding_id: idOf(values.source, "caixinha"),
+    follows,
+    ticker: follows === "asset" ? ticker : null,
+    category_id: follows === "spending" ? values.category : null,
   };
 }
 
@@ -37,6 +55,8 @@ export function ObjectiveForm({
   start,
   accounts,
   boxes,
+  categories = [],
+  tickers = [],
   onSaved,
 }: {
   objective?: Objective;
@@ -44,6 +64,10 @@ export function ObjectiveForm({
   start?: { name: string; box: string };
   accounts: FinanceAccount[];
   boxes: Holding[];
+  /** As de gasto; sem elas, a meta de gasto não é oferecida. */
+  categories?: FinanceCategory[];
+  /** Os códigos da carteira, como sugestão. */
+  tickers?: string[];
   onSaved: () => Promise<void>;
 }) {
   const [values, setValues] = useState<Values>({
@@ -51,13 +75,17 @@ export function ObjectiveForm({
     target: objective?.target.replace(".", ",") ?? "",
     saved: objective?.saved.replace(".", ",") ?? "",
     month: objective?.target_month ?? "",
-    source: objective?.account_id
-      ? `conta:${objective.account_id}`
-      : objective?.holding_id
-        ? `caixinha:${objective.holding_id}`
-        : start
-          ? `caixinha:${start.box}`
-          : "",
+    ticker: objective?.ticker ?? "",
+    category: objective?.category_id ?? "",
+    source: objective?.follows
+      ? objective.follows
+      : objective?.account_id
+        ? `conta:${objective.account_id}`
+        : objective?.holding_id
+          ? `caixinha:${objective.holding_id}`
+          : start
+            ? `caixinha:${start.box}`
+            : "",
   });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -104,7 +132,7 @@ export function ObjectiveForm({
       </label>
       <div className="grid gap-4 sm:grid-cols-2">
         <label className={LABEL}>
-          Quanto quer juntar (R$)
+          {values.source === "spending" ? "Limite por mês (R$)" : "Quanto quer ter (R$)"}
           <MoneyInput value={values.target} onChange={set("target")} className={FIELD} />
         </label>
         <label className={LABEL}>
@@ -112,9 +140,18 @@ export function ObjectiveForm({
           <input type="month" value={values.month} onChange={set("month")} className={FIELD} />
         </label>
         <label className={LABEL}>
-          Acompanhar um saldo
+          O que acompanhar
           <select value={values.source} onChange={set("source")} className={FIELD}>
-            <option value="">Não, informo o valor</option>
+            <option value="">Nada, eu informo o guardado</option>
+            <optgroup label="Investimentos">
+              <option value="asset">O valor de um ativo</option>
+              <option value="fixed_income">Tudo de Renda fixa e outros</option>
+            </optgroup>
+            {(categories.length > 0 || values.source === "spending") && (
+              <optgroup label="Gastos">
+                <option value="spending">O gasto de uma categoria</option>
+              </optgroup>
+            )}
             {objective?.holding_id && !boxes.some((b) => b.id === objective.holding_id) && (
               <option value={`caixinha:${objective.holding_id}`}>{objective.box}</option>
             )}
@@ -138,6 +175,39 @@ export function ObjectiveForm({
             )}
           </select>
         </label>
+        {values.source === "asset" && (
+          <label className={LABEL}>
+            Código do ativo
+            <input
+              value={values.ticker}
+              onChange={set("ticker")}
+              list="objetivo-ativos"
+              maxLength={12}
+              placeholder="ITSA4"
+              autoComplete="off"
+              autoCapitalize="characters"
+              className={FIELD}
+            />
+            <datalist id="objetivo-ativos">
+              {tickers.map((ticker) => (
+                <option key={ticker} value={ticker} />
+              ))}
+            </datalist>
+          </label>
+        )}
+        {values.source === "spending" && (
+          <label className={LABEL}>
+            Categoria
+            <select value={values.category} onChange={set("category")} className={FIELD}>
+              <option value="">Escolha…</option>
+              {categories.map((category) => (
+                <option key={category.id} value={category.id}>
+                  {category.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         {values.source === "" && (
           <label className={LABEL}>
             Já guardado (R$)

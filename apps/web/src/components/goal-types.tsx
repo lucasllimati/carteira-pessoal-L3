@@ -20,6 +20,12 @@ const TYPES = [
     example: "juntar R$ 12.000,00 para uma viagem em 12 meses: R$ 1.000,00 por mês.",
   },
   {
+    name: "Limite de gasto",
+    href: "/objetivos",
+    use: "Quanto você quer gastar por mês, em média, numa categoria.",
+    example: "gastar até R$ 600,00 por mês com restaurante.",
+  },
+  {
     name: "Meta de um ativo",
     href: "/metas",
     use: "Quantas cotas (ou quanto em dinheiro) você quer ter de um ativo.",
@@ -28,7 +34,7 @@ const TYPES = [
   },
 ];
 
-/** "Qual meta usar?": os quatro tipos de meta, cada um com um exemplo (valores inventados). */
+/** "Qual meta usar?": os tipos de meta, cada um com um exemplo (valores inventados). */
 export function GoalTypes() {
   return (
     <details className="text-sm">

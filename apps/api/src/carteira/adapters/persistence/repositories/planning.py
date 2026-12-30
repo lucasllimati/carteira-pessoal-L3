@@ -24,6 +24,7 @@ from carteira.adapters.persistence.models import (
     CustomClassTargetRow,
     DollarConversionRow,
     FinanceAccountRow,
+    FinanceCategoryRow,
     FinancialGoalRow,
     HoldingRow,
     ObjectiveRow,
@@ -325,6 +326,18 @@ class ReserveRepository:
             select(HoldingRow).where(
                 HoldingRow.user_id == user_id, HoldingRow.id == holding_id, HoldingRow.is_box
             )
+        )
+
+    def is_expense_category(self, user_id: uuid.UUID, category_id: uuid.UUID) -> bool:
+        return (
+            self._session.scalar(
+                select(FinanceCategoryRow.id).where(
+                    FinanceCategoryRow.user_id == user_id,
+                    FinanceCategoryRow.id == category_id,
+                    FinanceCategoryRow.kind == "expense",
+                )
+            )
+            is not None
         )
 
     def add_objective(self, row: ObjectiveRow) -> uuid.UUID:

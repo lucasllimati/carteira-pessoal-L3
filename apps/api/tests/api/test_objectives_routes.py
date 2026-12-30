@@ -49,7 +49,8 @@ def test_an_objective_is_created_edited_and_deleted(api: TestClient) -> None:
     }
     assert api.put(f"/objectives/{objective}", json=edit, headers=WEB).status_code == 204
 
-    assert listed(api) == [{"id": objective, **edit, "saved": "1500.00", "box": None}]
+    nothing = {"box": None, "follows": None, "ticker": None, "category_id": None}
+    assert listed(api) == [{"id": objective, **edit, "saved": "1500.00", **nothing}]
     assert api.delete(f"/objectives/{objective}", headers=WEB).status_code == 204
     assert api.delete(f"/objectives/{objective}", headers=WEB).status_code == 404
 
@@ -64,6 +65,13 @@ def test_an_objective_is_created_edited_and_deleted(api: TestClient) -> None:
         {"saved": "-1"},
         {"target_month": "2027-13"},
         {"account_id": str(uuid.uuid4())},
+        {"follows": "asset"},
+        {"follows": "asset", "ticker": "^BVSP"},
+        {"ticker": "ITSA4"},
+        {"follows": "spending"},
+        {"follows": "spending", "category_id": str(uuid.uuid4())},
+        {"follows": "fixed_income", "ticker": "ITSA4"},
+        {"follows": "lua"},
     ],
 )
 def test_bad_objectives_are_refused(api: TestClient, body: dict[str, object]) -> None:
@@ -139,3 +147,58 @@ def test_deleting_the_linked_account_keeps_the_objective_unlinked(api: TestClien
     [found] = listed(api)
     assert found["id"] == objective
     assert (found["account_id"], found["saved"]) == (None, "1500.00")
+
+
+def expense_category(api: TestClient) -> str:
+    items = api.get("/finance/categories", headers=WEB).json()
+    return str(next(c["id"] for c in items if c["kind"] == "expense"))
+
+
+def test_an_objective_follows_an_asset_the_fixed_income_or_a_category(api: TestClient) -> None:
+    sign_up(api)
+    create(api, follows="asset", ticker="itsa4")
+    create(api, follows="fixed_income")
+    category = expense_category(api)
+    create(api, follows="spending", category_id=category)
+
+    found = [(o["follows"], o["ticker"], o["category_id"]) for o in listed(api)]
+
+    assert found == [
+        ("asset", "ITSA4", None),
+        ("fixed_income", None, None),
+        ("spending", None, category),
+    ]
+
+
+def test_it_follows_one_thing_only(api: TestClient) -> None:
+    sign_up(api)
+    body = {**TRIP, "follows": "fixed_income", "account_id": account(api)}
+
+    assert api.post("/objectives", json=body, headers=WEB).status_code == 422
+
+
+def test_the_category_of_another_person_or_of_income_is_not_found(api: TestClient) -> None:
+    sign_up(api, "ana@example.com")
+    mine = expense_category(api)
+    items = api.get("/finance/categories", headers=WEB).json()
+    income = next(c["id"] for c in items if c["kind"] == "income")
+    refused = {**TRIP, "follows": "spending", "category_id": income}
+    assert api.post("/objectives", json=refused, headers=WEB).status_code == 404
+
+    sign_up(api, "bia@example.com")
+    stolen = {**TRIP, "follows": "spending", "category_id": mine}
+    assert api.post("/objectives", json=stolen, headers=WEB).status_code == 404
+
+
+def test_deleting_the_category_keeps_the_objective_without_it(api: TestClient) -> None:
+    sign_up(api)
+    created = api.post(
+        "/finance/categories", json={"kind": "expense", "name": "Assinaturas novas"}, headers=WEB
+    )
+    category = created.json()["id"]
+    create(api, follows="spending", category_id=category)
+
+    assert api.delete(f"/finance/categories/{category}", headers=WEB).status_code == 204
+
+    [found] = listed(api)
+    assert (found["follows"], found["category_id"]) == ("spending", None)

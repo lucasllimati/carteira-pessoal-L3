@@ -618,6 +618,9 @@ def _holdings_export(data: AccountData, user_id: uuid.UUID) -> dict[str, JsonVal
                 else row.target_month.isoformat()[:7],
                 "account_id": str(row.account_id) if row.account_id else None,
                 "holding_id": str(row.holding_id) if row.holding_id else None,
+                "follows": row.follows,
+                "ticker": row.ticker,
+                "category_id": str(row.category_id) if row.category_id else None,
             }
             for row in data.reserve.objectives(user_id)
         ],

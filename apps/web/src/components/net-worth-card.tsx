@@ -67,6 +67,7 @@ export function NetWorthCard({
   foreignReserve = "0.00",
   onRetry,
   netWorthHistory = null,
+  incomeMonths = null,
   hidden,
 }: {
   /** `net_worth` em reais da carteira principal. */
@@ -83,6 +84,8 @@ export function NetWorthCard({
   onRetry: () => void;
   /** Mês a mês do patrimônio, para a meta dizer quando chega no ritmo atual. */
   netWorthHistory?: api.NetWorthPoint[] | null;
+  /** Proventos por mês, em reais, para a data da meta de renda passiva. */
+  incomeMonths?: api.IncomeOverview["months"] | null;
   hidden: boolean;
 }) {
   const position = finance.data
@@ -283,6 +286,7 @@ export function NetWorthCard({
           passive_income: income.data?.monthly_average ?? null,
         }}
         netWorthHistory={netWorthHistory}
+        incomeMonths={incomeMonths}
         withoutDollars={withoutDollars}
         hidden={hidden}
       />

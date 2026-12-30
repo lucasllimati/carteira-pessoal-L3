@@ -1,13 +1,15 @@
 """Objetivos com nome e prazo (viagem, carro, entrada do imóvel), em reais.
 
-O progresso é calculado na tela: o saldo da conta ou da caixinha ligada, ou o valor informado.
-Sempre da pessoa da sessão; objetivo, conta ou caixinha de outra pessoa = 404.
+O progresso é calculado na tela: o saldo da conta ou da caixinha ligada, o valor informado, ou o
+número do app que a meta segue (`follows`): o valor de um ativo, a renda fixa e outros, ou o
+gasto médio de uma categoria, em que o alvo é um limite.
+Sempre da pessoa da sessão; objetivo, conta, caixinha ou categoria de outra pessoa = 404.
 """
 
 import uuid
 from datetime import date
 from decimal import Decimal
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from pydantic import BaseModel, Field
@@ -40,6 +42,8 @@ Audit = Annotated[AuditRepository, Depends(audit)]
 
 MAX_OBJECTIVES = 30
 MAX_NAME = 60
+Follows = Literal["asset", "fixed_income", "spending"]
+_TICKER = r"^[A-Za-z0-9][A-Za-z0-9.\-]{0,11}$"
 _NOT_FOUND = "Objetivo não encontrado."
 # Só dígitos ASCII: `\d` aceitaria outros alfabetos e a data estouraria em 500.
 _MONTH = r"^20[0-9]{2}-(0[1-9]|1[0-2])$"
@@ -52,6 +56,9 @@ class ObjectiveIn(BaseModel):
     target_month: str | None = Field(default=None, pattern=_MONTH)
     account_id: uuid.UUID | None = None
     holding_id: uuid.UUID | None = None  # uma caixinha
+    follows: Follows | None = None
+    ticker: str | None = Field(default=None, pattern=_TICKER)  # só com `asset`
+    category_id: uuid.UUID | None = None  # só com `spending`
 
 
 class ObjectiveOut(BaseModel):
@@ -63,10 +70,29 @@ class ObjectiveOut(BaseModel):
     account_id: uuid.UUID | None
     holding_id: uuid.UUID | None
     box: str | None  # o nome da caixinha; com ela, `saved` é o saldo dela
+    follows: Follows | None
+    ticker: str | None
+    # Nula em `spending` = a categoria foi apagada.
+    category_id: uuid.UUID | None
 
 
 class CreatedOut(BaseModel):
     id: uuid.UUID
+
+
+def _check_follows(body: ObjectiveIn, user_id: uuid.UUID, repo: ReserveRepository) -> None:
+    """A meta segue uma coisa só, com o ativo ou a categoria que ela pede."""
+    wrong = None
+    if body.follows is not None and (body.account_id or body.holding_id):
+        wrong = "A meta acompanha uma coisa só."
+    elif (body.ticker is not None) != (body.follows == "asset"):
+        wrong = "Diga o código do ativo só na meta de um ativo."
+    elif (body.category_id is not None) != (body.follows == "spending"):
+        wrong = "Escolha a categoria só na meta de gasto."
+    if wrong is not None:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, wrong)
+    if body.category_id is not None and not repo.is_expense_category(user_id, body.category_id):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Categoria de gasto não encontrada.")
 
 
 def _values(body: ObjectiveIn, user_id: uuid.UUID, repo: ReserveRepository) -> dict[str, object]:
@@ -96,6 +122,7 @@ def _values(body: ObjectiveIn, user_id: uuid.UUID, repo: ReserveRepository) -> d
             )
         if repo.box(user_id, body.holding_id) is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Caixinha não encontrada.")
+    _check_follows(body, user_id, repo)
     month = None if body.target_month is None else date.fromisoformat(f"{body.target_month}-01")
     return {
         "name": name,
@@ -104,6 +131,9 @@ def _values(body: ObjectiveIn, user_id: uuid.UUID, repo: ReserveRepository) -> d
         "target_month": month,
         "account_id": body.account_id,
         "holding_id": body.holding_id,
+        "follows": body.follows,
+        "ticker": None if body.ticker is None else body.ticker.upper(),
+        "category_id": body.category_id,
     }
 
 
@@ -142,6 +172,9 @@ def list_objectives(user_id: CurrentUserId, repo: Objectives, db: DbSession) -> 
             account_id=row.account_id,
             holding_id=row.holding_id,
             box=linked[row.id].name if row.id in linked else None,
+            follows=row.follows,
+            ticker=row.ticker,
+            category_id=row.category_id,
         )
         for row in rows
     ]
