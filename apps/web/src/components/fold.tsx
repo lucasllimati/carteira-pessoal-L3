@@ -21,7 +21,7 @@ export function Fold({
 }) {
   return (
     <details className="group bg-surface rounded-2xl">
-      <summary className="focus-visible:outline-brand flex min-h-14 cursor-pointer list-none items-center gap-3 rounded-2xl px-5 py-3 focus-visible:outline-2 sm:px-6 [&::-webkit-details-marker]:hidden">
+      <summary className="focus-visible:outline-brand flex min-h-14 cursor-pointer list-none items-center gap-3 rounded-2xl px-5 py-3 before:hidden! focus-visible:outline-2 sm:px-6">
         <span className="min-w-0 flex-1 sm:flex sm:items-baseline sm:gap-3">
           <h2 id={id} className="font-display text-lg font-semibold">
             {title}

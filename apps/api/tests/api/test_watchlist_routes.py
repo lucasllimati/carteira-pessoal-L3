@@ -67,6 +67,7 @@ def test_assets_never_bought_can_be_followed_with_a_ceiling_and_a_note(
     assert items(api) == [
         {
             "ticker": "VOO",
+            "asset_class": "etfs_exterior",
             "currency": "USD",
             "ceiling_price": None,
             "max_price_to_book": None,
@@ -78,6 +79,7 @@ def test_assets_never_bought_can_be_followed_with_a_ceiling_and_a_note(
         },
         {
             "ticker": "WEGE3",
+            "asset_class": "acoes",
             "currency": "BRL",
             "ceiling_price": "45",
             "max_price_to_book": None,

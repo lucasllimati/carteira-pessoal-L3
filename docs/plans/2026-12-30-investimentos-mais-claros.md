@@ -1,6 +1,6 @@
 # Investimentos mais claros: menu, telas e análises (30/12/2026)
 
-**Situação:** desenho proposto, à espera do OK do dono. Nada implementado.
+**Situação:** aprovado pelo dono em 30/12/2026, com liberdade para padronizar. Em andamento: entregas 1 e 2 feitas; a 3 é a próxima.
 
 ## Para quê
 

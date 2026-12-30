@@ -92,7 +92,8 @@ export function Hero({
           <div key={fact.label} className="flex min-w-0 flex-col gap-0.5">
             <dt className="text-on-panel-muted text-sm">{fact.label}</dt>
             <dd className="text-lg font-semibold tabular-nums">{fact.value}</dd>
-            <dd className="text-on-panel-muted text-xs">{fact.note}</dd>
+            {/* Duas linhas no celular: a nota da renda fixa varia com a moeda. */}
+            <dd className="text-on-panel-muted min-h-8 text-xs sm:min-h-0">{fact.note}</dd>
           </div>
         ))}
       </dl>

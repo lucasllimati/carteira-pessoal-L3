@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useCallback, useMemo, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useEffectEvent, useMemo, useState } from "react";
 
 import { SignedPercent } from "@/components/finance";
 import { Modal } from "@/components/modal";
@@ -467,23 +467,45 @@ function Grip({
   onOver: (target: string) => void;
   onStep: (step: 1 | -1) => void;
 }) {
+  const [held, setHeld] = useState(false);
+  const over = useEffectEvent(onOver);
+  const hold = useEffectEvent(onHold);
+
+  // Na janela, e não no botão: trocar a caixa de lugar move o botão na página, e o navegador
+  // soltaria o ponteiro no meio do arraste.
+  useEffect(() => {
+    if (!held) return;
+    const stop = new AbortController();
+    const { signal } = stop;
+    let last: string | undefined;
+    const release = () => setHeld(false);
+    hold(true);
+    window.addEventListener(
+      "pointermove",
+      (event) => {
+        const under = document
+          .elementFromPoint(event.clientX, event.clientY)
+          ?.closest<HTMLElement>("[data-box]")?.dataset.box;
+        // Só ao entrar noutra caixa: sobre uma mais alta, as duas ficariam trocando sem parar.
+        if (under && under !== last) over(under);
+        last = under;
+      },
+      { signal },
+    );
+    window.addEventListener("pointerup", release, { signal });
+    window.addEventListener("pointercancel", release, { signal });
+    return () => {
+      stop.abort();
+      hold(false);
+    };
+  }, [held]);
+
   return (
     <button
       type="button"
       aria-label={`Mudar ${name} de lugar (setas para cima e para baixo)`}
       title="Arraste para mudar a ordem"
-      onPointerDown={(event) => {
-        event.currentTarget.setPointerCapture(event.pointerId);
-        onHold(true);
-      }}
-      onPointerMove={(event) => {
-        if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
-        const under = document
-          .elementFromPoint(event.clientX, event.clientY)
-          ?.closest<HTMLElement>("[data-box]");
-        if (under?.dataset.box) onOver(under.dataset.box);
-      }}
-      onLostPointerCapture={() => onHold(false)}
+      onPointerDown={() => setHeld(true)}
       onKeyDown={(event) => {
         if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
         event.preventDefault();

@@ -45,55 +45,66 @@ export function GrowthCard({
         <p className="text-muted text-sm">Aparece depois do primeiro mês de histórico.</p>
       )}
       {rows.length > 0 && (
-        <table className="w-full text-sm">
-          <thead>
-            <tr>
-              <th scope="col" className={th}>
-                Período
-              </th>
-              <th scope="col" className={th}>
-                Cresceu
-              </th>
-              <th scope="col" className={th}>
-                Dinheiro novo
-              </th>
-              <th scope="col" className={th}>
-                Valorização
-              </th>
-              <th scope="col" className={`${th} hidden sm:table-cell`}>
-                Proventos
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-line divide-y">
-            {rows.map((row) => (
-              <tr key={row.label}>
-                <th
-                  scope="row"
-                  className={`${td} font-medium`}
-                  title={`desde ${formatDate(row.since)}`}
-                >
-                  {row.label}
+        <div className="@container">
+          <table className="w-full text-sm">
+            <thead>
+              <tr>
+                <th scope="col" className={th}>
+                  Período
                 </th>
-                <td className={td}>
-                  <SignedMoney amount={row.change} currency={currency} hidden={hidden} />
-                  {row.pct !== null && (
-                    <span className="text-muted block text-xs">
-                      {formatPercent(row.pct, hidden)}
-                    </span>
-                  )}
-                </td>
-                <td className={td}>{formatMoney(row.contributed, currency, hidden)}</td>
-                <td className={td}>
-                  <SignedMoney amount={row.appreciation} currency={currency} hidden={hidden} />
-                </td>
-                <td className={`${td} hidden sm:table-cell`}>
-                  {formatMoney(row.income, currency, hidden)}
-                </td>
+                <th scope="col" className={th}>
+                  Cresceu
+                </th>
+                <th scope="col" className={`${th} hidden @md:table-cell`}>
+                  Dinheiro novo
+                </th>
+                <th scope="col" className={`${th} hidden @md:table-cell`}>
+                  Valorização
+                </th>
+                <th scope="col" className={`${th} hidden @xl:table-cell`}>
+                  Proventos
+                </th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="divide-line divide-y">
+              {rows.map((row) => (
+                <tr key={row.label}>
+                  <th
+                    scope="row"
+                    className={`${td} font-medium whitespace-nowrap`}
+                    title={`desde ${formatDate(row.since)}`}
+                  >
+                    {row.label}
+                  </th>
+                  <td className={td}>
+                    <SignedMoney amount={row.change} currency={currency} hidden={hidden} />
+                    {row.pct !== null && (
+                      <span className="text-muted block text-xs">
+                        {formatPercent(row.pct, hidden)}
+                      </span>
+                    )}
+                    {/* Em cartão estreito as duas partes descem para cá, em vez de rolar de lado. */}
+                    <span className="text-muted block text-xs @md:hidden">
+                      dinheiro novo {formatMoney(row.contributed, currency, hidden)}
+                    </span>
+                    <span className="text-muted block text-xs @md:hidden">
+                      valorização {formatMoney(row.appreciation, currency, hidden)}
+                    </span>
+                  </td>
+                  <td className={`${td} hidden @md:table-cell`}>
+                    {formatMoney(row.contributed, currency, hidden)}
+                  </td>
+                  <td className={`${td} hidden @md:table-cell`}>
+                    <SignedMoney amount={row.appreciation} currency={currency} hidden={hidden} />
+                  </td>
+                  <td className={`${td} hidden @xl:table-cell`}>
+                    {formatMoney(row.income, currency, hidden)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </Card>
   );

@@ -443,7 +443,6 @@ function IncomeCard({
             hidden={hidden}
             heightClass="h-52 sm:h-64"
             barClass="max-w-14"
-            maxLabels={12}
             stacked
             compare
             ariaLabel="Proventos dos últimos 12 meses, com a média móvel de 12 meses e o que falta cair no mês"
