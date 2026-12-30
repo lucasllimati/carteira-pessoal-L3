@@ -52,6 +52,7 @@ function watch(ticker: string, overrides: Partial<WatchItem> = {}): WatchItem {
   return {
     ticker,
     currency: "BRL",
+    asset_class: "acoes",
     ceiling_price: null,
     max_price_to_book: null,
     note: null,

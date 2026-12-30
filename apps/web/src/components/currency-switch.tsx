@@ -33,10 +33,13 @@ export function MoneyFilter({
   view,
   tone = "surface",
   align = "start",
+  steady = false,
 }: {
   view: MoneyView;
   tone?: Tone;
   align?: "start" | "end";
+  /** Reserva a linha da cotação, para a tela não mudar de altura entre as moedas. */
+  steady?: boolean;
 }) {
   if (view.options.length < 2) return null;
   return (
@@ -47,7 +50,11 @@ export function MoneyFilter({
         onChange={view.choose}
         tone={tone}
       />
-      {view.note && <p className={`${TONES[tone].note} text-xs`}>{view.note}</p>}
+      {(view.note || steady) && (
+        <p className={`${TONES[tone].note} text-xs ${steady ? "min-h-8 sm:min-h-4" : ""}`}>
+          {view.note}
+        </p>
+      )}
     </div>
   );
 }

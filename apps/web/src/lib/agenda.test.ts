@@ -279,6 +279,28 @@ describe("nextDays", () => {
     estimated: false,
   });
 
+  it("soma as cobranças da mesma pessoa e dá o total de tudo", () => {
+    const debt = (id: string, who: string, amount: string): AgendaItem => ({
+      ...item(id, "2026-12-08"),
+      kind: "receivable",
+      title: `Cobrar ${who}`,
+      who,
+      amount,
+      incoming: true,
+    });
+    const result = nextDays({
+      overdue: [],
+      upcoming: [debt("a", "Ana", "10.00"), debt("b", "Bia", "5.00"), debt("c", "Ana", "2.50")],
+    });
+
+    expect(result.items.map((i) => [i.title, i.amount, i.parts?.length])).toEqual([
+      ["Cobrar Ana", "12.50", 2],
+      ["Cobrar Bia", "5.00", undefined],
+    ]);
+    expect(result.items[0].parts?.map((p) => p.amount)).toEqual(["10.00", "2.50"]);
+    expect(result.totals).toEqual([{ currency: "BRL", incoming: "17.50", outgoing: "0.00" }]);
+  });
+
   it("puts what is overdue first, marked, then the coming days", () => {
     const result = nextDays({
       overdue: [item("a", "2026-12-01")],

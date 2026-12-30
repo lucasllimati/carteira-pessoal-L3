@@ -1,16 +1,13 @@
 "use client";
 
-import { useMoneyView, type MoneyView } from "@/components/use-money-view";
-import { MoneyFilter } from "@/components/currency-switch";
+import { useMoneyView } from "@/components/use-money-view";
 import { incomeInReais, portfolioInReais } from "@/lib/in-reais";
 import { QuotesInvite } from "@/components/quotes-invite";
-import { TermHint } from "@/components/term-hint";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 
 import { DarfAlertCard, useDarfAttentionCount } from "@/components/darf-attention";
-import { AllocationList } from "@/components/allocation-list";
 import { ActionsCard } from "@/components/actions-card";
 import { ExemptionCard } from "@/components/exemption-card";
 import { ColumnChart } from "@/components/charts/column-chart";
@@ -28,9 +25,8 @@ import { StaleBalances } from "@/components/stale-balances";
 import { StaleQuotes } from "@/components/stale-quotes";
 import { DailyIncome } from "@/components/daily-income";
 import { StartScreenPicker } from "@/components/start-screen";
-import { Segmented } from "@/components/segmented";
 import { useResource, type Resource } from "@/components/use-resource";
-import { EvolutionCard } from "@/components/value-evolution-card";
+import { EvolutionView, useValueHistory } from "@/components/value-evolution-card";
 import { useConcentrationLimits } from "@/components/use-concentration-limits";
 import { EmptyState, PendingLine, Pulse } from "@/components/card";
 import { BackupNotice } from "@/components/backup-notice";
@@ -38,15 +34,17 @@ import { SharedNotice } from "@/components/shared-notice";
 import { AssumptionsReview } from "@/components/assumptions-review";
 import { MonthCloseReminder } from "@/components/month-close-reminder";
 import { NextDaysCard } from "./next-days-card";
+import { GrowthCard } from "./growth-card";
+import { Hero, OverviewKpis } from "./overview-hero";
 import { ReturnsSnapshot } from "./returns-snapshot";
+import { WhereCard } from "@/components/where-card";
+import { heldIncome, portfolioYield, portfolioYieldOnCost } from "@/lib/income-yield";
 import { allAlerts, belowCeiling, portfolioAlerts } from "@/lib/alerts";
 import * as api from "@/lib/api";
-import type { ClassSlice, CurrencySummary, Holding, Position, ReserveOverview } from "@/lib/api";
-import { classKey, classNameOf } from "@/lib/class-key";
+import type { Position, ReserveOverview } from "@/lib/api";
 import { progressPercent, subtractMoney, sumMoney } from "@/lib/decimal";
 import { currentMonth } from "@/lib/finance";
 import { todayIso } from "@/lib/forms";
-import { balanceDates } from "@/lib/holdings";
 import { dayMovers } from "@/lib/movers";
 import { liquidReserve, monthsLabel, realSpending, reserveMonths } from "@/lib/insights";
 import { rollingAverages } from "@/lib/chart-stats";
@@ -59,14 +57,11 @@ import {
   formatMoney,
   formatMonth,
   formatMonthLong,
-  formatPercent,
   toChartNumber,
 } from "@/lib/format";
 import { useBelowBook } from "@/components/use-watch-reports";
-import { count } from "@/lib/plural";
 import { whenFree } from "@/lib/when-free";
 import { IssuesNotice } from "@/components/issues-notice";
-import { PendingCostNote } from "@/components/pending-cost-note";
 import { AssetName } from "@/components/asset-name";
 import { BTN_LINK, CARD } from "@/components/ui";
 
@@ -96,6 +91,13 @@ export function Overview() {
   );
   const returns = useResource(loadReturns);
   const darf = useDarfAttentionCount();
+  // Uma leitura só da série: o desenho do topo, a Evolução e o Crescimento.
+  const history = useValueHistory({
+    currency: view.currency,
+    rate: view.rate,
+    assetClass: null,
+    quotes,
+  });
 
   if (!data) {
     if (offline) return <PortfolioUnavailable />;
@@ -152,6 +154,13 @@ export function Overview() {
     limits,
     reminder: reminder.kind === "ready" ? reminder.data : null,
   };
+  const incomeData = incomeShown.state.kind === "ready" ? incomeShown.state.data : null;
+  const incomeSummary = incomeData?.summary.find((s) => s.currency === currency);
+  // Só o que a carteira tem hoje, pelas cotas de hoje: a mesma base da tela de Proventos.
+  const heldYear = heldIncome(
+    (incomeData?.tickers ?? []).filter((t) => t.currency === currency),
+    positions.map((p) => p.ticker),
+  );
   const story = overviewStory({
     month:
       currency === "BRL" &&
@@ -160,10 +169,7 @@ export function Overview() {
       !returns.state.data.fx_missing
         ? (gainSummary(returns.state.data, todayIso())?.month ?? null)
         : null,
-    incomeThisMonth:
-      incomeShown.state.kind === "ready"
-        ? (incomeShown.state.data.summary.find((s) => s.currency === currency)?.this_month ?? null)
-        : null,
+    incomeThisMonth: incomeSummary?.this_month ?? null,
     // A regra do selo do menu, só na moeda escolhida (a frase fala dela).
     belowCeiling: belowCeiling(positions, todayIso()).length,
     currency,
@@ -178,119 +184,97 @@ export function Overview() {
       {/* Sem cotações, o convite fica só no "Hoje no mercado" (antes aparecia três vezes). */}
       {quotes && <MarketTape />}
       <DailyIncome onChanged={() => Promise.all([income.reload(), refresh()])} />
-      {/* No celular a ordem é a do dia a dia (revisão 2026-12-14): o número, os próximos 7
-          dias, os proventos e as oportunidades; o resto depois. Abaixo de `xl` as colunas
-          viram `contents` e cada cartão leva a sua ordem; no `xl` volta o painel. */}
-      <div className="flex flex-col gap-6 xl:grid xl:grid-cols-12">
-        <div className="contents xl:col-span-8 xl:flex xl:flex-col xl:gap-6">
-          <Slot className="order-1 xl:order-none">
-            <Hero
-              summary={summary}
-              positions={shown.positions}
-              holdings={shown.holdings}
-              view={view}
-              hidden={hidden}
-              hasMarket={data.quotes_requested && summary.market_value !== null}
-            />
-          </Slot>
-          <Slot className="order-1 xl:order-none">
-            <PendingLine urgent={overdueText(darf)}>
-              <DarfAlertCard />
-              <ExemptionCard />
-              <IssuesNotice />
-              <BackupNotice />
-              <SharedNotice />
-              <MonthCloseReminder />
-              <AssumptionsReview />
-              <StaleBalances holdings={data.holdings} />
-              <StaleQuotes positions={data.positions} />
-              <GoalMilestones currency={only} />
-            </PendingLine>
-          </Slot>
-          <Slot className="order-1 xl:order-none">
-            {finance.state.kind === "ready" && (
-              <SalaryCard summary={finance.state.data} hidden={hidden} quotes={quotes} />
-            )}
-          </Slot>
-          <Slot className="order-1 xl:order-none">
-            <PortfolioFirstSteps classTargets={data.classes.some((c) => c.target_pct !== null)} />
-          </Slot>
-          <Slot className="order-1 xl:order-none">
-            <div className="flex flex-col items-start gap-1">
-              {story && <p className="font-display text-lg leading-snug text-pretty">{story}</p>}
-              <Link href="/resumo" className={BTN_LINK}>
-                Ver o resumo da semana
-              </Link>
-            </div>
-          </Slot>
-          {/* O número e, logo abaixo, como ele chegou até aqui: as colunas ficam com a
-              mesma altura e o painel não sobra sozinho ao lado de três cartões. */}
-          <Slot className="order-5 xl:order-none">
-            <EvolutionCard
-              currency={currency}
-              rate={rate}
-              assetClass={null}
-              hidden={hidden}
-              quotes={quotes}
-            />
-          </Slot>
-          {/* Sem cotações não há rendimento a mostrar, e o convite já está em "Hoje no mercado". */}
-          {quotes && (
-            <Slot className="order-6 xl:order-none">
-              <ReturnsSnapshot returns={returns.state} reload={returns.reload} />
-            </Slot>
-          )}
-          <Slot className="order-3 xl:order-none">
-            <IncomeCard currency={currency} hidden={hidden} income={incomeShown} />
-          </Slot>
-        </div>
-        <div className="contents xl:col-span-4 xl:flex xl:flex-col xl:gap-6">
-          <Slot className="order-2 xl:order-none">
-            <ActionsCard
-              alerts={
-                view.all
-                  ? allAlerts(alertInput, shown)
-                  : portfolioAlerts({ ...alertInput, currency })
-              }
-              positions={positions}
-              classes={classes}
-              watch={watchItems}
-              currency={only}
-              hidden={hidden}
-              quotes={quotes}
-              limits={limits}
-            />
-          </Slot>
-          <Slot className="order-7 xl:order-none">
-            <TodayCard positions={positions} rate={rate} />
-          </Slot>
-          <Slot className="order-8 xl:order-none">
-            <ReserveCard currency={currency} hidden={hidden} reserve={reserve} finance={finance} />
-          </Slot>
-          <Slot className="order-9 xl:order-none">
-            <WhereCard
-              positions={shown.positions.filter((p) => p.currency === currency)}
-              classes={shown.classes.filter((c) => c.currency === currency)}
-              currency={currency}
-              hidden={hidden}
-            />
-          </Slot>
-          <Slot className="order-2 xl:order-none">
-            <NextDaysCard hidden={hidden} />
-          </Slot>
+      <Hero
+        summary={summary}
+        positions={shown.positions}
+        holdings={shown.holdings}
+        view={view}
+        hidden={hidden}
+        hasMarket={data.quotes_requested && summary.market_value !== null}
+        points={history.state.kind === "ready" ? history.state.data.points : []}
+      />
+      <OverviewKpis
+        summary={summary}
+        income={incomeSummary ?? null}
+        returns={returns.state.kind === "ready" ? returns.state.data : null}
+        yields={{
+          dividend: incomeSummary ? portfolioYield(heldYear, summary) : null,
+          onCost: incomeSummary ? portfolioYieldOnCost(heldYear, summary.total_cost) : null,
+        }}
+        hidden={hidden}
+        wholeReturn={anyDollars && !view.all}
+      />
+      <PendingLine urgent={overdueText(darf)}>
+        <DarfAlertCard />
+        <ExemptionCard />
+        <IssuesNotice />
+        <BackupNotice />
+        <SharedNotice />
+        <MonthCloseReminder />
+        <AssumptionsReview />
+        <StaleBalances holdings={data.holdings} />
+        <StaleQuotes positions={data.positions} />
+        <GoalMilestones currency={only} />
+      </PendingLine>
+      {finance.state.kind === "ready" && (
+        <SalaryCard summary={finance.state.data} hidden={hidden} quotes={quotes} />
+      )}
+      <PortfolioFirstSteps classTargets={data.classes.some((c) => c.target_pct !== null)} />
+      <div className="flex flex-col items-start gap-1">
+        {story && <p className="font-display text-lg leading-snug text-pretty">{story}</p>}
+        <Link href="/resumo" className={BTN_LINK}>
+          Ver o resumo da semana
+        </Link>
+      </div>
+      {/* Pares de mesma altura. No celular, uma coluna na ordem do dia a dia: o que fazer, os
+          próximos dias, os proventos e a evolução; o resto depois. */}
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2 [&>*]:min-w-0">
+        <ActionsCard
+          alerts={
+            view.all ? allAlerts(alertInput, shown) : portfolioAlerts({ ...alertInput, currency })
+          }
+          positions={positions}
+          classes={classes}
+          watch={watchItems}
+          currency={only}
+          hidden={hidden}
+          quotes={quotes}
+          limits={limits}
+        />
+        <NextDaysCard hidden={hidden} />
+        <IncomeCard currency={currency} hidden={hidden} income={incomeShown} />
+        <EvolutionView
+          currency={currency}
+          rate={rate}
+          assetClass={null}
+          hidden={hidden}
+          quotes={quotes}
+          history={history}
+        />
+        {/* Sem cotações não há rendimento a mostrar, e o convite já está em "Hoje no mercado". */}
+        {quotes && <ReturnsSnapshot returns={returns.state} reload={returns.reload} />}
+        {quotes && (
+          <GrowthCard
+            history={history.state}
+            reload={history.reload}
+            currency={currency}
+            hidden={hidden}
+          />
+        )}
+        <WhereCard
+          positions={shown.positions.filter((p) => p.currency === currency)}
+          classes={shown.classes.filter((c) => c.currency === currency)}
+          own={{ positions, classes }}
+          currency={currency}
+          hidden={hidden}
+        />
+        <div className="flex flex-col gap-6 [&>*:first-child]:flex-1">
+          <TodayCard positions={positions} rate={rate} />
+          <ReserveCard currency={currency} hidden={hidden} reserve={reserve} finance={finance} />
         </div>
       </div>
     </div>
   );
-}
-
-/**
- * Um cartão da Visão geral com a sua ordem no celular (`order-*`, e `xl:order-none` no
- * painel). Some quando o cartão não desenha nada, para não sobrar um vão no meio; o
- * cartão estica para a altura da linha da grade.
- */
-function Slot({ className, children }: { className: string; children: ReactNode }) {
-  return <div className={`flex flex-col empty:hidden [&>*]:flex-1 ${className}`}>{children}</div>;
 }
 
 /** Quem só usa Finanças: vai direto para Finanças (a Visão geral é dos investimentos). */
@@ -300,200 +284,6 @@ function GoToFinances() {
     router.replace("/financas");
   }, [router]);
   return <OverviewSkeleton label="Abrindo Finanças…" />;
-}
-
-function Hero({
-  summary,
-  positions,
-  holdings,
-  view,
-  hidden,
-  hasMarket,
-}: {
-  summary: CurrencySummary;
-  positions: Position[];
-  holdings: Holding[];
-  view: MoneyView;
-  hidden: boolean;
-  hasMarket: boolean;
-}) {
-  const { currency } = summary;
-  const hasHoldings = summary.holdings_value !== "0.00";
-  const balance = balanceDates(
-    holdings.filter((h) => h.currency === currency && !h.is_emergency_reserve),
-  );
-  return (
-    <section
-      aria-labelledby="patrimonio"
-      className="bg-panel text-on-panel rounded-[28px] px-6 pt-6 pb-7 sm:px-9 sm:pt-8 sm:pb-9"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-1.5">
-          <h1 id="patrimonio" className="text-on-panel-muted font-medium">
-            Investido hoje
-          </h1>
-          <TermHint term="Investido hoje" className="text-on-panel-muted" />
-        </div>
-        <MoneyFilter view={view} tone="panel" align="end" />
-      </div>
-      <p className="font-display mt-4 text-[clamp(2.6rem,8vw,4.5rem)] leading-none font-semibold">
-        {formatMoney(summary.net_worth, currency, hidden)}
-      </p>
-      <p className="text-on-panel-muted mt-4 text-sm">
-        {hasMarket && summary.unrealized_profit !== null ? (
-          <>
-            <SignedMoney
-              amount={summary.unrealized_profit}
-              currency={currency}
-              hidden={hidden}
-              onPanel
-            />{" "}
-            na bolsa, em relação ao que você pagou
-            {summary.total_return !== null &&
-              summary.total_return !== summary.unrealized_profit && (
-                <>
-                  {"; com proventos, "}
-                  <SignedMoney
-                    amount={summary.total_return}
-                    currency={currency}
-                    hidden={hidden}
-                    onPanel
-                  />
-                  {summary.total_return_pct !== null &&
-                    !hidden &&
-                    ` (${formatPercent(summary.total_return_pct)})`}
-                </>
-              )}
-            {summary.positions_without_quote > 0 &&
-              `; ${count(summary.positions_without_quote, "ativo sem cotação entra", "ativos sem cotação entram")} pelo custo`}
-            .
-          </>
-        ) : (
-          "Na bolsa, valor a preço de custo, sem cotação do dia."
-        )}
-        {hasHoldings && " A reserva de emergência fica fora deste total."}
-        <PendingCostNote positions={positions} currency={currency} />
-      </p>
-      <dl
-        className={`border-panel-line mt-8 grid grid-cols-2 gap-6 border-t pt-5 ${hasHoldings ? "sm:grid-cols-4" : "sm:max-w-lg"}`}
-      >
-        {hasHoldings && (
-          <>
-            <div className="flex flex-col gap-1">
-              <dt className="text-on-panel-muted text-sm">Na bolsa</dt>
-              <dd className="text-lg font-semibold tabular-nums">
-                {formatMoney(summary.current_value, currency, hidden)}
-              </dd>
-            </div>
-            <div className="flex flex-col gap-1">
-              <dt className="text-on-panel-muted text-sm">Renda fixa e outros</dt>
-              <dd className="text-lg font-semibold tabular-nums">
-                {formatMoney(summary.holdings_value, currency, hidden)}
-              </dd>
-              {balance && <dd className="text-on-panel-muted text-xs">{balance}</dd>}
-            </div>
-          </>
-        )}
-        <div className="flex flex-col gap-1">
-          <dt className="text-on-panel-muted text-sm">
-            {hasHoldings ? "Custo da bolsa" : "Valor aplicado (custo)"}
-          </dt>
-          <dd className="text-lg font-semibold tabular-nums">
-            {formatMoney(summary.total_cost, currency, hidden)}
-          </dd>
-        </div>
-        <div className="flex flex-col gap-1">
-          <dt className="text-on-panel-muted text-sm">Lucro nas vendas</dt>
-          <dd className="text-lg">
-            <SignedMoney
-              amount={summary.realized_profit}
-              currency={currency}
-              hidden={hidden}
-              onPanel
-            />
-          </dd>
-        </div>
-      </dl>
-    </section>
-  );
-}
-
-/** Onde está o dinheiro: por classe (com meta, se houver) ou por ativo. */
-function WhereCard({
-  positions,
-  classes,
-  currency,
-  hidden,
-}: {
-  positions: Position[];
-  classes: ClassSlice[];
-  currency: CurrencyCode;
-  hidden: boolean;
-}) {
-  const [view, setView] = useState<"classes" | "assets">("classes");
-  const held = classes.filter((c) => c.positions > 0);
-  return (
-    <section aria-labelledby="onde-esta" className="bg-surface @container rounded-2xl p-5 sm:p-6">
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <h2 id="onde-esta" className="font-display text-lg font-semibold">
-          Onde está o dinheiro
-        </h2>
-        <Segmented
-          label="Agrupar por"
-          value={view}
-          onChange={setView}
-          options={[
-            { value: "classes", label: "Por classe" },
-            { value: "assets", label: "Por ativo" },
-          ]}
-        />
-      </div>
-      {view === "assets" ? (
-        <div className="flex flex-col gap-4">
-          <AllocationList positions={positions} currency={currency} hidden={hidden} />
-          <p className="text-muted text-xs">
-            O % é sobre a carteira inteira. Renda fixa e outros aparecem em &quot;Por classe&quot;.
-          </p>
-        </div>
-      ) : (
-        <ol className="flex flex-col gap-3.5">
-          {[...held]
-            .sort((a, b) => toChartNumber(b.weight_pct) - toChartNumber(a.weight_pct))
-            .map((slice) => {
-              return (
-                <li
-                  key={classKey(slice)}
-                  className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 @lg:grid-cols-[7rem_minmax(0,1fr)_4.5rem_7.5rem]"
-                >
-                  <span className="truncate text-sm font-semibold">{classNameOf(slice)}</span>
-                  <span className="text-right text-sm tabular-nums @lg:order-last">
-                    {formatMoney(slice.current_value, currency, hidden)}
-                  </span>
-                  <span aria-hidden="true" className="bg-mist h-2 overflow-hidden rounded-full">
-                    <span
-                      className="bg-chart block h-full rounded-full"
-                      style={{
-                        // A trilha é a carteira inteira: 40% enche 40%.
-                        width: `${Math.max(toChartNumber(slice.weight_pct), 1.5)}%`,
-                      }}
-                    />
-                  </span>
-                  <span className="text-muted text-right text-sm tabular-nums">
-                    {formatPercent(slice.weight_pct).replace("+", "")}
-                  </span>
-                </li>
-              );
-            })}
-        </ol>
-      )}
-      <Link
-        href="/carteira"
-        className="text-brand mt-5 inline-block text-sm font-medium underline-offset-4 hover:underline"
-      >
-        Ver posições e metas
-      </Link>
-    </section>
-  );
 }
 
 /** Os proventos na moeda da tela: em "Tudo", somados em reais. */

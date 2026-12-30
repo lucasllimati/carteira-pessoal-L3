@@ -15,6 +15,7 @@ import { EmptyScreen, SignedMoney } from "@/components/finance";
 import { Modal } from "@/components/modal";
 import { PendingCostNote } from "@/components/pending-cost-note";
 import { SaleSimulator } from "@/components/sale-simulator";
+import { Fold } from "@/components/fold";
 import { PhoneFold } from "@/components/phone-fold";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { RegionTargetCard } from "@/components/region-target-card";
@@ -25,6 +26,7 @@ import { type ClassKey, type Classed, classKey, classNameOf } from "@/lib/class-
 import { formatHundredths } from "@/lib/classes";
 import type { CurrencyCode } from "@/lib/format";
 import { formatMoney } from "@/lib/format";
+import { count } from "@/lib/plural";
 import type { SortKey } from "@/lib/positions";
 import {
   SORT_LABEL,
@@ -161,13 +163,13 @@ export function PositionsView() {
               <Chip pressed={selected === null} onClick={() => setAssetClass(null)}>
                 Todas <span className="font-normal">{inCurrency.length}</span>
               </Chip>
-              {counts.map(({ of, count }) => (
+              {counts.map(({ of, count: total }) => (
                 <Chip
                   key={classKey(of)}
                   pressed={selected === classKey(of)}
                   onClick={() => setAssetClass(classKey(of))}
                 >
-                  {classNameOf(of)} <span className="font-normal">{count}</span>
+                  {classNameOf(of)} <span className="font-normal">{total}</span>
                 </Chip>
               ))}
             </div>
@@ -221,21 +223,37 @@ export function PositionsView() {
                 Limpar filtros
               </button>
             </div>
+          ) : view === "result" ? (
+            <ClassBoxes
+              // Outra moeda tem outros gráficos: a tela recomeça.
+              key={money.value}
+              groups={blocks.map((block) => ({
+                currency: block.currency,
+                positions: block.rows,
+                netWorth: netWorthIn(data, block.currency),
+              }))}
+              rate={rate}
+              whole={all ? (summary?.net_worth ?? null) : null}
+              holdings={data.holdings}
+              classes={data.classes}
+              assetClass={selected}
+              search={search}
+              showMarket={data.quotes_requested}
+              hidden={hidden}
+              email={email}
+              custom={custom}
+              full={full}
+            />
           ) : (
             blocks.map((block, index) => (
-              <CurrencyBlock
-                // Outra moeda tem outras classes, outra ordem guardada e outros gráficos.
+              <BalanceBlock
                 key={block.currency}
                 data={data}
                 rows={block.rows}
                 currency={block.currency}
                 titled={all}
-                full={full}
                 first={index === 0}
-                last={index === blocks.length - 1}
-                view={view}
                 chosen={chosen}
-                search={search}
                 hidden={hidden}
                 onAdjust={setAdjusting}
                 onTargets={(of) => setTargetsFor({ of, currency: block.currency })}
@@ -262,6 +280,7 @@ export function PositionsView() {
             hidden={hidden}
             custom={custom}
             currency={all ? null : currency}
+            whole={all ? inReais?.classes : undefined}
           />
           <RegionTargetCard
             key={activePortfolio?.id}
@@ -272,11 +291,23 @@ export function PositionsView() {
         </div>
       </PhoneFold>
       {data.realized.length > 0 && (
-        <PhoneFold title="Vendas" hint="O resultado de cada venda">
+        <Fold
+          id="vendas"
+          title="Vendas"
+          hint={`${count(data.realized.length, "venda")}: resultado, custos e por ano`}
+        >
           <SalesSection sales={data.realized} costs={data.trading_costs} hidden={hidden} />
-        </PhoneFold>
+        </Fold>
       )}
-      {data.realized.some((sale) => !sale.day_trade) && <UnsoldCard hidden={hidden} />}
+      {data.realized.some((sale) => !sale.day_trade) && (
+        <Fold
+          id="nao-vendido"
+          title="E se eu não tivesse vendido?"
+          hint="Cada venda contra o valor de hoje"
+        >
+          <UnsoldCard hidden={hidden} />
+        </Fold>
+      )}
       <RightsSection key={activePortfolio?.id} hidden={hidden} />
       <p className="text-muted text-xs">
         Preço médio inclui os custos informados. Variação considera só a cotação; Rentabilidade soma
@@ -332,18 +363,17 @@ function mergeCounts(lists: { of: Classed; count: number }[][]) {
   return [...merged.values()];
 }
 
-/** Os ativos de uma moeda: com os pesos e as metas dela, cada um na moeda em que é negociado. */
-function CurrencyBlock({
+const netWorthIn = (data: Portfolio, currency: CurrencyCode) =>
+  data.summary.find((s) => s.currency === currency)?.net_worth ?? null;
+
+/** O balanceamento de uma moeda: as metas são de cada uma e não se somam. */
+function BalanceBlock({
   data,
   rows,
   currency,
   titled,
-  full,
   first,
-  last,
-  view,
   chosen,
-  search,
   hidden,
   onAdjust,
   onTargets,
@@ -353,18 +383,12 @@ function CurrencyBlock({
   currency: CurrencyCode;
   /** Com as duas moedas na tela, cada parte diz qual é a sua. */
   titled: boolean;
-  /** Lista completa no celular (padrão: uma linha por ativo). */
-  full: boolean;
   first: boolean;
-  last: boolean;
-  view: View;
   chosen: Classed | null;
-  search: string;
   hidden: boolean;
   onAdjust: (position: Position) => void;
   onTargets: (of: Classed) => void;
 }) {
-  const { session } = usePortfolio();
   const id = `ativos-${currency}`;
   const selected = chosen && classKey(chosen);
   const targetsSum = selected ? tickerTargetsSum(data.ticker_targets, currency, selected) : null;
@@ -376,65 +400,42 @@ function CurrencyBlock({
           <span className="text-muted font-sans text-sm font-normal">{rows.length}</span>
         </h3>
       )}
-      {view === "balance" &&
-        (chosen ? (
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            {targetsSum !== null && targetsSum !== 10000 ? (
-              <p className="bg-warn-bg text-warn-ink rounded-2xl px-3 py-2 text-sm">
-                Os pesos-alvo dos ativos de {classNameOf(chosen)} somam{" "}
-                {formatHundredths(targetsSum)}% (um ativo mudou de classe?). Até você ajustar, cada
-                um vale na proporção da soma.
-              </p>
-            ) : (
-              <span />
-            )}
-            <button type="button" onClick={() => onTargets(chosen)} className={SECONDARY}>
-              {targetsSum !== null ? "Ajustar" : "Definir"} o peso-alvo dos ativos de{" "}
-              {classNameOf(chosen)}
-            </button>
-          </div>
-        ) : (
-          first && (
-            <p className="text-muted text-sm">
-              Escolha uma classe acima para definir o peso-alvo dos ativos dela.
+      {chosen ? (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {targetsSum !== null && targetsSum !== 10000 ? (
+            <p className="bg-warn-bg text-warn-ink rounded-2xl px-3 py-2 text-sm">
+              Os pesos-alvo dos ativos de {classNameOf(chosen)} somam {formatHundredths(targetsSum)}
+              % (um ativo mudou de classe?). Até você ajustar, cada um vale na proporção da soma.
             </p>
-          )
-        ))}
-      {view === "result" ? (
-        <ClassBoxes
-          positions={rows}
-          holdings={data.holdings}
-          classes={data.classes}
-          currency={currency}
-          assetClass={selected}
-          search={search}
-          netWorth={data.summary.find((s) => s.currency === currency)?.net_worth ?? null}
-          showMarket={data.quotes_requested}
-          hidden={hidden}
-          email={session.kind === "signed-in" ? session.account.email : ""}
-          custom={data.custom_classes ?? []}
-          tips={first}
-          full={full}
-          disclaimer={last}
-        />
+          ) : (
+            <span />
+          )}
+          <button type="button" onClick={() => onTargets(chosen)} className={SECONDARY}>
+            {targetsSum !== null ? "Ajustar" : "Definir"} o peso-alvo dos ativos de{" "}
+            {classNameOf(chosen)}
+          </button>
+        </div>
       ) : (
-        <>
-          <BalanceCards
-            positions={rows}
-            hidden={hidden}
-            labelledBy={titled ? id : "ativos"}
-            onAdjust={onAdjust}
-            showClass={selected === null}
-          />
-          <BalanceTable
-            positions={rows}
-            hidden={hidden}
-            labelledBy={titled ? id : "ativos"}
-            onAdjust={onAdjust}
-            showClass={selected === null}
-          />
-        </>
+        first && (
+          <p className="text-muted text-sm">
+            Escolha uma classe acima para definir o peso-alvo dos ativos dela.
+          </p>
+        )
       )}
+      <BalanceCards
+        positions={rows}
+        hidden={hidden}
+        labelledBy={titled ? id : "ativos"}
+        onAdjust={onAdjust}
+        showClass={selected === null}
+      />
+      <BalanceTable
+        positions={rows}
+        hidden={hidden}
+        labelledBy={titled ? id : "ativos"}
+        onAdjust={onAdjust}
+        showClass={selected === null}
+      />
     </section>
   );
 }

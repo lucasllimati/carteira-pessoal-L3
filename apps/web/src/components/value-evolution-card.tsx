@@ -47,34 +47,54 @@ const PERIODS: { value: Period; label: string; months: number | null }[] = [
   { value: "all", label: "Tudo", months: null },
 ];
 
-export function EvolutionCard({
+type HistoryInput = {
+  currency: CurrencyCode;
+  /** Em "Tudo", a cotação que soma os dólares em reais. */
+  rate?: string | null;
+  assetClass: ClassInCurrency | null;
+  quotes: boolean;
+  /** Só um ativo (a tela do ativo). */
+  ticker?: string;
+};
+
+/** A série do valor e do aplicado, uma leitura só para quem a reparte entre cartões. */
+export function useValueHistory({
   currency,
   rate = null,
+  assetClass,
+  quotes,
+  ticker,
+}: HistoryInput) {
+  const load = useCallback(
+    () => valueHistoryIn(currency, rate, assetClass, quotes, ticker),
+    [currency, rate, assetClass, quotes, ticker],
+  );
+  return useScopedResource(
+    load,
+    `${currency} ${rate} ${assetClass && classKey(assetClass)} ${quotes} ${ticker}`,
+  );
+}
+
+type CardOptions = {
+  hidden: boolean;
+  /** Mostra a tabela "Ano a ano" (na Análise; a Visão geral fica só com o gráfico). */
+  yearTable?: boolean;
+};
+
+export function EvolutionCard(props: HistoryInput & CardOptions) {
+  return <EvolutionView {...props} history={useValueHistory(props)} />;
+}
+
+export function EvolutionView({
+  currency,
   assetClass,
   hidden,
   quotes,
   yearTable = false,
   ticker,
-}: {
-  currency: CurrencyCode;
-  /** Em "Tudo", a cotação que soma os dólares em reais. */
-  rate?: string | null;
-  assetClass: ClassInCurrency | null;
-  hidden: boolean;
-  quotes: boolean;
-  /** Mostra a tabela "Ano a ano" (na Análise; a Visão geral fica só com o gráfico). */
-  yearTable?: boolean;
-  /** Só um ativo (a tela do ativo). */
-  ticker?: string;
-}) {
-  const load = useCallback(
-    () => valueHistoryIn(currency, rate, assetClass, quotes, ticker),
-    [currency, rate, assetClass, quotes, ticker],
-  );
-  const { state, reload } = useScopedResource(
-    load,
-    `${currency} ${rate} ${assetClass && classKey(assetClass)} ${quotes} ${ticker}`,
-  );
+  history,
+}: HistoryInput & CardOptions & { history: ReturnType<typeof useValueHistory> }) {
+  const { state, reload } = history;
   const [period, setPeriod] = useState<Period>("12m");
   const [view, setView] = useState<View>("value");
   const months = PERIODS.find((p) => p.value === period)?.months ?? null;

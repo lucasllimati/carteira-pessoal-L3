@@ -2,7 +2,7 @@
  * Posições por classe: uma caixa por classe (ações, FIIs, renda fixa…) com os totais, as
  * colunas que se ordenam e a ordem das caixas. Tudo compara e soma as strings decimais da
  * API sem `number`. A ordem das caixas é preferência de interface: fica só neste navegador,
- * por pessoa e moeda (a chave leva um resumo do e-mail, nunca o e-mail).
+ * por pessoa (a chave leva um resumo do e-mail, nunca o e-mail).
  */
 import { compareDecimal, passesAssetLimit } from "./analysis";
 import type { AssetPriceTrend, ClassSlice, CustomClass, Holding, Position } from "./api";
@@ -17,6 +17,9 @@ import { positionValue } from "./weights";
 export type BoxRow = { position: Position; trend: AssetPriceTrend | null; buy: BuyHint };
 
 export type ClassBox = {
+  /** Moeda e classe: em "Tudo", a mesma classe pode ter uma caixa em cada moeda. */
+  id: string;
+  currency: CurrencyCode;
   /** A classe fixa ou o id da criada pela pessoa. */
   assetClass: ClassKey;
   name: string;
@@ -111,6 +114,8 @@ export type ColumnKey =
   | "value"
   | "cost"
   | "income"
+  | "yield"
+  | "yield_on_cost"
   | "class_weight"
   | "weight"
   | "target"
@@ -132,6 +137,8 @@ export const COLUMN_LABEL: Record<ColumnKey, string> = {
   value: "Valor atual",
   cost: "Valor aplicado (custo)",
   income: "Proventos",
+  yield: "Dividend yield",
+  yield_on_cost: "Yield on cost",
   class_weight: "% na classe",
   weight: "% na carteira",
   target: "Peso-alvo",
@@ -150,6 +157,8 @@ export const columnLabel = (key: ColumnKey, currency: CurrencyCode) =>
 export const COLUMN_HINT: Partial<Record<ColumnKey, string>> = {
   result: "Quanto o preço atual está acima ou abaixo do seu preço médio",
   total_return: "A variação somada aos proventos recebidos, sobre o que você investiu",
+  yield: "Proventos por cota em 12 meses, sem os que não se repetem, sobre o preço de hoje",
+  yield_on_cost: "Os mesmos proventos por cota sobre o seu preço médio",
   class_weight: "Parte do ativo no valor dos ativos da classe",
   weight: "Parte do ativo no que você tem nesta moeda, com a renda fixa e sem a reserva",
   target: "O peso-alvo do ativo dentro da classe",
@@ -164,6 +173,7 @@ export const QUOTE_COLUMNS: ReadonlySet<ColumnKey> = new Set([
   "trend",
   "result",
   "total_return",
+  "yield",
 ]);
 
 const BUY_RANK: Record<BuyHint["kind"], string> = { yes: "2", no: "1", none: "0" };
@@ -171,6 +181,12 @@ const TEXT_COLUMNS: ReadonlySet<ColumnKey> = new Set(["ticker", "broker"]);
 
 export const trendChange = (trend: AssetPriceTrend | null, days: number): string | null =>
   trend?.changes.find((change) => change.days === days)?.change_pct ?? null;
+
+/** Proventos por cota de 12 meses sobre um preço, em % (`"6.00"`); nulo sem um dos dois. */
+export function yieldOver(p: Position, price: string | null): string | null {
+  if (p.recurring_per_share === null || price === null || !(Number(price) > 0)) return null;
+  return ((Number(p.recurring_per_share) / Number(price)) * 100).toFixed(2);
+}
 
 function pickValue(row: BoxRow, key: ColumnKey, days: number): string | null {
   const p = row.position;
@@ -197,6 +213,10 @@ function pickValue(row: BoxRow, key: ColumnKey, days: number): string | null {
       return p.total_cost;
     case "income":
       return p.income_received;
+    case "yield":
+      return yieldOver(p, p.market_price);
+    case "yield_on_cost":
+      return yieldOver(p, p.average_cost);
     case "class_weight":
       return p.class_weight_pct;
     case "weight":
@@ -236,12 +256,48 @@ export function nextSort(current: BoxSort, key: ColumnKey): BoxSort {
 
 // --- As caixas --------------------------------------------------------------------------
 
+export const boxId = (currency: CurrencyCode, assetClass: ClassKey) => `${currency}:${assetClass}`;
+
+/**
+ * O preço da caixa em 12 meses, com as cotas de hoje: mostra o que os preços fizeram, sem o
+ * efeito de comprar ou vender. Quem não tem os 12 meses inteiros fica de fora; se os de fora
+ * pesam mais que a metade, não há linha (`number` só para desenhar e para a variação).
+ */
+export function boxPath(
+  positions: readonly Position[],
+  trends: ReadonlyMap<string, AssetPriceTrend>,
+): { points: { close: string }[]; change: string | null } | null {
+  const known = positions.flatMap((p) => {
+    const points = trends.get(p.ticker)?.points ?? [];
+    return points.length < 2 ? [] : [{ position: p, quantity: Number(p.quantity), points }];
+  });
+  if (known.length === 0) return null;
+  const start = known.map((k) => k.points[0].date).sort()[0];
+  const limit = new Date(Date.parse(`${start}T00:00:00Z`) + 10 * 86_400_000);
+  const whole = known.filter((k) => k.points[0].date <= limit.toISOString().slice(0, 10));
+  const worth = (items: readonly Position[]) =>
+    items.reduce((total, p) => total + Number(positionValue(p)), 0);
+  if (worth(whole.map((k) => k.position)) * 2 < worth(positions)) return null;
+  const dates = [...new Set(whole.flatMap((k) => k.points.map((p) => p.date)))].sort();
+  const at = whole.map(() => 0);
+  const values = dates.map((date) =>
+    whole.reduce((total, { quantity, points }, i) => {
+      while (at[i] + 1 < points.length && points[at[i] + 1].date <= date) at[i] += 1;
+      return total + quantity * Number(points[at[i]].close);
+    }, 0),
+  );
+  const [first, last] = [values[0], values[values.length - 1]];
+  return {
+    points: values.map((value) => ({ close: value.toFixed(2) })),
+    change: first > 0 ? ((last / first - 1) * 100).toFixed(2) : null,
+  };
+}
+
 export function classBoxes({
   positions,
   holdings,
   currency,
   netWorth,
-  order,
   assetClass = null,
   search = "",
   classes = [],
@@ -254,7 +310,6 @@ export function classBoxes({
   holdings: Holding[];
   currency: CurrencyCode;
   netWorth: string | null;
-  order: ClassKey[];
   assetClass?: ClassKey | null;
   search?: string;
   classes?: readonly ClassSlice[];
@@ -272,7 +327,7 @@ export function classBoxes({
       (assetClass === null || classKey(h) === assetClass) &&
       matchesSearch(search, h.name, h.institution),
   );
-  return sortedClasses(currency, order, custom).flatMap((value) => {
+  return [...known.keys()].flatMap((value) => {
     const of = known.get(value);
     if (!of) return [];
     const mine = positions.filter((p) => classKey(p) === value);
@@ -284,6 +339,8 @@ export function classBoxes({
     const total = sumMoney([...mine.map(positionValue), ...held.map((h) => h.current_value)]);
     return [
       {
+        id: boxId(currency, value),
+        currency,
         assetClass: value,
         name: classNameOf(of),
         color: classColor(of, custom),
@@ -310,25 +367,21 @@ export function investedIn(holding: Pick<Holding, "deposits" | "withdrawals">): 
   return isNegative(left) ? "0.00" : left;
 }
 
-// --- Ordem das caixas -------------------------------------------------------------------
+// --- Ordem das caixas e caixas recolhidas -------------------------------------------------
 
-/** Todas as classes da moeda: as da ordem guardada primeiro, depois as que faltam nela. */
-export function sortedClasses(
-  currency: CurrencyCode,
-  order: readonly ClassKey[],
-  custom: readonly CustomClass[] = [],
-): ClassKey[] {
-  const known = classOptions(currency, custom).map(classKey);
-  const first = [...new Set(order)].filter((value) => known.includes(value));
-  return [...first, ...known.filter((value) => !first.includes(value))];
+/** As caixas da ordem guardada primeiro, depois as que faltam nela. */
+export function orderBoxes<T extends { id: string }>(
+  boxes: readonly T[],
+  order: readonly string[],
+) {
+  const place = new Map(order.map((id, index) => [id, index]));
+  return [...boxes].sort(
+    (a, b) => (place.get(a.id) ?? order.length) - (place.get(b.id) ?? order.length),
+  );
 }
 
 /** Põe `moved` no lugar de `target` (as que estão no meio andam uma casa). */
-export function moveClass(
-  order: readonly ClassKey[],
-  moved: ClassKey,
-  target: ClassKey,
-): ClassKey[] {
+export function moveBox(order: readonly string[], moved: string, target: string): string[] {
   const from = order.indexOf(moved);
   const to = order.indexOf(target);
   if (from < 0 || to < 0 || from === to) return [...order];
@@ -337,61 +390,38 @@ export function moveClass(
   return next;
 }
 
-const orderKey = (email: string, currency: CurrencyCode) =>
-  `carteira:class-order:${ownerTag(email)}:${currency}`;
+/** `order`: a ordem das caixas; `closed`: as recolhidas. */
+type BoxPreference = "order" | "closed";
+const CURRENCIES = ["BRL", "USD"] as const;
 
-export function loadClassOrder(
-  email: string,
-  currency: CurrencyCode,
-  custom: readonly CustomClass[] = [],
-): ClassKey[] {
+function readList(key: string): string[] | null {
   try {
-    const saved: unknown = JSON.parse(localStorage.getItem(orderKey(email, currency)) ?? "[]");
-    // Só as classes que existem: o que está no navegador nunca vira uma caixa desconhecida.
-    return Array.isArray(saved) ? sortedClasses(currency, saved as ClassKey[], custom) : [];
+    const saved: unknown = JSON.parse(localStorage.getItem(key) ?? "null");
+    return Array.isArray(saved) ? saved.filter((v): v is string => typeof v === "string") : null;
   } catch {
-    return [];
+    return null;
   }
 }
 
-export function saveClassOrder(email: string, currency: CurrencyCode, order: ClassKey[]): void {
-  try {
-    localStorage.setItem(orderKey(email, currency), JSON.stringify(order));
-  } catch {
-    // armazenamento bloqueado: a ordem só não é lembrada
-  }
+/**
+ * As caixas guardadas neste navegador. Até 30/12/2026 havia uma lista por moeda: enquanto a
+ * pessoa não muda nada, valem as antigas, os reais antes dos dólares.
+ */
+export function loadBoxes(email: string, what: BoxPreference): string[] {
+  const key = `carteira:class-${what}:${ownerTag(email)}`;
+  return [
+    ...new Set(
+      readList(key) ??
+        CURRENCIES.flatMap((currency) =>
+          (readList(`${key}:${currency}`) ?? []).map((value) => boxId(currency, value)),
+        ),
+    ),
+  ];
 }
 
-// --- Caixas recolhidas ------------------------------------------------------------------
-
-const closedKey = (email: string, currency: CurrencyCode) =>
-  `carteira:class-closed:${ownerTag(email)}:${currency}`;
-
-/** As classes que a pessoa recolheu; o que não é uma classe da moeda é ignorado. */
-export function loadClosedClasses(
-  email: string,
-  currency: CurrencyCode,
-  custom: readonly CustomClass[] = [],
-): ClassKey[] {
+export function saveBoxes(email: string, what: BoxPreference, ids: readonly string[]): void {
   try {
-    const saved: unknown = JSON.parse(localStorage.getItem(closedKey(email, currency)) ?? "[]");
-    return Array.isArray(saved)
-      ? classOptions(currency, custom)
-          .map(classKey)
-          .filter((c) => saved.includes(c))
-      : [];
-  } catch {
-    return [];
-  }
-}
-
-export function saveClosedClasses(
-  email: string,
-  currency: CurrencyCode,
-  closed: readonly ClassKey[],
-): void {
-  try {
-    localStorage.setItem(closedKey(email, currency), JSON.stringify(closed));
+    localStorage.setItem(`carteira:class-${what}:${ownerTag(email)}`, JSON.stringify(ids));
   } catch {
     // armazenamento bloqueado: só não é lembrado
   }

@@ -95,6 +95,7 @@ function position(ticker: string, over: Partial<Position> = {}): Position {
 const watch: WatchItem = {
   ticker: "WEGE3",
   currency: "BRL",
+  asset_class: "acoes",
   ceiling_price: "45.00",
   max_price_to_book: null,
   note: null,

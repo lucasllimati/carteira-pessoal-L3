@@ -74,13 +74,14 @@ export function RegistryView() {
         <div>
           <h1 className="sr-only">Cadastro dos ativos</h1>
           <p className="text-muted text-sm">
-            Categoria, setor, segmento, gestora, administrador e região de cada ativo. É o que a
-            Distribuição da carteira usa para agrupar, e vale em todas as suas carteiras. A
-            categoria é sua: em &quot;Editar cadastro&quot;, escreva o nome que quiser.
+            Setor, segmento, gestora, administrador e região de cada ativo. É o que a Distribuição
+            da carteira usa para agrupar, e vale em todas as suas carteiras. Para separar um grupo
+            seu, crie uma classe em Posições, nos pesos-alvo.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <MoneyFilter view={view} />
+          {/* As duas moedas juntas; o filtro só volta se faltar a cotação do dólar para somar. */}
+          {!view.all && <MoneyFilter view={view} />}
           <button type="button" onClick={() => open()} className={BTN_PRIMARY}>
             Editar cadastro
           </button>

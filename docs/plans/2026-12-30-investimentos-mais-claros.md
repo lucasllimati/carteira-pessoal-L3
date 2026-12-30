@@ -53,6 +53,7 @@ Ver a carteira com menos rolagem e menos blocos desalinhados, e responder no pr�
 - Cadastro: sem filtro de moeda, ordem alfabética, filtro por tipo. "Categoria" sai da tela; o que já foi escrito é guardado e pode virar uma classe própria.
 
 ### 3. Proventos e calendário
+- O que vem pela frente (pedido de 30/12): escolher entre tudo, só o confirmado (anunciado, com data e valor) e só a projeção; em cada mês, abrir a lista dos ativos de cada parte, com valor e data.
 - Primeiro o recebido, depois o que vem. Um filtro só no topo (período, tipo, ativo) para a tela toda.
 - Resumo: este mês, este ano, 12 meses e total. Gráfico mensal ou anual, recebido e a receber, com subtotal por tipo.
 - Tabelas com filtro e ordem pelo cabeçalho, inclusive Últimos pagamentos.

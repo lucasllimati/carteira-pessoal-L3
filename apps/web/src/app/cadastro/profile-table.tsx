@@ -43,7 +43,7 @@ const ROWS = 20;
  * dos ativos (Posições): todas as posições
  * da moeda com valor, %, classe, setor, segmento, gestora, administrador e região, o que
  * falta marcado. Filtros: a classe escolhida, busca pelo código e "Só o que
- * falta"; ordem por valor, código ou o que mais falta. "Corrigir" abre o cadastro no ativo.
+ * falta"; ordem alfabética, por valor ou pelo que mais falta. "Corrigir" abre o cadastro no ativo.
  */
 export function ProfileTable({
   positions,
@@ -68,11 +68,12 @@ export function ProfileTable({
 }) {
   const [search, setSearch] = useState("");
   const [onlyMissing, setOnlyMissing] = useState(false);
-  const [sort, setSort] = useState<TableSort>("valor");
+  const [sort, setSort] = useState<TableSort>("ativo");
+  const [kind, setKind] = useState<string | null>(null);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [limit, setLimit] = useState(ROWS);
   const titleId = useId();
-  const rows = profileRows({
+  const found = profileRows({
     positions,
     profiles,
     currency,
@@ -83,6 +84,12 @@ export function ProfileTable({
     sort,
   });
   const allRows = profileRows({ positions, profiles, currency, rate, assetClass });
+  const kinds = [...new Set(allRows.map((row) => row.className))].sort((a, b) =>
+    a.localeCompare(b, "pt-BR"),
+  );
+  const rows = kind === null ? found : found.filter((row) => row.className === kind);
+  // A categoria livre deu lugar às classes: só aparece para quem já escreveu alguma.
+  const categorized = allRows.some((row) => row.category);
   const markAll = (on: boolean) => setSelected(new Set(on ? rows.map((r) => r.ticker) : []));
   const mark = (ticker: string, on: boolean) => {
     const next = new Set(selected);
@@ -118,6 +125,21 @@ export function ProfileTable({
           onChange={(event) => setSearch(event.target.value)}
           className={`${FIELD} w-40`}
         />
+        {kinds.length > 1 && (
+          <select
+            aria-label="Tipo de ativo"
+            value={kind ?? ""}
+            onChange={(event) => setKind(event.target.value || null)}
+            className={FIELD}
+          >
+            <option value="">Todos os tipos</option>
+            {kinds.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+        )}
         <label className="flex items-center gap-2">
           <input
             type="checkbox"
@@ -134,9 +156,9 @@ export function ProfileTable({
             onChange={(event) => setSort(event.target.value as TableSort)}
             className={FIELD}
           >
+            <option value="ativo">Código (A a Z)</option>
             <option value="valor">Maior valor</option>
             <option value="faltando">O que mais falta</option>
-            <option value="ativo">Código</option>
           </select>
         </label>
       </div>
@@ -186,9 +208,8 @@ export function ProfileTable({
           <div className="relative mt-3 hidden max-w-full overflow-x-auto md:block">
             <table className="w-full min-w-[64rem] text-left text-sm">
               <caption className="sr-only">
-                Cadastro dos ativos: valor, classe, categoria, setor, segmento, gestora,
-                administrador e região de cada ativo; &quot;falta&quot; marca o que precisa ser
-                preenchido.
+                Cadastro dos ativos: valor, classe, setor, segmento, gestora, administrador e região
+                de cada ativo; &quot;falta&quot; marca o que precisa ser preenchido.
               </caption>
               <thead className="text-muted text-xs">
                 <tr className="border-line border-b">
@@ -210,9 +231,11 @@ export function ProfileTable({
                   <th scope="col" className="py-2 pr-3 text-right font-medium">
                     %
                   </th>
-                  <th scope="col" className="py-2 pr-3 font-medium">
-                    Categoria
-                  </th>
+                  {categorized && (
+                    <th scope="col" className="py-2 pr-3 font-medium">
+                      Categoria
+                    </th>
+                  )}
                   <th scope="col" className="py-2 pr-3 font-medium">
                     Setor
                   </th>
@@ -259,9 +282,9 @@ export function ProfileTable({
                     <td className="text-muted py-2 pr-3 text-right tabular-nums">
                       {row.percent.toLocaleString("pt-BR", { minimumFractionDigits: 1 })}%
                     </td>
-                    <td className="max-w-[12rem] py-2 pr-3">
-                      {row.category ?? <span className="text-muted">Sem categoria</span>}
-                    </td>
+                    {categorized && (
+                      <td className="max-w-[12rem] py-2 pr-3">{row.category ?? "—"}</td>
+                    )}
                     <td className="py-2 pr-3">
                       <Cell value={row.sector} missing={row.missing.includes("setor")} />
                     </td>

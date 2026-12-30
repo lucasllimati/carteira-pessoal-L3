@@ -80,13 +80,11 @@ const TREND: AssetPriceTrend = {
 function render(extra: Partial<Parameters<typeof ClassBoxes>[0]> = {}) {
   return renderToStaticMarkup(
     <ClassBoxes
-      positions={[ITSA4]}
+      groups={[{ currency: "BRL", positions: [ITSA4], netWorth: "2000.00" }]}
       holdings={[CDB]}
       classes={[]}
-      currency="BRL"
       assetClass={null}
       search=""
-      netWorth="2000.00"
       showMarket
       hidden={false}
       email="ana@example.com"
@@ -95,10 +93,17 @@ function render(extra: Partial<Parameters<typeof ClassBoxes>[0]> = {}) {
   ).replaceAll("\u00a0", " ");
 }
 
+/** O mesmo dublê serve aos gráficos (`lists`) e ao valor patrimonial (`items`). */
+const loaded = (currency: string) => ({
+  days: 30,
+  items: [],
+  lists: [{ currency, quotes_requested: true, days: 30, items: [TREND] }],
+});
+
 beforeEach(() => {
   resource.state = {
     kind: "ready",
-    data: { currency: "BRL", quotes_requested: true, days: 30, items: [TREND] },
+    data: loaded("BRL"),
   };
 });
 
@@ -114,8 +119,25 @@ describe("ClassBoxes", () => {
     expect(html).toContain("110% do CDI");
   });
 
-  it("em Tudo, o aviso do Comprar? sai só na última parte", () => {
-    expect(render({ disclaimer: false })).not.toContain("Não é recomendação de compra");
+  it("em Tudo, as duas moedas ficam na mesma lista, em reais, com o dólar anotado", () => {
+    const html = render({
+      groups: [
+        { currency: "BRL", positions: [ITSA4], netWorth: "2000.00" },
+        {
+          currency: "USD",
+          positions: [{ ...ITSA4, ticker: "VT", currency: "USD", asset_class: "etfs_exterior" }],
+          netWorth: "1200.00",
+        },
+      ],
+      rate: "5.00",
+      whole: "8000.00",
+    });
+    expect(html.match(/<header/g)).toHaveLength(3);
+    expect(html).toContain("1 ativo · US$ 1.200,00");
+    expect(html).toContain("R$ 6.000,00");
+    expect(html).toContain("% da carteira</dt>");
+    expect(html).toContain("75,00%");
+    expect(html.match(/Não é recomendação de compra/g)).toHaveLength(1);
   });
 
   it("mostra as colunas pedidas, o gráfico pequeno e o aviso", () => {
@@ -142,12 +164,16 @@ describe("ClassBoxes", () => {
       total_return: null,
       day_change: null,
     };
-    const html = render({ showMarket: false, positions: [unpriced] });
+    const html = render({
+      showMarket: false,
+      groups: [{ currency: "BRL", positions: [unpriced], netWorth: "2000.00" }],
+    });
 
     expect(html).not.toContain("Preço atual");
-    // Sobra só a da renda fixa, que não depende de cotação.
-    expect(html.match(/>Rentabilidade</g)).toHaveLength(1);
-    expect(html).not.toContain(">Variação<");
+    // O cabeçalho mantém as colunas, com um traço no que não tem dado; a tabela não.
+    expect(html.match(/>Rentabilidade</g)).toHaveLength(2);
+    expect(html.match(/>Variação</g)).toHaveLength(2);
+    expect(html).toContain("—");
     expect(html).not.toContain("Período do gráfico");
     expect(html).toContain("Preço médio");
   });
@@ -186,18 +212,18 @@ describe("ClassBoxes", () => {
       ],
     });
 
-    expect(html).toContain("% dos reais / meta");
-    expect(html).toContain("faltam R$ 200,00");
+    expect(html).toContain("meta 70,00%");
+    expect(html).toContain("Faltam R$ 200,00 para a classe chegar à meta");
     expect(html).toContain("hoje +0,50%");
     expect(html).toContain("+25,00%");
     expect(html).toContain("Recolher todas");
   });
 
   it("recolhida, fica só o cabeçalho; na busca, abre para mostrar o que achou", () => {
-    vi.stubGlobal("localStorage", { getItem: () => '["acoes"]', setItem: () => undefined });
+    vi.stubGlobal("localStorage", { getItem: () => '["BRL:acoes"]', setItem: () => undefined });
     const html = render();
-    expect(html).toContain('aria-expanded="false" aria-controls="lista-BRL-acoes"');
-    expect(html).toContain('id="lista-BRL-acoes" hidden=""');
+    expect(html).toContain('aria-expanded="false" aria-controls="lista-BRL:acoes"');
+    expect(html).toContain('id="lista-BRL:acoes" hidden=""');
     expect(html).not.toContain("Preço médio");
     expect(html).toContain("CDB Banco");
 
@@ -212,17 +238,18 @@ describe("ClassBoxes", () => {
     expect(render()).toContain("Os gráficos de preço não carregaram agora");
     resource.state = {
       kind: "ready",
-      data: { currency: "USD", quotes_requested: true, days: 30, items: [TREND] },
+      data: loaded("USD"),
     };
     expect(render()).not.toContain("<polyline");
   });
 
-  it("dá para mover sem arrastar, e as pontas não passam do limite", () => {
-    const html = render();
+  it("os pontinhos mudam a ordem também pelo teclado; sozinha, a caixa não os tem", () => {
+    expect(render()).toContain('aria-label="Mudar Ações de lugar (setas para cima e para baixo)"');
+    expect(render({ holdings: [] })).not.toContain("de lugar (setas");
+  });
 
-    expect(html).toContain('aria-label="Mover Ações para baixo"');
-    expect(html).toMatch(/disabled="" aria-label="Mover Ações para cima"/);
-    expect(html).toMatch(/disabled="" aria-label="Mover Renda fixa para baixo"/);
+  it("a caixa mostra a linha de 12 meses com as cotas de hoje", () => {
+    expect(render()).toContain("Preço de Ações em 12 meses, com as cotas de hoje: +8,18%");
   });
 });
 

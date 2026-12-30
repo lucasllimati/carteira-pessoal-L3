@@ -362,6 +362,8 @@ export const getFundHistory = (ticker: string, quotes: boolean) =>
 export type WatchItem = {
   ticker: string;
   currency: CurrencyCode;
+  /** Sugerida pelo código. */
+  asset_class: AssetClass;
   ceiling_price: string | null;
   /** P/VP máximo: abaixo dele, a pessoa é avisada. */
   max_price_to_book: string | null;

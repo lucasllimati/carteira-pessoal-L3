@@ -8,7 +8,7 @@ import { useState } from "react";
 import { EmptyState } from "@/components/card";
 import { StatRow } from "@/components/charts/stat-row";
 import { SignedMoney } from "@/components/finance";
-import { CARD, SECTION_TITLE } from "@/components/ui";
+import { NOTICE } from "@/components/ui";
 import type { Sale, YearCosts } from "@/lib/api";
 import { sumMoney } from "@/lib/decimal";
 import type { CurrencyCode } from "@/lib/format";
@@ -60,19 +60,14 @@ export function SalesSection({
   return (
     <section aria-labelledby="vendas" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="vendas" className={`${SECTION_TITLE} flex items-baseline gap-2`}>
-          Vendas
-          <span className="text-muted font-sans text-sm font-normal">
-            {countLabel(shown.length)}
-          </span>
-        </h2>
+        <p className="text-muted text-sm">{countLabel(shown.length)}</p>
         <div className="flex flex-wrap items-start gap-2">
           <MoneyFilter view={view} />
           {shown.length > 0 && <GroupingSwitch value={grouping} onChange={setGrouping} />}
         </div>
       </div>
       {currencies.length > 0 && (
-        <div className={CARD}>
+        <div className={`${NOTICE} flex flex-col gap-3 p-4`}>
           <StatRow
             stats={[
               { label: "Vendido", value: formatMoney(total.proceeds, currency, hidden) },

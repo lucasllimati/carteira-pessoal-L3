@@ -27,6 +27,7 @@ from carteira.application import watchlist as cases
 from carteira.domain.errors import DomainError
 from carteira.domain.market import QuoteProvider
 from carteira.domain.money import Currency
+from carteira.domain.portfolio.classes import suggest_asset_class
 
 router = APIRouter(prefix="/watchlist", tags=["acompanhamento"])
 Ledger = Annotated[LedgerRepository, Depends(person_ledger)]
@@ -46,6 +47,8 @@ class WatchIn(BaseModel):
 class WatchOut(BaseModel):
     ticker: str
     currency: str
+    # Sugerida pelo código: a pessoa ainda não tem o ativo para escolher outra.
+    asset_class: str
     ceiling_price: str | None
     max_price_to_book: str | None
     note: str | None
@@ -67,6 +70,7 @@ def _out(item: cases.WatchItem) -> WatchOut:
     return WatchOut(
         ticker=item.ticker,
         currency=item.currency,
+        asset_class=suggest_asset_class(item.ticker, Currency(item.currency)).value,
         ceiling_price=None if item.ceiling is None else plain(item.ceiling.amount),
         max_price_to_book=None if item.max_price_to_book is None else plain(item.max_price_to_book),
         note=item.note,
