@@ -1,14 +1,18 @@
 "use client";
 
-import { useMemo } from "react";
+import Link from "next/link";
+import { useMemo, useState } from "react";
 
+import { assetHref } from "@/components/asset-link";
+import { ChevronRightIcon } from "@/components/icons";
 import { LoadError } from "@/components/load-error";
 import { NotAdvice } from "@/components/not-advice";
+import { Segmented } from "@/components/segmented";
 import { StaleQuoteNote } from "@/components/stale-quotes";
-import { CHIP, CARD } from "@/components/ui";
+import { BTN_LINK, CARD, CHIP } from "@/components/ui";
 import type { Resource } from "@/components/use-resource";
-import type { Opportunity } from "@/lib/analysis";
-import { opportunities } from "@/lib/analysis";
+import type { Opportunity, Situation } from "@/lib/analysis";
+import { inSituation, opportunities } from "@/lib/analysis";
 import type { Limits } from "@/lib/concentration";
 import type { AssetPriceRanges, Position, PriceRanges, WatchItem } from "@/lib/api";
 import type { CurrencyCode } from "@/lib/format";
@@ -32,12 +36,19 @@ import { Tags } from "./tags";
 /** Escala das barras: ±40% do preço médio ocupam metade da trilha (passou disso, cheia). */
 const SCALE_PCT = 40;
 
+const SITUATIONS: { value: Situation; label: string }[] = [
+  { value: "all", label: "Todos" },
+  { value: "below_average", label: "Abaixo do que paguei" },
+  { value: "below_ceiling", label: "Abaixo do teto" },
+  { value: "above_ceiling", label: "Acima do teto" },
+];
+
 type RangeStatus = "loading" | "error" | "ready";
 
 /**
  * Cotação de hoje × preço médio (barra divergente a partir do PM) e × preço teto, da
  * carteira e da lista de acompanhamento. Abaixo do teto vem primeiro, do mais folgado ao
- * mais apertado; o preço médio é o que a pessoa pagou e não ordena nem ganha cor. Quem já
+ * mais apertado, uma linha por ativo que abre com o detalhe; o preço médio é o que a pessoa pagou e não ordena nem ganha cor. Quem já
  * passou do limite por ativo traz o aviso de concentração. Com as cotações
  * ligadas, cada ativo traz também a gráfico e a faixa de preço do período (30 dias a 12 meses;
  * média, mínima e máxima dos fechamentos), escolhida num só lugar para a lista toda. A
@@ -72,6 +83,8 @@ export function OpportunitiesCard({
     watch.filter((item) => currency === null || item.currency === currency),
     limits,
   );
+  const [situation, setSituation] = useState<Situation>("all");
+  const shown = inSituation(rows, situation);
   const current = ranges.state.kind === "ready" ? ranges.state.data : null;
   const status: RangeStatus = ranges.state.kind;
   const byTicker = useMemo(
@@ -86,9 +99,9 @@ export function OpportunitiesCard({
           Oportunidades: preço × preço médio e teto
         </h2>
         <p className="text-muted text-sm">
-          Primeiro, quem está abaixo do seu preço teto, do mais folgado ao mais apertado. A barra
-          mostra a cotação contra o que você pagou (seu preço médio): ela não diz se o preço está
-          bom.
+          Primeiro, quem está abaixo do seu preço teto, do mais folgado ao mais apertado. Toque num
+          ativo para ver a faixa de preço e a barra contra o que você pagou (seu preço médio): ela
+          não diz se o preço está bom.
         </p>
       </div>
       {!quotes ? (
@@ -97,50 +110,55 @@ export function OpportunitiesCard({
         <p className="text-muted text-sm">Nenhum ativo com cotação agora.</p>
       ) : (
         <>
-          <div className="flex flex-col gap-2">
-            <div
-              role="group"
-              aria-label="Período do gráfico, da média e da faixa de preço"
-              className="flex flex-wrap items-center gap-2"
-            >
-              <span className="text-muted text-sm">Período</span>
-              {PERIODS.map((days) => (
-                <button
-                  key={days}
-                  type="button"
-                  aria-pressed={period === days}
-                  onClick={() => onPeriod(days)}
-                  className={CHIP}
-                >
-                  {periodName(days)}
-                </button>
-              ))}
-            </div>
-            {status === "ready" && <PriceRangeLegend />}
+          <div role="group" aria-label="Situação do preço" className="flex flex-wrap gap-2">
+            {SITUATIONS.map(({ value, label }) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={situation === value}
+                onClick={() => setSituation(value)}
+                className={CHIP}
+              >
+                {label} <span className="font-normal">{inSituation(rows, value).length}</span>
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Segmented
+              label="Período do gráfico, da média e da faixa de preço"
+              value={String(period)}
+              onChange={(next) => onPeriod(Number(next) as Period)}
+              options={PERIODS.map((days) => ({ value: String(days), label: periodName(days) }))}
+            />
             {status === "loading" && (
               <p role="status" className="text-muted text-xs">
                 Carregando a faixa de preço…
               </p>
             )}
-            {ranges.state.kind === "error" && (
-              <LoadError
-                message={`Não deu para carregar a faixa de preço. ${ranges.state.message}`}
-                onRetry={ranges.reload}
-              />
-            )}
           </div>
-          <ul className="divide-line flex flex-col divide-y" aria-label="Oportunidades">
-            {rows.map((row) => (
-              <OpportunityRow
-                key={`${row.source}-${row.ticker}`}
-                row={row}
-                hidden={hidden}
-                period={period}
-                status={status}
-                item={byTicker.get(row.ticker)}
-              />
-            ))}
-          </ul>
+          {ranges.state.kind === "error" && (
+            <LoadError
+              message={`Não deu para carregar a faixa de preço. ${ranges.state.message}`}
+              onRetry={ranges.reload}
+            />
+          )}
+          {shown.length === 0 ? (
+            <p className="text-muted text-sm">Nenhum ativo nesta situação agora.</p>
+          ) : (
+            <ul className="divide-line -my-1 flex flex-col divide-y" aria-label="Oportunidades">
+              {shown.map((row) => (
+                <OpportunityRow
+                  key={`${row.source}-${row.ticker}`}
+                  row={row}
+                  hidden={hidden}
+                  period={period}
+                  status={status}
+                  item={byTicker.get(row.ticker)}
+                />
+              ))}
+            </ul>
+          )}
+          {status === "ready" && <PriceRangeLegend />}
           <NotAdvice />
         </>
       )}
@@ -167,41 +185,55 @@ function OpportunityRow({
     row.ceilingPrice !== null && `Teto ${money(row.ceilingPrice)}`,
   ].filter(Boolean);
   return (
-    <li className="flex flex-col gap-2 py-3">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <span className="flex items-baseline gap-2">
-          <span className="font-semibold">{row.ticker}</span>
-          {row.source === "acompanhamento" && (
-            <span className="text-muted text-xs">acompanhando</span>
-          )}
-        </span>
-        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <PeriodChart item={item} period={period} />
-          <span className="text-sm tabular-nums">{money(row.price)}</span>
-        </span>
-      </div>
-      <StaleQuoteNote quotedOn={row.quotedOn} />
-      {row.vsAverage !== null && <AverageBar pct={row.vsAverage} />}
-      {levels.length > 0 && <p className="text-muted text-xs tabular-nums">{levels.join(" · ")}</p>}
-      <RangeBlock row={row} period={period} status={status} item={item} hidden={hidden} />
-      {row.overLimit && (
-        <p className="text-warn-ink text-xs font-medium">
-          ⚠ Já passou do seu limite por ativo: comprar mais concentra a carteira.
-        </p>
-      )}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-        <Tags tags={row.tags} />
-        {row.ceilingGap !== null && (
-          <span className="text-muted tabular-nums">
-            {isNegative(row.ceilingGap)
-              ? `${formatPercent(row.ceilingGap.replace("-", "")).replace("+", "")} acima do teto`
-              : `${formatPercent(row.ceilingGap).replace("+", "")} abaixo do teto`}
+    <li>
+      <details className="group/linha">
+        <summary className="focus-visible:outline-brand flex cursor-pointer list-none items-center gap-2 rounded-lg py-2.5 before:hidden! focus-visible:outline-2">
+          <span className="flex min-w-0 flex-1 flex-col gap-1">
+            <span className="flex flex-wrap items-baseline gap-x-2">
+              <span className="font-semibold">{row.ticker}</span>
+              {row.source === "acompanhamento" && (
+                <span className="text-muted text-xs">acompanhando</span>
+              )}
+            </span>
+            <Tags tags={row.tags} />
+            {row.overLimit && (
+              <span className="text-warn-ink text-xs font-medium">
+                ⚠ Já passou do seu limite por ativo: comprar mais concentra a carteira.
+              </span>
+            )}
           </span>
-        )}
-      </div>
+          <PeriodChart item={item} period={period} />
+          <span className="flex shrink-0 flex-col items-end text-sm tabular-nums">
+            <span className="font-semibold">{money(row.price)}</span>
+            {row.ceilingGap !== null && (
+              <span className="text-muted text-xs">
+                {isNegative(row.ceilingGap)
+                  ? `${formatPercent(row.ceilingGap.replace("-", "")).replace("+", "")} acima do teto`
+                  : `${formatPercent(row.ceilingGap).replace("+", "")} abaixo do teto`}
+              </span>
+            )}
+          </span>
+          <ChevronRightIcon className="text-muted size-4 shrink-0 transition-transform group-open/linha:rotate-90 motion-reduce:transition-none" />
+        </summary>
+        <div className="flex flex-col gap-2 pb-4">
+          {row.vsAverage !== null && <AverageBar pct={row.vsAverage} />}
+          {levels.length > 0 && (
+            <p className="text-muted text-xs tabular-nums">{levels.join(" · ")}</p>
+          )}
+          <RangeBlock row={row} period={period} status={status} item={item} hidden={hidden} />
+          <AssetPageLink ticker={row.ticker} />
+        </div>
+      </details>
+      <StaleQuoteNote quotedOn={row.quotedOn} />
     </li>
   );
 }
+
+const AssetPageLink = ({ ticker }: { ticker: string }) => (
+  <Link href={assetHref(ticker)} className={BTN_LINK}>
+    Abrir tudo de {ticker}
+  </Link>
+);
 
 /** A faixa de preço do período escolhido: trilha, frase com os números e o detalhe. */
 export function RangeBlock({

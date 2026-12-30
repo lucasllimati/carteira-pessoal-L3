@@ -395,8 +395,12 @@
 | `dollar-gain.test.ts` | As partes somando o total, queda nos dois e ativo sem cotação ou custo. |
 | `company-history.ts` | `companyYears`: lucro, patrimônio, retorno e variação da empresa por ano, com o prejuízo dito em palavras. |
 | `company-history.test.ts` | Variação, prejuízo e ano que falta. |
-| `compare-assets.ts` | Dois ativos lado a lado: `comparePair` (o par da URL ou os dois maiores da mesma classe) e `compareLines` (as linhas da tabela). |
-| `compare-assets.test.ts` | Linhas com e sem dado, valores ocultos e a escolha do par. |
+| `compare-assets.ts` | Tela Comparar: `comparedCodes` (os códigos da URL, até 5), `withCode` (põe um ou diz por que não dá) e `ownLines` (o que a pessoa tem de cada um). |
+| `compare-assets.test.ts` | Códigos da URL nova e da antiga, limite de cinco, código repetido ou inválido e valores ocultos. |
+| `indicators.ts` | Indicadores de um ativo e a colocação num grupo: `loadFacts` (Yahoo e CVM, em lotes de 10), `factsOf`, `placesOf` (empate divide o lugar), `usedIndicators` e `peersOf`. |
+| `indicators.test.ts` | Contas de cada indicador, vacância duvidosa, sem resposta, empate, lotes e fonte fora do ar. |
+| `what-if.ts` | `whatIf`: o peso de cada classe e ativo antes e depois de pôr um valor nos acompanhados, em centavos; `notHeld` tira quem já está na carteira. |
+| `what-if.test.ts` | Classe que já existe, classe nova, sem valor, carteira vazia e quem já está na carteira. |
 | `lending-worth.ts` | "Vale a pena alugar?" (`lendingWorth`): líquido de 12 meses, taxas, parte do que a pessoa tem e reembolsos, por ação. |
 | `lending-worth.test.ts` | Período, quem pegou emprestado fora da conta, reembolsos e posição sem cotação. |
 | `day-count.ts` | `daysBetween`: dias corridos entre duas datas ISO. |

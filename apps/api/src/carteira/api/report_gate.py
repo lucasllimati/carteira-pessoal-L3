@@ -125,6 +125,15 @@ def get_monthly_gains_gate() -> ReportGate:
     return _MONTHLY_GAINS_GATE
 
 
+# Ativos lado a lado (`GET /market/side-by-side`): lê anos de fechamentos e pergunta ao Yahoo.
+_SIDE_BY_SIDE_GATE = ReportGate()
+
+
+def get_side_by_side_gate() -> ReportGate:
+    """Um por processo (substituível nos testes)."""
+    return _SIDE_BY_SIDE_GATE
+
+
 # Como a carteira mudou (`GET /portfolio/snapshot`): reproduz o ledger e lê os fechamentos
 # de duas datas; abre na mesma tela da evolução e do resultado, então tem trava própria.
 _SNAPSHOT_GATE = ReportGate()

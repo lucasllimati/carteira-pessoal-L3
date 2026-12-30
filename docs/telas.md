@@ -40,7 +40,7 @@ O retrato dos investimentos hoje.
 - **O que fazer agora:** pendências, compras para rebalancear e oportunidades, com filtro por tipo (ações, FIIs, stocks...).
 - **Próximos 7 dias:** contas, faturas, DARF, proventos, vencimentos e lembretes. As cobranças da mesma pessoa viram uma linha com a soma, e embaixo fica o total a receber e a pagar. Mostra também o que mudou desde a sua última visita.
 - **Gráficos:** evolução do valor de mercado e do aplicado; proventos mês a mês.
-- **Onde está o dinheiro:** por classe ou por ativo, com o peso de hoje, a meta e quanto falta ou passa.
+- **Onde está o dinheiro:** por classe ou por ativo, com o peso de hoje, a meta e quanto falta ou passa. **Ver na minha carteira** simula o peso dos ativos que você acompanha.
 - **Quanto a bolsa cresceu:** em 1, 3, 6, 12 e 24 meses e no total, separando dinheiro novo de valorização.
 - **Quanto a bolsa rendeu:** no mês, no ano e desde o início, com o CDI ao lado. Se faltar a cotação do dólar, mostra a parte em reais e avisa.
 - **Hoje no mercado:** quais ativos mais mexeram no seu dinheiro.
@@ -62,6 +62,7 @@ Tudo o que você tem na bolsa.
 - **Visão Balanceamento:** meta de cada ativo, quanto falta ou sobra, preço teto e troca de classe.
 - **Metas por classe:** a divisão desejada, o plano de aporte e a meta Brasil × exterior. Aceita classes criadas por você.
 - **Vendas**, **E se eu não tivesse vendido?** e **Direitos e recibos** ficam recolhidos numa linha cada; toque para abrir.
+- **Acompanhando:** os ativos que você segue sem ter, em cinza e fora das somas, com preço, 12 meses, proventos e yield. **Ver na minha carteira** simula quanto cada um pesaria, sem gravar.
 - **Vendas:** cada venda, por ano e por ativo, com resultado e custos. "E se eu não tivesse vendido?" compara com hoje.
 - **Direitos e recibos de subscrição:** abertos e encerrados.
 
@@ -99,6 +100,7 @@ Abre ao tocar no código de qualquer ativo.
 - **Proventos:** recebidos por mês e tipo, yield on cost e o que vai cair.
 - **O que o ativo já pagou:** proventos por ação e desdobramentos desde 2000.
 - **Ações:** P/L, P/VP e lucro em 5 anos. **FIIs:** P/VP, vacância, cotistas e histórico.
+- **Indicadores e colocação:** rentabilidade, proventos, P/L, P/VP, ROE, vacância, oscilação e maior queda, com o lugar dele entre os seus do mesmo tipo e os acompanhados. Toque num deles para ver a lista. Num FII, também o lugar em patrimônio e cotistas entre todos do mercado.
 - Rentabilidade contra os índices e, no exterior, ganho do preço × ganho do dólar.
 - **Por que comprei ou vendi:** as decisões daquele ativo no diário.
 - Anotações livres, cadastro e simulação de venda.
@@ -174,9 +176,9 @@ Qual rende mais depois do imposto? Compara até seis opções, com o imposto, a 
 
 ## Análise: Oportunidades (`/analise/oportunidades`)
 
-- Cotação contra o preço médio e o preço teto. O período (30, 60, 90 e 120 dias, 6 e 12 meses) muda o gráfico, a variação e a faixa de preço de todos, também dos acompanhados.
-- Comprar para rebalancear, pelo que falta para a meta.
-- **Lista de acompanhamento:** ativos para comprar depois, com preço teto, P/VP máximo e nota.
+- Cotação contra o preço médio e o preço teto, uma linha por ativo; toque para abrir a faixa de preço. Filtros por tipo, ativo e situação (abaixo do que paguei, abaixo ou acima do teto). O período (30, 60, 90 e 120 dias, 6 e 12 meses) muda o gráfico, a variação e a faixa de preço de todos, também dos acompanhados.
+- **Comprar para rebalancear:** primeiro a sugestão (o mais longe da meta e quem vem depois); a lista inteira abre no toque.
+- **Lista de acompanhamento:** ativos para comprar depois, com preço teto, P/VP máximo e nota. Cadastra na mesma janela de Posições.
 
 ## Análise: Ações (`/analise/acoes`)
 
@@ -188,7 +190,10 @@ Os seus fundos lado a lado: P/VP de hoje e médio, rendimento, vacância, cotist
 
 ## Análise: Comparar (`/analise/comparar`)
 
-Dois ativos da carteira na mesma tabela.
+Até cinco ativos lado a lado, da carteira ou de fora (precisa das cotações):
+
+- **Gráfico:** a rentabilidade em 12 meses, 2 ou 5 anos, com proventos ou só o preço, em reais.
+- **Tabela:** rentabilidade, proventos em 12 meses, P/L, P/VP, ROE, vacância, oscilação e maior queda, com a colocação de cada um. Embaixo, o que você tem de cada um.
 
 ## Análise: Risco (`/analise/risco`)
 

@@ -94,12 +94,14 @@ from carteira.domain.portfolio.company_report import (
     shares_in,
 )
 from carteira.domain.portfolio.fund_report import (
+    FundPlace,
     FundReport,
     FundReportProvider,
     MonthlyBook,
     Vacancy,
     average_price_to_book,
     book_change,
+    fund_places,
     price_to_book_history,
     usual_month,
 )
@@ -499,6 +501,34 @@ def fund_reports(
         if report is not None:
             items.append(_report_out(code, report))
     return FundReportsOut(items=items, usual_month=usual_month(reports.values()))
+
+
+class PlaceOut(BaseModel):
+    place: int
+    total: int
+
+
+class FundPlacesOut(BaseModel):
+    ticker: str
+    # Entre todos os FIIs com informe do mesmo mês ou mais novo; nulo sem o dado.
+    net_worth: PlaceOut | None
+    holders: PlaceOut | None
+
+
+def _place_out(found: FundPlace | None) -> PlaceOut | None:
+    return None if found is None else PlaceOut(place=found.place, total=found.total)
+
+
+@router.get("/fund-places", dependencies=[Depends(require_web_client), Depends(logged_in_user_id)])
+def fund_place(
+    provider: Annotated[FundReportProvider, Depends(get_fund_report_provider)],
+    ticker: Annotated[str, Query(min_length=1, max_length=12)],
+) -> FundPlacesOut:
+    """O lugar do FII entre todos os do mercado, pelos informes da CVM que a API já tem."""
+    code = ticker.strip().upper()
+    match = _FII_CODE.fullmatch(code)
+    worth, holders = fund_places(provider.reports(), match.group(1)) if match else (None, None)
+    return FundPlacesOut(ticker=code, net_worth=_place_out(worth), holders=_place_out(holders))
 
 
 class CompanyReportOut(BaseModel):

@@ -303,6 +303,46 @@ export const getFundReports = (tickers: string[]) =>
     `/market/fund-reports?${new URLSearchParams(tickers.map((t) => ["ticker", t])).toString()}`,
   );
 
+/** Lugar entre todos os FIIs do mercado (1 = o maior); `null` sem o dado. */
+export type FundPlaces = {
+  ticker: string;
+  net_worth: { place: number; total: number } | null;
+  holders: { place: number; total: number } | null;
+};
+
+export const getFundPlaces = (ticker: string) =>
+  request<FundPlaces>(`/market/fund-places?ticker=${encodeURIComponent(ticker)}`);
+
+/** Um ativo qualquer, da carteira ou de fora; tudo nulo quando o Yahoo não tem o ativo. */
+export type SideAsset = {
+  code: string;
+  /** Moeda em que é negociado: a do preço e dos proventos por ação. */
+  currency: CurrencyCode;
+  last_close: string | null;
+  last_date: string | null;
+  /** Proventos brutos de 12 meses por ação de hoje, e quanto são do último preço. */
+  paid_12m: string | null;
+  yield_pct: string | null;
+  /** Base 100 em cada dia: com os proventos reinvestidos e só o preço. */
+  values: (string | null)[];
+  price_values: (string | null)[];
+  total: string | null;
+  price_total: string | null;
+  volatility_pct: string | null;
+};
+
+export type SideBySide = { currency: CurrencyCode; days: string[]; items: SideAsset[] };
+
+/** Até 10 códigos por pedido. Só os códigos saem (Yahoo): chame com as cotações ligadas. */
+export const getSideBySide = (codes: string[], currency: CurrencyCode, years: number) =>
+  request<SideBySide>(
+    `/market/side-by-side?${new URLSearchParams([
+      ...codes.map((code) => ["code", code]),
+      ["currency", currency],
+      ["years", String(years)],
+    ]).toString()}`,
+  );
+
 /** Balanço de uma empresa na CVM, por ação (ou por unit). */
 export type CompanyReport = {
   ticker: string;

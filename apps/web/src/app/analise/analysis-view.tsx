@@ -191,7 +191,8 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
+        {/* Cede espaço ao filtro de moeda, que assim fica sempre à direita e em cima da nota dele. */}
+        <div className="min-w-0 flex-1 basis-72">
           <h1 className="sr-only">Análise</h1>
           <p className="text-muted text-sm">{INTRO[tab]}</p>
         </div>

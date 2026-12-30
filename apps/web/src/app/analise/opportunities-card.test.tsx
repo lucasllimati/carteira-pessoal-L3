@@ -181,6 +181,21 @@ describe("OpportunitiesCard: preço médio sem viés e limite por ativo", () => 
   });
 });
 
+describe("OpportunitiesCard: lista compacta com situação", () => {
+  it("uma linha fechada por ativo e a contagem de cada situação", () => {
+    const html = render({
+      items: [position("ITSA4"), position("PETR4", { ceiling_gap_pct: "-5" })],
+    });
+
+    expect(html.match(/<details class="group\/linha"/g)).toHaveLength(3);
+    // ITSA4 e o acompanhado abaixo do teto; PETR4 acima; ninguém abaixo do que pagou.
+    expect(html).toMatch(/Todos <span[^>]*>3</);
+    expect(html).toMatch(/Abaixo do teto <span[^>]*>2</);
+    expect(html).toMatch(/Acima do teto <span[^>]*>1</);
+    expect(html).toMatch(/Abaixo do que paguei <span[^>]*>0</);
+  });
+});
+
 describe("OpportunitiesCard: faixa de preço", () => {
   it("mostra o gráfico do período escolhido com a variação escrita, e nada sem fechamentos", () => {
     const html = render();
@@ -236,7 +251,7 @@ describe("OpportunitiesCard: faixa de preço", () => {
     const html = render();
     expect(html).not.toContain("Últimos 90 dias: média");
     // Fora do detalhe (sempre renderizado): a mensagem está no lugar da frase.
-    const outside = html.replace(/<details[\s\S]*?<\/details>/g, "");
+    const outside = html.replace(/<details(?! class="group\/linha")[\s\S]*?<\/details>/g, "");
     expect(outside).toContain("possível desdobramento");
     expect(html).toContain("possível desdobramento");
   });
