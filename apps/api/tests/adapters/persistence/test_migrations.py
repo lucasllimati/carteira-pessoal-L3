@@ -36,6 +36,7 @@ TABLES = {
     "price_coverage",
     "watchlist_items",
     "notice_marks",
+    "price_alerts",
     "basket_prices",
     "tax_opening_losses",
     "user_totp",

@@ -4,7 +4,7 @@ import { basketChange, itemChange, ownText, pctText } from "./price-inflation";
 
 describe("inflação dos preços", () => {
   it("compara o bolso da pessoa com o país em palavras", () => {
-    expect(ownText("5.90", "4.82")).toContain("1,1 pontos a mais");
+    expect(ownText("5.90", "4.82")).toContain("1,1 ponto a mais");
     expect(ownText("3.82", "4.82")).toContain("1 ponto a menos");
     expect(ownText("4.83", "4.82")).toContain("igual à média");
     expect(pctText("-0.30")).toBe("-0,3%");

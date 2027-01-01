@@ -26,6 +26,7 @@ As telas importam de `@/lib/api`, que junta tudo. Tipo ou chamada nova entra no 
 | `links.ts` | Fatura contando como gasto e movimentos do extrato para as caixinhas. |
 | `notices.ts` | Comunicados oficiais e as marcas da pessoa. |
 | `prices.ts` | IPCA por grupo e a cesta fixa da pessoa. |
+| `technicals.ts` | Gráfico com indicadores e alertas de preço. |
 | `tax.ts` | Apuração mensal, declaração anual e datas do ano. |
 | `trades.ts` | Compras e vendas, conferências, direitos, eventos da B3 e motivos de compra. |
 | `schema.json` | Formatos da API, gravados por `scripts/api_schema.py`. Não edite à mão. |

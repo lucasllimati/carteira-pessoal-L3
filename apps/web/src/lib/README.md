@@ -168,6 +168,8 @@
 | `theme.ts` | Temas: `THEMES` (automático, Mata claro, Mata escuro, Branco, Preto), `readTheme`/`saveTheme` (preferência de interface no `localStorage`, tudo em `try/catch`, inclusive o acesso ao próprio `localStorage`; valor desconhecido = automático), `applyTheme` (`data-theme` no `<html>`; o `color-scheme` vem do CSS), `nextTheme`, `themeLabel`, `APP_BACKGROUND` (o `--bg` claro e escuro do tema automático, para o `themeColor` e o manifest), o tema em memória (`currentTheme`, `subscribeTheme`, `setTheme`: vale mesmo com armazenamento bloqueado e acompanha outras abas) e `THEME_BOOT_SCRIPT` (antes da pintura e, em qualquer tela, na troca feita em outra aba; só aceita ids conhecidos). |
 | `theme.test.ts` | Testes Vitest dos temas: ordem, lembrar e ignorar valor desconhecido, armazenamento bloqueado e `localStorage` que lança, tema em memória com aviso, troca vinda de outra aba e o script do `<head>` (antes da pintura e acompanhando outra aba). |
 | `active-portfolio.test.ts` | Testes Vitest da carteira ativa: lembra e esquece o id, armazenamento bloqueado e valor que não é UUID, header em todo pedido, volta para a principal repetindo só a leitura (gravação vira erro). |
+| `technicals.ts` | Tela Gráfico: lista de ativos, linhas, pontos das negociações e a leitura dos indicadores. |
+| `technicals.test.ts` | Testes de `technicals.ts`. |
 | `price-inflation.ts` | Inflação dos preços: nomes dos grupos, a frase contra o IPCA e a variação da cesta. |
 | `price-inflation.test.ts` | Testes de `price-inflation.ts`. |
 | `notices.ts` | Comunicados: nomes dos tipos, `filterNotices` (o período só limita os novos) e `nextMeetings` (assembleias de hoje em diante). |

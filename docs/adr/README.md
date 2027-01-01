@@ -65,3 +65,4 @@ Use a skill `adr` para criar novos registros.
 | [0059](0059-diario-de-decisoes.md) | Diário de decisões: motivo, espera antes de agir e revisão, na mesma tabela do "Por que comprei", migração 0109 | Aceito |
 | [0060](0060-comunicados-da-cvm.md) | Comunicados das empresas e dos fundos pelos arquivos da CVM, como lista de conferência (`notice_marks`), migração 0117 | Aceito |
 | [0061](0061-inflacao-dos-precos.md) | Inflação dos preços: IPCA por grupo do IBGE, o peso dos gastos da pessoa e uma cesta fixa (`basket_prices`), migração 0118 | Aceito |
+| [0062](0062-grafico-e-alertas-de-preco.md) | Gráfico com médias, bandas e IFR sobre o fechamento guardado, e alertas de alta e de queda (`price_alerts`), sem enviar ordem; migração 0119 | Aceito |

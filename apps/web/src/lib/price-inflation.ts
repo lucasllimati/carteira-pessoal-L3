@@ -29,7 +29,7 @@ export function ownText(own: string, official: string): string {
   const gap = toChartNumber(own) - toChartNumber(official);
   const points = Math.abs(gap).toLocaleString("pt-BR", { maximumFractionDigits: 1 });
   if (points === "0") return "Os preços do que você compra subiram igual à média do país.";
-  const unit = points === "1" ? "ponto" : "pontos";
+  const unit = Math.abs(gap) < 1.95 ? "ponto" : "pontos";
   return `Os preços do que você compra subiram ${points} ${unit} a ${gap > 0 ? "mais" : "menos"} que a média do país.`;
 }
 

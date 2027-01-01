@@ -80,7 +80,7 @@ def test_export_has_account_imports_and_trades_as_decimal_strings(api: TestClien
     )
     body = response.json()
     assert body["format"] == "carteira-export"
-    assert body["version"] == 93
+    assert body["version"] == 94
     assert body["tax_opening_losses"] == []
     assert body["watchlist"] == []
     assert body["asset_settings"] == []
@@ -385,6 +385,7 @@ def test_delete_account_removes_everything_and_ends_the_session(
             "user_asset_settings",
             "watchlist_items",
             "notice_marks",
+            "price_alerts",
             "basket_prices",
             "tax_opening_losses",
             "portfolios",

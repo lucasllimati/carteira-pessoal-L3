@@ -206,6 +206,14 @@ As suas ações lado a lado: valor, P/L, P/VP, lucro sobre o patrimônio e prove
 
 Os seus fundos lado a lado: P/VP de hoje e médio, rendimento, vacância, cotistas e valor patrimonial. Traz os avisos dos fundos e a comparação com o IFIX.
 
+## Análise: Gráfico (`/analise/grafico`)
+
+- **Ativos:** os da carteira e os que você acompanha, com o preço e a variação do dia. Toque num para ver o gráfico; "Acompanhar" põe um novo.
+- **Gráfico do preço** em 1, 3 e 6 meses, 12 meses ou 3 anos, com as médias de 20, 50 e 200 pregões e os dias em que você comprou e vendeu. As bandas de Bollinger aparecem se você marcar. Toque num nome da legenda para esconder a linha.
+- **Força do movimento (IFR):** de 0 a 100, se o preço subiu ou caiu rápido nos últimos pregões.
+- **Alertas de preço:** avisar quando um ativo **subir** ou **cair** até um valor. O que chegou aparece na Visão geral e, com os avisos de preço ligados em Conta, no celular, uma vez por dia.
+- O app não compra nem vende: para negociar, use a corretora.
+
 ## Análise: Comparar (`/analise/comparar`)
 
 Até cinco ativos lado a lado, da carteira ou de fora (precisa das cotações):
