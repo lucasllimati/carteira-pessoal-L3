@@ -105,7 +105,7 @@ def test_the_same_product_and_day_replaces_the_price(api: TestClient) -> None:
     assert (item["name"], item["quantity"]) == ("Arroz 5 kg", "1.5")
     assert [price["price"] for price in item["prices"]] == ["25.50"]
     assert basket(api)["points"][-1]["cost"] == "38.25"
-    exported = api.get("/account/export", headers=WEB).json()
+    exported = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
     assert exported["basket_prices"][0]["item"] == "Arroz 5 kg"
 
 

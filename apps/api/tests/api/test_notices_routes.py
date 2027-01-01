@@ -105,7 +105,7 @@ def test_the_mark_stays_after_the_notice_leaves_the_source(api: TestClient, cvm:
     assert body["available"] is False
     [kept] = body["items"]
     assert (kept["title"], kept["url"], kept["status"]) == ("Aquisição", URL, "seen")
-    exported = api.get("/account/export", headers=WEB).json()
+    exported = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
     assert [row["key"] for row in exported["notice_marks"]] == ["ipe-2"]
     assert mark(api, ["ipe-2"], None) == 204
     assert listed(api)["items"] == []
