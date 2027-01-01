@@ -130,6 +130,8 @@
 | `find-income.test.ts` | Testes de `find-income.ts`. |
 | `income-goal.ts` | `incomeGoal`: quanto falta investir, e em quantos meses, para os proventos pagarem mais uma conta (simulação); `monthsText`. |
 | `income-goal.test.ts` | Testes de `income-goal.ts`. |
+| `income-month.ts` | O mês em curso dos proventos: o que caiu, o confirmado e a projeção, no total e por ativo (`incomeMonth`), e as cores das três partes (`MONTH_SERIES`). |
+| `income-month.test.ts` | Testes de `income-month.ts`. |
 | `year-ago.ts` | `yearAgo`: patrimônio, proventos por mês e taxa de poupança de hoje contra os de um ano atrás. |
 | `year-ago.test.ts` | Testes de `year-ago.ts`. |
 | `phone-notices.ts` | Avisos no celular neste navegador: o que ele permite, ligar, desligar e reconhecer o aparelho. |

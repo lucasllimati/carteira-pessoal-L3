@@ -74,7 +74,13 @@ from carteira.api.routes.holdings import (
 )
 from carteira.api.routes.portfolio import get_history_provider, yahoo_provider
 from carteira.application import fixed_income as curve
-from carteira.application.fixed_income_compare import Option, Outcome, compare
+from carteira.application.fixed_income_compare import (
+    Option,
+    Outcome,
+    compare,
+    nets_on,
+    shifted,
+)
 from carteira.application.market import IndicatorValue, latest_usd_rate, market_indicators
 from carteira.application.price_history import HISTORY_START, close_on, closes_for
 from carteira.application.public_history import PublicHistoryProvider, load_history
@@ -328,6 +334,8 @@ def premises(
 
 
 _MAX_COMPARE_DAYS = 366 * 40
+_MAX_CURVE_DAYS = 40
+_ShiftPoints = Annotated[Decimal, Field(ge=-20, le=20, max_digits=4, decimal_places=2)]
 
 
 class CompareOptionIn(BaseModel):
@@ -340,6 +348,11 @@ class CompareIn(BaseModel):
     amount: Decimal = Field(gt=0, max_digits=14, decimal_places=2)
     until: dt.date
     options: list[CompareOptionIn] = Field(min_length=1, max_length=6)
+    # Outras datas de resgate, para o gráfico e a tabela de prazos.
+    days: list[dt.date] = Field(default=[], max_length=_MAX_CURVE_DAYS)
+    # Cenário: pontos ao ano somados ao CDI e à Selic, e ao IPCA.
+    rates_shift: _ShiftPoints = Decimal(0)
+    ipca_shift: _ShiftPoints = Decimal(0)
 
 
 class CompareOut(BaseModel):
@@ -351,10 +364,16 @@ class CompareOut(BaseModel):
     cdb_cdi_pct: str | None  # % do CDI de um CDB com o mesmo líquido
 
 
+class CurvePointOut(BaseModel):
+    until: dt.date
+    nets: list[str | None]  # o líquido de cada opção, na ordem pedida
+
+
 class ComparisonOut(BaseModel):
     today: dt.date
-    premises: PremisesOut | None
+    premises: PremisesOut | None  # já no cenário pedido
     results: list[CompareOut | None]  # na ordem pedida; nulo sem a premissa do indexador
+    curve: list[CurvePointOut]  # uma linha por data de `days`, em ordem
 
 
 def _compared(item: Outcome | None) -> CompareOut | None:
@@ -384,7 +403,7 @@ def compare_fixed_income(
     selic: Annotated[SelicProvider | None, Depends(get_selic_provider)],
     ipca: Annotated[curve.InflationProvider | None, Depends(get_inflation_provider)],
 ) -> ComparisonOut:
-    if not 0 < (body.until - today).days <= _MAX_COMPARE_DAYS:
+    if any(not 0 < (day - today).days <= _MAX_COMPARE_DAYS for day in (body.until, *body.days)):
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
             "Escolha uma data de resgate depois de hoje, em até 40 anos.",
@@ -407,15 +426,24 @@ def compare_fixed_income(
         today,
         selic_for(rate_repo, selic, today) if IndexKind.SELIC in kinds else None,
     )
+    found = shifted(found, body.rates_shift, body.ipca_shift)
+    days = sorted(set(body.days))
     try:
         results = compare(body.amount, today, body.until, options, found.assumptions)
+        nets = nets_on(body.amount, today, days, options, found.assumptions)
     except ArithmeticError:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
             "O resultado ficou grande demais. Confira o valor, a taxa e a data.",
         ) from None
     return ComparisonOut(
-        today=today, premises=premises_out(found), results=[_compared(item) for item in results]
+        today=today,
+        premises=premises_out(found),
+        results=[_compared(item) for item in results],
+        curve=[
+            CurvePointOut(until=day, nets=[None if net is None else str(net) for net in row])
+            for day, row in zip(days, nets, strict=True)
+        ],
     )
 
 

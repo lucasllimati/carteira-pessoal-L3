@@ -1,6 +1,6 @@
 /** Renda fixa e outros, previdência, reserva, comparador e resgate. */
 import type { HoldingIndexer, HoldingTreasury, TaxRegime } from "../fixed-income";
-import type { CompareInput } from "../fixed-income-compare";
+import type { CompareRequest } from "../fixed-income-compare";
 import type { CurrencyCode } from "../format";
 import { type LegalSource, postJson, request } from "./client";
 import type { AssetClass, CustomClassRef } from "./portfolio";
@@ -290,14 +290,18 @@ export type FixedIncomeOutcome = {
   /** % do CDI de um CDB que deixaria o mesmo líquido; nulo sem o CDI. */
   cdb_cdi_pct: string | null;
 };
+/** O líquido de cada opção, na ordem pedida, se o resgate fosse em `until`. */
+export type FixedIncomeCurvePoint = { until: string; nets: (string | null)[] };
 export type FixedIncomeComparison = {
   today: string;
+  /** Já no cenário pedido. */
   premises: CurvePremises | null;
   /** Na ordem das opções pedidas; nulo sem o índice da opção. */
   results: (FixedIncomeOutcome | null)[];
+  curve: FixedIncomeCurvePoint[];
 };
 /** Só calcula: nada é gravado e o valor vai no corpo, nunca na URL. */
-export const compareFixedIncome = (input: CompareInput) =>
+export const compareFixedIncome = (input: CompareRequest) =>
   postJson<FixedIncomeComparison>("/market/fixed-income/compare", input);
 
 // --- De onde resgatar primeiro (caso rf-003) -----------------------------------------------

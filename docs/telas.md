@@ -63,7 +63,7 @@ Tudo o que você tem na bolsa.
 - **Visão Balanceamento:** meta de cada ativo, quanto falta ou sobra, preço teto e troca de classe.
 - **Metas por classe:** a divisão desejada, o plano de aporte e a meta Brasil × exterior. Aceita classes criadas por você.
 - **Vendas**, **E se eu não tivesse vendido?** e **Direitos e recibos** ficam recolhidos numa linha cada; toque para abrir.
-- **Acompanhados:** os ativos que você segue sem ter ficam na caixa da classe deles (ações, FIIs…), em cinza e fora das somas, com preço, desempenho e yield. **Editar** muda preço teto, nota e classe, leva ao setor e à gestora, ou para de acompanhar. **Acompanhar um ativo** e **Ver na minha carteira** (simula quanto cada um pesaria, sem gravar) ficam no alto da lista.
+- **Acompanhados:** os ativos que você segue sem ter ficam na caixa da classe deles (ações, FIIs…), em cinza e fora das somas, com preço, desempenho e yield. Cada um traz também o setor, a faixa de preço de 12 meses, a rentabilidade do ano com os proventos, quanto pagou por cota e, com preço teto, a distância até ele e quanto renderia comprando nele. **Editar** muda preço teto, nota e classe, leva ao setor e à gestora, ou para de acompanhar. **Acompanhar um ativo** e **Ver na minha carteira** (simula quanto cada um pesaria, sem gravar) ficam no alto da lista.
 - **Vendas:** cada venda, por ano e por ativo, com resultado e custos. "E se eu não tivesse vendido?" compara com hoje.
 - **Direitos e recibos de subscrição:** abertos e encerrados.
 
@@ -130,7 +130,12 @@ Tesouro, CDB, fundos, cripto, previdência e saldo em conta.
 
 ## Renda fixa: Comparador (`/renda-fixa/comparador`)
 
-Qual rende mais depois do imposto? Compara até seis opções, com o imposto, a taxa líquida e o CDB equivalente. Nada é salvo.
+Qual rende mais depois do imposto? Compara até seis opções, e a conta se refaz sozinha a cada mudança. Nada é salvo.
+
+- **E se os juros ou a inflação mudarem?** Soma ou tira até 2 pontos por ano e refaz tudo.
+- **O resultado:** do maior líquido para o menor, com uma barra do que fica com você e do que vai de imposto, a taxa líquida, o CDB equivalente e a diferença contra a opção escolhida em **Comparar com**.
+- **E se você resgatar antes?** Um gráfico da diferença ou do valor recebido em cada data, e quem fica na frente em cada trecho.
+- **O mesmo dinheiro em outros prazos:** 6 meses, 1, 2, 3 e 5 anos lado a lado, com o maior de cada prazo em destaque.
 
 ## Renda fixa: Reserva de emergência (`/reserva`)
 
@@ -142,6 +147,7 @@ Qual rende mais depois do imposto? Compara até seis opções, com o imposto, a 
 
 - **Filtros da tela:** tipo, classe e ativo, numa linha no topo. Valem para tudo abaixo, também para o extrato.
 - **Indicadores:** este mês, este ano, 12 meses fechados (com média, dividend yield e yield on cost) e total.
+- **O que esperar no mês:** o que já caiu, o confirmado (já tem data e valor) e a projeção, cada um num tom de verde, com o total esperado. Por ativo, diz de onde veio a projeção; **Já anunciou?** lança o valor anunciado no lugar dela.
 - **O que você recebeu:** o período à escolha, em colunas por mês ou por ano, dividido por classe, tipo ou setor. Por ativo, traz a média por mês e por cota; passar o mouse ou tocar num valor abre o que entrou na conta.
 - **O que vem pela frente:** os próximos 12 meses, com a escolha entre **Tudo**, **Confirmado** (já tem data e valor) e **Projeção** (pelo que cada ativo costuma pagar). Abra um mês para ver quais ativos pagam, quanto, em que dia e de onde saiu cada projeção.
 - **A conta de cada ativo, por cota** e **Projetado e o que caiu** ficam dentro de "O que vem pela frente".

@@ -9,10 +9,11 @@ centavo de um valor pequeno não mudar o percentual.
 """
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from decimal import Decimal, localcontext
 
+from carteira.application.fixed_income import Premises
 from carteira.domain.fixed_income import (
     YEAR_BUSINESS_DAYS,
     Assumptions,
@@ -54,6 +55,37 @@ def compare(
 ) -> list[Outcome | None]:
     """Um resultado por opção, na ordem recebida; `None` sem a premissa do indexador."""
     return [_outcome(amount, today, until, option, assumptions) for option in options]
+
+
+def nets_on(
+    amount: Decimal,
+    today: date,
+    days: Sequence[date],
+    options: Sequence[Option],
+    assumptions: Assumptions,
+) -> list[list[Decimal | None]]:
+    """O líquido de cada opção se o resgate fosse em cada dia, na ordem recebida."""
+    return [
+        [
+            None if found is None else found.net
+            for found in (_estimate(amount, today, day, option, assumptions) for option in options)
+        ]
+        for day in days
+    ]
+
+
+def shifted(found: Premises, rates_pp: Decimal, ipca_pp: Decimal) -> Premises:
+    """As premissas num cenário: pontos a mais (ou a menos) ao ano, nunca abaixo de zero."""
+
+    def moved(rate: Decimal | None, points: Decimal) -> Decimal | None:
+        return None if rate is None else max(Decimal(0), rate + points)
+
+    return replace(
+        found,
+        cdi_annual_pct=moved(found.cdi_annual_pct, rates_pp),
+        selic_annual_pct=moved(found.selic_annual_pct, rates_pp),
+        ipca_12m_pct=moved(found.ipca_12m_pct, ipca_pp),
+    )
 
 
 def _estimate(

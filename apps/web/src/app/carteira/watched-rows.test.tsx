@@ -13,6 +13,7 @@ const item = {
   note: "Comprar em breve",
   market_price: "40.00",
   day_change_pct: "1.25",
+  ceiling_price: "50.00",
   ceiling_gap_pct: "20.00",
 } as WatchItem;
 const side = {
@@ -20,6 +21,7 @@ const side = {
   paid_12m: "1.20",
   yield_pct: "3.00",
   last_close: "39.00",
+  total: "12.50",
   price_values: ["100", "110"],
   dates: ["2026-12-01", "2026-12-20"],
 } as SideAsset & { dates: string[] };
@@ -30,7 +32,7 @@ const row = (found: typeof side | null, loading = false) =>
       <tbody>
         <WatchedRow
           {...props}
-          columns={["ticker", "quantity", "price", "trend", "yield", "weight", "buy"]}
+          columns={["ticker", "quantity", "price", "trend", "yield", "income", "weight", "buy"]}
           asset={{ item, side: found }}
           loading={loading}
         />
@@ -49,9 +51,42 @@ describe("WatchedRow", () => {
     // Quantidade e peso: não há.
     expect(html.match(/>—</g)).toHaveLength(2);
   });
+  it("usa o teto no lugar do preço médio e traz o ano, a faixa e o setor", () => {
+    const html = renderToStaticMarkup(
+      <table>
+        <tbody>
+          <WatchedRow
+            {...props}
+            columns={[
+              "ticker",
+              "average",
+              "trend",
+              "result",
+              "total_return",
+              "income",
+              "yield_on_cost",
+            ]}
+            asset={{ item, side, profile: { sector: "Bens industriais", segment: "Motores" } }}
+            loading={false}
+          />
+        </tbody>
+      </table>,
+    );
+    for (const text of [
+      "Bens industriais · Motores",
+      "50,00",
+      "20,00%",
+      "abaixo do teto",
+      "+12,50%",
+      "2,40%", // 1,20 ÷ 50,00
+      "35,45", // menor do ano: 39 × 100 ÷ 110
+    ])
+      expect(html).toContain(text);
+    expect(html).not.toContain(">—<");
+  });
   it("sem resposta, traço; carregando, reticências", () => {
-    expect(row(null).match(/>—</g)).toHaveLength(4);
-    expect(row(null, true).match(/>…</g)).toHaveLength(2);
+    expect(row(null).match(/>—</g)).toHaveLength(5);
+    expect(row(null, true).match(/>…</g)).toHaveLength(3);
   });
   it("no celular, sem cotações, só o nome, a nota e o teto", () => {
     const html = renderToStaticMarkup(

@@ -54,12 +54,27 @@ export function useWatched(positions: readonly Position[] | null, quotes: boolea
         .map(({ money, codes }) => `${money}:${codes.join(",")}`)
         .join(";");
   const sides = useResource(useCallback(() => loadSides(asked), [asked]));
+  // Setor e segmento são um a mais: sem eles, a linha só fica sem essa parte.
+  const some = items.length > 0;
+  const profiles = useResource(
+    useCallback(
+      () => (some ? whenFree(() => api.getAssetProfiles()) : Promise.resolve([])),
+      [some],
+    ),
+  );
   const watched = useMemo<WatchedAsset[]>(() => {
+    const places = new Map(
+      (profiles.state.kind === "ready" ? profiles.state.data : []).map((p) => [p.ticker, p]),
+    );
     const found = new Map(
       (sides.state.kind === "ready" ? sides.state.data : []).map((side) => [side.code, side]),
     );
-    return items.map((item) => ({ item, side: found.get(item.ticker) ?? null }));
-  }, [items, sides.state]);
+    return items.map((item) => ({
+      item,
+      side: found.get(item.ticker) ?? null,
+      profile: places.get(item.ticker) ?? null,
+    }));
+  }, [items, sides.state, profiles.state]);
   return {
     watched,
     items,

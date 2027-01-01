@@ -25,7 +25,12 @@ import { positionValue } from "./weights";
 export type BoxRow = { position: Position; trend: AssetPriceTrend | null; buy: BuyHint };
 
 /** Um ativo que a pessoa segue sem ter; `side`: o último ano dele, com os dias da série. */
-export type WatchedAsset = { item: WatchItem; side: (SideAsset & { dates: string[] }) | null };
+export type WatchedAsset = {
+  item: WatchItem;
+  side: (SideAsset & { dates: string[] }) | null;
+  /** Setor e segmento do cadastro, quando há. */
+  profile?: { sector: string | null; segment: string | null } | null;
+};
 
 export type ClassBox = {
   /** Moeda e classe: em "Tudo", a mesma classe pode ter uma caixa em cada moeda. */
@@ -266,6 +271,30 @@ export function watchedTrend(
     points,
     change: first > 0 ? ((Number(last.close) / first - 1) * 100).toFixed(2) : null,
   };
+}
+
+/** Menor e maior fechamento do último ano, em dinheiro, e onde o último está (0 a 100). */
+export function watchedRange(
+  side: WatchedAsset["side"],
+): { low: string; high: string; position: number } | null {
+  const last = Number(side?.last_close ?? 0);
+  // Base 100: o último ponto é o último fechamento.
+  const values = (side?.price_values ?? []).flatMap((v) => (v === null ? [] : [Number(v)]));
+  const end = values.at(-1);
+  if (last <= 0 || !end || values.length < 2) return null;
+  const [low, high] = [Math.min(...values), Math.max(...values)];
+  if (high === low) return null;
+  return {
+    low: ((low / end) * last).toFixed(2),
+    high: ((high / end) * last).toFixed(2),
+    position: ((end - low) / (high - low)) * 100,
+  };
+}
+
+/** Quanto os proventos de 12 meses renderiam comprando no preço teto, em %. */
+export function yieldAtCeiling({ item, side }: WatchedAsset): string | null {
+  const [paid, ceiling] = [Number(side?.paid_12m ?? 0), Number(item.ceiling_price ?? 0)];
+  return paid > 0 && ceiling > 0 ? ((paid / ceiling) * 100).toFixed(2) : null;
 }
 
 /** Os acompanhados que passam pelos filtros da tela (o código ou a nota). */

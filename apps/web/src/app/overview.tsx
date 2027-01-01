@@ -24,6 +24,7 @@ import { SalaryCard } from "@/components/salary-card";
 import { StaleBalances } from "@/components/stale-balances";
 import { StaleQuotes } from "@/components/stale-quotes";
 import { DailyIncome } from "@/components/daily-income";
+import { IncomeMonthSum } from "@/components/income-month-sum";
 import { StartScreenPicker } from "@/components/start-screen";
 import { useResource, type Resource } from "@/components/use-resource";
 import { EvolutionView, useValueHistory } from "@/components/value-evolution-card";
@@ -48,6 +49,7 @@ import { todayIso } from "@/lib/forms";
 import { dayMovers } from "@/lib/movers";
 import { liquidReserve, monthsLabel, realSpending, reserveMonths } from "@/lib/insights";
 import { rollingAverages } from "@/lib/chart-stats";
+import { incomeMonth, MONTH_SERIES } from "@/lib/income-month";
 import { averageNote, estimatedNote } from "@/lib/income-story";
 import { overviewStory } from "@/lib/overview-story";
 import { gainSummary, returnsInReais } from "@/lib/returns";
@@ -358,10 +360,22 @@ function IncomeCard({
     state.kind === "ready"
       ? state.data.months.filter((m) => m.currency === currency && m.month <= currentMonth())
       : [];
-  const months = history.slice(-12);
 
-  // O que ainda vai cair neste mês, empilhado sobre o recebido (o resto está em Proventos).
   const today = todayIso();
+  // O que falta cair neste mês, empilhado sobre o recebido: o confirmado e a projeção.
+  const expected =
+    state.kind === "ready"
+      ? incomeMonth(
+          state.data.events.filter((e) => e.currency === currency),
+          state.data.this_month.find((m) => m.currency === currency),
+          today,
+        )
+      : null;
+  const ahead = expected !== null && expected.total !== expected.received;
+  // Nada caiu nem foi lançado ainda: o mês em curso entra assim mesmo, com a projeção.
+  if (ahead && history.length > 0 && history.at(-1)?.month !== currentMonth())
+    history.push({ month: currentMonth(), currency, amount: "0.00" });
+  const months = history.slice(-12);
   const stillThisMonth =
     state.kind === "ready"
       ? sumMoney(
@@ -385,10 +399,17 @@ function IncomeCard({
   const rolling = rollingAverages(
     history.map((m, i) => ({ key: m.month, amount: receivedAll[i] })),
   ).slice(-12);
-  const values = months.map((m, i) => ({
-    got: toChartNumber(received[i]),
-    soon: m.month === currentMonth() ? toChartNumber(stillThisMonth) : 0,
-  }));
+  // O mês em curso ainda vai encher: o traço dele é a média dos meses já fechados.
+  if (months.at(-1)?.month === currentMonth() && rolling.length > 1)
+    rolling[rolling.length - 1] = rolling[rolling.length - 2];
+  const values = months.map((m, i) => {
+    const current = m.month === currentMonth();
+    return {
+      got: toChartNumber(received[i]),
+      soon: current && expected ? toChartNumber(expected.sure) : 0,
+      guess: current && expected ? toChartNumber(expected.guess) : 0,
+    };
+  });
   const best = Math.max(0, ...values.map((v) => v.got));
 
   return (
@@ -439,6 +460,18 @@ function IncomeCard({
               <span className="text-muted"> (anunciado ou estimado, com data futura)</span>
             </p>
           )}
+          {expected && ahead && (
+            <div className="bg-mist/50 flex flex-col gap-2 rounded-xl p-3">
+              <h3 className="text-sm font-semibold">
+                O que esperar em {formatMonthLong(currentMonth())}
+              </h3>
+              <IncomeMonthSum
+                month={expected}
+                money={(value) => formatMoney(value, currency, hidden)}
+                hidden={hidden}
+              />
+            </div>
+          )}
           <ColumnChart
             table={false}
             hidden={hidden}
@@ -446,27 +479,44 @@ function IncomeCard({
             barClass="max-w-14"
             stacked
             compare
-            ariaLabel="Proventos dos últimos 12 meses, com a média móvel de 12 meses e o que falta cair no mês"
+            ariaLabel="Proventos dos últimos 12 meses, com a média móvel de 12 meses e o que se espera do mês em curso"
             series={[
-              { name: "Recebido", colorClass: "bg-series-1" },
-              { name: "A receber neste mês", colorClass: "bg-series-2" },
+              MONTH_SERIES.received,
+              MONTH_SERIES.sure,
+              MONTH_SERIES.guess,
               { name: "Média dos 12 meses até o mês", colorClass: "bg-ink", kind: "mark" },
             ]}
             markers={rolling.map((r) => toChartNumber(r.amount))}
             valueLabels={months.map((m, i) => {
               const current = m.month === currentMonth();
               if (hidden || (!current && values[i].got !== best) || best === 0) return null;
-              return formatCompactMoney(values[i].got + values[i].soon, currency, false);
+              return formatCompactMoney(
+                values[i].got + values[i].soon + values[i].guess,
+                currency,
+                false,
+              );
             })}
             formatTick={(value) => formatCompactMoney(value, currency, hidden)}
+            extraNames={["Total do mês"]}
             columns={months.map((m, i) => ({
               key: m.month,
               label: formatMonth(m.month),
               title: formatMonthLong(m.month),
-              values: [values[i].got, values[i].soon],
+              values: [values[i].got, values[i].soon, values[i].guess],
+              extras: [
+                formatMoney(
+                  m.month === currentMonth() && expected ? expected.total : m.amount,
+                  currency,
+                  hidden,
+                ),
+              ],
               texts: [
-                formatMoney(m.amount, currency, hidden),
-                formatMoney(m.month === currentMonth() ? stillThisMonth : "0.00", currency, hidden),
+                formatMoney(received[i], currency, hidden),
+                ...(["sure", "guess"] as const).map((part) =>
+                  m.month === currentMonth() && expected
+                    ? formatMoney(expected[part], currency, hidden)
+                    : "—",
+                ),
                 formatMoney(rolling[i].amount, currency, hidden) +
                   (rolling[i].months < 12 ? ` (${rolling[i].months} meses)` : ""),
               ],
@@ -474,7 +524,8 @@ function IncomeCard({
           />
           <p className="text-muted text-xs">
             O traço de cada mês é a média dos 12 meses que terminam nele: subindo, a renda está
-            crescendo. No começo do histórico, a média usa os meses que existem.
+            crescendo. No mês em curso, vale a dos meses fechados; no começo do histórico, a média
+            usa os meses que existem.
           </p>
         </>
       )}

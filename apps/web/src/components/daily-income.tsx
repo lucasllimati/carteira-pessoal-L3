@@ -7,12 +7,14 @@ import { todayIso } from "@/lib/forms";
 import { syncMessage } from "@/lib/income-auto";
 import { dailyHistory } from "@/lib/income-auto-history";
 import { historyMessage } from "@/lib/income-check";
+import { count } from "@/lib/plural";
 
 import { usePortfolio } from "./portfolio-provider";
 
 /**
  * Busca do dia dos proventos, sem clique e só com as cotações ligadas: a B3 e, se a pessoa
- * ligou "Buscar sozinho", o histórico do Yahoo dos meses recentes. Só fala quando algo mudou; uma falha fica calada, porque o botão de Proventos mostra o motivo.
+ * ligou "Buscar sozinho", o histórico do Yahoo dos meses recentes. Só fala quando algo mudou ou
+ * quando a B3 não respondeu: sem ela, o que já foi anunciado não aparece na tela.
  */
 export function DailyIncome({ onChanged }: { onChanged: () => Promise<unknown> }) {
   const { quotes, offline, session, activePortfolioId } = usePortfolio();
@@ -24,17 +26,23 @@ export function DailyIncome({ onChanged }: { onChanged: () => Promise<unknown> }
   });
   useEffect(() => {
     if (!quotes || offline || email === null) return;
-    const say = (text: string) => {
+    const say = (text: string, reload = true) => {
       setMessage((old) => ({
         portfolio: activePortfolioId,
         text: old?.portfolio === activePortfolioId ? `${old.text} ${text}` : text,
       }));
-      void changed.current();
+      if (reload) void changed.current();
     };
     const run = async () => {
       // A B3 primeiro: o anúncio dela é mais exato e toma o lugar do estimado do Yahoo.
       const b3 = await dailyIncome(email)?.catch(() => null);
       if (b3 && changedIncome(b3)) say(`B3: ${syncMessage(b3)}`);
+      else if (b3 && b3.failed.length > 0) {
+        say(
+          `A B3 não respondeu agora para ${count(b3.failed.length, "ativo")}: um provento já anunciado pode não estar aqui. O app tenta de novo sozinho.`,
+          false,
+        );
+      }
       const yahoo = await dailyHistory(email, todayIso())?.catch(() => null);
       if (yahoo && yahoo.created + yahoo.removed > 0) say(`Yahoo: ${historyMessage(yahoo)}`);
     };
