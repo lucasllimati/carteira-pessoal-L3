@@ -55,7 +55,7 @@ function SignedAmount({
   const out = amount.startsWith("-");
   return (
     <span className={`font-semibold tabular-nums ${out ? "text-ink" : "text-gain"}`}>
-      {!hidden && <span aria-hidden="true">{out ? "− " : "+ "}</span>}
+      {!hidden && <span aria-hidden="true">{out ? "-" : "+"}</span>}
       {formatMoney(out ? amount.slice(1) : amount, currency, hidden)}
       <span className="sr-only">{out ? " (saída)" : " (entrada)"}</span>
     </span>

@@ -59,7 +59,7 @@ describe("gráficos do que está na lista", () => {
     expect(found).toMatch(/R\$\s180,00/);
     expect(found).toMatch(/R\$\s40,00 a mais que em .*R\$\s140,00\), os dois até o mesmo dia/);
     expect(found).toMatch(/mais subiu: Mercado , \+ ?R\$\s90,00/);
-    expect(found).toMatch(/mais caiu: Lazer , − ?R\$\s50,00/);
+    expect(found).toMatch(/mais caiu: Lazer , - ?R\$\s50,00/);
   });
 
   it("num mês fechado, vale o mês inteiro", () => {

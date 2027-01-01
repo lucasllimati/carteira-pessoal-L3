@@ -43,7 +43,7 @@ describe("inflação pessoal", () => {
     const shown = show(DATA);
 
     expect(shown).toContain("Total R$ 1.200,00 R$ 1.293,60 ▲ +7,8%");
-    expect(shown).toContain("Mercado R$ 1.200,00 R$ 1.000,00 ▼ −16,7%");
+    expect(shown).toContain("Mercado R$ 1.200,00 R$ 1.000,00 ▼ -16,7%");
     expect(shown).toContain("Sem categoria R$ 0,00 R$ 293,60 novo");
   });
 

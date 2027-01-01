@@ -54,7 +54,7 @@ function Loaded({ month, hidden, onChanged, onOpen }: Props) {
 
   if (state.kind === "loading")
     return (
-      <div role="status" className="bg-surface h-80 animate-pulse rounded-2xl">
+      <div role="status" className="bg-surface h-[85svh] animate-pulse rounded-2xl">
         <span className="sr-only">Carregando o saldo…</span>
       </div>
     );

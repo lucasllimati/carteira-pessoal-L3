@@ -33,7 +33,7 @@ export function StepsCard({
   return (
     <details className={BOX}>
       <summary className="flex min-h-13 cursor-pointer items-center text-sm">
-        <span className="min-w-0 truncate">
+        <span className="min-w-0 py-2">
           <span className="font-semibold">
             Primeiros passos · {done} de {steps.length}
           </span>

@@ -59,6 +59,8 @@ describe("Tudo em dia?", () => {
     expect(holdingsCheck([base], NOW).ok).toBe(false);
     expect(holdingsCheck([{ ...base, indexer: "cdi" } as unknown as Holding], NOW).ok).toBe(true);
     expect(holdingsCheck([{ ...base, as_of: "2026-10-01" }], NOW).ok).toBe(false);
+    // O mesmo prazo do aviso da Renda fixa: 35 dias.
+    expect(holdingsCheck([{ ...base, as_of: "2026-11-20" }], NOW).ok).toBe(false);
   });
 
   it("o que resolver vem primeiro, e o que não é usado por último", () => {

@@ -125,6 +125,12 @@ export function WhereLine({
     };
   }, [open]);
 
+  // A meta é dentro da moeda e a barra é a carteira inteira: sem dizer "dos reais", o traço em
+  // 14% com "30%" embaixo parecia no lugar errado.
+  const share =
+    row.base === "moeda" ? (row.goals[0]?.currency === "USD" ? " dos dólares" : " dos reais") : "";
+  const edge = share === "" ? "1.25rem" : "3rem";
+
   const bar = (
     <>
       <span aria-hidden="true" className="bg-mist relative block h-2 w-full rounded-full">
@@ -145,9 +151,9 @@ export function WhereLine({
           <span
             className="absolute top-1 -translate-x-1/2 whitespace-nowrap tabular-nums"
             // Nas pontas o número para antes da borda.
-            style={{ left: `clamp(1.25rem, ${row.mark ?? 0}%, calc(100% - 1.25rem))` }}
+            style={{ left: `clamp(${edge}, ${row.mark ?? 0}%, calc(100% - ${edge}))` }}
           >
-            {row.mark !== null && shortShare(row.goals[0].target)}
+            {row.mark !== null && `${shortShare(row.goals[0].target)}${share}`}
           </span>
           {row.mark === null && (
             <span className="absolute top-1 left-0 tabular-nums">

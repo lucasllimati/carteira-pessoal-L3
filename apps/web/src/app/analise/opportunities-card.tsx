@@ -203,7 +203,7 @@ function OpportunityRow({
             )}
           </span>
           {/* No celular a linha do preço vai para o detalhe: aqui não cabe. */}
-          <span className="hidden sm:contents">
+          <span className="hidden shrink-0 sm:block [&>span]:flex-col [&>span]:items-end [&>span]:gap-0.5">
             <PeriodChart item={item} period={period} />
           </span>
           <span className="flex shrink-0 flex-col items-end text-sm tabular-nums">

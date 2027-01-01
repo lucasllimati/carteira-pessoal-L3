@@ -41,7 +41,7 @@ O retrato dos investimentos hoje.
 - **O que fazer agora:** pendências, compras para rebalancear e oportunidades, com filtro por tipo (ações, FIIs, stocks...).
 - **Próximos 7 dias:** contas, faturas, DARF, proventos, vencimentos e lembretes, cada um com o dia, o que é e o valor. As cobranças da mesma pessoa viram uma linha com a soma; toque nela para ver do que é cada uma. Embaixo fica o total a receber e a pagar. Mostra também o que mudou desde a sua última visita.
 - **Gráficos:** evolução do valor de mercado e do aplicado; proventos mês a mês.
-- **Onde está o dinheiro:** por classe ou por ativo, com o peso de hoje. O traço na barra é a meta. Passe o mouse ou toque na barra para ver quanto falta ou passa. **Ver na minha carteira** simula o peso dos ativos que você acompanha.
+- **Onde está o dinheiro:** por classe ou por ativo, com o peso de hoje. O traço na barra é a meta; em Tudo, o número diz de qual moeda ela é ("30% dos reais"), porque a barra é a carteira inteira. Passe o mouse ou toque na barra para ver quanto falta ou passa. **Ver na minha carteira** simula o peso dos ativos que você acompanha.
 - **Quanto a bolsa cresceu:** em 1, 3, 6, 12 e 24 meses e no total, separando dinheiro novo de valorização.
 - **Quanto a bolsa rendeu:** este mês, este ano e desde o início, cada um com o ganho em reais e em %, o CDI e os proventos. Se faltar a cotação do dólar, mostra a parte em reais e avisa.
 - **Hoje no mercado:** quais ativos mais mexeram no seu dinheiro.

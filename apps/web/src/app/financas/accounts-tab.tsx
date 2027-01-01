@@ -707,16 +707,16 @@ function CategoryRow({
     );
   }
   return (
-    <div className="flex items-center justify-between gap-2">
+    <div className="flex flex-col justify-between gap-x-2 sm:flex-row sm:items-center">
       <button
         type="button"
         aria-expanded={open}
         onClick={onOpen}
         className="focus-visible:outline-brand flex min-h-11 min-w-0 flex-col justify-center text-left hover:underline focus-visible:outline-2 sm:min-h-8"
       >
-        <span className="break-words">
-          <span aria-hidden="true">{open ? "▾" : "▸"} </span>
-          {category.name}
+        <span className="flex gap-1.5 break-words">
+          <span aria-hidden="true">{open ? "▾" : "▸"}</span>
+          <span className="min-w-0">{category.name}</span>
         </span>
         {(category.neutral || subcategories > 0) && (
           <span className="text-muted text-xs">
@@ -730,7 +730,7 @@ function CategoryRow({
         )}
       </button>
       {!category.fallback && (
-        <span className="flex flex-wrap justify-end gap-1">
+        <span className="-ml-2 flex flex-wrap gap-1 sm:ml-0 sm:justify-end">
           <button
             type="button"
             aria-pressed={category.neutral}

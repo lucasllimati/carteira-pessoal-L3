@@ -102,7 +102,7 @@ export function Statement({ data, hidden }: { data: api.People; hidden: boolean 
                 <span
                   className={`shrink-0 tabular-nums ${line.kind === "paid" ? "text-gain font-semibold" : ""}`}
                 >
-                  {!hidden && (line.kind === "paid" ? "− " : "")}
+                  {!hidden && (line.kind === "paid" ? "-" : "")}
                   {money(line.amount)}
                 </span>
               </li>

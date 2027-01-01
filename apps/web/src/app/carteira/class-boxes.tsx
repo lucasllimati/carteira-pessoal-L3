@@ -223,7 +223,7 @@ export function ClassBoxes({
           <section
             key={box.id}
             data-box={box.id}
-            aria-labelledby={`caixa-${box.id}`}
+            aria-label={box.currency === "USD" ? `${box.name} em dólares` : box.name}
             className={`bg-surface flex min-w-0 flex-col rounded-2xl ${
               dragging === box.id ? "ring-brand ring-2" : ""
             }`}
@@ -390,7 +390,7 @@ function BoxHeader({
               name
             )}
           </h3>
-          <p className={`text-muted text-xs ${followed ? "" : "truncate"}`}>
+          <p className="text-muted text-xs">
             {assets > 0 && count(assets, "ativo")}
             {assets > 0 &&
               box.currency === "USD" &&

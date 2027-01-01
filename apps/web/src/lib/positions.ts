@@ -3,7 +3,7 @@
  * API de forma exata (`compareDecimal`), nunca com `number`.
  */
 import { compareDecimal } from "./analysis";
-import type { CustomClass, Position } from "./api";
+import type { CurrencySummary, CustomClass, Position } from "./api";
 import { type ClassKey, type Classed, classKey, classOptions } from "./class-key";
 import { sumMoney } from "./decimal";
 import type { CurrencyCode } from "./format";
@@ -96,13 +96,22 @@ export type PositionTotals = {
   withoutQuote: number;
 };
 
-/** Totais das posições mostradas (já filtradas, numa moeda), somados em centavos. */
-export function positionTotals(positions: Position[]): PositionTotals {
+/**
+ * Totais das posições mostradas (já filtradas, numa moeda), somados em centavos. Com a lista
+ * inteira, `whole` traz o resumo da carteira: em "Tudo", converter ativo por ativo dava centavos
+ * de diferença para a Visão geral.
+ */
+export function positionTotals(
+  positions: Position[],
+  whole?: Pick<CurrencySummary, "total_cost" | "current_value" | "unrealized_profit">,
+): PositionTotals {
   const quoted = positions.filter((p) => p.unrealized_profit !== null);
   return {
-    cost: sumMoney(positions.map((p) => p.total_cost)),
-    value: sumMoney(positions.map((p) => p.market_value ?? p.total_cost)),
-    result: quoted.length > 0 ? sumMoney(quoted.map((p) => p.unrealized_profit ?? "0.00")) : null,
+    cost: whole?.total_cost ?? sumMoney(positions.map((p) => p.total_cost)),
+    value: whole?.current_value ?? sumMoney(positions.map((p) => p.market_value ?? p.total_cost)),
+    result:
+      whole?.unrealized_profit ??
+      (quoted.length > 0 ? sumMoney(quoted.map((p) => p.unrealized_profit ?? "0.00")) : null),
     income: sumMoney(positions.map((p) => p.income_received)),
     withoutQuote: positions.filter((p) => p.market_value === null).length,
   };

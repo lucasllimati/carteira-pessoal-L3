@@ -192,7 +192,8 @@ export function WatchedRow({ columns, ...props }: Props & { columns: readonly Co
           <th
             key={key}
             scope="row"
-            className="bg-mist! sticky left-0 z-10 py-3 pr-3 pl-4 text-left font-medium"
+            // Parada na rolagem: o mesmo cinza da linha, mas opaco.
+            className="sticky left-0 z-10 bg-[color-mix(in_srgb,var(--mist)_40%,var(--surface))]! py-3 pr-3 pl-4 text-left font-medium group-hover:bg-[color-mix(in_srgb,var(--mist)_60%,var(--surface))]!"
           >
             <span className="flex items-center justify-between gap-3">
               <AssetLink ticker={item.ticker} />

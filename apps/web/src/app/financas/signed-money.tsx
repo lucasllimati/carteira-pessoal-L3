@@ -12,7 +12,7 @@ export function SignedMoney({
   const out = item.amount.startsWith("-");
   return (
     <>
-      {!hidden && <span aria-hidden="true">{out ? "− " : "+ "}</span>}
+      {!hidden && <span aria-hidden="true">{out ? "-" : "+"}</span>}
       {formatMoney(item.amount.replace("-", ""), item.currency, hidden)}
       <span className="sr-only">{out ? " (saída)" : " (entrada)"}</span>
     </>

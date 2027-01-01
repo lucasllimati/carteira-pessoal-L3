@@ -78,7 +78,7 @@ export function ReceivablesTab({
   const { state, reload } = useResource(loadBoth);
   if (state.kind === "loading") {
     return (
-      <div role="status" className="bg-surface h-64 animate-pulse rounded-2xl">
+      <div role="status" className="bg-surface h-[85svh] animate-pulse rounded-2xl">
         <span className="sr-only">Carregando o que falta receber…</span>
       </div>
     );

@@ -21,7 +21,7 @@ import { usePortfolio } from "@/components/portfolio-provider";
 import { RegionTargetCard } from "@/components/region-target-card";
 import { PortfolioUnavailable } from "@/components/service-status";
 import { TickerTargetsForm } from "@/components/ticker-targets-form";
-import type { ClassSlice, Portfolio, Position } from "@/lib/api";
+import type { ClassSlice, CurrencySummary, Portfolio, Position } from "@/lib/api";
 import { type ClassKey, type Classed, classKey, classNameOf } from "@/lib/class-key";
 import { formatHundredths } from "@/lib/classes";
 import type { CurrencyCode } from "@/lib/format";
@@ -306,6 +306,7 @@ export function PositionsView() {
               hidden={hidden}
               showResult={data.quotes_requested}
               filtered={rows.length < inCurrency.length}
+              whole={summary}
             />
           )}
 
@@ -600,14 +601,17 @@ function Totals({
   hidden,
   showResult,
   filtered,
+  whole,
 }: {
   rows: Position[];
   currency: CurrencyCode;
   hidden: boolean;
   showResult: boolean;
   filtered: boolean;
+  /** O resumo da carteira na mesma moeda: vale quando a lista está inteira. */
+  whole?: CurrencySummary;
 }) {
-  const totals = positionTotals(rows);
+  const totals = positionTotals(rows, filtered ? undefined : whole);
   return (
     <div className="flex flex-col gap-2">
       <dl className="bg-surface grid grid-cols-2 gap-4 rounded-2xl p-4 sm:grid-cols-[repeat(auto-fit,minmax(10rem,1fr))]">

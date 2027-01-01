@@ -204,7 +204,7 @@ describe("OpportunitiesCard: faixa de preço", () => {
     // O WEGE3, só acompanhado, não tem fechamentos nesta resposta. O ITSA4 aparece duas vezes:
     // na linha (computador) e no detalhe (celular), uma de cada vez na tela.
     expect(html.match(/<polyline/g)).toHaveLength(2);
-    expect(html).toMatch(/hidden sm:contents[\s\S]*sm:hidden/);
+    expect(html).toMatch(/hidden shrink-0 sm:block[\s\S]*sm:hidden/);
     expect(renderToStaticMarkup(<PeriodChart item={undefined} period={90} />)).toBe("");
   });
 

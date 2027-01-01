@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { ClassSlice, Position } from "@/lib/api";
 import { assetWhere, classWhere } from "@/lib/where-money";
 
-import { goalText, WhereCard } from "./where-card";
+import { goalText, WhereCard, WhereLine } from "./where-card";
 
 const slice = (over: Partial<ClassSlice>): ClassSlice => ({
   currency: "BRL",
@@ -91,6 +91,20 @@ describe("WhereCard", () => {
     expect(html).toContain("bg-ink absolute");
     expect(html).toContain(">50%<");
     expect(html).not.toContain("acima");
+  });
+
+  it("em Tudo, o número embaixo do traço diz de qual moeda é a meta", () => {
+    const own = [slice({}), slice({ currency: "USD", asset_class: "stocks" })];
+    const shown = own.map((c) => ({ ...c, currency: "BRL" as const, weight_pct: "30.00" }));
+    const html = renderToStaticMarkup(
+      <ol>
+        {classWhere(shown, own).map((row) => (
+          <WhereLine key={row.key} row={row} currency="BRL" hidden={false} />
+        ))}
+      </ol>,
+    );
+    expect(html).toContain("50% dos reais");
+    expect(html).toContain("50% dos dólares");
   });
 
   it("com os valores ocultos, nem o traço da meta aparece", () => {
