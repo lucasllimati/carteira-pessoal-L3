@@ -15,6 +15,8 @@
   2. fator do dia = (1 + rendimento bruto ÷ aplicado) ^ (1 ÷ dias úteis);
   3. % do CDI = (fator do dia − 1) ÷ (CDI do dia pela premissa).
 - As duas taxas são calculadas sobre R$ 1 milhão, para o centavo de um valor pequeno não mudar o percentual.
+- **Outras datas** (`days`, até 40): o líquido de cada opção como se o resgate fosse em cada uma, pela mesma conta. Servem ao gráfico e à tabela de prazos.
+- **Cenário** (`rates_shift` e `ipca_shift`, até 20 pontos): somado ao ano ao CDI e à Selic, e ao IPCA, de hoje até o resgate; a premissa nunca fica abaixo de zero. Nenhuma regra de imposto muda.
 - **Fora da conta:** taxa de custódia da B3 no Tesouro, preço de mercado no resgate antecipado, carência, cupom semestral e o IOF de LCI e LIG antes de 30 dias (rf-001). A tela avisa de todos.
 - **Prazo de poucos dias:** o CDB equivalente parte de IOF e IR já em centavos; com um dia útil, a diferença pode chegar a 0,06 ponto do CDI.
 

@@ -24,6 +24,8 @@
 | `history-card.test.tsx` | Total e média do ano, o previsto fora do recebido, nome de cada mês para leitor de tela, comparação, últimos pagamentos e nada com valores ocultos. |
 | `evolution-panel.tsx` | "Evolução contra o ano passado" (`EvolutionPanel`): o último mês fechado contra o anterior e contra o mesmo mês do ano anterior, 12 meses contra os 12 anteriores, e o gráfico com o traço do ano anterior. |
 | `last-payments-panel.tsx` | "Últimos N pagamentos de cada ativo" (`LastPaymentsPanel`): último, média, menor e maior dos últimos 3, 6, 12 ou 24, por cota (padrão) ou pelo valor que caiu, com a evolução de cada ativo em gráfico. |
+| `month-card.tsx` | `MonthCard`: o que esperar no mês em curso, por ativo; "Já anunciou?" abre o registro com o ativo preenchido. |
+| `month-card.test.tsx` | As três partes, a origem da projeção e os valores ocultos. |
 | `announced-list.tsx` | "Anunciados na B3": o que a última busca guardou e ainda não foi pago (data com, com o "?" do glossário, pagamento, valor por unidade e, antes da data com, o líquido pela quantidade de hoje); fora dos totais; oculto, sem quantidade nem valor. |
 | `subscription-note.tsx` | `SubscriptionNote`: o rendimento normal e o de subscrição do período lado a lado, com a cor do gráfico "Normal × subscrição", a participação (oculta com os valores) e "Separar no gráfico". |
 | `subscription-note.test.tsx` | Teste de marcação: os dois valores e os códigos, o botão só quando o gráfico não está separado, as cores e o nome escrito. |

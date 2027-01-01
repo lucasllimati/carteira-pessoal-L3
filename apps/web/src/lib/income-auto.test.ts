@@ -44,6 +44,10 @@ describe("syncMessage", () => {
       "Nenhum provento novo. A B3 não respondeu para HGLG e ITSA agora. Tente mais tarde ou importe o Excel de Movimentação.",
     );
   });
+  it("com a B3 fora do ar, diz quantos em vez de listar todos", () => {
+    const failed = ["AAAA", "BBBB", "CCCC", "DDDD", "EEEE", "FFFF"];
+    expect(syncMessage({ ...base, failed })).toContain("A B3 não respondeu para 6 ativos agora.");
+  });
   it("conta os proventos do extrato que ganharam a data com", () => {
     expect(syncMessage({ ...base, dated: 2 })).toBe(
       "Nenhum provento novo. 2 proventos do extrato ganharam a data com da B3: a conferência de quantidade passa a usar essa data.",

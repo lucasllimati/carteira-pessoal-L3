@@ -2,8 +2,8 @@
  * Comparador de renda fixa (caso rf-002): os campos viram o pedido e as respostas viram uma
  * lista do maior líquido para o menor. A conta (bruto, IOF, IR, taxas) vem pronta da API.
  */
-import type { FixedIncomeComparison, FixedIncomeOutcome } from "./api";
-import { toCents } from "./decimal";
+import type { FixedIncomeComparison, FixedIncomeCurvePoint, FixedIncomeOutcome } from "./api";
+import { subtractMoney, toCents } from "./decimal";
 import { describeIndexer, type HoldingIndexer, type IndexKind, parseIndexer } from "./fixed-income";
 import { DECIMAL_HINT, parseDecimalInput } from "./forms";
 
@@ -24,6 +24,13 @@ export type CompareInput = {
   amount: string;
   until: string;
   options: { indexer: HoldingIndexer; tax_regime: "regressive" | "flat" }[];
+};
+
+/** O pedido com o que o gráfico e o cenário acrescentam. */
+export type CompareRequest = CompareInput & {
+  days: string[];
+  rates_shift: string;
+  ipca_shift: string;
 };
 
 export const MAX_OPTIONS = 6;
@@ -49,6 +56,62 @@ export function addMonths(isoDate: string, months: number): string {
   return new Date(Date.UTC(year, month - 1 + months, Math.min(day, last)))
     .toISOString()
     .slice(0, 10);
+}
+
+const DAY = 86_400_000;
+const plusDays = (isoDate: string, days: number) =>
+  new Date(Date.parse(`${isoDate}T00:00:00Z`) + days * DAY).toISOString().slice(0, 10);
+
+const CURVE_STEPS = 12;
+/** Véspera e dia em que a alíquota da tabela regressiva cai: o degrau aparece no desenho. */
+const TAX_STEPS = [180, 181, 360, 361, 720, 721];
+
+/** As outras datas de resgate a pedir: o caminho até a data escolhida e os prazos da tabela. */
+export function curveDays(today: string, until: string): string[] {
+  const total = Math.round((Date.parse(until) - Date.parse(today)) / DAY);
+  const path = Array.from({ length: CURVE_STEPS }, (_, i) =>
+    Math.max(1, Math.round((total * (i + 1)) / CURVE_STEPS)),
+  );
+  const steps = [...path, ...TAX_STEPS.filter((days) => days < total)];
+  return [
+    ...new Set([
+      ...steps.map((days) => plusDays(today, days)),
+      ...TERMS.map((term) => addMonths(today, term.months)),
+    ]),
+  ].sort();
+}
+
+/** Quanto cada opção fica acima (+) ou abaixo (−) da de referência em cada data. */
+export const against = (nets: readonly (string | null)[], base: number): (string | null)[] =>
+  nets.map((net) => {
+    const reference = nets[base] ?? null;
+    return net === null || reference === null ? null : subtractMoney(net, reference);
+  });
+
+/** A posição de quem deixa mais dinheiro; `null` sem nenhuma conta. No empate, a primeira. */
+export function leaderOf(nets: readonly (string | null)[]): number | null {
+  let best: number | null = null;
+  nets.forEach((net, i) => {
+    if (net !== null && (best === null || toCents(net) > toCents(nets[best] ?? "0"))) best = i;
+  });
+  return best;
+}
+
+/** Quem está na frente em cada trecho do prazo: resgatando de `from` até `until`. */
+export function leadership(
+  curve: readonly FixedIncomeCurvePoint[],
+): { leader: number; from: string; until: string }[] {
+  const found: { leader: number; from: string; until: string }[] = [];
+  for (const { until, nets } of curve) {
+    const leader = leaderOf(nets);
+    if (leader === null) continue;
+    const last = found.at(-1);
+    // Empatado com quem já estava na frente: ele continua.
+    if (last && toCents(nets[last.leader] ?? "0") === toCents(nets[leader] ?? "0")) {
+      last.until = until;
+    } else found.push({ leader, from: until, until });
+  }
+  return found;
 }
 
 /** O pedido pronto, ou o texto do erro. */
