@@ -35,6 +35,7 @@ from carteira.adapters.persistence.db import (
     runtime_database_url,
     transaction,
 )
+from carteira.adapters.persistence.notices import NoticeMarkRepository
 from carteira.adapters.persistence.passkeys import PasskeyRepository
 from carteira.adapters.persistence.portfolios import PortfolioRepository
 from carteira.adapters.persistence.repositories import (
@@ -508,6 +509,10 @@ def price_history(
     db: DbSession, writer: Annotated[sessionmaker[Session], Depends(price_cache_writer)]
 ) -> PriceHistoryRepository:
     return PriceHistoryRepository(db, writer=writer)
+
+
+def notice_marks(db: DbSession) -> NoticeMarkRepository:
+    return NoticeMarkRepository(db)
 
 
 def watchlist(db: DbSession) -> WatchlistRepository:

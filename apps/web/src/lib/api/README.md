@@ -24,6 +24,7 @@ As telas importam de `@/lib/api`, que junta tudo. Tipo ou chamada nova entra no 
 | `payables.ts` | A pagar: o que a pessoa deve a alguém e o lançamento que pagou. |
 | `funding.ts` | De onde saiu o dinheiro: as ligações do mês, a ordem das rendas, a origem de um gasto e vários gastos de uma renda. |
 | `links.ts` | Fatura contando como gasto e movimentos do extrato para as caixinhas. |
+| `notices.ts` | Comunicados oficiais e as marcas da pessoa. |
 | `tax.ts` | Apuração mensal, declaração anual e datas do ano. |
 | `trades.ts` | Compras e vendas, conferências, direitos, eventos da B3 e motivos de compra. |
 | `schema.json` | Formatos da API, gravados por `scripts/api_schema.py`. Não edite à mão. |

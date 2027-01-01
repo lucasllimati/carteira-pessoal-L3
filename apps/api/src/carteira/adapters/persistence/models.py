@@ -2609,6 +2609,29 @@ class WatchlistItemRow(_Timestamps, Base):
     note: Mapped[str | None] = mapped_column(String(120))
 
 
+class NoticeMarkRow(_Timestamps, Base):
+    """O que a pessoa fez com um comunicado (ADR 0060). Guarda o título e o link, para o
+    histórico continuar depois que ele sai do arquivo da CVM. Comunicado sem linha é novo."""
+
+    __tablename__ = "notice_marks"
+    __table_args__ = (
+        CheckConstraint("status IN ('seen', 'later', 'skipped')", name="status_valid"),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    # Número do documento na origem (público).
+    key: Mapped[str] = mapped_column(String(90), primary_key=True)
+    code: Mapped[str] = mapped_column(String(4))
+    status: Mapped[str] = mapped_column(String(8))
+    kind: Mapped[str] = mapped_column(String(16))
+    title: Mapped[str] = mapped_column(String(200))
+    url: Mapped[str] = mapped_column(String(400))
+    day: Mapped[date] = mapped_column(Date)
+    event_day: Mapped[date | None] = mapped_column(Date)
+
+
 class ConcentrationLimitRow(_Timestamps, Base):
     """Limite de concentração da pessoa (% da carteira), por ativo e por classe.
 

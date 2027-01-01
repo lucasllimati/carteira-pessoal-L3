@@ -79,6 +79,7 @@ export const ACTION_LABEL: Record<string, string> = {
   "contribution_plan.updated": "Plano de aporte atualizado",
   "goal.set": "Meta salva",
   "goal.deleted": "Meta apagada",
+  "notices.marked": "Comunicados marcados",
   "watchlist.saved": "Lista de acompanhamento atualizada",
   "watchlist.removed": "Saiu da lista de acompanhamento",
   "portfolio.created": "Carteira criada",

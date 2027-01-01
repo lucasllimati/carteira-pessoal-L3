@@ -32,6 +32,7 @@ export * from "./api/planning";
 export * from "./api/portfolio";
 export * from "./api/funding";
 export * from "./api/links";
+export * from "./api/notices";
 export * from "./api/review";
 export * from "./api/tax";
 export * from "./api/trades";

@@ -8,6 +8,7 @@ from typing import Final, cast
 
 from carteira.adapters.persistence.fgts import FgtsRepository
 from carteira.adapters.persistence.models import BrokerageNoteFeeRow
+from carteira.adapters.persistence.notices import NoticeMarkRepository
 from carteira.adapters.persistence.passkeys import PasskeyRepository
 from carteira.adapters.persistence.phones import PhoneRepository
 from carteira.adapters.persistence.portfolios import PortfolioRepository
@@ -154,7 +155,8 @@ EXPORT_FORMAT: Final = "carteira-export"
 #      e como pagar o que se deve (`finance.payables[].method`).
 # v90: + a forma de pagamento dita pela pessoa (`finance.transactions[].paid_with`).
 # v91: + a nota de cada ativo acompanhado (`watchlist[].priority`).
-EXPORT_VERSION: Final = 91
+# v92: + comunicados vistos, para depois e dispensados (`notice_marks`).
+EXPORT_VERSION: Final = 92
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
@@ -194,6 +196,7 @@ class AccountData:
     reserve: ReserveRepository
     asset_settings: AssetSettingsRepository
     watchlist: WatchlistRepository
+    notices: NoticeMarkRepository
     tax: TaxRepository
     concentration: ConcentrationRepository
     rebalance: RebalanceRepository
@@ -695,6 +698,19 @@ def _holdings_export(data: AccountData, user_id: uuid.UUID) -> dict[str, JsonVal
                 "note": row.note,
             }
             for row in data.watchlist.list_rows(user_id)
+        ],
+        "notice_marks": [
+            {
+                "key": row.key,
+                "code": row.code,
+                "status": row.status,
+                "kind": row.kind,
+                "title": row.title,
+                "url": row.url,
+                "day": row.day.isoformat(),
+                "event_day": row.event_day.isoformat() if row.event_day else None,
+            }
+            for row in data.notices.list_rows(user_id)
         ],
         "two_factor": {
             "enabled": (totp := data.two_factor.get(user_id)) is not None
