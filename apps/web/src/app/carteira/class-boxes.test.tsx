@@ -175,7 +175,7 @@ describe("ClassBoxes", () => {
     });
     const before = render();
     const html = render({ watched: [watch("WEGE3", "acoes"), watch("KNRI11", "fiis")] });
-    expect(html).toContain("1 ativo · 1\u00a0acompanhado");
+    expect(html).toContain("1 ativo · 1 acompanhado");
     expect(html.match(/WEGE3/g)?.length).toBeGreaterThan(0);
     // Uma classe só de acompanhados tem a caixa, sem totais.
     expect(html.match(/<header/g)).toHaveLength(3);

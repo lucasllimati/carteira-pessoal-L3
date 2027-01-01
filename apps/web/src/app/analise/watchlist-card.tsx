@@ -89,12 +89,12 @@ export function WatchlistCard({
         <p className="text-muted text-sm">Nenhum ativo na lista ainda.</p>
       )}
       {items.length > 1 && (
-        <label className="text-muted flex items-center gap-2 text-sm">
+        <label className="text-muted flex items-center gap-2 text-sm whitespace-nowrap">
           Ordenar por
           <select
             value={sort}
             onChange={(event) => setSort(event.target.value as WatchSort)}
-            className={FIELD}
+            className={`${FIELD} w-auto!`}
           >
             {(Object.keys(WATCH_SORT) as WatchSort[]).map((key) => (
               <option key={key} value={key}>
@@ -197,7 +197,7 @@ function WatchRow({
             onChange={(value) => void rate(value)}
             disabled={saving}
             label={`Quanto quer comprar ${item.ticker}, nota de 1 a 5`}
-            className={FIELD}
+            className={`${FIELD} w-52!`}
           />
           {item.market_price !== null && (
             <span>
