@@ -169,6 +169,8 @@
 | `theme.test.ts` | Testes Vitest dos temas: ordem, lembrar e ignorar valor desconhecido, armazenamento bloqueado e `localStorage` que lança, tema em memória com aviso, troca vinda de outra aba e o script do `<head>` (antes da pintura e acompanhando outra aba). |
 | `active-portfolio.test.ts` | Testes Vitest da carteira ativa: lembra e esquece o id, armazenamento bloqueado e valor que não é UUID, header em todo pedido, volta para a principal repetindo só a leitura (gravação vira erro). |
 | `technicals.ts` | Tela Gráfico: lista de ativos, linhas, pontos das negociações e a leitura dos indicadores. |
+| `treasury-rates.test.ts` | Testes de `treasury-rates.ts`. |
+| `treasury-rates.ts` | Taxas do Tesouro: grupos, texto da taxa, mudança em pontos e a soma do prêmio do preço teto. |
 | `technicals.test.ts` | Testes de `technicals.ts`. |
 | `price-inflation.ts` | Inflação dos preços: nomes dos grupos, a frase contra o IPCA e a variação da cesta. |
 | `price-inflation.test.ts` | Testes de `price-inflation.ts`. |

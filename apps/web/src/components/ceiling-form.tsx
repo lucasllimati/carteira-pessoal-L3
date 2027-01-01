@@ -1,7 +1,7 @@
 "use client";
 
 import { TermHint } from "@/components/term-hint";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 
 import { PercentInput, PriceInput } from "@/components/number-input";
 import { useResource } from "@/components/use-resource";
@@ -10,10 +10,14 @@ import type { Position } from "@/lib/api";
 import { ceilingFor, DEFAULT_YIELD, shortBasis } from "@/lib/ceiling";
 import { formatMoney, formatShare } from "@/lib/format";
 import { DECIMAL_HINT, parseDecimalInput } from "@/lib/forms";
+import { withPremium } from "@/lib/treasury-rates";
 
 import { usePortfolio } from "./portfolio-provider";
 import { FIELD, LABEL, PRIMARY, toField } from "./trade-form";
 import { BTN_SECONDARY } from "./ui";
+
+/** O que um fundo ou ação costuma ter de pagar acima do título público, para valer o risco. */
+const DEFAULT_PREMIUM = "2";
 
 const loadPremises = () => api.getMarketPremises().catch(() => null);
 
@@ -132,6 +136,16 @@ function Suggestion({
   const premises = useResource(loadPremises);
   const cdi =
     premises.state.kind === "ready" ? (premises.state.data?.cdi_annual_pct ?? null) : null;
+  const { quotes } = usePortfolio();
+  const loadTreasury = useCallback(
+    () => (currency === "BRL" && quotes ? api.getTreasuryRates(true) : Promise.resolve(null)),
+    [currency, quotes],
+  );
+  const treasury = useResource(loadTreasury);
+  const reference =
+    treasury.state.kind === "ready" ? (treasury.state.data?.reference ?? null) : null;
+  const [premium, setPremium] = useState(DEFAULT_PREMIUM);
+  const summed = reference && withPremium(reference.rate, premium);
   const price = ceilingFor(perShare, rate);
   const basis = shortBasis(monthsHeld);
   return (
@@ -154,6 +168,30 @@ function Suggestion({
           Usar sugestão
         </button>
       </div>
+      {reference && (
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <label className={`${LABEL} w-40`}>
+            Prêmio sobre o Tesouro (pontos)
+            <PercentInput
+              value={premium}
+              onChange={(event) => setPremium(event.target.value)}
+              className={FIELD}
+            />
+          </label>
+          <button
+            type="button"
+            disabled={summed === null}
+            onClick={() => summed !== null && setRate(summed)}
+            className={BTN_SECONDARY}
+          >
+            Usar {summed === null ? "esta taxa" : `${summed}%`}
+          </button>
+          <p className="text-muted basis-full text-xs">
+            O {reference.name} paga {reference.rate.replace(".", ",")}% ao ano acima da inflação,
+            com risco menor. Some quanto a mais você quer para correr o risco deste ativo.
+          </p>
+        </div>
+      )}
       <p aria-live="polite">
         Sugestão pelo método Bazin <TermHint term="Método Bazin" />:{" "}
         <strong className="tabular-nums">

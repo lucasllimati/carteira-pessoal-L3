@@ -11,6 +11,8 @@
 - Fica o dia mais recente de cada título (tipo + vencimento) e, para o gráfico, o último dia
   publicado de cada mês (o histórico inteiro seriam centenas de milhares de linhas). Tipo
   desconhecido e linha com PU de resgate zerado (título sem recompra naquele dia) são pulados.
+- Dos títulos com preço de compra, fica também a taxa de compra (o que o Tesouro paga a quem investe
+  hoje), do dia e do fim de cada mês, para a tela Tesouro.
 - Proteções: host fixo, User-Agent genérico, sem cookies, proxy nem redirecionamento,
   sem compressão, corpo até 40 MB em streaming, linha até 512 bytes, até 400 mil
   linhas, prazo total de 60 s. Cabeçalho diferente, data inválida ou no futuro, número
@@ -78,6 +80,7 @@ class Published:
 
     prices: Prices = field(default_factory=dict)
     monthly: Monthly = field(default_factory=dict)
+    rates: Monthly = field(default_factory=dict)  # taxa de compra no fim de cada mês, em % a.a.
 
 
 class InvalidTreasuryFileError(ValueError):
@@ -136,6 +139,7 @@ def parse_prices(lines: Iterator[str], today: date) -> Published:
         raise InvalidTreasuryFileError("cabeçalho")
     prices: Prices = {}
     monthly: Monthly = {}
+    rates: Monthly = {}
     points = 0
     latest_allowed = today + timedelta(days=1)
     for count, line in enumerate(lines, start=1):
@@ -154,20 +158,32 @@ def parse_prices(lines: Iterator[str], today: date) -> Published:
         price = _number(cells[6])
         rate = _number(cells[4])
         _check_ranges(price, rate)
+        buy_price, buy_rate = _number(cells[5]), _number(cells[3])
+        _check_ranges(buy_price, buy_rate)
         if bond is None or price is None or price == 0:
             continue
         key = (bond, maturity)
         known = prices.get(key)
         if known is None or base > known.base_date:
-            prices[key] = TreasuryPrice(bond, maturity, base, price, rate)
+            prices[key] = TreasuryPrice(
+                bond,
+                maturity,
+                base,
+                price,
+                rate,
+                buy_price or None,
+                buy_rate if buy_price else None,
+            )
             if len(prices) > MAX_BONDS:
                 raise InvalidTreasuryFileError("títulos demais")
         points += _keep_month_end(monthly.setdefault(key, {}), base, price)
+        if buy_price and buy_rate is not None:
+            _keep_month_end(rates.setdefault(key, {}), base, buy_rate)
         if points > MAX_MONTHLY_POINTS:
             raise InvalidTreasuryFileError("meses demais")
     if not prices:
         raise InvalidTreasuryFileError("vazio")
-    return Published(prices, monthly)
+    return Published(prices, monthly, rates)
 
 
 class TesouroTransparenteProvider:
@@ -210,6 +226,10 @@ class TesouroTransparenteProvider:
     def history(self, key: TreasuryKey) -> list[tuple[date, Decimal]]:
         """Fim de cada mês do título, em ordem; só o que já está na memória."""
         return sorted(self._published.monthly.get(key, {}).values())
+
+    def rate_history(self, key: TreasuryKey) -> list[tuple[date, Decimal]]:
+        """Taxa de compra no fim de cada mês, em ordem; só o que já está na memória."""
+        return sorted(self._published.rates.get(key, {}).values())
 
     def _fresh(self) -> bool:
         if self._published.prices and self._stored_on == self._today():

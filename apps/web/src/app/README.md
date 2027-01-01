@@ -28,7 +28,7 @@
 | `importar` | `/importar` | Envio do arquivo e opt-in de cotações ([README](importar/README.md)). |
 | `receber` | `/receber` | O arquivo que veio do "Compartilhar" do Android: escolher o destino ([README](receber/README.md)). |
 | `proventos` | `/proventos` | Indicadores, proventos por mês, ranking com yield on cost, histórico mês a mês (com evolução e últimos pagamentos) e extrato, com registro manual ([README](proventos/README.md)). |
-| `renda-fixa` | `/renda-fixa`, `/renda-fixa/comparador` | Renda fixa, Tesouro, fundos, cripto e saldo em conta, acompanhados pelo valor: por classe, com detalhe, aportes, resgates, saldo e encerramento ([README](renda-fixa/README.md)). |
+| `renda-fixa` | `/renda-fixa`, `/renda-fixa/comparador`, `/renda-fixa/tesouro` | Renda fixa, Tesouro, fundos, cripto e saldo em conta, acompanhados pelo valor: por classe, com detalhe, aportes, resgates, saldo e encerramento ([README](renda-fixa/README.md)). |
 | `reserva` | `/reserva` | Reserva de emergência fora do patrimônio: valor, meta em meses de custo, rendimento por mês e onde está ([README](reserva/README.md)). |
 | `lancamentos` | `/lancamentos` | Compras e vendas por mês e extrato com busca, filtros, novo, editar e excluir manuais ([README](lancamentos/README.md)). |
 | `decisoes` | `/decisoes` | Diário de decisões: por que comprou, vendeu ou manteve, espera antes de agir e revisão ([README](decisoes/README.md)). |

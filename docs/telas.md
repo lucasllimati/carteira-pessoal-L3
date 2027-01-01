@@ -60,7 +60,7 @@ Tudo o que você tem na bolsa.
 - **Visão Por classe:** uma caixa por classe, reais e dólares na mesma lista, com valor, variação, rentabilidade, proventos, peso, meta e a linha do preço em 12 meses. Clique em qualquer ponto da caixa para abrir ou recolher; arraste pelos seis pontinhos (ou use as setas do teclado neles) para mudar a ordem.
 - **Tabela de ativos:** quantidade, preço médio, preço atual, variação, rentabilidade com proventos, dividend yield, yield on cost, valor, peso, meta, "Comprar?" com o motivo e corretora. Toda coluna ordena.
 - **Preço atual:** toque para ver a variação de hoje, 7, 30, 60, 90 dias e 12 meses.
-- **Visão Balanceamento:** meta de cada ativo, quanto falta ou sobra, preço teto e troca de classe.
+- **Visão Balanceamento:** meta de cada ativo, quanto falta ou sobra, preço teto e troca de classe. No preço teto, a sugestão sai do método Bazin (6%) ou da taxa do Tesouro IPCA+ de hoje mais um prêmio que você escolhe.
 - **Metas por classe:** a divisão desejada, o plano de aporte e a meta Brasil × exterior. Aceita classes criadas por você.
 - **Vendas**, **E se eu não tivesse vendido?** e **Direitos e recibos** ficam recolhidos numa linha cada; toque para abrir.
 - **Acompanhados:** os ativos que você segue sem ter ficam na caixa da classe deles (ações, FIIs…), em cinza e fora das somas, com preço, desempenho e yield. Cada um traz também o setor, a faixa de preço de 12 meses, a rentabilidade do ano com os proventos, quanto pagou por cota e, com preço teto, a distância até ele e quanto renderia comprando nele. Quem tem a maior nota vem primeiro. **Editar** muda a nota (quanto quer comprar), preço teto, anotação e classe, leva ao setor e à gestora, ou para de acompanhar. **Acompanhar um ativo** e **Ver na minha carteira** (simula quanto cada um pesaria, sem gravar) ficam no alto da lista.
@@ -146,6 +146,11 @@ Qual rende mais depois do imposto? Compara até seis opções, e a conta se refa
 - **O resultado:** do maior líquido para o menor, com uma barra do que fica com você e do que vai de imposto, a taxa líquida, o CDB equivalente e a diferença contra a opção escolhida em **Comparar com**.
 - **E se você resgatar antes?** Um gráfico da diferença ou do valor recebido em cada data, e quem fica na frente em cada trecho.
 - **O mesmo dinheiro em outros prazos:** 6 meses, 1, 2, 3 e 5 anos lado a lado, com o maior de cada prazo em destaque.
+
+## Renda fixa: Tesouro (`/renda-fixa/tesouro`)
+
+- As taxas do Tesouro Direto para quem compra hoje, por tipo: IPCA+, Prefixado, Selic, Renda+ e Educa+ e os que pagam juros a cada seis meses.
+- Quanto cada taxa mudou no mês e em um ano, e o preço do título. Toque no nome para ver o gráfico de três anos.
 
 ## Renda fixa: Reserva de emergência (`/reserva`)
 

@@ -362,6 +362,9 @@ class TreasuryPrice:
     base_date: date
     redemption_price: Decimal  # R$ por título
     redemption_rate: Decimal | None  # % a.a.
+    # Quanto custa e quanto paga a quem compra; nulos quando o título não está à venda.
+    purchase_price: Decimal | None = None
+    purchase_rate: Decimal | None = None
 
     def __post_init__(self) -> None:
         price = self.redemption_price
@@ -387,4 +390,8 @@ class TreasuryPriceProvider(Protocol):
     def history(self, key: TreasuryKey) -> Sequence[tuple[date, Decimal]]:
         """PU de resgate no último dia publicado de cada mês, em ordem; só o que `prices`
         já trouxe (não busca nada)."""
+        ...
+
+    def rate_history(self, key: TreasuryKey) -> Sequence[tuple[date, Decimal]]:
+        """Taxa de compra no último dia publicado de cada mês, como `history`."""
         ...

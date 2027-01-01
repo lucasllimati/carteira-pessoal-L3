@@ -200,6 +200,7 @@ export const SECTIONS: readonly (readonly Tab[])[] = [
   [
     { href: "/renda-fixa", label: "Renda fixa e outros" },
     { href: "/renda-fixa/comparador", label: "Comparador" },
+    { href: "/renda-fixa/tesouro", label: "Tesouro" },
     { href: "/reserva", label: "Reserva de emergência" },
   ],
   [
@@ -242,6 +243,7 @@ export const ADVANCED: ReadonlySet<string> = new Set([
   "/analise/comparar",
   "/analise/simulador",
   "/renda-fixa/comparador",
+  "/renda-fixa/tesouro",
   "/aluguel",
   "/resumo",
   "/revisao",
