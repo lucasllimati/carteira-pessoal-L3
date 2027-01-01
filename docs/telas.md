@@ -148,8 +148,8 @@ Qual rende mais depois do imposto? Compara até seis opções, e a conta se refa
 
 - **Filtros da tela:** tipo, classe e ativo, numa linha no topo. Valem para tudo abaixo, também para o extrato.
 - **Indicadores:** este mês, este ano, 12 meses fechados (com média, dividend yield e yield on cost) e total.
-- **O que esperar no mês:** o que já caiu, o confirmado (já tem data e valor) e a projeção, cada um num tom de verde, com o total esperado. Por ativo, diz de onde veio a projeção; **Já anunciou?** lança o valor anunciado no lugar dela.
-- **O que você recebeu:** o período à escolha, em colunas por mês ou por ano, dividido por classe, tipo ou setor. Por ativo, traz a média por mês e por cota; passar o mouse ou tocar num valor abre o que entrou na conta.
+- **O que você recebeu e o que esperar:** um quadro só. No alto, o mês em curso: o que já caiu, o confirmado (já tem data e valor) e a projeção, cada um num tom de verde, com o total esperado. Por ativo, diz de onde veio a projeção; **Já anunciou?** lança o valor anunciado no lugar dela.
+- **Abaixo, o que você recebeu:** o período à escolha, em colunas por mês ou por ano, dividido por classe, tipo ou setor. No gráfico, a coluna do mês em curso mostra também o confirmado e a projeção. Por ativo, traz a média por mês e por cota; passar o mouse ou tocar num valor abre o que entrou na conta.
 - **O que vem pela frente:** os próximos 12 meses, com a escolha entre **Tudo**, **Confirmado** (já tem data e valor) e **Projeção** (pelo que cada ativo costuma pagar). Abra um mês para ver quais ativos pagam, quanto, em que dia e de onde saiu cada projeção.
 - **A conta de cada ativo, por cota** e **Projetado e o que caiu** ficam dentro de "O que vem pela frente".
 - **Calendário:** o mês com os pagamentos e as datas com. Toque num dia para ver só ele. "Incluir os que acompanho" traz a data-ex dos ativos da lista de acompanhamento. Toque num nome da legenda para esconder ou mostrar aquele tipo.

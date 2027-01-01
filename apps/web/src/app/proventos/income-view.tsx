@@ -31,7 +31,7 @@ import { AnnouncedList } from "./announced-list";
 import { HistoryCard } from "./history-card";
 import { DependenceCard } from "./dependence-card";
 import { BrokerCheckCard } from "./broker-check-card";
-import { MonthCard } from "./month-card";
+import { MonthPanel } from "./month-card";
 import { OutlookCard } from "./outlook-card";
 import { IncomeCalendar } from "./income-calendar";
 import { IncomePicker } from "./income-picker";
@@ -514,38 +514,40 @@ function IncomeDashboard({
 
       {summary && (
         <>
-          <MonthCard
-            month={month}
-            today={today}
-            money={money}
+          <IncomeAnalysisCard
+            currency={currency}
+            rate={rate}
             hidden={hidden}
-            onAnnounced={(ticker) =>
-              onAnnounced(
-                ticker,
-                data.tickers.find((t) => t.ticker === ticker)?.currency ?? currency,
-                mine
-                  .filter((e) => names.mainOf(e.ticker) === ticker)
-                  .reduce<IncomeEventItem | undefined>(
-                    (last, e) => (last && last.pay_date >= e.pay_date ? last : e),
-                    undefined,
-                  )?.kind,
-              )
+            revision={data}
+            events={shown.events}
+            picks={picks}
+            today={today}
+            month={month}
+            now={
+              <MonthPanel
+                month={month}
+                today={today}
+                money={money}
+                hidden={hidden}
+                onAnnounced={(ticker) =>
+                  onAnnounced(
+                    ticker,
+                    data.tickers.find((t) => t.ticker === ticker)?.currency ?? currency,
+                    mine
+                      .filter((e) => names.mainOf(e.ticker) === ticker)
+                      .reduce<IncomeEventItem | undefined>(
+                        (last, e) => (last && last.pay_date >= e.pay_date ? last : e),
+                        undefined,
+                      )?.kind,
+                  )
+                }
+              />
             }
+            firstIncome={data.events.reduce<string | null>(
+              (first, e) => (first === null || e.pay_date < first ? e.pay_date : first),
+              null,
+            )}
           />
-          <PhoneFold title="O que você recebeu" hint="Por mês ou ano, tipo e ativo">
-            <IncomeAnalysisCard
-              currency={currency}
-              rate={rate}
-              hidden={hidden}
-              revision={data}
-              events={shown.events}
-              picks={picks}
-              firstIncome={data.events.reduce<string | null>(
-                (first, e) => (first === null || e.pay_date < first ? e.pay_date : first),
-                null,
-              )}
-            />
-          </PhoneFold>
 
           <OutlookCard
             outlook={upcoming(shown.outlook)}

@@ -943,6 +943,7 @@ def test_the_watched_assets_of_one_person_are_not_in_the_profile_of_another(
 
 
 def test_another_spelling_of_the_sector_is_saved_as_the_standard_one(api: TestClient) -> None:
+    login_with_trades(api)
     body = {"sector": "Papel FI-Ifra", "segment": "logistica"}
     api.put("/assets/HGLG11/profile", json=body, headers=WEB)
     saved = profiles(api)["HGLG11"]

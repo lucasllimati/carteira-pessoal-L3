@@ -13,7 +13,7 @@ describe("moneyScale", () => {
     expect(moneyScale([500, 60_000, 100_000])).toEqual({
       low: 0,
       high: 100_000,
-      ticks: [0, 25_000, 50_000, 75_000, 100_000],
+      ticks: [0, 20_000, 40_000, 60_000, 80_000, 100_000],
       fromZero: true,
     });
   });

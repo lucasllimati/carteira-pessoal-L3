@@ -8,7 +8,7 @@ export type MoneyScale = { low: number; high: number; ticks: number[]; fromZero:
 
 const STEPS = [1, 2, 2.5, 5, 10];
 /** Intervalos entre as marcas, no máximo. */
-const INTERVALS = 4;
+const INTERVALS = 5;
 /** Variação mínima do eixo: 2% do maior valor (série quase parada não vira montanha). */
 const MIN_SPAN = 0.02;
 
