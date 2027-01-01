@@ -5,7 +5,7 @@ Quem usa importa de `carteira.adapters.persistence.repositories`. **Toda consult
 | Arquivo | O que tem |
 | --- | --- |
 | `__init__.py` | Junta e exporta todos. |
-| `assets.py` | Ativos: cadastro, códigos antigos, grupos, ajustes e lista de acompanhamento. |
+| `assets.py` | Ativos: cadastro, códigos antigos, grupos, ajustes e lista de acompanhamento.  `watched`: os códigos que a pessoa acompanha, com a moeda. |
 | `base.py` | O que os repositórios dividem: filtro por pessoa e carteira, tamanhos de lote e conversões. |
 | `events.py` | Eventos da B3 e direitos de subscrição. |
 | `holdings.py` | Renda fixa e outros investimentos. |

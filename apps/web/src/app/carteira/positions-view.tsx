@@ -8,7 +8,7 @@ import { POSITION_COLUMNS } from "@/lib/screen-tables";
 import { portfolioInReais } from "@/lib/in-reais";
 import { useState } from "react";
 
-import { loadFullList, saveFullList } from "@/lib/class-boxes";
+import { filterWatched, loadFullList, saveFullList } from "@/lib/class-boxes";
 import { CeilingForm } from "@/components/ceiling-form";
 import { ClassAllocation } from "@/components/class-allocation";
 import { EmptyScreen, SignedMoney } from "@/components/finance";
@@ -21,7 +21,7 @@ import { usePortfolio } from "@/components/portfolio-provider";
 import { RegionTargetCard } from "@/components/region-target-card";
 import { PortfolioUnavailable } from "@/components/service-status";
 import { TickerTargetsForm } from "@/components/ticker-targets-form";
-import type { Portfolio, Position } from "@/lib/api";
+import type { ClassSlice, Portfolio, Position } from "@/lib/api";
 import { type ClassKey, type Classed, classKey, classNameOf } from "@/lib/class-key";
 import { formatHundredths } from "@/lib/classes";
 import type { CurrencyCode } from "@/lib/format";
@@ -37,14 +37,17 @@ import {
 } from "@/lib/positions";
 import { tickerTargetsSum } from "@/lib/rebalance";
 
-import { BalanceCards, BalanceTable } from "./balance-view";
+import { BalanceCards, BalanceTable, ClassSelect } from "./balance-view";
 import { ClassBoxes } from "./class-boxes";
 import { IssuesCard } from "./issues-card";
 import { RightsSection } from "./rights-section";
 import { SalesSection } from "./sales-section";
 import { UnsoldCard } from "./unsold-card";
-import { WatchedBox } from "./watched-box";
-import { BTN_SECONDARY } from "@/components/ui";
+import { useWatched } from "./use-watched";
+import { WatchModal } from "@/components/watch-form";
+import { WhatIfButton } from "@/components/what-if-modal";
+import { LoadError } from "@/components/load-error";
+import { BTN_LINK, BTN_SECONDARY } from "@/components/ui";
 import { Segmented } from "@/components/segmented";
 
 const SECONDARY = BTN_SECONDARY;
@@ -69,6 +72,79 @@ export function PositionsView() {
   const [selling, setSelling] = useState(false);
   const currencies = [...new Set((data?.positions ?? []).map((p) => p.currency))].sort();
   const money = useMoneyView(currencies);
+  const follow = useWatched(data?.positions ?? null, data?.quotes_requested ?? false);
+  // O código aberto na janela, ou "new": a linha relida depois de trocar a classe vale aqui.
+  const [watching, setWatching] = useState<string | null>(null);
+  const opened = follow.items.find((item) => item.ticker === watching) ?? null;
+  const watchModal = (
+    <WatchModal
+      open={watching === "new" || opened !== null}
+      editing={opened}
+      onClose={() => setWatching(null)}
+      onSaved={follow.reload}
+    >
+      {opened && (
+        <div className="border-line flex flex-wrap items-center justify-between gap-3 border-t pt-4 text-sm">
+          <span className="flex items-center gap-2 font-medium">
+            <span aria-hidden="true">Classe</span>
+            <ClassSelect position={opened} onChanged={follow.reload} />
+          </span>
+          <Link
+            href={`/ativo?codigo=${encodeURIComponent(opened.ticker)}#cadastro`}
+            className={BTN_LINK}
+          >
+            Setor, segmento e gestora
+          </Link>
+        </div>
+      )}
+    </WatchModal>
+  );
+  const watchedBoxes = {
+    watchedLoading: follow.loading,
+    onEditWatched: (item: { ticker: string }) => setWatching(item.ticker),
+  };
+  /** Os botões e a caixa de quem ainda não tem nada aberto. */
+  const onlyWatched = (classes: ClassSlice[]) =>
+    data && (
+      <section aria-labelledby="ativos" className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="ativos" className="font-display text-xl font-semibold">
+            Ativos que você acompanha
+          </h2>
+          <WatchButtons
+            items={follow.items}
+            positions={[]}
+            classes={classes}
+            currency="BRL"
+            hidden={hidden}
+            onNew={() => setWatching("new")}
+          />
+        </div>
+        <WatchProblems follow={follow} />
+        {follow.items.length === 0 ? (
+          <p className="text-muted text-sm">
+            Siga um ativo antes de comprar: preço, desempenho e proventos, sem entrar nas somas.
+          </p>
+        ) : (
+          <ClassBoxes
+            groups={(["BRL", "USD"] as const)
+              .filter((c) => follow.items.some((item) => item.currency === c))
+              .map((c) => ({ currency: c, positions: [], netWorth: null }))}
+            watched={follow.watched}
+            {...watchedBoxes}
+            holdings={[]}
+            classes={[]}
+            assetClass={null}
+            search=""
+            showMarket={data.quotes_requested}
+            hidden={hidden}
+            email={email}
+            custom={data.custom_classes}
+          />
+        )}
+        {watchModal}
+      </section>
+    );
   if (!data && offline) return <PortfolioUnavailable />;
   if (!data && status.kind === "loading") return <PositionsSkeleton />;
   if (!data || (data.positions.length === 0 && data.realized.length === 0)) {
@@ -79,15 +155,7 @@ export function PositionsView() {
           Cada ativo da bolsa com quantidade, preço médio, valor, proventos e quanto pesa na
           carteira. Envie o extrato da B3 ou lance a primeira compra.
         </EmptyScreen>
-        {data && (
-          <WatchedBox
-            positions={[]}
-            classes={data.classes.filter((c) => c.currency === "BRL")}
-            currency="BRL"
-            hidden={hidden}
-            quotes={data.quotes_requested}
-          />
-        )}
+        {data && onlyWatched(data.classes.filter((c) => c.currency === "BRL"))}
       </div>
     );
   }
@@ -96,7 +164,19 @@ export function PositionsView() {
   const shownCurrencies = all ? currencies : [currency];
   const custom = data.custom_classes ?? [];
   // A mesma classe nas duas moedas (ETFs, por exemplo) é um botão só.
-  const counts = mergeCounts(shownCurrencies.map((c) => classCounts(data.positions, c, custom)));
+  const owned = mergeCounts(shownCurrencies.map((c) => classCounts(data.positions, c, custom)));
+  // Acompanhado de uma moeda que a pessoa ainda não tem aparece sempre: não há filtro para ela.
+  const watchedIn = (["BRL", "USD"] as const).filter(
+    (c) => shownCurrencies.includes(c) || !currencies.includes(c),
+  );
+  const filters = { currencies: watchedIn, assetClass: null, search: "" };
+  const followed = view === "result" ? filterWatched(follow.watched, filters) : [];
+  const counts = [
+    ...owned,
+    ...[...new Map(followed.map(({ item }) => [classKey(item), item]))]
+      .filter(([key]) => !owned.some((c) => classKey(c.of) === key))
+      .map(([, of]) => ({ of: of as Classed, count: 0 })),
+  ];
   const chosen = counts.find((c) => classKey(c.of) === assetClass)?.of ?? null;
   const selected = chosen && classKey(chosen);
   const inCurrency = data.positions.filter((p) => all || p.currency === currency);
@@ -111,6 +191,7 @@ export function PositionsView() {
     }))
     .filter((block) => block.rows.length > 0);
   const rows = blocks.flatMap((block) => block.rows);
+  const watchedRows = filterWatched(followed, { ...filters, assetClass: selected, search });
   const inReais = rate === null ? null : portfolioInReais(data, rate);
   const listed = new Set(rows.map((p) => p.ticker));
   const summary = (inReais ?? data).summary.find((s) => s.currency === currency);
@@ -158,6 +239,14 @@ export function PositionsView() {
               <button type="button" onClick={() => setSelling(true)} className={SECONDARY}>
                 E se eu vender?
               </button>
+              <WatchButtons
+                items={follow.items}
+                positions={(inReais ?? data).positions.filter((p) => p.currency === currency)}
+                classes={(inReais ?? data).classes.filter((c) => c.currency === currency)}
+                currency={currency}
+                hidden={hidden}
+                onNew={() => setWatching("new")}
+              />
               <TableDownload
                 hidden={hidden}
                 screen="posicoes"
@@ -179,7 +268,8 @@ export function PositionsView() {
                   pressed={selected === classKey(of)}
                   onClick={() => setAssetClass(classKey(of))}
                 >
-                  {classNameOf(of)} <span className="font-normal">{total}</span>
+                  {classNameOf(of)}
+                  {total > 0 && <span className="font-normal"> {total}</span>}
                 </Chip>
               ))}
             </div>
@@ -219,7 +309,9 @@ export function PositionsView() {
             />
           )}
 
-          {rows.length === 0 ? (
+          <WatchProblems follow={follow} />
+
+          {rows.length === 0 && watchedRows.length === 0 ? (
             <div className="flex flex-wrap items-center gap-3 text-sm">
               <p className="text-muted">Nenhum ativo com esse filtro.</p>
               <button
@@ -237,11 +329,19 @@ export function PositionsView() {
             <ClassBoxes
               // Outra moeda tem outros gráficos: a tela recomeça.
               key={money.value}
-              groups={blocks.map((block) => ({
-                currency: block.currency,
-                positions: block.rows,
-                netWorth: netWorthIn(data, block.currency),
-              }))}
+              groups={(["BRL", "USD"] as const)
+                .map((c) => ({
+                  currency: c,
+                  positions: blocks.find((block) => block.currency === c)?.rows ?? [],
+                  netWorth: netWorthIn(data, c),
+                }))
+                .filter(
+                  (group) =>
+                    group.positions.length > 0 ||
+                    watchedRows.some(({ item }) => item.currency === group.currency),
+                )}
+              watched={watchedRows}
+              {...watchedBoxes}
               rate={rate}
               whole={all ? (summary?.net_worth ?? null) : null}
               holdings={data.holdings}
@@ -283,13 +383,9 @@ export function PositionsView() {
         </section>
       )}
 
-      <WatchedBox
-        positions={(inReais ?? data).positions.filter((p) => p.currency === currency)}
-        classes={(inReais ?? data).classes.filter((c) => c.currency === currency)}
-        currency={currency}
-        hidden={hidden}
-        quotes={data.quotes_requested}
-      />
+      {data.positions.length === 0
+        ? onlyWatched(data.classes.filter((c) => c.currency === "BRL"))
+        : watchModal}
 
       <PhoneFold title="Alocação" hint="Por classe e por região, com as metas">
         <div className="flex flex-col gap-8 md:contents">
@@ -368,6 +464,45 @@ export function PositionsView() {
         )}
       </Modal>
     </div>
+  );
+}
+
+/** "Ver na minha carteira" (com algum acompanhado) e "Acompanhar um ativo". */
+function WatchButtons({
+  items,
+  onNew,
+  ...rest
+}: Omit<React.ComponentProps<typeof WhatIfButton>, "watch"> & {
+  items: React.ComponentProps<typeof WhatIfButton>["watch"];
+  onNew: () => void;
+}) {
+  return (
+    <>
+      <WhatIfButton watch={items} {...rest} />
+      <button type="button" onClick={onNew} className={SECONDARY}>
+        Acompanhar um ativo
+      </button>
+    </>
+  );
+}
+
+/** Os acompanhados vêm à parte da carteira: se falharem, o resto da tela continua. */
+function WatchProblems({ follow }: { follow: ReturnType<typeof useWatched> }) {
+  return (
+    <>
+      {follow.error && (
+        <LoadError
+          message={`Os ativos acompanhados não carregaram. ${follow.error}`}
+          onRetry={follow.reload}
+        />
+      )}
+      {follow.sidesFailed && (
+        <LoadError
+          message="O desempenho dos acompanhados não carregou agora."
+          onRetry={follow.sidesFailed}
+        />
+      )}
+    </>
   );
 }
 

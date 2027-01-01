@@ -26,6 +26,7 @@ Tudo o que a Carteira faz, tela por tela e na ordem do menu. Este arquivo muda j
 - **Reais e dólares:** aparecem separados, com a chave de moeda onde há os dois.
 - **Selos no menu:** pendências, DARF, orçamento estourado e preço abaixo do teto.
 - **Tema claro ou escuro**, e tabelas que podem ser baixadas em planilha.
+- **Legenda dos gráficos:** toque num nome para esconder ou mostrar aquela série; a escala se ajusta.
 - O app organiza e calcula. Ele não recomenda compra nem venda e não opera na corretora.
 
 ---
@@ -38,11 +39,11 @@ O retrato dos investimentos hoje.
 - **Quatro números:** lucro na bolsa, proventos em 12 meses, rentabilidade (12 meses e total) e dividend yield, com o yield on cost.
 - **Frase-resumo:** como a bolsa foi no mês contra o CDI, os proventos e quantos ativos estão abaixo do preço teto.
 - **O que fazer agora:** pendências, compras para rebalancear e oportunidades, com filtro por tipo (ações, FIIs, stocks...).
-- **Próximos 7 dias:** contas, faturas, DARF, proventos, vencimentos e lembretes. As cobranças da mesma pessoa viram uma linha com a soma, e embaixo fica o total a receber e a pagar. Mostra também o que mudou desde a sua última visita.
+- **Próximos 7 dias:** contas, faturas, DARF, proventos, vencimentos e lembretes, cada um com o dia, o que é e o valor. As cobranças da mesma pessoa viram uma linha com a soma; toque nela para ver do que é cada uma. Embaixo fica o total a receber e a pagar. Mostra também o que mudou desde a sua última visita.
 - **Gráficos:** evolução do valor de mercado e do aplicado; proventos mês a mês.
-- **Onde está o dinheiro:** por classe ou por ativo, com o peso de hoje, a meta e quanto falta ou passa. **Ver na minha carteira** simula o peso dos ativos que você acompanha.
+- **Onde está o dinheiro:** por classe ou por ativo, com o peso de hoje. O traço na barra é a meta. Passe o mouse ou toque na barra para ver quanto falta ou passa. **Ver na minha carteira** simula o peso dos ativos que você acompanha.
 - **Quanto a bolsa cresceu:** em 1, 3, 6, 12 e 24 meses e no total, separando dinheiro novo de valorização.
-- **Quanto a bolsa rendeu:** no mês, no ano e desde o início, com o CDI ao lado. Se faltar a cotação do dólar, mostra a parte em reais e avisa.
+- **Quanto a bolsa rendeu:** este mês, este ano e desde o início, cada um com o ganho em reais e em %, o CDI e os proventos. Se faltar a cotação do dólar, mostra a parte em reais e avisa.
 - **Hoje no mercado:** quais ativos mais mexeram no seu dinheiro.
 - **Reserva de emergência:** quantos meses de gasto ela cobre.
 - **Primeiros passos:** o que falta configurar, até terminar.
@@ -62,7 +63,7 @@ Tudo o que você tem na bolsa.
 - **Visão Balanceamento:** meta de cada ativo, quanto falta ou sobra, preço teto e troca de classe.
 - **Metas por classe:** a divisão desejada, o plano de aporte e a meta Brasil × exterior. Aceita classes criadas por você.
 - **Vendas**, **E se eu não tivesse vendido?** e **Direitos e recibos** ficam recolhidos numa linha cada; toque para abrir.
-- **Acompanhando:** os ativos que você segue sem ter, em cinza e fora das somas, com preço, 12 meses, proventos e yield. **Ver na minha carteira** simula quanto cada um pesaria, sem gravar.
+- **Acompanhados:** os ativos que você segue sem ter ficam na caixa da classe deles (ações, FIIs…), em cinza e fora das somas, com preço, desempenho e yield. **Editar** muda preço teto, nota e classe, leva ao setor e à gestora, ou para de acompanhar. **Acompanhar um ativo** e **Ver na minha carteira** (simula quanto cada um pesaria, sem gravar) ficam no alto da lista.
 - **Vendas:** cada venda, por ano e por ativo, com resultado e custos. "E se eu não tivesse vendido?" compara com hoje.
 - **Direitos e recibos de subscrição:** abertos e encerrados.
 
@@ -87,7 +88,7 @@ Quantas cotas fazem o rendimento de um mês comprar uma cota nova.
 
 ## Posições: Cadastro dos ativos (`/cadastro`)
 
-- Setor, segmento, gestora, administrador e região de cada ativo, em ordem alfabética e com filtro por tipo. Para separar um grupo seu, crie uma classe em Posições, nos pesos-alvo; a categoria só aparece para quem já tinha escrito alguma.
+- Setor, segmento, gestora, administrador e região de cada ativo, em ordem alfabética e com filtro por tipo. Para separar um grupo seu, crie uma classe em Posições, nos pesos-alvo; a categoria só aparece para quem já tinha escrito alguma. Os ativos que você só acompanha vêm na mesma lista, em cinza.
 - Sugestão automática de setor pela B3 e de gestora dos FIIs pela CVM.
 - Preenchimento de vários ativos de uma vez e filtro "Só o que falta cadastrar".
 - **Códigos que mudaram:** junta o histórico do código antigo com o do novo.
@@ -144,7 +145,7 @@ Qual rende mais depois do imposto? Compara até seis opções, com o imposto, a 
 - **O que você recebeu:** o período à escolha, em colunas por mês ou por ano, dividido por classe, tipo ou setor. Por ativo, traz a média por mês e por cota; passar o mouse ou tocar num valor abre o que entrou na conta.
 - **O que vem pela frente:** os próximos 12 meses, com a escolha entre **Tudo**, **Confirmado** (já tem data e valor) e **Projeção** (pelo que cada ativo costuma pagar). Abra um mês para ver quais ativos pagam, quanto, em que dia e de onde saiu cada projeção.
 - **A conta de cada ativo, por cota** e **Projetado e o que caiu** ficam dentro de "O que vem pela frente".
-- **Calendário:** o mês com os pagamentos e as datas com. Toque num dia para ver só ele. "Incluir os que acompanho" traz a data-ex dos ativos da lista de acompanhamento.
+- **Calendário:** o mês com os pagamentos e as datas com. Toque num dia para ver só ele. "Incluir os que acompanho" traz a data-ex dos ativos da lista de acompanhamento. Toque num nome da legenda para esconder ou mostrar aquele tipo.
 - **Histórico mês a mês:** por ano, ativo, classe ou tipo, com melhores meses e planilha.
 - **Evolução contra o ano passado**, em porcentagem e em reais.
 - **Últimos pagamentos:** 3, 6, 12 ou 24 de cada ativo, por cota ou pelo valor que caiu, com média, menor e maior.

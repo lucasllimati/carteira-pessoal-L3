@@ -414,8 +414,10 @@ export const getFundHistory = (ticker: string, quotes: boolean) =>
 export type WatchItem = {
   ticker: string;
   currency: CurrencyCode;
-  /** Sugerida pelo código. */
+  /** A que a pessoa escolheu ou a sugerida pelo código. */
   asset_class: AssetClass;
+  /** A classe criada pela pessoa, quando ela pôs o ativo numa. */
+  custom_class?: { id: string; name: string } | null;
   ceiling_price: string | null;
   /** P/VP máximo: abaixo dele, a pessoa é avisada. */
   max_price_to_book: string | null;

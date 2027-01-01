@@ -237,9 +237,13 @@ const NEW_CLASS = "nova";
 export function ClassSelect({
   position,
   className = "",
+  onChanged,
 }: {
-  position: Position;
+  /** Da carteira ou só acompanhado. */
+  position: Pick<Position, "ticker" | "currency" | "asset_class" | "custom_class">;
   className?: string;
+  /** Depois da troca, para reler o que não vem com a carteira (os acompanhados). */
+  onChanged?: () => Promise<void>;
 }) {
   const { data, refresh, portfolios } = usePortfolio();
   const [creating, setCreating] = useState(false);
@@ -260,7 +264,7 @@ export function ClassSelect({
     setError(null);
     try {
       await api.setAssetClass(position.ticker, chosen.asset_class, chosen.custom_class?.id);
-      await refresh();
+      await Promise.all([refresh(), onChanged?.()]);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Não foi possível trocar a classe.");
     } finally {
@@ -276,7 +280,7 @@ export function ClassSelect({
     } catch (err) {
       setError(err instanceof Error ? err.message : "Não foi possível trocar a classe.");
     }
-    await refresh();
+    await Promise.all([refresh(), onChanged?.()]);
   }
 
   return (

@@ -3,12 +3,14 @@
 import { Card, CardHeader } from "@/components/card";
 
 import { useDarfAttention } from "@/components/darf-attention";
+import { ChevronRightIcon } from "@/components/icons";
 import { LoadError } from "@/components/load-error";
 import { useResource } from "@/components/use-resource";
-import { type AgendaItem, buildAgenda, isIncoming, nextDays } from "@/lib/agenda";
+import { type AgendaItem, buildAgenda, isIncoming, type NextDayItem, nextDays } from "@/lib/agenda";
 import { TO_CHECK } from "@/lib/cost-gaps";
 import { todayIso } from "@/lib/forms";
 import { formatDate, formatMoney } from "@/lib/format";
+import { count } from "@/lib/plural";
 
 import { LastVisit } from "./last-visit";
 import { loadNextDays } from "./agenda/load";
@@ -26,8 +28,8 @@ const DAY = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit",
 /**
  * "Próximos 7 dias" da Visão geral: o que venceu sem pagamento (primeiro, com "vencido")
  * e o que vem na semana (faturas, DARF, proventos, vencimentos, recorrentes ainda não lançados),
- * até cinco itens; o resto
- * fica na Agenda. Usa as mesmas regras da Agenda (`buildAgenda`), com menos leituras.
+ * até cinco itens; o resto fica na Agenda. Toda linha tem as mesmas colunas (dia, o quê e
+ * valor); a que soma várias cobranças da mesma pessoa abre para mostrar cada uma. Usa as mesmas regras da Agenda (`buildAgenda`), com menos leituras.
  */
 export function NextDaysCard({ hidden }: { hidden: boolean }) {
   const { state, reload } = useResource(loadNextDays);
@@ -68,34 +70,11 @@ export function NextDaysCard({ hidden }: { hidden: boolean }) {
           {items.map((item) => (
             <li key={item.id} className="py-3">
               {item.parts ? (
-                <details>
-                  <summary className="focus-visible:outline-brand flex cursor-pointer items-baseline justify-between gap-3 rounded focus-visible:outline-2">
-                    <span className="min-w-0">
-                      <span className="font-medium">{item.title}</span>{" "}
-                      <span className="text-muted">({item.parts.length} cobranças)</span>
-                    </span>
-                    <Amount item={item} hidden={hidden} />
-                  </summary>
-                  <ul className="text-muted mt-2 flex flex-col gap-1 pl-3">
-                    {item.parts.map((part) => (
-                      <li key={part.id} className="flex items-baseline justify-between gap-3">
-                        <span className="tabular-nums">{day(part.date)}</span>
-                        <Amount item={part} hidden={hidden} />
-                      </li>
-                    ))}
-                  </ul>
-                </details>
+                <Grouped item={item} parts={item.parts} hidden={hidden} />
               ) : (
-                <span className="flex items-baseline justify-between gap-3">
-                  <span className="min-w-0">
-                    <span className="text-muted tabular-nums">{day(item.date)}</span>{" "}
-                    <span className="inline-block font-medium">{item.title}</span>
-                    {item.overdue && (
-                      <span className="bg-warn-bg text-warn-ink ml-2 rounded-full px-2 py-0.5 text-xs font-semibold">
-                        vencido
-                      </span>
-                    )}
-                  </span>
+                <span className={ROW}>
+                  <Day iso={item.date} />
+                  <Title item={item} />
                   <Amount item={item} hidden={hidden} />
                 </span>
               )}
@@ -123,6 +102,65 @@ export function NextDaysCard({ hidden }: { hidden: boolean }) {
         <p className="text-muted text-xs">Sem {state.data.failed.join(", ")} agora.</p>
       )}
     </Card>
+  );
+}
+
+const ROW = "grid grid-cols-[auto_minmax(0,1fr)_auto] items-baseline gap-x-3";
+
+const Day = ({ iso }: { iso: string }) => (
+  <span className="text-muted min-w-10 tabular-nums">{day(iso)}</span>
+);
+
+function Title({ item }: { item: NextDayItem }) {
+  return (
+    <span className="min-w-0 break-words">
+      <span className="font-medium">{item.title}</span>
+      {item.overdue && (
+        <span className="bg-warn-bg text-warn-ink ml-2 rounded-full px-2 py-0.5 text-xs font-semibold">
+          vencido
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** Várias cobranças da mesma pessoa: a soma nas mesmas colunas das outras linhas. */
+export function Grouped({
+  item,
+  parts,
+  hidden,
+}: {
+  item: NextDayItem;
+  parts: AgendaItem[];
+  hidden: boolean;
+}) {
+  const sameDay = parts.every((part) => part.date === item.date);
+  return (
+    <details className="group">
+      <summary
+        className={`${ROW} focus-visible:outline-brand cursor-pointer list-none rounded before:hidden! focus-visible:outline-2`}
+      >
+        <Day iso={item.date} />
+        <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+          <Title item={item} />
+          <span className="text-muted inline-flex items-center gap-0.5 text-xs">
+            {count(parts.length, "cobrança")}
+            <ChevronRightIcon className="size-3.5 transition-transform group-open:rotate-90 motion-reduce:transition-none" />
+          </span>
+        </span>
+        <Amount item={item} hidden={hidden} />
+      </summary>
+      <ul className="text-muted mt-2 flex flex-col gap-1.5 text-xs">
+        {parts.map((part, index) => (
+          <li key={part.id} className={ROW}>
+            {/* O dia só se repete quando muda de uma para outra. */}
+            <span className="min-w-10 text-sm tabular-nums">{!sameDay && day(part.date)}</span>
+            <span className="min-w-0 break-words">{part.what || `Cobrança ${index + 1}`}</span>
+            <Amount item={part} hidden={hidden} />
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 

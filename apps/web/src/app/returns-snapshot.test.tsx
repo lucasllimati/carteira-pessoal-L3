@@ -41,6 +41,18 @@ describe("Gains", () => {
     expect(html).toContain("100,00");
   });
 
+  it("mostra os três períodos, em reais e em %, com o CDI", () => {
+    const html = render({ kind: "ready", data: data({}) });
+    for (const text of ["Este mês", "Este ano", "Desde o início", "Em reais", "Em %"]) {
+      expect(html).toContain(text);
+    }
+    expect(html).toContain("+10,00%");
+    expect(html).toContain("+8,00%");
+    expect(html).toContain("20,00 em proventos");
+    // Mês e ano sem ponto na série dizem isso, em vez de mostrar outro período.
+    expect(html.match(/sem dado ainda/g)).toHaveLength(2);
+  });
+
   it("sem histórico, diz isso", () => {
     const html = render({ kind: "ready", data: data({ points: [], period_gain: null }) });
     expect(html).toContain("Sem histórico de preços");

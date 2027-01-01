@@ -1,9 +1,10 @@
 """Cadastro dos ativos para a distribuição (plano 2026-11-28-asset-distribution).
 
-- `GET /assets/profiles`: os ativos da carteira em uso com classe, moeda, setor,
-  segmento, gestora e região (efetiva e se é automática).
+- `GET /assets/profiles`: os ativos da carteira em uso e os acompanhados (`watched`) com
+  classe, moeda, setor, segmento, gestora e região (efetiva e se é automática).
 - `PUT /assets/{ticker}/profile` / `DELETE`: grava ou apaga o cadastro (404 se o ativo
-  não está na carteira; 422 se o texto tem caractere de controle ou é longo demais).
+  não está na carteira nem na lista de acompanhamento; 422 se o texto tem caractere de
+  controle ou é longo demais).
 - `PUT /assets/{ticker}/fee`: só a taxa de administração ao ano (nula apaga).
 - `GET /assets/groups`, `PUT`/`DELETE /assets/groups/{ticker}`: códigos agrupados nos
   totais de proventos (ADR 0029), automáticos e à mão; da pessoa, em todas as carteiras.
@@ -104,6 +105,7 @@ class ProfileOut(BaseModel):
     notes: str | None = None  # anotação livre da tela do ativo
     annual_fee_pct: str | None = None  # taxa de administração ao ano, digitada
     category: str | None = None  # nome livre da pessoa; não muda imposto nem metas
+    watched: bool = False  # da lista de acompanhamento, sem posição aberta nesta carteira
 
 
 class NotesIn(BaseModel):
@@ -174,6 +176,7 @@ def _out(view: cases.ProfileView) -> ProfileOut:
         notes=view.notes,
         annual_fee_pct=None if view.annual_fee_pct is None else plain(view.annual_fee_pct),
         category=view.category,
+        watched=view.watched,
     )
 
 
@@ -233,7 +236,7 @@ def save_profile(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
 def get_profile(
     ticker: str, user_id: CurrentUserId, repo: Ledger, asset_repo: Assets, profile_repo: Profiles
 ) -> ProfileOut:
-    """O cadastro de um ativo do histórico, aberto ou já vendido (a tela do ativo)."""
+    """O cadastro de um ativo do histórico, aberto ou já vendido, ou só acompanhado."""
     try:
         return _out(cases.profile_of(repo, asset_repo, profile_repo, user_id, ticker))
     except AssetNotFoundError as exc:

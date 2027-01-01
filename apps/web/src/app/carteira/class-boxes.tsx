@@ -11,7 +11,14 @@ import { useConcentrationLimits } from "@/components/use-concentration-limits";
 import { useResource } from "@/components/use-resource";
 import { compareDecimal } from "@/lib/analysis";
 import * as api from "@/lib/api";
-import type { AssetPriceTrend, ClassSlice, CustomClass, Holding, Position } from "@/lib/api";
+import type {
+  AssetPriceTrend,
+  ClassSlice,
+  CustomClass,
+  Holding,
+  Position,
+  WatchItem,
+} from "@/lib/api";
 import {
   boxPath,
   type ClassBox,
@@ -20,6 +27,7 @@ import {
   moveBox,
   orderBoxes,
   saveBoxes,
+  type WatchedAsset,
   weightLabel,
 } from "@/lib/class-boxes";
 import type { ClassKey } from "@/lib/class-key";
@@ -66,8 +74,8 @@ function usePriceTrends(currencies: readonly CurrencyCode[], days: TrendDays, qu
 }
 
 /** Valor patrimonial dos FIIs da lista. Falhou ou não há: a linha do P/VP só não aparece. */
-function useBookValues(positions: Position[], quotes: boolean) {
-  const asked = quotes ? fundTickers(positions).join(",") : "";
+function useBookValues(assets: Parameters<typeof fundTickers>[0], quotes: boolean) {
+  const asked = quotes ? fundTickers(assets).join(",") : "";
   const load = useCallback(
     () =>
       asked
@@ -85,11 +93,15 @@ export type BoxGroup = { currency: CurrencyCode; positions: Position[]; netWorth
 /**
  * Posições por classe: uma caixa por classe, as duas moedas na mesma lista. O cabeçalho inteiro
  * abre e recolhe a caixa; os seis pontinhos mudam a ordem (arrastando com o mouse ou o dedo, ou
- * com as setas do teclado). Ordem e caixas recolhidas ficam neste navegador.
+ * com as setas do teclado). Ordem e caixas recolhidas ficam neste navegador. Os acompanhados
+ * entram na caixa da classe deles, em cinza, sem contar em nenhum total.
  */
 export function ClassBoxes({
   full = false,
   groups,
+  watched = [],
+  watchedLoading = false,
+  onEditWatched = () => undefined,
   rate = null,
   whole = null,
   holdings,
@@ -104,6 +116,10 @@ export function ClassBoxes({
   /** No celular: cartões completos em vez de uma linha por ativo. */
   full?: boolean;
   groups: BoxGroup[];
+  /** Os acompanhados, já filtrados. */
+  watched?: readonly WatchedAsset[];
+  watchedLoading?: boolean;
+  onEditWatched?: (item: WatchItem) => void;
   /** Em "Tudo": reais por dólar. O cabeçalho sai em reais; dentro, cada ativo na sua moeda. */
   rate?: string | null;
   /** Em "Tudo": a carteira inteira em reais, base do peso de cada caixa. */
@@ -126,15 +142,16 @@ export function ClassBoxes({
   const [showing, setShowing] = useState<Position | null>(null);
   const [moved, setMoved] = useState("");
   const limits = useConcentrationLimits();
-  const currencies = groups.map((group) => group.currency);
+  const currencies = groups.filter((g) => g.positions.length > 0).map((g) => g.currency);
   const { trends, drawn, failed } = usePriceTrends(currencies, days, showMarket);
   const year = usePriceTrends(currencies, 365, showMarket).trends;
   const positions = groups.flatMap((group) => group.positions);
-  const books = useBookValues(positions, showMarket);
+  const books = useBookValues([...positions, ...watched.map(({ item }) => item)], showMarket);
   const boxes = orderBoxes(
     groups.flatMap((group) =>
       classBoxes({
         ...group,
+        watched,
         holdings,
         assetClass,
         search,
@@ -244,7 +261,7 @@ export function ClassBoxes({
               }
             />
             <div id={`lista-${box.id}`} hidden={!open}>
-              {open && box.rows.length > 0 && (
+              {open && box.rows.length + box.watched.length > 0 && (
                 <BoxPositions
                   box={box}
                   currency={box.currency}
@@ -254,6 +271,8 @@ export function ClassBoxes({
                   hidden={hidden}
                   onPrice={setShowing}
                   bookValues={books}
+                  watchedLoading={watchedLoading}
+                  onEditWatched={onEditWatched}
                 />
               )}
               {open && box.holdings.length > 0 && (
@@ -344,6 +363,7 @@ function BoxHeader({
   // Em "Tudo" o peso é sobre a carteira inteira; a meta continua sendo a da moeda dela.
   const weight = whole === null ? box.weight : percentOf(inView(box.value), whole, 2);
   const assets = box.rows.length + box.holdings.length;
+  const followed = box.watched.length > 0 && count(box.watched.length, "acompanhado");
   return (
     <header className="hover:bg-mist/40 relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-5 gap-y-3 rounded-2xl p-4 xl:grid-cols-[minmax(12rem,1fr)_auto_6rem_1.25rem]">
       <div className="flex min-w-0 items-center gap-3">
@@ -370,58 +390,67 @@ function BoxHeader({
               name
             )}
           </h3>
-          <p className="text-muted truncate text-xs">
-            {count(assets, "ativo")}
-            {box.currency === "USD" && (rate === null ? " em dólares" : ` · ${own(box.value)}`)}
+          <p className={`text-muted text-xs ${followed ? "" : "truncate"}`}>
+            {assets > 0 && count(assets, "ativo")}
+            {assets > 0 &&
+              box.currency === "USD" &&
+              (rate === null ? " em dólares" : ` · ${own(box.value)}`)}
+            {followed && (assets > 0 ? ` · ${followed}` : followed)}
           </p>
         </div>
       </div>
-      <dl className="order-last col-span-2 grid grid-cols-2 gap-x-5 gap-y-2 text-sm sm:grid-cols-5 xl:order-none xl:col-span-1 xl:grid-cols-[8.5rem_6rem_6.5rem_7.5rem_9.5rem]">
-        <Total label="Valor total" note={<>aplicado {money(box.cost)}</>}>
-          {money(box.value)}
-        </Total>
-        <Total
-          label="Variação"
-          hint="Valor de hoje contra o aplicado, sem os proventos"
-          note={totals.day !== null && <>hoje {formatPercent(totals.day, hidden)}</>}
-        >
-          {totals.change === null ? null : <SignedPercent value={totals.change} hidden={hidden} />}
-        </Total>
-        <Total
-          label="Rentabilidade"
-          hint="A variação somada aos proventos recebidos e ao rendimento da renda fixa"
-          note={
-            totals.returned !== null &&
-            totals.left_out > 0 &&
-            `sem ${count(totals.left_out, "ativo")}`
-          }
-        >
-          {totals.returned === null ? null : (
-            <SignedPercent value={totals.returned} hidden={hidden} />
-          )}
-        </Total>
-        <Total
-          label="Proventos"
-          hint="Recebidos dos ativos desta classe que você tem hoje"
-          className="max-sm:hidden"
-        >
-          {totals.income === "0.00" ? null : money(totals.income)}
-        </Total>
-        <Total
-          label={whole === null ? weightLabel(box.currency) : "% da carteira"}
-          hint="Parte da classe no que você tem, com a renda fixa e sem a reserva"
-          note={
-            box.target !== null && (
-              <>
-                meta {formatShare(box.target, hidden)}
-                {whole !== null && (box.currency === "BRL" ? " dos reais" : " dos dólares")}
-              </>
-            )
-          }
-        >
-          {weight === null ? null : formatShare(weight, hidden)}
-        </Total>
-      </dl>
+      {assets === 0 ? (
+        <span className="max-xl:hidden" />
+      ) : (
+        <dl className="order-last col-span-2 grid grid-cols-2 gap-x-5 gap-y-2 text-sm sm:grid-cols-5 xl:order-none xl:col-span-1 xl:grid-cols-[8.5rem_6rem_6.5rem_7.5rem_9.5rem]">
+          <Total label="Valor total" note={<>aplicado {money(box.cost)}</>}>
+            {money(box.value)}
+          </Total>
+          <Total
+            label="Variação"
+            hint="Valor de hoje contra o aplicado, sem os proventos"
+            note={totals.day !== null && <>hoje {formatPercent(totals.day, hidden)}</>}
+          >
+            {totals.change === null ? null : (
+              <SignedPercent value={totals.change} hidden={hidden} />
+            )}
+          </Total>
+          <Total
+            label="Rentabilidade"
+            hint="A variação somada aos proventos recebidos e ao rendimento da renda fixa"
+            note={
+              totals.returned !== null &&
+              totals.left_out > 0 &&
+              `sem ${count(totals.left_out, "ativo")}`
+            }
+          >
+            {totals.returned === null ? null : (
+              <SignedPercent value={totals.returned} hidden={hidden} />
+            )}
+          </Total>
+          <Total
+            label="Proventos"
+            hint="Recebidos dos ativos desta classe que você tem hoje"
+            className="max-sm:hidden"
+          >
+            {totals.income === "0.00" ? null : money(totals.income)}
+          </Total>
+          <Total
+            label={whole === null ? weightLabel(box.currency) : "% da carteira"}
+            hint="Parte da classe no que você tem, com a renda fixa e sem a reserva"
+            note={
+              box.target !== null && (
+                <>
+                  meta {formatShare(box.target, hidden)}
+                  {whole !== null && (box.currency === "BRL" ? " dos reais" : " dos dólares")}
+                </>
+              )
+            }
+          >
+            {weight === null ? null : formatShare(weight, hidden)}
+          </Total>
+        </dl>
+      )}
       <span className="flex justify-end max-xl:hidden">
         {showMarket && path && (
           <Sparkline

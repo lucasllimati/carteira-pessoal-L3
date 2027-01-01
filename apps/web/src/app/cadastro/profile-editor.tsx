@@ -430,7 +430,10 @@ export function ProfileEditor({
                 <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
                   <legend className="text-sm">
                     <span className="font-semibold">{item.ticker}</span>{" "}
-                    <span className="text-muted">{CLASS_LABEL[item.asset_class]}</span>
+                    <span className="text-muted">
+                      {CLASS_LABEL[item.asset_class]}
+                      {item.watched && " · acompanhando"}
+                    </span>
                     {changed && (
                       <span className="bg-warn-bg text-warn-ink ml-2 rounded-full px-2 py-0.5 text-xs font-medium">
                         não salvo

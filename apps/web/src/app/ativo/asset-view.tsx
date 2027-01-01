@@ -330,24 +330,66 @@ function UnknownAsset({
   currency: Position["currency"];
   quotes: boolean;
 }) {
+  const list = useResource(useCallback(() => api.getWatchlist(false), []));
+  const watched =
+    list.state.kind === "ready" ? list.state.data.items.find((item) => item.ticker === code) : null;
   return (
     <div className="flex min-w-0 flex-col gap-6">
       <section className={`${CARD} min-w-0 items-start`}>
         <h1 className="font-display text-3xl font-semibold">{code}</h1>
         <p className="text-muted text-sm">
-          Este ativo não está nesta carteira: não há compra, venda nem provento com esse código.
+          {watched
+            ? "Você acompanha este ativo sem ter comprado: ele não entra em nenhuma soma da carteira."
+            : "Este ativo não está nesta carteira: não há compra, venda nem provento com esse código."}
         </p>
         <div className="flex flex-wrap gap-3">
           <Link href="/lancamentos" className={BTN_SECONDARY}>
             Lançar uma compra
           </Link>
-          <Link href="/analise/oportunidades" className={BTN_SECONDARY}>
-            Acompanhar sem comprar
-          </Link>
+          {watched ? (
+            <Link href="/carteira" className={BTN_SECONDARY}>
+              Ver em Posições
+            </Link>
+          ) : (
+            <Link href="/analise/oportunidades" className={BTN_SECONDARY}>
+              Acompanhar sem comprar
+            </Link>
+          )}
         </div>
       </section>
+      {watched && (
+        <section
+          id="cadastro"
+          aria-labelledby="cadastro-acompanhado"
+          className={`${CARD} min-w-0 scroll-mt-24`}
+        >
+          <div>
+            <h2 id="cadastro-acompanhado" className={CARD_TITLE}>
+              Cadastro
+            </h2>
+            <p className={SUBTITLE}>
+              O mesmo dos ativos da carteira. Quando você comprar, já está pronto.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-sm font-medium">
+            <span aria-hidden="true">Classe</span>
+            <ClassSelect position={watched} onChanged={list.reload} />
+          </div>
+          <AssetProfileForm
+            ticker={code}
+            trades={[]}
+            onSaved={async () => undefined}
+            onBroker={async () => undefined}
+          />
+        </section>
+      )}
       <AssetRankCard code={code} />
-      <PublicHistoryCard ticker={code} currency={currency} quotes={quotes} price={null} />
+      <PublicHistoryCard
+        ticker={code}
+        currency={watched?.currency ?? currency}
+        quotes={quotes}
+        price={null}
+      />
     </div>
   );
 }

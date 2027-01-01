@@ -48,6 +48,7 @@ export function WhatIf({ watch, positions, classes, currency, hidden }: Props) {
   const amounts = watch.map((item) => ({
     ticker: item.ticker,
     asset_class: item.asset_class,
+    custom_class: item.custom_class,
     amount: parseDecimalInput(typed[item.ticker] ?? "", 2) ?? "0.00",
   }));
   const result = whatIf(classes, positions, amounts);

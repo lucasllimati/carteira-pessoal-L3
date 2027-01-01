@@ -8,7 +8,7 @@ import { AssetName } from "@/components/asset-name";
 import { SignedMoney, SignedPercent } from "@/components/finance";
 import { Sparkline } from "@/components/sparkline";
 import { BTN_LINK } from "@/components/ui";
-import type { Position } from "@/lib/api";
+import type { Position, WatchItem } from "@/lib/api";
 import {
   type BoxRow,
   type BoxSort,
@@ -32,6 +32,7 @@ import { formatPriceToBook, priceToBook, priceToBookNote } from "@/lib/fund-repo
 import { periodLabel } from "@/lib/price-trend";
 
 import { CostPending, Dash } from "./shared";
+import { WATCHED_COLUMNS, WatchedCard, WatchedRow } from "./watched-rows";
 
 // Mais estreitas que as das outras tabelas: aqui são dezessete colunas.
 const th = "px-3 py-3 font-medium whitespace-nowrap first:pl-4 last:pr-4";
@@ -76,15 +77,23 @@ export function BoxPositions({
   hidden,
   onPrice,
   bookValues,
+  watchedLoading = false,
+  onEditWatched,
   full = true,
 }: Omit<CellProps, "row"> & {
   box: ClassBox;
+  watchedLoading?: boolean;
+  onEditWatched: (item: WatchItem) => void;
   currency: CurrencyCode;
   /** No celular: cartões completos ou uma linha por ativo, que abre no toque. */
   full?: boolean;
 }) {
   const [sort, setSort] = useState<BoxSort>(DEFAULT_SORT);
-  const columns = COLUMNS.filter((key) => showMarket || !QUOTE_COLUMNS.has(key));
+  // Numa classe só de acompanhados, as colunas de quem tem o ativo ficariam todas vazias.
+  const columns = COLUMNS.filter(
+    (key) =>
+      (showMarket || !QUOTE_COLUMNS.has(key)) && (box.rows.length > 0 || WATCHED_COLUMNS.has(key)),
+  );
   const rows = sortRows(box.rows, sort, days);
   const { name } = box;
   return (
@@ -122,6 +131,17 @@ export function BoxPositions({
               onPrice={onPrice}
               bookValues={bookValues}
               full={full}
+            />
+          ))}
+          {box.watched.map((asset) => (
+            <WatchedCard
+              key={asset.item.ticker}
+              asset={asset}
+              days={days}
+              loading={watchedLoading}
+              showMarket={showMarket}
+              bookValues={bookValues}
+              onEdit={onEditWatched}
             />
           ))}
         </ul>
@@ -179,6 +199,17 @@ export function BoxPositions({
                   />
                 ))}
               </tr>
+            ))}
+            {box.watched.map((asset) => (
+              <WatchedRow
+                key={asset.item.ticker}
+                columns={columns}
+                asset={asset}
+                days={days}
+                loading={watchedLoading}
+                bookValues={bookValues}
+                onEdit={onEditWatched}
+              />
             ))}
           </tbody>
         </table>

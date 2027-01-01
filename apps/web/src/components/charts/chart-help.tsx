@@ -28,6 +28,7 @@ export function ChartHelp({ lines }: { lines: string[] }) {
 }
 
 const POINT = "Toque ou passe o mouse para ver os valores; no teclado, use as setas.";
+const PICK = "Toque num nome da legenda para esconder ou mostrar.";
 
 type Series = { name: string; kind?: "bar" | "mark" };
 
@@ -59,6 +60,7 @@ export function columnHelp({
     ...(stacked && bars.length > 1 ? ["Cada cor é uma parte; juntas, dão o total."] : []),
     ...(mark ? [`O traço marca: ${mark.name}.`] : []),
     ...(peak ? [`Maior coluna: ${peak}.`] : []),
+    ...(series.length > 1 ? [PICK] : []),
     POINT,
   ];
 }
@@ -66,6 +68,7 @@ export function columnHelp({
 export const valueHelp = (names: { market: string; invested: string }): string[] => [
   `A área é ${lower(names.market)}; a linha é ${lower(names.invested)}.`,
   "Área acima da linha é ganho; abaixo dela, perda.",
+  PICK,
   POINT,
 ];
 
@@ -76,12 +79,14 @@ export const indexHelp = (percent: boolean, main: string | undefined): string[] 
     ? "Todas as linhas começam em 0%: a mais alta no fim foi a que mais rendeu no período."
     : "Cada linha é um cenário, em dinheiro.",
   ...(main ? [`A linha mais grossa é: ${main}.`] : []),
+  PICK,
   POINT,
 ];
 
 export const curveHelp = (names: { curve: string; real: string }): string[] => [
   `A linha é ${lower(names.curve)}; as bolinhas são ${lower(names.real)}.`,
   "O eixo não começa no zero, para a diferença aparecer.",
+  PICK,
   POINT,
 ];
 

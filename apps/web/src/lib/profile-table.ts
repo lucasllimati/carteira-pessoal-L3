@@ -21,6 +21,8 @@ export type TableRow = {
   /** O nome da classe, também o das criadas pela pessoa. */
   className: string;
   currency: CurrencyCode;
+  /** Só acompanhado: sem valor e fora da %. */
+  watched: boolean;
   amount: string;
   percent: number;
   sector: string | null;
@@ -83,7 +85,19 @@ export function profileRows({
   const total = sumMoney(inCurrency.map(cost));
   const byTicker = new Map(profiles.map((item) => [item.ticker, item]));
   const query = search.trim().toUpperCase();
-  const rows = inCurrency
+  const currencies = new Set(positions.map((p) => p.currency));
+  const held = new Set(positions.map((p) => p.ticker));
+  // O acompanhado tem o mesmo cadastro; numa moeda que a pessoa não tem, não há filtro para ele.
+  const followed = profiles
+    .filter(
+      (p) =>
+        p.watched &&
+        !held.has(p.ticker) &&
+        (rate !== null || p.currency === currency || !currencies.has(p.currency)) &&
+        (!assetClass || p.asset_class === assetClass),
+    )
+    .map((p) => ({ ...p, total_cost: "0.00", custom_class: null }));
+  const rows = [...inCurrency, ...followed]
     .filter((p) => !query || p.ticker.includes(query))
     .map((p): TableRow => {
       const item = byTicker.get(p.ticker);
@@ -93,6 +107,7 @@ export function profileRows({
         assetClass: p.asset_class,
         className: classNameOf(p),
         currency: p.currency,
+        watched: !held.has(p.ticker),
         amount: p.total_cost,
         percent: sharePercent(cost(p), total),
         sector: item?.sector ?? null,

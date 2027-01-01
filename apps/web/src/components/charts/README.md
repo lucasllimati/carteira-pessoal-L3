@@ -5,7 +5,7 @@ Gráficos próprios, sem biblioteca, seguindo a skill `dataviz`:
 - marcas finas, com ponta arredondada de 4 px na linha de base;
 - grade tracejada discreta;
 - dica no hover, no toque e no foco do teclado, sempre pela `chart-tip.tsx`;
-- legenda sempre, e um "?" que diz como ler (`chart-help.tsx`);
+- legenda sempre (com duas séries ou mais, tocar num nome esconde ou mostra; `chart-legend.tsx`), e um "?" que diz como ler (`chart-help.tsx`);
 - uma `<table>` com os mesmos números: nas colunas, abre em "Ver em tabela"; nos outros, só para leitor de tela.
 
 Os números chegam prontos para desenhar (`toChartNumber`), e os textos já vêm formatados, ou ocultos, de quem chama. Os gráficos nunca fazem conta com dinheiro para exibir saldo. Colunas, evolução, rosca e índices têm uma tabela para leitor de tela dentro de um `div` com `sr-only` (o mapa de blocos mostra a tabela num `<details>`): a tabela sozinha ignora a largura de 1 px e empurraria a página para os lados em 360 px.
@@ -14,6 +14,8 @@ Os números chegam prontos para desenhar (`toChartNumber`), e os textos já vêm
 | --- | --- |
 | `chart-tip.tsx` | A caixinha dos gráficos, uma só para todos: título, valor principal em destaque e poucas linhas de contexto (numa pilha, as quatro maiores partes e "e mais N"). Em gráfico largo fica ao lado do ponto, no lado livre; em gráfico estreito vira a faixa embaixo, que sem escolha mostra o ponto mais recente. |
 | `chart-tip.test.tsx` | Lado da caixinha, partes da pilha, faixa sem escolha, valores ocultos e um só Tab nas colunas. |
+| `chart-legend.tsx` | `ChartLegend` e `useLegend`: a legenda de todo gráfico. Cada nome é um botão (`aria-pressed`) que esconde ou mostra a série, e a escala se ajusta ao que ficou; esconder a última traz todas de volta. Com uma série só, não há botão. A tabela do gráfico continua com todos os números. |
+| `chart-legend.test.tsx` | Esconder, mostrar, a última série e a legenda de uma série só. |
 | `chart-help.tsx` | `ChartHead`: legenda e o "?" "Como ler" de todo gráfico, com o texto montado do próprio gráfico. `changeFrom`: a mudança contra a coluna anterior (`compare` no `ColumnChart`), que não compara o mês ou ano em curso. |
 | `chart-help.test.tsx` | Testes dos textos, da comparação e do alto do gráfico. |
 | `column-chart.test.tsx` | Teste de render (`renderToStaticMarkup`, sem DOM): com `hidden`, o aviso no lugar das colunas e nenhum valor no HTML; sem `hidden`, as colunas. |
