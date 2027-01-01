@@ -2,7 +2,7 @@
 
 Tudo o que a Carteira faz, tela por tela e na ordem do menu. Este arquivo muda junto com o app: um teste (`apps/web/src/lib/screens-doc.test.ts`) falha se uma tela ou aba ficar de fora.
 
-**Última atualização:** 30/12/2026.
+**Última atualização:** 01/01/2027.
 
 ## Como o app é organizado
 
@@ -85,6 +85,15 @@ Quantas cotas fazem o rendimento de um mês comprar uma cota nova.
 - **Aporte do mês:** planejado e feito.
 - **Tenho um valor para aportar:** o que comprar para fechar mais metas.
 - **Mês a mês:** a evolução de cada ativo desde janeiro.
+
+## Posições: Comunicados (`/comunicados`)
+
+O que as empresas e os fundos que você tem ou acompanha publicaram, com o link do documento oficial.
+
+- **Próximas assembleias:** data, ativo e a convocação.
+- **Lista de conferência:** "Para ver", "Ver depois", "Já vi" e "Dispensados". Marque um por um ou a lista inteira; dá para desfazer. O que você marca fica guardado, mesmo se vender o ativo.
+- **Filtros** por ativo, período e tipo: fato relevante, resultado, relatório gerencial, assembleia, apresentação, aviso aos acionistas, oferta de cotas e outros.
+- Vem da CVM, que atualiza cerca de uma vez por semana; a tela diz até que dia ela publicou. Fundos de infraestrutura e ETFs entregam pouca coisa por lá.
 
 ## Posições: Cadastro dos ativos (`/cadastro`)
 
@@ -428,6 +437,15 @@ A última leitura de cada fonte e o que fazer com a que parou.
 
 - Vencidos e próximos 60 dias: DARF, faturas, proventos, vencimentos e contas.
 - Datas do ano e arquivo para o calendário do celular.
+
+## Patrimônio: Inflação (`/inflacao`)
+
+Quanto os preços subiram de verdade, em três medidas.
+
+- **No país (IPCA):** 12 meses e último mês, com cada grupo: alimentação, habitação, transportes, saúde e os outros. Vem do IBGE, uma vez por dia.
+- **No seu bolso:** a mesma alta de cada grupo, com o peso dos **seus** gastos em Finanças no lugar do peso da família média. Funciona a partir de um mês com gastos.
+- **Sua cesta:** escolha de 10 a 20 produtos que você sempre compra e anote o preço uma vez por mês. Como os produtos não mudam, a diferença é só preço. Mostra quanto a cesta subiu, quanto custa por mês e a mudança de cada produto.
+- É diferente de "Sua inflação", em Finanças → Tendências, que mostra quanto o seu **gasto** mudou, mesmo por ter comprado mais.
 
 ## Resumos: Fechamento do mês (`/fechamento`)
 

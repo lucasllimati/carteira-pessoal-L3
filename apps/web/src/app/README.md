@@ -32,6 +32,8 @@
 | `reserva` | `/reserva` | Reserva de emergência fora do patrimônio: valor, meta em meses de custo, rendimento por mês e onde está ([README](reserva/README.md)). |
 | `lancamentos` | `/lancamentos` | Compras e vendas por mês e extrato com busca, filtros, novo, editar e excluir manuais ([README](lancamentos/README.md)). |
 | `decisoes` | `/decisoes` | Diário de decisões: por que comprou, vendeu ou manteve, espera antes de agir e revisão ([README](decisoes/README.md)). |
+| `comunicados` | `/comunicados` | Comunicados das empresas e dos fundos, com o que já viu e o que fica para depois, aba de Posições ([README](comunicados/README.md)). |
+| `inflacao` | `/inflacao` | Inflação por grupo, no bolso da pessoa e na cesta fixa dela, aba de Patrimônio ([README](inflacao/README.md)). |
 | `imposto` | `/imposto` | Imposto de renda: apuração mensal com DARF e o que vai para a declaração (IRPF) ([README](imposto/README.md)). |
 | `financas` | `/financas` | Finanças por pessoa: resumo, lançamentos, cartões, contas, importar, orçamento, previsão e regras ([README](financas/README.md)). |
 | `conta` | `/conta` | Conta e privacidade (LGPD): baixar meus dados, ver e desconectar aparelhos e apagar a conta ([README](conta/README.md)). Também **trocar senha**. |

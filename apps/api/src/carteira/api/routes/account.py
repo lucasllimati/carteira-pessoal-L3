@@ -16,8 +16,10 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from carteira.adapters import postgres_backup
+from carteira.adapters.persistence.basket import BasketRepository
 from carteira.adapters.persistence.fgts import FgtsRepository
 from carteira.adapters.persistence.finance import FinanceRepository
+from carteira.adapters.persistence.notices import NoticeMarkRepository
 from carteira.adapters.persistence.passkeys import PasskeyRepository
 from carteira.adapters.persistence.phones import PhoneRepository
 from carteira.adapters.persistence.portfolios import PortfolioRepository
@@ -143,12 +145,14 @@ def _account_data(user_repo: Users, session_repo: Sessions, db: DbSession) -> ac
         reserve=ReserveRepository(db),
         asset_settings=AssetSettingsRepository(db, None),
         watchlist=WatchlistRepository(db),
+        notices=NoticeMarkRepository(db),
         tax=TaxRepository(db),
         concentration=ConcentrationRepository(db),
         rebalance=RebalanceRepository(db),
         passkeys=PasskeyRepository(db),
         phones=PhoneRepository(db),
         reasons=PurchaseReasonRepository(db),
+        basket=BasketRepository(db),
         fgts=FgtsRepository(db),
         two_factor=TwoFactorRepository(db),
         portfolios=PortfolioRepository(db),

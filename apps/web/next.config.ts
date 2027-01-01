@@ -65,6 +65,7 @@ const nextConfig: NextConfig = {
         "assets",
         "allocation",
         "watchlist",
+        "notices",
         "market",
         "tax",
         "holdings",

@@ -42,8 +42,8 @@ export const OVERVIEW: NavItem = { href: "/", label: "Visão geral", Icon: Overv
 export const POSITIONS: NavItem = {
   href: "/carteira",
   label: "Posições",
-  hint: "Ativos, exterior, número mágico e cadastro",
-  also: ["/exterior", "/metas", "/cadastro"],
+  hint: "Ativos, exterior, número mágico, comunicados e cadastro",
+  also: ["/exterior", "/metas", "/comunicados", "/cadastro"],
   Icon: PositionsIcon,
 };
 export const FINANCES: NavItem = {
@@ -146,8 +146,8 @@ export const GROUPS: { label: string | null; items: NavItem[] }[] = [
       {
         href: "/patrimonio",
         label: "Patrimônio",
-        hint: "Patrimônio líquido, taxa de poupança e objetivos",
-        also: ["/objetivos"],
+        hint: "Patrimônio líquido, objetivos e inflação",
+        also: ["/objetivos", "/inflacao"],
         Icon: TargetIcon,
       },
       {
@@ -184,6 +184,7 @@ export const SECTIONS: readonly (readonly Tab[])[] = [
     { href: "/carteira", label: "Ativos" },
     { href: "/exterior", label: "Exterior e dólar" },
     { href: "/metas", label: "Número mágico" },
+    { href: "/comunicados", label: "Comunicados" },
     { href: "/cadastro", label: "Cadastro dos ativos" },
   ],
   [
@@ -212,6 +213,7 @@ export const SECTIONS: readonly (readonly Tab[])[] = [
   [
     { href: "/patrimonio", label: "Patrimônio" },
     { href: "/objetivos", label: "Objetivos" },
+    { href: "/inflacao", label: "Inflação" },
   ],
   [
     { href: "/fechamento", label: "Fechamento do mês" },
