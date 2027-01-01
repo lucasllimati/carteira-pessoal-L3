@@ -1094,6 +1094,19 @@ def _check_slot(gate: ReportGate, user_id: uuid.UUID) -> Iterator[None]:
         ) from None
 
 
+def _period(months: int, start: date | None, end: date | None, today: date) -> check_cases.Period:
+    """As datas vêm as duas ou nenhuma, em ordem, sem passar de hoje nem do teto de meses."""
+    if start is None and end is None:
+        return check_cases.Period(months)
+    oldest = YearMonth.from_date(today).shift(1 - check_cases.MAX_MONTHS).first_day()
+    if start is None or end is None or not oldest <= start <= min(end, today):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "Escolha o começo e o fim, em ordem, a partir de até 20 anos atrás.",
+        )
+    return check_cases.Period(months, start, min(end, today))
+
+
 @router.get("/yahoo-check", dependencies=[Depends(require_web_client)])
 def yahoo_check(  # noqa: PLR0917 - sessão, provedor, trava, data e período
     user_id: Annotated[uuid.UUID, Depends(logged_in_user_id)],
@@ -1102,10 +1115,14 @@ def yahoo_check(  # noqa: PLR0917 - sessão, provedor, trava, data e período
     gate: Annotated[ReportGate, Depends(get_income_check_gate)],
     today: Today,
     months: Annotated[int, Query(ge=1, le=check_cases.MAX_MONTHS)] = 24,
+    start: date | None = None,
+    end: date | None = None,
     x_carteira_portfolio: PortfolioHeader = None,
 ) -> IncomeCheckOut:
     """Diferenças entre os proventos lançados e os do Yahoo (só leitura, opt-in pelo
-    clique). Lê numa transação curta e chama o Yahoo sem conexão do banco aberta."""
+    clique). Lê numa transação curta e chama o Yahoo sem conexão do banco aberta. Com
+    `start` e `end`, só essas datas (`months` não conta)."""
+    period = _period(months, start, end, today)
     with _check_slot(gate, user_id):
         with transaction(factory) as session:
             portfolio_id = resolve_portfolio(
@@ -1116,7 +1133,7 @@ def yahoo_check(  # noqa: PLR0917 - sessão, provedor, trava, data e período
                 IncomeRepository(session, portfolio_id),
                 user_id,
                 today=today,
-                months=months,
+                period=period,
             )
         result = check_cases.check_income(data, provider, today=today)
     return IncomeCheckOut(
@@ -1139,6 +1156,8 @@ class HistoryIn(BaseModel):
     """O que gravar da conferência: pelo menos uma das três coisas."""
 
     months: Annotated[int, Field(ge=1, le=check_cases.MAX_MONTHS)]
+    start: date | None = None  # com `end`: só essas datas
+    end: date | None = None
     add_missing: bool = False
     # Só os que a pessoa viu e escolheu (`fix_id` da conferência).
     fix: Annotated[list[uuid.UUID], Field(max_length=1000)] = Field(default_factory=list)
@@ -1178,10 +1197,11 @@ def apply_yahoo_history(  # noqa: PLR0917 - corpo, sessão, provedores, trava e 
     """Grava o que a conferência achou (ADR 0025): o que falta entra estimado por cota e os
     lançados à mão escolhidos, de total fixo, viram por cota. Três fases, como a busca na B3: lê,
     pergunta ao Yahoo sem conexão aberta e, sob a trava da pessoa, lê de novo e grava."""
+    period = _period(body.months, body.start, body.end, today)
 
     def load(stores: estimate_cases.Stores) -> check_cases.CheckInput:
         return check_cases.load_check_input(
-            stores.ledger, stores.income, user_id, today=today, months=body.months
+            stores.ledger, stores.income, user_id, today=today, period=period
         )
 
     def stores_of(session: Session) -> estimate_cases.Stores:

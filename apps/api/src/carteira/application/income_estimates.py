@@ -142,12 +142,21 @@ def _reconcile(
         marks |= {b3_com_key(code, near) for code in codes for near in nearby(day)}
         if marks.isdisjoint(dismissed):
             wanted[yahoo_key(event.ticker, day)] = (event, gross)
+    # Depois do fim escolhido, o que já está gravado fica como está e nada entra.
+    late = {
+        yahoo_key(item.ticker, com_date(item.ex_date))
+        for item in missing
+        if item.ex_date and data.end and item.ex_date > data.end
+    }
+    wanted = {key: found for key, found in wanted.items() if key not in late}
     answered = set(checked)
     stale: list[uuid.UUID] = []
     for view in data.yahoo:
         # Pela data com: o pagamento pode cair no período e a data-ex, antes dele.
         day = view.event.ex_date or view.event.pay_date
         if view.event.ticker not in answered or day < com_date(data.start):
+            continue
+        if view.dedupe_key in late or (data.end and day > data.end):
             continue
         if wanted.get(view.dedupe_key) == (view.event, view.gross_amount):
             del wanted[view.dedupe_key]

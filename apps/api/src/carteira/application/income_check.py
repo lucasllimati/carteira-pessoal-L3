@@ -69,10 +69,20 @@ class IncomeCheck:
 
 
 @dataclass(frozen=True, slots=True)
+class Period:
+    """Os últimos `months` meses (o atual conta) ou, com `start`, as datas escolhidas."""
+
+    months: int
+    start: date | None = None
+    end: date | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class CheckInput:
     """O que a conferência lê do banco, numa transação curta (antes de chamar o Yahoo)."""
 
     start: date
+    end: date | None  # só com as datas escolhidas
     lookback: date
     entries: list[LedgerEntry]
     recorded: list[IncomeEvent]
@@ -89,10 +99,10 @@ def load_check_input(
     user_id: uuid.UUID,
     *,
     today: date,
-    months: int,
+    period: Period,
 ) -> CheckInput:
-    months = max(1, min(months, MAX_MONTHS))
-    start = YearMonth.from_date(today).shift(1 - months).first_day()
+    months = max(1, min(period.months, MAX_MONTHS))
+    start = period.start or YearMonth.from_date(today).shift(1 - months).first_day()
     entries = ledger.list_ledger(user_id)
     views = list_income(income_repo, ledger, user_id)
     lookback = start - timedelta(days=MAX_PAY_GAP_DAYS)
@@ -112,6 +122,7 @@ def load_check_input(
         currencies.setdefault(event.ticker, event.amount.currency)
     return CheckInput(
         start=start,
+        end=period.end,
         lookback=lookback,
         entries=entries,
         recorded=recorded,
@@ -244,4 +255,16 @@ def check_income(
     data: CheckInput, provider: DividendHistoryProvider, *, today: date
 ) -> IncomeCheck:
     """Pede ao provedor e compara: a conferência inteira, só leitura."""
-    return compare(data, fetch(data, provider, today=today))
+    found = compare(data, fetch(data, provider, today=today))
+    if data.end is None:
+        return found
+    # Datas escolhidas: o pagamento manda; sem ele (o que falta), a data-ex.
+    return replace(
+        found,
+        items=[i for i in found.items if _inside(data, i.pay_date or i.ex_date)],
+        dates=[d for d in found.dates if _inside(data, d.proposal.pay_date)],
+    )
+
+
+def _inside(data: CheckInput, day: date | None) -> bool:
+    return day is not None and data.start <= day and (data.end is None or day <= data.end)

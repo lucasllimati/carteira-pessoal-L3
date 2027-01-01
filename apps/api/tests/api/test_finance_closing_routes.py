@@ -233,5 +233,9 @@ def test_the_money_ahead_never_counts_on_what_others_owe(api: TestClient) -> Non
         "2026-12-28": ["Aluguel"],
         "2027-01-28": ["Aluguel"],
     }
+    longer = api.get(f"{URL}/ahead?days=90", headers=WEB).json()
+    assert len(longer["days"]) == 91
+    assert sum(len(d["items"]) for d in longer["days"]) > 3
+    assert api.get(f"{URL}/ahead?days=181", headers=WEB).status_code == 422
     api.cookies.clear()
     assert api.get(f"{URL}/ahead", headers=WEB).status_code == 401

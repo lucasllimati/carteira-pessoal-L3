@@ -23,7 +23,7 @@ motivo e as observações ficam cifrados. O app não cobra ninguém: só lembra 
 
 import re
 import uuid
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from decimal import Decimal
@@ -402,6 +402,15 @@ def update_receivable(fin: Finance, receivable_id: uuid.UUID, data: ReceivableIn
         raise FinanceConflictError("Você desistiu deste. Desfaça antes.")
     _fill(fin, row, data)
     fin.audit.record(fin.user_id, "finance.receivable_updated", "dinheiro a receber")
+
+
+def remind_all(fin: Finance, receivable_ids: Collection[uuid.UUID], remind_on: date) -> None:
+    """O mesmo dia de cobrar em vários: todos ou nenhum."""
+    fin.repo.lock_user(fin.user_id)
+    rows = [_open_row(fin, key) for key in dict.fromkeys(receivable_ids)]
+    for row in rows:
+        row.remind_on = remind_on
+    fin.audit.record(fin.user_id, "finance.receivable_updated", f"dia de cobrar: {len(rows)}")
 
 
 def _open_row(fin: Finance, receivable_id: uuid.UUID) -> FinanceReceivableRow:

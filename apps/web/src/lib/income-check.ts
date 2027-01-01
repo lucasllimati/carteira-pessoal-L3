@@ -4,16 +4,42 @@ import type {
   IncomeCheckItem,
   IncomeDateChange,
   IncomeHistoryResult,
+  IncomePeriod,
 } from "./api";
 
-/** O teto da API: 20 anos, ou seja, desde a primeira compra. */
-export const WHOLE_HISTORY = 240;
-export const CHECK_PERIODS: [months: number, label: string][] = [
-  [WHOLE_HISTORY, "Desde a primeira compra"],
-  [60, "Últimos 5 anos"],
-  [24, "Últimos 2 anos"],
-  [12, "Últimos 12 meses"],
+export type PeriodKey = "recent" | "last" | "this" | "12" | "24" | "60" | "240" | "dates";
+export const CHECK_PERIODS: [key: PeriodKey, label: string][] = [
+  ["recent", "Mês passado e este"],
+  ["last", "Só o mês passado"],
+  ["this", "Só este mês"],
+  ["12", "Últimos 12 meses"],
+  ["24", "Últimos 2 anos"],
+  ["60", "Últimos 5 anos"],
+  ["240", "Desde a primeira compra"],
+  ["dates", "Escolher as datas"],
 ];
+
+/** O período escolhido, como a API entende; `null` com as datas faltando ou trocadas. */
+export function periodOf(
+  key: PeriodKey,
+  today: string,
+  dates: { start: string; end: string },
+): IncomePeriod | null {
+  if (key === "recent") return { months: 2 };
+  if (key === "this") return { months: 1 };
+  if (key === "last") {
+    const [year, month] = today.split("-").map(Number);
+    const day = (d: Date) => d.toISOString().slice(0, 10);
+    return {
+      months: 1,
+      start: day(new Date(Date.UTC(year, month - 2, 1))),
+      end: day(new Date(Date.UTC(year, month - 1, 0))),
+    };
+  }
+  if (key !== "dates") return { months: Number(key) };
+  const { start, end } = dates;
+  return start && end && start <= end && start <= today ? { months: 1, start, end } : null;
+}
 
 /** Os que o app consegue lançar: o Yahoo tem, a carteira não, e há valor calculado. */
 export const missingItems = (items: IncomeCheckItem[]) =>
