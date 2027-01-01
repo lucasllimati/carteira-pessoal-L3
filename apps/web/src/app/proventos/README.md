@@ -10,7 +10,7 @@
 | `outlook-months.tsx` | `OutlookMonths`: cada mês à frente, com o confirmado (dia do pagamento) e a projeção (de onde saiu) abertos por ativo. `sureLines` só mostra os dias quando eles fecham com o total do mês. |
 | `outlook-months.test.tsx` | Só o confirmado, só a projeção, vazio, valores ocultos e pagamentos que não fecham com o total. |
 | `income-picker.tsx` | `IncomePicker`: o filtro único da tela (tipo, classe e ativo), com etiquetas que saem no toque (`lib/income-picks.ts`). |
-| `income-calendar.tsx` | `IncomeCalendar`: o mês em calendário, com pagamentos e datas com; os acompanhados só entram a pedido e com as cotações ligadas, porque o código deles sai para o histórico público (até 12). |
+| `income-calendar.tsx` | `IncomeCalendar`: o mês em calendário, com pagamentos e datas com; os acompanhados só entram a pedido e com as cotações ligadas, porque o código deles sai para o histórico público (até 12). Tocar num nome da legenda (pagamento, data com, acompanhado) esconde ou mostra aquele tipo, também na lista embaixo. |
 | `paid-account.tsx` | `PaidValue`: um valor da tabela "Por ativo" da análise com a conta numa caixa (médias, por cota e cada mês recebido). |
 | `paid-account.test.tsx` | Testes de `paid-account.tsx`. |
 | `projection-account.tsx` | `AccountValue`: um valor da tabela "Ativo por ativo" com o por cota usado embaixo e a conta completa numa caixa (mouse, toque ou teclado). |

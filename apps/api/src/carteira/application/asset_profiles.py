@@ -1,10 +1,12 @@
 """Cadastro dos ativos para a distribuição da carteira (plano 2026-11-28-asset-distribution).
 
-- `list_profiles`: cada ativo do ledger da carteira em uso, com classe, moeda, setor,
-  segmento, gestora e a região efetiva (escolhida ou automática).
-- `profile_of`: o cadastro de um ativo do histórico (também o já vendido), para a tela
-  do ativo; `save_notes` grava só a anotação livre dele e `save_fee`, só a taxa ao ano.
-- `save_profile` / `clear_profile`: o ativo precisa estar na carteira (404 se não);
+- `list_profiles`: cada ativo aberto da carteira em uso e cada um da lista de
+  acompanhamento (`watched`), com classe, moeda, setor, segmento, gestora e a região efetiva
+  (escolhida ou automática).
+- `profile_of`: o cadastro de um ativo do histórico (também o já vendido) ou acompanhado,
+  para a tela do ativo; `save_notes` grava só a anotação livre dele e `save_fee`, só a taxa ao ano.
+- `save_profile` / `clear_profile`: o ativo precisa estar na carteira ou na lista de
+  acompanhamento (404 se não);
   textos limpos no domínio; auditoria sem os textos.
 - Sugestão (ADR 0012), em duas pontas com os terceiros no meio sem conexão aberta:
   `funds_lacking_registry` (FIIs e ETFs para a CVM) e
@@ -72,6 +74,7 @@ class ProfileView:
     notes: str | None = None
     annual_fee_pct: Decimal | None = None
     category: str | None = None  # nome livre da pessoa
+    watched: bool = False  # só acompanhado: sem posição aberta na carteira em uso
 
 
 MAX_NOTES = 1000
@@ -106,9 +109,17 @@ def _currencies(entries: Sequence[LedgerEntry]) -> dict[str, Currency]:
 def _classes(
     ledger: LedgerRepository, assets: AssetRepository, user_id: uuid.UUID
 ) -> dict[str, tuple[AssetClass, Currency]]:
-    currencies = _currencies(ledger.list_ledger(user_id))
+    """Os ativos abertos e os acompanhados; nos que estão nos dois, vale a moeda da posição."""
+    currencies = assets.watched(user_id) | _currencies(ledger.list_ledger(user_id))
     classes = resolve_classes(sorted(currencies.items()), assets.classes(user_id))
     return {ticker: (classes[ticker], currency) for ticker, currency in currencies.items()}
+
+
+def _currency(
+    ledger: LedgerRepository, profiles: AssetProfileRepository, user_id: uuid.UUID, code: str
+) -> Currency | None:
+    """A moeda do ativo no histórico ou, sem nada nele, na lista de acompanhamento."""
+    return ledger.currency_of(user_id, code) or profiles.watched(user_id).get(code)
 
 
 def list_profiles(
@@ -118,14 +129,20 @@ def list_profiles(
     user_id: uuid.UUID,
 ) -> list[ProfileView]:
     rows = profiles.list_rows(user_id)
+    held = _currencies(ledger.list_ledger(user_id))
     return [
-        _view(ticker, asset_class, currency, rows.get(ticker))
+        _view(ticker, asset_class, currency, rows.get(ticker), watched=ticker not in held)
         for ticker, (asset_class, currency) in sorted(_classes(ledger, assets, user_id).items())
     ]
 
 
 def _view(
-    ticker: str, asset_class: AssetClass, currency: Currency, row: AssetProfileRow | None
+    ticker: str,
+    asset_class: AssetClass,
+    currency: Currency,
+    row: AssetProfileRow | None,
+    *,
+    watched: bool = False,
 ) -> ProfileView:
     chosen = Region(row.region) if row and row.region else None
     return ProfileView(
@@ -143,6 +160,7 @@ def _view(
         notes=row.notes if row else None,
         annual_fee_pct=row.annual_fee_pct if row else None,
         category=row.category if row else None,
+        watched=watched,
     )
 
 
@@ -153,14 +171,17 @@ def profile_of(
     user_id: uuid.UUID,
     ticker: str,
 ) -> ProfileView:
-    """O cadastro de um ativo do histórico da carteira, aberto ou já vendido (a tela do
-    ativo). Fora do histórico = `AssetNotFoundError` (404)."""
+    """O cadastro de um ativo do histórico da carteira, aberto ou já vendido, ou da lista de
+    acompanhamento (a tela do ativo). Fora dos dois = `AssetNotFoundError` (404)."""
     code = normalize_ticker(ticker)
-    currency = ledger.currency_of(user_id, code)
+    followed = profiles.watched(user_id)
+    currency = ledger.currency_of(user_id, code) or followed.get(code)
     if currency is None:
         raise AssetNotFoundError("Ativo não encontrado na sua carteira.")
     classes = resolve_classes([(code, currency)], assets.classes(user_id))
-    return _view(code, classes[code], currency, profiles.list_rows(user_id).get(code))
+    watched = code in followed and code not in _currencies(ledger.list_ledger(user_id))
+    row = profiles.list_rows(user_id).get(code)
+    return _view(code, classes[code], currency, row, watched=watched)
 
 
 def clean_notes(raw: str | None) -> str | None:
@@ -191,7 +212,7 @@ def save_notes(  # noqa: PLR0917 - repositórios + pessoa + ativo + texto, como 
         msg = "Não use número de conta, cartão ou CPF na anotação."
         raise InvalidProfileError(msg)
     ledger.lock_user(user_id)
-    if ledger.currency_of(user_id, code) is None:
+    if _currency(ledger, profiles, user_id, code) is None:
         raise AssetNotFoundError("Ativo não encontrado na sua carteira.")
     profiles.save_notes(user_id, code, text)
     audit.record(user_id, "asset.notes_set", f"{code}: anotação {'salva' if text else 'apagada'}")
@@ -209,7 +230,7 @@ def save_fee(  # noqa: PLR0917 - repositórios + pessoa + ativo + taxa, como sav
     """Grava só a taxa de administração ao ano do ativo (nula apaga)."""
     code = normalize_ticker(ticker)
     ledger.lock_user(user_id)
-    if ledger.currency_of(user_id, code) is None:
+    if _currency(ledger, profiles, user_id, code) is None:
         raise AssetNotFoundError("Ativo não encontrado na sua carteira.")
     profiles.save_fee(user_id, code, annual_fee_pct)
     done = "apagada" if annual_fee_pct is None else "salva"
@@ -267,7 +288,7 @@ def save_profiles(
             ) from None
     ledger.lock_user(user_id)  # serializa com a sugestão da B3
     for values in cleaned:
-        if ledger.currency_of(user_id, values["ticker"] or "") is None:
+        if _currency(ledger, profiles, user_id, values["ticker"] or "") is None:
             msg = f"{values['ticker']}: ativo não encontrado na sua carteira."
             raise AssetNotFoundError(msg)
     for item, values in zip(items, cleaned, strict=True):
@@ -311,7 +332,7 @@ def clear_profile(
 ) -> None:
     code = normalize_ticker(ticker)
     ledger.lock_user(user_id)
-    if ledger.currency_of(user_id, code) is None:
+    if _currency(ledger, profiles, user_id, code) is None:
         raise AssetNotFoundError("Ativo não encontrado na sua carteira.")
     if profiles.delete(user_id, code):
         audit.record(user_id, "asset.profile_cleared", f"{code}: cadastro apagado")

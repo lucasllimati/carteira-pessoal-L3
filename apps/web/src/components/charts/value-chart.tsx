@@ -6,6 +6,7 @@ import { dayNumber, labelIndexes, nearestDay, pointAt } from "@/lib/analysis";
 import { formatPercent } from "@/lib/format";
 
 import { ChartHead, investedHelp, valueHelp } from "./chart-help";
+import { ChartLegend, useLegend } from "./chart-legend";
 import { CHART_FIGURE, ChartTip, ChartTipStrip, type Tip } from "./chart-tip";
 
 /**
@@ -69,12 +70,21 @@ export function ValueChart({
 }) {
   const [active, setActive] = useState<number | null>(null);
   const area = useRef<HTMLDivElement>(null);
+  const legend = useLegend(investedOnly ? ["invested"] : ["market", "invested"]);
+  const showMarket = !investedOnly && legend.isOn("market");
+  const showInvested = legend.isOn("invested");
 
   // Desenho e tabela dependem só dos pontos: não refaz a cada movimento do ponteiro.
   const drawing = useMemo(() => {
     const days = points.map((p) => dayNumber(p.key));
     const span = days.length > 1 ? days[days.length - 1] - days[0] : 0;
-    const max = Math.max(...points.flatMap((p) => [p.market, p.invested]), 1);
+    const max = Math.max(
+      ...points.flatMap((p) => [
+        ...(showMarket ? [p.market] : []),
+        ...(showInvested ? [p.invested] : []),
+      ]),
+      1,
+    );
     const ceiling = max * (1 + TOP_PADDING);
     const xs = days.map((day) => (span === 0 ? 50 : ((day - days[0]) / span) * 100));
     const y = (value: number) => 100 - (Math.max(value, 0) / ceiling) * 100;
@@ -97,7 +107,7 @@ export function ValueChart({
       labels: labelIndexes(days, MAX_LABELS),
       rows,
     };
-  }, [points]);
+  }, [points, showMarket, showInvested]);
 
   if (points.length === 0) return null;
 
@@ -115,10 +125,12 @@ export function ValueChart({
     return {
       title: p.title,
       rows: [
-        ...(investedOnly
-          ? []
-          : [{ name: names.market, value: p.marketText, colorClass: "bg-series-1" }]),
-        { name: names.invested, value: p.investedText, colorClass: "bg-series-2", line: true },
+        ...(showMarket
+          ? [{ name: names.market, value: p.marketText, colorClass: "bg-series-1" }]
+          : []),
+        ...(showInvested
+          ? [{ name: names.invested, value: p.investedText, colorClass: "bg-series-2", line: true }]
+          : []),
         ...(gap ? [{ name: "Diferença", value: gap }] : []),
         ...(gap && p.gainText ? [{ name: "Lucro ou prejuízo", value: p.gainText }] : []),
         ...(extraName && p.extraText ? [{ name: extraName, value: p.extraText }] : []),
@@ -152,18 +164,25 @@ export function ValueChart({
   return (
     <figure aria-label={ariaLabel} className={CHART_FIGURE}>
       <ChartHead lines={investedOnly ? investedHelp(names.invested) : valueHelp(names)}>
-        <ul className="text-muted flex flex-wrap gap-x-5 gap-y-1 text-xs" aria-hidden="true">
-          {!investedOnly && (
-            <li className="flex items-center gap-2">
-              <span className="bg-series-1 h-2.5 w-4 rounded-sm" />
-              {names.market}
-            </li>
-          )}
-          <li className="flex items-center gap-2">
-            <span className="bg-series-2 h-0.5 w-4 rounded-full" />
-            {names.invested}
-          </li>
-        </ul>
+        <ChartLegend
+          legend={legend}
+          items={[
+            ...(investedOnly
+              ? []
+              : [
+                  {
+                    key: "market",
+                    name: names.market,
+                    mark: <span className="bg-series-1 h-2.5 w-4 rounded-sm" />,
+                  },
+                ]),
+            {
+              key: "invested",
+              name: names.invested,
+              mark: <span className="bg-series-2 h-0.5 w-4 rounded-full" />,
+            },
+          ]}
+        />
       </ChartHead>
       <div className={`relative ${heightClass}`}>
         <div aria-hidden="true" className="pointer-events-none absolute inset-0">
@@ -189,7 +208,7 @@ export function ValueChart({
             preserveAspectRatio="none"
             className="h-full w-full overflow-visible"
           >
-            {!investedOnly && (
+            {showMarket && (
               <>
                 <path d={drawing.fill} className="fill-series-1" opacity={0.12} />
                 <path
@@ -202,20 +221,24 @@ export function ValueChart({
                 />
               </>
             )}
-            <path
-              d={drawing.invested}
-              fill="none"
-              className="stroke-series-2"
-              strokeWidth={2}
-              strokeLinejoin="round"
-              vectorEffect="non-scaling-stroke"
-            />
+            {showInvested && (
+              <path
+                d={drawing.invested}
+                fill="none"
+                className="stroke-series-2"
+                strokeWidth={2}
+                strokeLinejoin="round"
+                vectorEffect="non-scaling-stroke"
+              />
+            )}
             {points.length === 1 && (
               <>
-                {!investedOnly && (
+                {showMarket && (
                   <circle cx={50} cy={y(points[0].market)} r={1.5} className="fill-series-1" />
                 )}
-                <circle cx={50} cy={y(points[0].invested)} r={1.5} className="fill-series-2" />
+                {showInvested && (
+                  <circle cx={50} cy={y(points[0].invested)} r={1.5} className="fill-series-2" />
+                )}
               </>
             )}
           </svg>
@@ -227,8 +250,8 @@ export function ValueChart({
                 style={{ left: `${xs[active]}%` }}
               />
               {[
-                ...(investedOnly ? [] : [{ value: current.market, tone: "bg-series-1" }]),
-                { value: current.invested, tone: "bg-series-2" },
+                ...(showMarket ? [{ value: current.market, tone: "bg-series-1" }] : []),
+                ...(showInvested ? [{ value: current.invested, tone: "bg-series-2" }] : []),
               ].map(({ value, tone }) => (
                 <span
                   key={tone}

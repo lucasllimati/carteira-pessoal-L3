@@ -8,7 +8,7 @@ import { LoadError } from "@/components/load-error";
 import { SignedMoney } from "@/components/finance";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { TermHint } from "@/components/term-hint";
-import { BTN_SECONDARY, KPI_LABEL } from "@/components/ui";
+import { BTN_SECONDARY } from "@/components/ui";
 import type { Resource } from "@/components/use-resource";
 import type { PortfolioReturns } from "@/lib/api";
 import { todayIso } from "@/lib/forms";
@@ -16,8 +16,8 @@ import { formatDate, formatMoney, formatPercent, isNegative } from "@/lib/format
 import { gainSummary, type GainLine } from "@/lib/returns";
 
 /**
- * "Quanto a bolsa rendeu": o ganho em reais e em % no mês, no ano e desde o início, com o
- * CDI ao lado (a mesma conta da Rentabilidade: aporte não é ganho). Sem cotações, só o
+ * "Quanto a bolsa rendeu": uma linha para o mês, outra para o ano e outra desde o início, com
+ * as duas rentabilidades (em reais e em %), o CDI e os proventos ao lado (a mesma conta da Rentabilidade: aporte não é ganho). Sem cotações, só o
  * convite para ligá-las (a conta precisa delas). A rentabilidade vem da Visão geral, que a
  * busca uma vez para este cartão e para a frase-resumo do topo.
  */
@@ -114,15 +114,39 @@ export function Gains({
           minutos para ver a carteira inteira.
         </p>
       )}
-      <dl className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <Line label="Este mês" line={summary.month} hidden={hidden} />
-        <Line label="Este ano" line={summary.year} hidden={hidden} />
-        <Line
-          label={summary.total ? `Desde ${formatDate(summary.total.since)}` : "Desde o início"}
-          line={summary.total}
-          hidden={hidden}
-        />
-      </dl>
+      <div className="@container">
+        <table className="w-full text-sm">
+          <thead>
+            <tr>
+              <th scope="col" className={th}>
+                Período
+              </th>
+              <th scope="col" className={th}>
+                Em reais
+              </th>
+              <th scope="col" className={th}>
+                Em %
+              </th>
+              <th scope="col" className={th}>
+                CDI
+              </th>
+              <th scope="col" className={`${th} hidden @md:table-cell`}>
+                Proventos
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-line divide-y">
+            <Line label="Este mês" line={summary.month} hidden={hidden} />
+            <Line label="Este ano" line={summary.year} hidden={hidden} />
+            <Line
+              label="Desde o início"
+              since={summary.total?.since}
+              line={summary.total}
+              hidden={hidden}
+            />
+          </tbody>
+        </table>
+      </div>
       <WhyItDiffers />
     </>
   );
@@ -157,35 +181,64 @@ export function WhyItDiffers() {
   );
 }
 
-function Line({ label, line, hidden }: { label: string; line: GainLine | null; hidden: boolean }) {
+const th = "text-muted px-2 pb-2 text-right font-medium first:pl-0 first:text-left last:pr-0";
+const td = "px-2 py-3 text-right tabular-nums first:pl-0 first:text-left last:pr-0";
+
+function Line({
+  label,
+  since,
+  line,
+  hidden,
+}: {
+  label: string;
+  since?: string;
+  line: GainLine | null;
+  hidden: boolean;
+}) {
+  const name = (
+    <th scope="row" className={`${td} font-medium`}>
+      {label}
+      {since && <span className="text-muted block text-xs font-normal">{formatDate(since)}</span>}
+    </th>
+  );
+  if (line === null) {
+    return (
+      <tr>
+        {name}
+        <td colSpan={4} className={`${td} text-muted`}>
+          sem dado ainda
+        </td>
+      </tr>
+    );
+  }
+  const income =
+    isNegative(line.income) || line.income === "0.00"
+      ? null
+      : formatMoney(line.income, "BRL", hidden);
   return (
-    <div className="flex flex-col gap-1">
-      <dt className={KPI_LABEL}>{label}</dt>
-      <dd className="flex flex-col gap-0.5">
-        {line === null ? (
-          <span className="text-muted">sem dado ainda</span>
-        ) : (
-          <>
-            <SignedMoney
-              amount={line.gain}
-              currency="BRL"
-              hidden={hidden}
-              className="text-lg font-semibold tabular-nums"
-              gainLabel="ganho"
-              lossLabel="perda"
-            />
-            <span className="text-muted text-xs tabular-nums">
-              {line.pct !== null && `${formatPercent(line.pct, hidden)} `}
-              {line.cdi !== null && `· CDI ${formatPercent(line.cdi, hidden)}`}
-            </span>
-            {!isNegative(line.income) && line.income !== "0.00" && (
-              <span className="text-muted text-xs">
-                {formatMoney(line.income, "BRL", hidden)} em proventos
-              </span>
-            )}
-          </>
+    <tr>
+      {name}
+      <td className={td}>
+        <SignedMoney
+          amount={line.gain}
+          currency="BRL"
+          hidden={hidden}
+          className="font-semibold"
+          gainLabel="ganho"
+          lossLabel="perda"
+        />
+        {/* Em cartão estreito os proventos descem para cá, em vez de rolar de lado. */}
+        {income && (
+          <span className="text-muted block text-xs @md:hidden">{income} em proventos</span>
         )}
-      </dd>
-    </div>
+      </td>
+      <td className={`${td} font-semibold`}>
+        {line.pct === null ? "—" : formatPercent(line.pct, hidden)}
+      </td>
+      <td className={`${td} text-muted`}>
+        {line.cdi === null ? "—" : formatPercent(line.cdi, hidden)}
+      </td>
+      <td className={`${td} text-muted hidden @md:table-cell`}>{income ?? "—"}</td>
+    </tr>
   );
 }

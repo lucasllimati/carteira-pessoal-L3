@@ -10,7 +10,7 @@ import { DECIMAL_HINT, parseDecimalInput } from "@/lib/forms";
 import { Modal } from "./modal";
 import { PriceInput } from "./number-input";
 import { FIELD, LABEL, PRIMARY } from "./trade-form";
-import { BTN_SECONDARY } from "./ui";
+import { BTN_LINK, BTN_SECONDARY } from "./ui";
 
 /** Acompanhar um ativo, na mesma janela dos outros cadastros. `editing`: muda um da lista. */
 export function WatchModal({
@@ -19,29 +19,77 @@ export function WatchModal({
   currency = null,
   onClose,
   onSaved,
+  children,
 }: {
   open: boolean;
   editing?: WatchItem | null;
   currency?: CurrencyCode | null;
   onClose: () => void;
   onSaved: () => Promise<void>;
+  /** O resto do cadastro do ativo aberto (classe, setor…). */
+  children?: React.ReactNode;
 }) {
+  async function done() {
+    onClose();
+    await onSaved();
+  }
   return (
     <Modal open={open} onClose={onClose} title={editing ? editing.ticker : "Acompanhar um ativo"}>
       <p className="text-muted text-sm">
         Para comprar no futuro ou ver se compensa. Ele aparece em cinza e não entra em nenhuma soma
         da carteira.
       </p>
-      <WatchForm
-        currency={currency}
-        editing={editing}
-        onCancel={onClose}
-        onSaved={async () => {
-          onClose();
-          await onSaved();
-        }}
-      />
+      <WatchForm currency={currency} editing={editing} onCancel={onClose} onSaved={done} />
+      {children}
+      {editing && <StopWatching key={editing.ticker} ticker={editing.ticker} onDone={done} />}
     </Modal>
+  );
+}
+
+/** Tira da lista em dois toques: a nota e o preço teto somem junto. */
+function StopWatching({ ticker, onDone }: { ticker: string; onDone: () => Promise<void> }) {
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function remove() {
+    setBusy(true);
+    setError(null);
+    try {
+      await api.removeWatchItem(ticker);
+      await onDone();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Não foi possível tirar da lista.");
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="border-line flex flex-wrap items-center gap-3 border-t pt-4 text-sm">
+      {asking ? (
+        <>
+          <span>O preço teto e a nota de {ticker} somem junto.</span>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void remove()}
+            className={BTN_SECONDARY}
+          >
+            {busy ? "Tirando…" : "Parar mesmo assim"}
+          </button>
+          <button type="button" onClick={() => setAsking(false)} className={BTN_LINK}>
+            Manter
+          </button>
+        </>
+      ) : (
+        <button type="button" onClick={() => setAsking(true)} className={BTN_LINK}>
+          Parar de acompanhar {ticker}
+        </button>
+      )}
+      {error && (
+        <p role="alert" className="text-loss">
+          {error}
+        </p>
+      )}
+    </div>
   );
 }
 

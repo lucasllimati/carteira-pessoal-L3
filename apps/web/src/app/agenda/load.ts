@@ -159,8 +159,11 @@ export async function loadAgenda(
     recurring: recurring.status === "fulfilled" ? recurring.value : [],
     receivables:
       receivables.status === "fulfilled"
-        ? receivables.value.open.flatMap(({ id, who, remind_on, amount, currency }) =>
-            id && who && remind_on ? [{ id, who, remind_on, amount, currency }] : [],
+        ? receivables.value.open.flatMap(
+            ({ id, who, note, expense, remind_on, amount, currency }) =>
+              id && who && remind_on
+                ? [{ id, who, what: note ?? expense?.description, remind_on, amount, currency }]
+                : [],
           )
         : [],
     payables:

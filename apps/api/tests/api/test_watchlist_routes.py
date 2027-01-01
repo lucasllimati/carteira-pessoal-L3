@@ -68,6 +68,7 @@ def test_assets_never_bought_can_be_followed_with_a_ceiling_and_a_note(
         {
             "ticker": "VOO",
             "asset_class": "etfs_exterior",
+            "custom_class": None,
             "currency": "USD",
             "ceiling_price": None,
             "max_price_to_book": None,
@@ -80,6 +81,7 @@ def test_assets_never_bought_can_be_followed_with_a_ceiling_and_a_note(
         {
             "ticker": "WEGE3",
             "asset_class": "acoes",
+            "custom_class": None,
             "currency": "BRL",
             "ceiling_price": "45",
             "max_price_to_book": None,
@@ -241,3 +243,25 @@ def test_the_highest_price_to_book_is_kept_and_can_be_cleared(
 
     assert save(api, "HGLG11") == 200
     assert [i["max_price_to_book"] for i in items(api)] == [None]
+
+
+def test_the_class_chosen_for_a_watched_asset_is_the_one_shown(api: TestClient) -> None:
+    sign_up(api)
+    save(api, "KNRI11")
+    assert items(api)[0]["asset_class"] == "fiis"
+
+    fixed = api.put("/assets/KNRI11", json={"asset_class": "etfs"}, headers=WEB)
+
+    assert fixed.status_code == 200, fixed.text
+    assert (items(api)[0]["asset_class"], items(api)[0]["custom_class"]) == ("etfs", None)
+    created = api.post(
+        "/allocation/classes",
+        json={"name": "Infra", "currency": "BRL", "base_class": "fiis"},
+        headers=WEB,
+    )
+    assert created.status_code in {200, 201}, created.text
+    body = {"asset_class": "fiis", "custom_class_id": created.json()["id"]}
+    assert api.put("/assets/KNRI11", json=body, headers=WEB).status_code == 200
+    assert items(api)[0]["custom_class"] == {"id": created.json()["id"], "name": "Infra"}
+    assert api.delete("/assets/KNRI11", headers=WEB).status_code == 204
+    assert items(api)[0]["asset_class"] == "fiis"

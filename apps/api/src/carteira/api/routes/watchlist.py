@@ -2,7 +2,7 @@
 
 - `GET /watchlist[?quotes=true]`: os itens da pessoa; com `quotes=true` (header
   anti-CSRF), cotação, variação do dia e distância até o preço teto. Só os códigos
-  vão ao provedor.
+  vão ao provedor. A classe é a que a pessoa escolheu ou, sem escolha, a sugerida pelo código.
 - `PUT /watchlist/{ticker}`: cria ou atualiza (moeda, preço teto, P/VP máximo, nota). 422 para
   dado inválido ou lista cheia.
 - `DELETE /watchlist/{ticker}`: 404 se o ativo não está na lista desta pessoa.
@@ -16,22 +16,33 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response, 
 from pydantic import BaseModel, Field
 
 from carteira.adapters.persistence.repositories import (
+    AssetRepository,
     AuditRepository,
     LedgerRepository,
     WatchlistRepository,
 )
-from carteira.api.deps import CurrentUserId, audit, person_ledger, require_web_client, watchlist
+from carteira.api.custom_class_out import CustomClassRef, custom_ref
+from carteira.api.deps import (
+    CurrentUserId,
+    assets,
+    audit,
+    person_ledger,
+    require_web_client,
+    watchlist,
+)
 from carteira.api.formatting import money_out, pct_out, plain
 from carteira.api.routes.portfolio import get_quote_provider
 from carteira.application import watchlist as cases
+from carteira.application.allocation import load_classes, resolve_keys
 from carteira.domain.errors import DomainError
 from carteira.domain.market import QuoteProvider
 from carteira.domain.money import Currency
-from carteira.domain.portfolio.classes import suggest_asset_class
+from carteira.domain.portfolio.custom_classes import PersonClasses, base_of
 
 router = APIRouter(prefix="/watchlist", tags=["acompanhamento"])
 Ledger = Annotated[LedgerRepository, Depends(person_ledger)]
 Watchlist = Annotated[WatchlistRepository, Depends(watchlist)]
+Assets = Annotated[AssetRepository, Depends(assets)]
 Audit = Annotated[AuditRepository, Depends(audit)]
 
 
@@ -47,8 +58,9 @@ class WatchIn(BaseModel):
 class WatchOut(BaseModel):
     ticker: str
     currency: str
-    # Sugerida pelo código: a pessoa ainda não tem o ativo para escolher outra.
+    # A escolhida pela pessoa ou a sugerida pelo código; com uma classe criada, a base dela.
     asset_class: str
+    custom_class: CustomClassRef | None = None
     ceiling_price: str | None
     max_price_to_book: str | None
     note: str | None
@@ -65,12 +77,14 @@ class WatchlistOut(BaseModel):
     items: list[WatchOut]
 
 
-def _out(item: cases.WatchItem) -> WatchOut:
+def _out(item: cases.WatchItem, classes: PersonClasses) -> WatchOut:
     quote = item.quote
+    key = resolve_keys([(item.ticker, item.currency)], classes)[item.ticker]
     return WatchOut(
         ticker=item.ticker,
         currency=item.currency,
-        asset_class=suggest_asset_class(item.ticker, Currency(item.currency)).value,
+        asset_class=base_of(key).value,
+        custom_class=custom_ref(key),
         ceiling_price=None if item.ceiling is None else plain(item.ceiling.amount),
         max_price_to_book=None if item.max_price_to_book is None else plain(item.max_price_to_book),
         note=item.note,
@@ -86,6 +100,7 @@ def list_watchlist(
     *,
     user_id: CurrentUserId,
     repo: Watchlist,
+    asset_repo: Assets,
     provider: Annotated[QuoteProvider, Depends(get_quote_provider)],
     quotes: Annotated[bool, Query(description="Busca cotações (envia só os tickers)")] = False,
     x_carteira_client: Annotated[str | None, Header()] = None,
@@ -99,9 +114,10 @@ def list_watchlist(
         if quotes and items
         else {}
     )
+    classes = load_classes(asset_repo, user_id)
     return WatchlistOut(
         quotes_requested=quotes,
-        items=[_out(item) for item in cases.list_items(repo, user_id, found)],
+        items=[_out(item, classes) for item in cases.list_items(repo, user_id, found)],
     )
 
 
@@ -112,6 +128,7 @@ def save_item(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
     user_id: CurrentUserId,
     ledger_repo: Ledger,
     repo: Watchlist,
+    asset_repo: Assets,
     audit_repo: Audit,
 ) -> WatchOut:
     change = cases.WatchChange(
@@ -125,7 +142,7 @@ def save_item(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
         item = cases.save_item(ledger_repo, repo, audit_repo, user_id, change)
     except DomainError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
-    return _out(item)
+    return _out(item, load_classes(asset_repo, user_id))
 
 
 @router.delete(

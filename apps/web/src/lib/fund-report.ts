@@ -40,7 +40,7 @@ export const reportMonth = (iso: string) =>
   );
 
 /** Os FIIs da lista para perguntar à API. */
-export const fundTickers = (positions: Position[]) =>
+export const fundTickers = (positions: readonly Pick<Position, "ticker" | "asset_class">[]) =>
   positions
     .filter((p) => p.asset_class === "fiis")
     .map((p) => p.ticker)

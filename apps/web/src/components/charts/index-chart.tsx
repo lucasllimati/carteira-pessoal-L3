@@ -5,6 +5,7 @@ import { useMemo, useRef, useState } from "react";
 import { dayNumber, labelIndexes, nearestDay, pointAt } from "@/lib/analysis";
 
 import { ChartHead, indexHelp } from "./chart-help";
+import { ChartLegend, useLegend } from "./chart-legend";
 import { CHART_FIGURE, ChartTip, ChartTipStrip, type Tip, type TipRow } from "./chart-tip";
 
 /**
@@ -47,7 +48,7 @@ export function IndexChart({
   dates,
   labels,
   titles,
-  series,
+  series: given,
   ariaLabel,
   heightClass = "h-64",
   baseline = 100,
@@ -75,6 +76,10 @@ export function IndexChart({
 }) {
   const [active, setActive] = useState<number | null>(null);
   const area = useRef<HTMLDivElement>(null);
+  const legend = useLegend(given.map((s) => s.key));
+  // Em texto, para o desenho só se refazer quando a escolha muda.
+  const shown = given.map((s) => (legend.isOn(s.key) ? "1" : "0")).join("");
+  const series = useMemo(() => given.filter((_, i) => shown[i] === "1"), [given, shown]);
 
   const drawing = useMemo(() => {
     const days = dates.map(dayNumber);
@@ -174,17 +179,20 @@ export function IndexChart({
   return (
     <figure aria-label={ariaLabel} className={CHART_FIGURE}>
       <ChartHead lines={help ?? indexHelp(percent, main?.name)}>
-        <ul className="text-muted flex flex-wrap gap-x-5 gap-y-1 text-xs" aria-hidden="true">
-          {series.map((s) => (
-            <li key={s.key} className="flex items-center gap-2">
+        <ChartLegend
+          legend={legend}
+          items={given.map((s) => ({
+            key: s.key,
+            name: s.name,
+            mark: (
               <span
+                aria-hidden="true"
                 className={`rounded-full ${s.dots ? "size-2.5" : s.main ? "h-1 w-4" : "h-0.5 w-4"}`}
                 style={{ background: s.color }}
               />
-              {s.name}
-            </li>
-          ))}
-        </ul>
+            ),
+          }))}
+        />
       </ChartHead>
       <div className={`relative ${heightClass}`}>
         <div aria-hidden="true" className="pointer-events-none absolute inset-0">
@@ -299,7 +307,7 @@ export function IndexChart({
           <thead>
             <tr>
               <th scope="col">Data</th>
-              {series.map((s) => (
+              {given.map((s) => (
                 <th key={s.key} scope="col">
                   {s.name}
                 </th>
@@ -310,7 +318,7 @@ export function IndexChart({
             {drawing.rows.map((i) => (
               <tr key={dates[i]}>
                 <th scope="row">{titles[i]}</th>
-                {series.map((s) => (
+                {given.map((s) => (
                   <td key={s.key}>{s.texts[i]}</td>
                 ))}
               </tr>

@@ -58,7 +58,8 @@ export function RegistryView() {
       </div>
     );
   }
-  if (data.positions.length === 0) {
+  const watched = profiles.state.kind === "ready" && profiles.state.data.some((p) => p.watched);
+  if (data.positions.length === 0 && !watched) {
     return (
       <div className="flex flex-col gap-6">
         <h1 className="sr-only">Cadastro dos ativos</h1>
