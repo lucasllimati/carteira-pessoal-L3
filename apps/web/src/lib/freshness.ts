@@ -11,6 +11,7 @@ import type {
 import { backupWarning } from "./backup";
 import { problemText } from "./banks";
 import { formatDate } from "./format";
+import { STALE_AFTER_DAYS } from "./holdings";
 import { count } from "./plural";
 
 export type Freshness = {
@@ -25,7 +26,7 @@ export type Freshness = {
 const DAY = 86_400_000;
 const STATEMENT_DAYS = 35; // um extrato por mês, com folga
 const QUOTE_DAYS = 5; // fim de semana prolongado
-const BALANCE_DAYS = 45;
+const BALANCE_DAYS = STALE_AFTER_DAYS; // o mesmo prazo do aviso da Renda fixa
 
 const daysSince = (iso: string, now: Date) =>
   Math.floor((now.getTime() - new Date(iso).getTime()) / DAY);
@@ -144,11 +145,16 @@ export function holdingsCheck(holdings: Holding[], now: Date): Freshness {
     h.as_of === null ? !h.indexer : daysSince(h.as_of, now) > BALANCE_DAYS,
   );
   if (old.length === 0)
-    return { ...base, ok: true, detail: "Todos atualizados há menos de 45 dias.", action: null };
+    return {
+      ...base,
+      ok: true,
+      detail: `Todos atualizados há menos de ${BALANCE_DAYS} dias.`,
+      action: null,
+    };
   return {
     ...base,
     ok: false,
-    detail: `${count(old.length, "investimento")} sem saldo novo há mais de 45 dias.`,
+    detail: `${count(old.length, "investimento")} sem saldo novo há mais de ${BALANCE_DAYS} dias.`,
     action: { label: "Atualizar os saldos", href: "/renda-fixa?saldos=1" },
   };
 }

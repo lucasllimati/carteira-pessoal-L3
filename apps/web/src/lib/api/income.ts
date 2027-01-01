@@ -240,16 +240,20 @@ export type IncomeCheck = {
   disclaimer: string;
 };
 
+/** Os últimos `months` meses (o atual conta) ou, com `start` e `end`, só essas datas. */
+export type IncomePeriod = { months: number; start?: string; end?: string };
+
 /** Conferência com o Yahoo (opt-in: só os tickers saem). Só leitura. */
-export const checkIncomeWithYahoo = (months = 24) =>
-  request<IncomeCheck>(`/income/yahoo-check?months=${months}`);
+export const checkIncomeWithYahoo = ({ months, start, end }: IncomePeriod) =>
+  request<IncomeCheck>(
+    `/income/yahoo-check?${new URLSearchParams({ months: String(months), ...(start && end ? { start, end } : {}) })}`,
+  );
 
 /** Um lançamento de `dates` com a data com que a pessoa viu: o servidor só grava se for a mesma. */
 export type DatedChoice = { id: string; com_date: string };
 
 /** `fix`: os `fix_id` que a pessoa viu e deixou marcados; `dated`, as datas com marcadas (separado). */
-export type IncomeHistoryInput = {
-  months: number;
+export type IncomeHistoryInput = IncomePeriod & {
   add_missing: boolean;
   fix: string[];
   dated?: DatedChoice[];

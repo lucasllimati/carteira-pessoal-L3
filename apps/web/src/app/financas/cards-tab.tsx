@@ -171,7 +171,7 @@ function Invoice({
 
   if (invoice.state.kind === "loading") {
     return (
-      <div role="status" className="bg-surface h-40 animate-pulse rounded-2xl">
+      <div role="status" className="bg-surface h-[85svh] animate-pulse rounded-2xl">
         <span className="sr-only">Carregando a fatura…</span>
       </div>
     );
@@ -285,12 +285,12 @@ function Invoice({
                   <span className="text-muted block">{formatDate(item.posted_on)}</span>
                   {moveButton(item)}
                 </span>
-                {/* Mesmo sinal do extrato: compra sai (−), estorno entra (+, em verde). */}
+                {/* Mesmo sinal do extrato: compra sai (-), estorno entra (+, em verde). */}
                 <span
                   className={`tabular-nums ${item.amount.startsWith("-") ? "" : "text-gain font-semibold"}`}
                 >
                   {!hidden && (
-                    <span aria-hidden="true">{item.amount.startsWith("-") ? "− " : "+ "}</span>
+                    <span aria-hidden="true">{item.amount.startsWith("-") ? "-" : "+"}</span>
                   )}
                   {formatMoney(item.amount.replace("-", ""), item.currency, hidden)}
                   <span className="sr-only">

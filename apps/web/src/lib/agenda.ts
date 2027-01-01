@@ -28,6 +28,8 @@ export type AgendaItem = {
   note?: string;
   /** De quem se cobra ou a quem se paga: a mesma pessoa vira uma linha só. */
   who?: string;
+  /** Do que é a cobrança. */
+  what?: string | null;
   /** Entra ou sai, quando o tipo não decide (recorrente: pelo sinal do modelo). */
   incoming?: boolean;
 };
@@ -63,6 +65,8 @@ export type AgendaSources = {
   receivables?: {
     id: string;
     who: string;
+    /** O gasto ou a observação: diferencia as cobranças da mesma pessoa. */
+    what?: string | null;
     remind_on: string;
     amount: string;
     currency: CurrencyCode;
@@ -227,6 +231,7 @@ function receivableItems(
     date: r.remind_on < today ? today : r.remind_on,
     title: `Cobrar ${r.who}`,
     who: r.who,
+    what: r.what,
     amount: r.amount,
     currency: r.currency,
     estimated: false,

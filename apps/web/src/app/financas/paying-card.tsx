@@ -37,7 +37,7 @@ export function PayingCard({
           {totals.length > 0 && <p className={`${KPI_1} mt-1`}>{join(totals)}</p>}
           <p className={SUBTITLE}>
             {data.open.length > 0
-              ? "É o que já saiu do seu bolso e falta voltar. A previsão do saldo não conta com esse dinheiro."
+              ? "É o que já saiu do seu bolso e falta voltar. O saldo previsto, na aba Saldo, não conta com esse dinheiro."
               : "Quem te deve e quando cobrar. O lembrete aparece aqui, na Visão geral, na Agenda e no celular, se você ligou os avisos."}
           </p>
         </div>

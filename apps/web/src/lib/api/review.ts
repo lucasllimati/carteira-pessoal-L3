@@ -180,7 +180,8 @@ export type CashAhead = {
   owed: string;
 };
 /** `null`: a pessoa não tem conta corrente nem dinheiro cadastrados. */
-export const getCashAhead = () => request<CashAhead | null>("/finance/closing/ahead");
+export const getCashAhead = (days = 45) =>
+  request<CashAhead | null>(`/finance/closing/ahead?days=${days}`);
 export const checkBalance = (accountId: string, month: string, balance: string) =>
   jsonRequest<void>(`/finance/closing/accounts/${id(accountId)}/balance`, "PUT", {
     month,
@@ -282,6 +283,9 @@ export const getReceivableEntries = (
 /** Os gastos passam a ser desta pessoa: todos ou nenhum. */
 export const assignExpenses = (who: string, expense_ids: string[], remind_on: string) =>
   postJson<void>("/finance/receivables/assign", { who, expense_ids, remind_on });
+/** O mesmo dia de cobrar em vários: todos ou nenhum. */
+export const remindAll = (receivable_ids: string[], remind_on: string) =>
+  jsonRequest<void>("/finance/receivables/remind", "PUT", { receivable_ids, remind_on });
 /** Uma entrada (ou um crédito) paga vários de uma vez: tudo ou nada. */
 export const settle = (body: SettleInput) => postJson<Settled>("/finance/receivables/settle", body);
 /** Não era adiantamento: volta a ser da entrada. */

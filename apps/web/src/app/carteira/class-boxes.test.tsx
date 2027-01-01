@@ -156,6 +156,34 @@ describe("ClassBoxes", () => {
     expect(html).toContain('aria-sort="ascending"');
   });
 
+  it("o acompanhado entra na caixa da classe dele, sem mudar nenhum total", () => {
+    const watch = (ticker: string, asset_class: "acoes" | "fiis") => ({
+      item: {
+        ticker,
+        currency: "BRL" as const,
+        asset_class,
+        ceiling_price: null,
+        max_price_to_book: null,
+        priority: null,
+        note: null,
+        market_price: "40.00",
+        quote_as_of: null,
+        day_change_pct: null,
+        ceiling_gap_pct: null,
+      },
+      side: null,
+    });
+    const before = render();
+    const html = render({ watched: [watch("WEGE3", "acoes"), watch("KNRI11", "fiis")] });
+    expect(html).toContain("1 ativo · 1 acompanhado");
+    expect(html.match(/WEGE3/g)?.length).toBeGreaterThan(0);
+    // Uma classe só de acompanhados tem a caixa, sem totais.
+    expect(html.match(/<header/g)).toHaveLength(3);
+    expect(html.match(/Valor total/g)).toEqual(before.match(/Valor total/g));
+    expect(html).toContain("60,00%");
+    expect(html).toContain("40,00%");
+  });
+
   it("sem cotações, tira as colunas de preço e continua com o resto", () => {
     const unpriced = {
       ...ITSA4,

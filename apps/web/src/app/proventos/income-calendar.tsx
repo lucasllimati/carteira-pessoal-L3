@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { ChartLegend, useLegend } from "@/components/charts/chart-legend";
 import { usePortfolio } from "@/components/portfolio-provider";
 import { BTN_LINK, BTN_SECONDARY, CARD, CARD_TITLE, SUBTITLE } from "@/components/ui";
 import * as api from "@/lib/api";
@@ -58,6 +59,10 @@ export function IncomeCalendar({
   const [month, setMonth] = useState(today.slice(0, 7));
   const [day, setDay] = useState<string | null>(null);
   const [followed, setFollowed] = useState<Followed>({ kind: "off" });
+  const kinds = KINDS.filter(
+    ({ key }) => key !== "followed" || (followed.kind === "ready" && followed.items.length > 0),
+  );
+  const legend = useLegend(kinds.map(({ key }) => key));
 
   async function follow() {
     setFollowed({ kind: "loading" });
@@ -99,8 +104,9 @@ export function IncomeCalendar({
   ]
     .filter((item) => item.day.startsWith(month))
     .sort((a, b) => a.day.localeCompare(b.day) || a.ticker.localeCompare(b.ticker));
-  const byDay = Map.groupBy(items, (item) => item.day);
-  const listed = day ? (byDay.get(day) ?? []) : items;
+  const visible = items.filter((item) => legend.isOn(kindOf(item)));
+  const byDay = Map.groupBy(visible, (item) => item.day);
+  const listed = day ? (byDay.get(day) ?? []) : visible;
   const pays = items.filter((i) => i.what === "pay" && i.amount !== null);
   const total = (keep: (item: CalendarItem) => boolean) =>
     formatMoney(sumMoney(pays.filter(keep).map((i) => i.amount!)), currency, hidden);
@@ -216,17 +222,14 @@ export function IncomeCalendar({
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-        <span className="flex items-center gap-1.5">
-          <span aria-hidden="true" className="bg-series-1 size-2.5 rounded-sm" /> pagamento
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span aria-hidden="true" className="bg-series-2 size-2.5 rounded-sm" /> data com
-        </span>
-        {followed.kind === "ready" && followed.items.length > 0 && (
-          <span className="flex items-center gap-1.5">
-            <span aria-hidden="true" className="bg-muted size-2.5 rounded-sm" /> acompanhado
-          </span>
-        )}
+        <ChartLegend
+          legend={legend}
+          items={kinds.map(({ key, name, tone }) => ({
+            key,
+            name,
+            mark: <span className={`${tone} size-2.5 rounded-sm`} />,
+          }))}
+        />
         {quotes && (followed.kind === "off" || followed.kind === "loading") && (
           <button
             type="button"
@@ -258,8 +261,14 @@ export function IncomeCalendar({
   );
 }
 
-const tone = (item: CalendarItem) =>
-  item.followed ? "bg-muted" : item.what === "pay" ? "bg-series-1" : "bg-series-2";
+const KINDS = [
+  { key: "pay", name: "pagamento", tone: "bg-series-1" },
+  { key: "with", name: "data com", tone: "bg-series-2" },
+  { key: "followed", name: "acompanhado", tone: "bg-muted" },
+];
+const kindOf = (item: CalendarItem) =>
+  item.followed ? "followed" : item.what === "pay" ? "pay" : "with";
+const tone = (item: CalendarItem) => KINDS.find(({ key }) => key === kindOf(item))!.tone;
 
 function DayCell({
   date,

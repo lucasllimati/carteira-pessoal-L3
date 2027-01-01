@@ -3,14 +3,14 @@
 import { useCallback, useState } from "react";
 
 import { LoadError } from "@/components/load-error";
-import { CARD, CARD_TITLE, FIELD, LABEL, SUBTITLE } from "@/components/ui";
+import { CARD, CARD_TITLE, SUBTITLE } from "@/components/ui";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import { sourceName } from "@/lib/funding";
 import { count } from "@/lib/plural";
 import { whenFree } from "@/lib/when-free";
 
-import { SourceOptions } from "./source-options";
+import { SourceSelect } from "./source-options";
 
 /** Que dinheiro paga a fatura inteira: uma escolha para todas as compras dela. */
 export function InvoiceSource({
@@ -84,23 +84,22 @@ export function InvoiceSourceCard({
           vale para {count(data.purchases, "compra", "compras")}. Saldo e gasto não mudam.
         </p>
       </div>
-      <label className={LABEL}>
-        Renda ou resgate
-        <select
-          value={mixed ? MIXED : (data.chosen_id ?? "")}
-          disabled={busy}
-          onChange={(e) => void onChoose(e.target.value)}
-          className={FIELD}
-        >
-          {mixed && (
-            <option value={MIXED} disabled>
-              {data.chosen} de {data.purchases} compras com escolha própria
-            </option>
-          )}
-          <option value="">Automático</option>
-          <SourceOptions options={data.options} groups={data.groups} money={money} />
-        </select>
-      </label>
+      <SourceSelect
+        label="Renda ou resgate"
+        value={mixed ? MIXED : (data.chosen_id ?? "")}
+        busy={busy}
+        options={data.options}
+        groups={data.groups}
+        using={data.flows.map((flow) => flow.source_id)}
+        money={money}
+        onChoose={onChoose}
+      >
+        {mixed && (
+          <option value={MIXED} disabled>
+            {data.chosen} de {data.purchases} compras com escolha própria
+          </option>
+        )}
+      </SourceSelect>
       {data.flows.some((flow) => flow.source_id !== null) && (
         <ul aria-label="De onde sai" className="flex flex-col gap-1 text-sm">
           {data.flows.map((flow, index) => (

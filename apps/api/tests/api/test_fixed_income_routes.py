@@ -4,6 +4,7 @@
 from collections.abc import Iterator
 from datetime import date, timedelta
 from decimal import Decimal, localcontext
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -437,6 +438,11 @@ def test_compare_gives_the_net_of_each_option_and_saves_nothing(api: TestClient)
         {"options": COMPARE["options"] * 3},  # type: ignore[operator]
         {"options": [{"indexer": {"kind": "ipca", "rate": "31"}, "tax_regime": "flat"}]},
         {"options": [{"indexer": {"kind": "cdi", "rate": "90"}, "tax_regime": "exempt"}]},
+        {"days": ["2026-11-16"]},
+        {"days": ["2067-01-01"]},
+        {"days": ["2027-11-16"] * 41},
+        {"rates_shift": "20.01"},
+        {"ipca_shift": "NaN"},
     ],
 )
 def test_compare_refuses_bad_input(api: TestClient, extra: dict[str, object]) -> None:
@@ -445,6 +451,27 @@ def test_compare_refuses_bad_input(api: TestClient, extra: dict[str, object]) ->
     response = api.post("/market/fixed-income/compare", json={**COMPARE, **extra}, headers=WEB)
 
     assert response.status_code == 422, response.text
+
+
+def test_compare_draws_the_other_days_in_the_scenario(api: TestClient) -> None:
+    login_as(api, "ana@example.com")
+    days: dict[str, object] = {"days": ["2028-11-16", "2027-11-16", "2027-11-16"]}
+
+    def ask(extra: dict[str, object]) -> dict[str, Any]:
+        response = api.post("/market/fixed-income/compare", json={**COMPARE, **extra}, headers=WEB)
+        assert response.status_code == 200, response.text
+        found: dict[str, Any] = response.json()
+        return found
+
+    base, lower = ask(days), ask({**days, "rates_shift": "-2"})
+
+    assert [point["until"] for point in base["curve"]] == ["2027-11-16", "2028-11-16"]
+    # A data escolhida, na curva, dá o mesmo líquido do resultado.
+    assert base["curve"][1]["nets"] == [item["net"] for item in base["results"]]
+    before, after = (Decimal(x["premises"]["cdi_annual_pct"]) for x in (base, lower))
+    assert before - after == 2
+    assert Decimal(lower["results"][0]["net"]) < Decimal(base["results"][0]["net"])
+    assert ask({})["curve"] == []
 
 
 def test_compare_needs_login_and_the_web_header(api: TestClient) -> None:

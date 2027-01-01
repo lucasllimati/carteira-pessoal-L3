@@ -52,6 +52,7 @@ const watch = (ticker: string, gap: string | null): WatchItem => ({
   asset_class: "acoes",
   ceiling_price: "10",
   max_price_to_book: null,
+  priority: null,
   note: null,
   market_price: "9",
   quote_as_of: null,

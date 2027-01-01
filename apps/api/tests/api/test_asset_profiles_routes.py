@@ -289,7 +289,7 @@ def test_the_export_carries_the_profiles(api: TestClient) -> None:
 
     body = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
 
-    assert body["version"] == 90
+    assert body["version"] == 93
     assert body["asset_profiles"] == [
         {
             "ticker": "HGLG11",
@@ -887,3 +887,65 @@ def test_a_new_code_keeps_the_notes_and_the_fee_of_the_old_one(api: TestClient) 
     assert renamed.status_code == 200, renamed.text
     item = profiles(api)["WEGE3"]
     assert (item["notes"], item["annual_fee_pct"]) == ("minha tese", "0.3")
+
+
+def follow(api: TestClient, ticker: str, currency: str = "BRL") -> None:
+    sent = api.put(f"/watchlist/{ticker}", json={"currency": currency}, headers=WEB)
+    assert sent.status_code == 200, sent.text
+
+
+def test_a_watched_asset_has_the_same_profile_as_the_others(api: TestClient) -> None:
+    """O acompanhado entra no cadastro marcado; comprado, deixa de ser só acompanhado."""
+    login_with_trades(api)
+    follow(api, "KNRI11")
+    follow(api, "ITSA4")
+
+    found = profiles(api)
+
+    assert {ticker for ticker, item in found.items() if item["watched"]} == {"KNRI11"}
+    body = {"sector": "Tijolo", "segment": "Híbrido", "manager": "Gestora Exemplo"}
+    saved = api.put("/assets/KNRI11/profile", json=body, headers=WEB)
+    assert saved.status_code == 200, saved.text
+    assert (saved.json()["segment"], saved.json()["watched"]) == ("Híbrido", True)
+    assert api.get("/assets/KNRI11/profile", headers=WEB).json()["sector"] == "Tijolo"
+    assert api.put("/assets/KNRI11/notes", json={"notes": "ver"}, headers=WEB).status_code == 200
+    assert api.delete("/assets/KNRI11/profile", headers=WEB).status_code == 204
+    # Fora da lista e da carteira, o cadastro dele deixa de abrir.
+    assert api.delete("/watchlist/KNRI11", headers=WEB).status_code == 204
+    assert api.get("/assets/KNRI11/profile", headers=WEB).status_code == 404
+
+
+def test_the_suggestion_also_fills_the_watched_assets(api: TestClient, b3: FakeB3) -> None:
+    login_with_trades(api)
+    api.put("/assets/ITSA4/profile", json={"sector": "S", "segment": "G"}, headers=WEB)
+    follow(api, "WEGE4")
+
+    api.post("/assets/profiles/suggest?sources=todas", headers=WEB)
+
+    assert profiles(api)["WEGE4"]["sector"] == "Bens Industriais"
+
+
+def test_the_watched_assets_of_one_person_are_not_in_the_profile_of_another(
+    api: TestClient,
+) -> None:
+    login_with_trades(api)
+    follow(api, "KNRI11")
+
+    login_with_trades(api, "bia@example.com")
+
+    assert "KNRI11" not in profiles(api)
+    for path in ("profile", "notes"):
+        refused = api.put(f"/assets/KNRI11/{path}", json={}, headers=WEB)
+        assert refused.status_code == 404
+    assert api.get("/assets/KNRI11/profile", headers=WEB).status_code == 404
+    chosen = api.put("/assets/KNRI11", json={"asset_class": "acoes"}, headers=WEB)
+    assert chosen.status_code == 404
+
+
+def test_another_spelling_of_the_sector_is_saved_as_the_standard_one(api: TestClient) -> None:
+    login_with_trades(api)
+    body = {"sector": "Papel FI-Ifra", "segment": "logistica"}
+    api.put("/assets/HGLG11/profile", json=body, headers=WEB)
+    saved = profiles(api)["HGLG11"]
+
+    assert (saved["sector"], saved["segment"]) == ("Papel FI-Infra", "Logística")

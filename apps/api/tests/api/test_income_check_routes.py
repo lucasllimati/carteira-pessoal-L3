@@ -132,3 +132,24 @@ def test_check_without_the_web_client_header_sends_nothing(
 
     assert response.status_code == 403
     assert fake.asked == []
+
+
+def test_check_only_the_chosen_dates(api: TestClient, fake: FakeDividends) -> None:
+    setup_ana(api)
+
+    def found(start: str, end: str) -> list[tuple[str, str]]:
+        response = api.get(f"/income/yahoo-check?start={start}&end={end}", headers=WEB)
+        assert response.status_code == 200, response.text
+        return [(i["status"], i["ex_date"]) for i in response.json()["items"]]
+
+    # Data-ex em 02/03 e pagamento em 20/03: no período, vale o pagamento.
+    assert found("2026-03-10", "2026-03-31") == [("different", "2026-03-02")]
+    assert found("2026-03-01", "2026-03-10") == []
+    assert found("2026-06-01", "2026-06-01") == [("missing", "2026-06-01")]
+    assert found("2026-06-01", "2030-01-01") == [("missing", "2026-06-01")]
+    for query in (
+        "start=2026-06-01",
+        "start=2026-06-02&end=2026-06-01",
+        "start=1990-01-01&end=2026-01-01",
+    ):
+        assert api.get(f"/income/yahoo-check?{query}", headers=WEB).status_code == 422

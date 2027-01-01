@@ -55,6 +55,7 @@ function watch(ticker: string, overrides: Partial<WatchItem> = {}): WatchItem {
     asset_class: "acoes",
     ceiling_price: null,
     max_price_to_book: null,
+    priority: null,
     note: null,
     market_price: null,
     quote_as_of: null,

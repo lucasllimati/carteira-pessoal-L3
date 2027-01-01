@@ -120,5 +120,5 @@ export function PersonalInflationCard({
 
 function changeOf(pct: string): string {
   if (isZero(pct)) return "igual";
-  return `${isNegative(pct) ? "▼ −" : "▲ +"}${size(pct)}`;
+  return `${isNegative(pct) ? "▼ -" : "▲ +"}${size(pct)}`;
 }

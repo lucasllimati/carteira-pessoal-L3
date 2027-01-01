@@ -21,6 +21,7 @@ from carteira.domain.finance.text import normalize
 from carteira.domain.money import Currency
 
 HORIZON = 45
+MAX_HORIZON = 180
 _ZERO = Decimal(0)
 _IN_USE = {AccountKind.CHECKING.value, AccountKind.CASH.value}
 

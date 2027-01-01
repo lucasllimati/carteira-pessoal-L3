@@ -203,7 +203,7 @@ export function RuleSuggestions({
         {items.map((item) => (
           <SuggestionRow
             key={item.pattern}
-            title={item.pattern}
+            title={suggestionName(item.pattern)}
             detail={count(item.count, "lançamento")}
             amount={null}
             categories={categories}

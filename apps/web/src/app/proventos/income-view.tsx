@@ -31,6 +31,7 @@ import { AnnouncedList } from "./announced-list";
 import { HistoryCard } from "./history-card";
 import { DependenceCard } from "./dependence-card";
 import { BrokerCheckCard } from "./broker-check-card";
+import { MonthPanel } from "./month-card";
 import { OutlookCard } from "./outlook-card";
 import { IncomeCalendar } from "./income-calendar";
 import { IncomePicker } from "./income-picker";
@@ -49,6 +50,7 @@ import {
 } from "@/lib/format";
 import { count } from "@/lib/plural";
 import { Story } from "@/components/story";
+import { incomeMonth } from "@/lib/income-month";
 import { averageNote, estimatedNote, incomeStory } from "@/lib/income-story";
 import {
   heldIncome,
@@ -173,6 +175,10 @@ export function IncomeView() {
             onChanged={recalculated}
             onEdit={setEditing}
             onSearch={() => setChecking((n) => n + 1)}
+            onAnnounced={(ticker, currency, kind) => {
+              setPreset({ mode: "per_share", ticker, currency, ...(kind && { kind }) });
+              setCreating(true);
+            }}
           />
         ))}
 
@@ -202,7 +208,11 @@ export function IncomeView() {
           startOpen={checking > 0 || income.state.data.events.length === 0}
           focus={checking > 0}
         >
-          <IncomeSearchPanel key={activePortfolioId ?? "principal"} onDone={recalculated} />
+          <IncomeSearchPanel
+            key={activePortfolioId ?? "principal"}
+            firstTime={income.state.data.events.length === 0}
+            onDone={recalculated}
+          />
         </IncomeTools>
       )}
       {income.state.kind === "ready" && income.state.data.events.length > 0 && (
@@ -325,12 +335,15 @@ function IncomeDashboard({
   onChanged,
   onEdit,
   onSearch,
+  onAnnounced,
 }: {
   data: IncomeOverview;
   hidden: boolean;
   onChanged: () => Promise<void>;
   onEdit: (event: IncomeEventItem) => void;
   onSearch: () => void;
+  /** `kind`: o do último pagamento do ativo. */
+  onAnnounced: (ticker: string, currency: CurrencyCode, kind?: api.IncomeKind) => void;
 }) {
   const { data: portfolio, quotes, activePortfolio } = usePortfolio();
   const currencies = useMemo(
@@ -389,6 +402,12 @@ function IncomeDashboard({
   );
   const upcoming = (months: IncomeOverview["outlook"]) =>
     filtered ? outlookOf(months, (ticker) => keep(ticker)) : months;
+  const month = incomeMonth(
+    mine,
+    upcoming(shown.this_month).find((m) => m.currency === currency),
+    today,
+    names.mainOf,
+  );
   const heldPositions = (portfolio?.positions ?? []).filter((p) => all || p.currency === currency);
   const money = (value: string) => formatMoney(value, currency, hidden);
   const stock =
@@ -431,6 +450,7 @@ function IncomeDashboard({
                 ? "Só o que passa no filtro"
                 : [
                     estimatedNote(summary.estimated_this_month, money),
+                    month.total !== month.received && `Esperado até o fim: ${money(month.total)}`,
                     `Mês passado: ${money(summary.previous_month)}`,
                   ]
                     .filter(Boolean)
@@ -494,20 +514,40 @@ function IncomeDashboard({
 
       {summary && (
         <>
-          <PhoneFold title="O que você recebeu" hint="Por mês ou ano, tipo e ativo">
-            <IncomeAnalysisCard
-              currency={currency}
-              rate={rate}
-              hidden={hidden}
-              revision={data}
-              events={shown.events}
-              picks={picks}
-              firstIncome={data.events.reduce<string | null>(
-                (first, e) => (first === null || e.pay_date < first ? e.pay_date : first),
-                null,
-              )}
-            />
-          </PhoneFold>
+          <IncomeAnalysisCard
+            currency={currency}
+            rate={rate}
+            hidden={hidden}
+            revision={data}
+            events={shown.events}
+            picks={picks}
+            today={today}
+            month={month}
+            now={
+              <MonthPanel
+                month={month}
+                today={today}
+                money={money}
+                hidden={hidden}
+                onAnnounced={(ticker) =>
+                  onAnnounced(
+                    ticker,
+                    data.tickers.find((t) => t.ticker === ticker)?.currency ?? currency,
+                    mine
+                      .filter((e) => names.mainOf(e.ticker) === ticker)
+                      .reduce<IncomeEventItem | undefined>(
+                        (last, e) => (last && last.pay_date >= e.pay_date ? last : e),
+                        undefined,
+                      )?.kind,
+                  )
+                }
+              />
+            }
+            firstIncome={data.events.reduce<string | null>(
+              (first, e) => (first === null || e.pay_date < first ? e.pay_date : first),
+              null,
+            )}
+          />
 
           <OutlookCard
             outlook={upcoming(shown.outlook)}

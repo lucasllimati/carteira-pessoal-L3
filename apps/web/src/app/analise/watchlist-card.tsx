@@ -6,7 +6,9 @@ import { SignedPercent } from "@/components/finance";
 import { LoadError } from "@/components/load-error";
 import { StaleQuoteNote } from "@/components/stale-quotes";
 import type { Resource } from "@/components/use-resource";
+import { PrioritySelect } from "@/components/priority-select";
 import { WatchModal } from "@/components/watch-form";
+import { FIELD } from "@/components/trade-form";
 import { useWatchReports } from "@/components/use-watch-reports";
 import * as api from "@/lib/api";
 import type { AssetPriceRanges, WatchItem } from "@/lib/api";
@@ -17,6 +19,7 @@ import { todayIso } from "@/lib/forms";
 import { Pulse } from "@/components/card";
 import { belowBook, multiplesText } from "@/lib/watch-multiples";
 import { BTN_SECONDARY, CARD } from "@/components/ui";
+import { compareWatched, WATCH_SORT, type WatchSort } from "@/lib/watch-priority";
 
 import type { Period } from "@/lib/price-range";
 
@@ -27,7 +30,7 @@ const ROW_ACTION =
 
 /**
  * Lista de acompanhamento: ativos que você ainda não tem (ou quer vigiar), com preço
- * teto opcional e uma nota. Com as cotações ligadas, mostra o preço e a distância até
+ * teto, nota de 1 a 5 (quanto quer comprar) e anotação. Com as cotações ligadas, mostra o preço e a distância até
  * o teto; os mesmos ativos entram em Oportunidades.
  */
 export function WatchlistCard({
@@ -47,7 +50,9 @@ export function WatchlistCard({
   /** O gráfico de cada ativo; vazio enquanto não chega ou sem cotações. */
   prices: readonly AssetPriceRanges[];
 }) {
-  const items = state.kind === "ready" ? state.data.items : [];
+  const [sort, setSort] = useState<WatchSort>("priority");
+  const items =
+    state.kind === "ready" ? [...state.data.items].sort((a, b) => compareWatched(a, b, sort)) : [];
   const [editing, setEditing] = useState<WatchItem | "new" | null>(null);
   const reports = useWatchReports(items);
   return (
@@ -62,9 +67,9 @@ export function WatchlistCard({
           </button>
         </div>
         <p className="text-muted text-sm">
-          Ativos para comprar no futuro ou ver se compensam. Com preço teto, eles aparecem em
-          Oportunidades quando ficam abaixo dele. Com P/VP máximo, você recebe um aviso na Visão
-          geral.
+          Ativos para comprar no futuro ou ver se compensam. Dê uma nota de 1 a 5 para os que você
+          mais quer virem primeiro. Com preço teto, eles aparecem em Oportunidades quando ficam
+          abaixo dele. Com P/VP máximo, você recebe um aviso na Visão geral.
         </p>
       </div>
       <WatchModal
@@ -83,6 +88,22 @@ export function WatchlistCard({
       {state.kind === "ready" && items.length === 0 && (
         <p className="text-muted text-sm">Nenhum ativo na lista ainda.</p>
       )}
+      {items.length > 1 && (
+        <label className="text-muted flex items-center gap-2 text-sm whitespace-nowrap">
+          Ordenar por
+          <select
+            value={sort}
+            onChange={(event) => setSort(event.target.value as WatchSort)}
+            className={`${FIELD} w-auto!`}
+          >
+            {(Object.keys(WATCH_SORT) as WatchSort[]).map((key) => (
+              <option key={key} value={key}>
+                {WATCH_SORT[key]}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       {items.length > 0 && (
         <ul className="divide-line flex flex-col divide-y" aria-label="Ativos acompanhados">
           {items.map((item) => (
@@ -99,7 +120,7 @@ export function WatchlistCard({
               }
               hidden={hidden}
               onEdit={() => setEditing(item)}
-              onRemoved={reload}
+              onChanged={reload}
             />
           ))}
         </ul>
@@ -121,7 +142,7 @@ function WatchRow({
   cheap,
   hidden,
   onEdit,
-  onRemoved,
+  onChanged,
 }: {
   item: WatchItem;
   price: AssetPriceRanges | undefined;
@@ -132,14 +153,33 @@ function WatchRow({
   cheap: boolean;
   hidden: boolean;
   onEdit: () => void;
-  onRemoved: () => Promise<void>;
+  onChanged: () => Promise<void>;
 }) {
   const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  async function rate(priority: number | null) {
+    setError(null);
+    setSaving(true);
+    try {
+      await api.saveWatchItem(item.ticker, {
+        currency: item.currency,
+        ceiling_price: item.ceiling_price,
+        max_price_to_book: item.max_price_to_book,
+        priority,
+        note: item.note,
+      });
+      await onChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Não foi possível salvar a nota.");
+    } finally {
+      setSaving(false);
+    }
+  }
   async function remove() {
     setError(null);
     try {
       await api.removeWatchItem(item.ticker);
-      await onRemoved();
+      await onChanged();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Não foi possível remover.");
     }
@@ -151,7 +191,14 @@ function WatchRow({
           <span className="font-semibold">{item.ticker}</span>
           {item.note && <span className="text-muted">{item.note}</span>}
         </span>
-        <span className="flex items-baseline gap-3 tabular-nums">
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums">
+          <PrioritySelect
+            value={item.priority}
+            onChange={(value) => void rate(value)}
+            disabled={saving}
+            label={`Quanto quer comprar ${item.ticker}, nota de 1 a 5`}
+            className={`${FIELD} w-52!`}
+          />
           {item.market_price !== null && (
             <span>
               {formatMoney(item.market_price, item.currency, hidden)}

@@ -90,6 +90,8 @@ export type Opportunity = {
   weight: string | null;
   /** Já passou do limite por ativo: comprar mais aumenta a concentração. */
   overLimit: boolean;
+  /** A nota de quem é só acompanhado (1 a 5); `null` sem nota ou se já está na carteira. */
+  priority: number | null;
 };
 
 /** Sem limite escolhido, nada passa dele (o mesmo valor de `NO_LIMITS` em `concentration`). */
@@ -147,6 +149,7 @@ export function opportunities(
               quotedOn: p.quote_as_of,
               weight: p.weight_pct,
               overLimit: passesAssetLimit(p.weight_pct, limits),
+              priority: null,
             },
           ],
     ),
@@ -167,6 +170,7 @@ export function opportunities(
               quotedOn: w.quote_as_of,
               weight: null,
               overLimit: false,
+              priority: w.priority,
             },
           ],
     ),

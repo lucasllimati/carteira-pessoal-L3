@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 
 import { ShowMore } from "@/components/show-more";
 import { ROW_ACTION } from "@/components/ui";
+import { shortCompany } from "@/lib/company-name";
 import type { AssetClass, AssetProfile, Position } from "@/lib/api";
 import type { CurrencyCode } from "@/lib/format";
 import { formatMoney } from "@/lib/format";
@@ -19,10 +20,13 @@ function Cell({
   value,
   missing,
   applies = true,
+  company = false,
 }: {
   value: string | null;
   missing: boolean;
   applies?: boolean;
+  /** Gestora ou administrador: nome curto, com a razão social ao passar o mouse. */
+  company?: boolean;
 }) {
   if (!applies) return <span className="text-muted">Não se aplica</span>;
   if (missing) {
@@ -32,8 +36,12 @@ function Cell({
       </span>
     );
   }
-  return <span>{value}</span>;
+  const text = value && company ? shortCompany(value) : value;
+  return <span title={text === value ? undefined : (value ?? undefined)}>{text}</span>;
 }
+
+const percentText = (row: TableRow) =>
+  `${row.percent.toLocaleString("pt-BR", { minimumFractionDigits: 1 })}%`;
 
 /** Ativos à vista antes do "Mostrar mais"; "Marcar todos" vale também para o resto. */
 const ROWS = 20;
@@ -43,7 +51,7 @@ const ROWS = 20;
  * dos ativos (Posições): todas as posições
  * da moeda com valor, %, classe, setor, segmento, gestora, administrador e região, o que
  * falta marcado. Filtros: a classe escolhida, busca pelo código e "Só o que
- * falta"; ordem alfabética, por valor ou pelo que mais falta. "Corrigir" abre o cadastro no ativo.
+ * falta"; os acompanhados vêm junto, em cinza e sem valor; ordem alfabética, por valor ou pelo que mais falta. "Corrigir" abre o cadastro no ativo.
  */
 export function ProfileTable({
   positions,
@@ -258,7 +266,7 @@ export function ProfileTable({
               </thead>
               <tbody className="divide-line divide-y">
                 {rows.slice(0, limit).map((row) => (
-                  <tr key={row.ticker} className="align-top">
+                  <tr key={row.ticker} className={`align-top ${row.watched ? "text-muted" : ""}`}>
                     <th scope="row" className="py-2 pr-3 font-semibold">
                       <label className="flex items-start gap-2.5">
                         <input
@@ -272,15 +280,16 @@ export function ProfileTable({
                           {row.ticker}
                           <span className="text-muted block text-xs font-normal">
                             {row.className}
+                            {row.watched && <span className="block">acompanhando</span>}
                           </span>
                         </span>
                       </label>
                     </th>
                     <td className="py-2 pr-3 text-right tabular-nums">
-                      {formatMoney(row.amount, row.currency, hidden)}
+                      {row.watched ? "—" : formatMoney(row.amount, row.currency, hidden)}
                     </td>
                     <td className="text-muted py-2 pr-3 text-right tabular-nums">
-                      {row.percent.toLocaleString("pt-BR", { minimumFractionDigits: 1 })}%
+                      {row.watched ? "—" : percentText(row)}
                     </td>
                     {categorized && (
                       <td className="max-w-[12rem] py-2 pr-3">{row.category ?? "—"}</td>
@@ -296,6 +305,7 @@ export function ProfileTable({
                         value={row.manager}
                         missing={row.missing.includes("gestora")}
                         applies={row.fundFields}
+                        company
                       />
                     </td>
                     <td className="max-w-[12rem] py-2 pr-3">
@@ -303,6 +313,7 @@ export function ProfileTable({
                         value={row.administrator}
                         missing={row.missing.includes("administrador")}
                         applies={row.administered}
+                        company
                       />
                     </td>
                     <td className="py-2 pr-3">
@@ -359,19 +370,24 @@ function ProfileCard({
   if (row.fundFields) {
     fields.push([
       "Gestora",
-      <Cell key="m" value={row.manager} missing={row.missing.includes("gestora")} />,
+      <Cell key="m" company value={row.manager} missing={row.missing.includes("gestora")} />,
     ]);
   }
   if (row.administered) {
     fields.push([
       "Administrador",
-      <Cell key="a" value={row.administrator} missing={row.missing.includes("administrador")} />,
+      <Cell
+        key="a"
+        company
+        value={row.administrator}
+        missing={row.missing.includes("administrador")}
+      />,
     ]);
   }
   if (row.category) fields.push(["Categoria", row.category]);
   fields.push(["Região", row.region === "nacional" ? "Nacional" : "Internacional"]);
   return (
-    <li className="flex flex-col gap-2 py-3 text-sm">
+    <li className={`flex flex-col gap-2 py-3 text-sm ${row.watched ? "text-muted" : ""}`}>
       <div className="flex items-start justify-between gap-3">
         <label className="flex min-h-11 items-start gap-2.5">
           <input
@@ -383,15 +399,18 @@ function ProfileCard({
           />
           <span className="font-semibold">
             {row.ticker}
-            <span className="text-muted block text-xs font-normal">{row.className}</span>
+            <span className="text-muted block text-xs font-normal">
+              {row.className}
+              {row.watched && " · acompanhando"}
+            </span>
           </span>
         </label>
-        <p className="text-right tabular-nums">
-          {formatMoney(row.amount, row.currency, hidden)}
-          <span className="text-muted block text-xs">
-            {row.percent.toLocaleString("pt-BR", { minimumFractionDigits: 1 })}%
-          </span>
-        </p>
+        {!row.watched && (
+          <p className="text-right tabular-nums">
+            {formatMoney(row.amount, row.currency, hidden)}
+            <span className="text-muted block text-xs">{percentText(row)}</span>
+          </p>
+        )}
       </div>
       <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
         {fields.map(([label, value]) => (

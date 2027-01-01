@@ -24,7 +24,7 @@ describe("como ler", () => {
 
   it("usa os nomes das linhas e mantém siglas", () => {
     expect(valueHelp({ market: "Valor de mercado", invested: "CDI" })[0]).toBe(
-      "A área é valor de mercado; a linha é CDI.",
+      "Uma linha é valor de mercado; a outra é CDI.",
     );
     expect(indexHelp(true, "Sua carteira")[1]).toBe("A linha mais grossa é: Sua carteira.");
   });

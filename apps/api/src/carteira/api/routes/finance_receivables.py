@@ -9,6 +9,7 @@
   pagamento), de qualquer mês.
 - `PUT`/`DELETE /finance/receivables/{id}/expense`: liga ao gasto de que veio, e desliga.
 - `POST /finance/receivables/assign`: vários gastos são de uma pessoa.
+- `PUT /finance/receivables/remind`: o mesmo dia de cobrar em vários.
 - `POST /finance/receivables/settle`: uma entrada (ou um crédito) paga vários de uma vez.
 - `DELETE /finance/receivables/credits/{id}`: o que sobrou não era adiantamento.
 - `PUT`/`DELETE /finance/receivables/{id}/given-up`: desisti de receber, e desfazer.
@@ -44,6 +45,7 @@ router = APIRouter(
 )
 
 
+MAX_REMIND = 500
 Day = Annotated[date, Field(ge=date(2000, 1, 1), le=date(2099, 12, 31))]
 EntryAmount = Annotated[Decimal, Query(gt=0, max_digits=15, decimal_places=2)]
 
@@ -108,6 +110,11 @@ class ReceivedIn(BaseModel):
 class AssignIn(BaseModel):
     who: str = Field(min_length=1, max_length=cases.MAX_WHO)
     expense_ids: list[uuid.UUID] = Field(min_length=1, max_length=settlement.MAX_ITEMS)
+    remind_on: Day
+
+
+class RemindIn(BaseModel):
+    receivable_ids: list[uuid.UUID] = Field(min_length=1, max_length=MAX_REMIND)
     remind_on: Day
 
 
@@ -217,6 +224,14 @@ def assign(body: AssignIn, fin: Fin) -> Response:
     """Todos os gastos ficam desta pessoa, ou nenhum."""
     with finance_errors():
         settlement.assign(fin, body.who, body.expense_ids, body.remind_on)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.put("/remind", status_code=status.HTTP_204_NO_CONTENT)
+def remind(body: RemindIn, fin: Fin) -> Response:
+    """Todos mudam de dia, ou nenhum."""
+    with finance_errors():
+        cases.remind_all(fin, body.receivable_ids, body.remind_on)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

@@ -83,7 +83,7 @@ export function netWorthStory(points: NetWorthPoint[], hidden: boolean): string 
       label,
       delta: subtractMoney(last[key], before[key]),
     })).sort((a, b) => compareDecimal(unsigned(b.delta), unsigned(a.delta)));
-    const sign = isNegative(main.delta) ? "−" : "+";
+    const sign = isNegative(main.delta) ? "-" : "+";
     text += `; a maior mudança foi em ${main.label} (${sign}${money(main.delta)})`;
     if (lateSources(points).some((s) => s.label === main.label && s.month === last.month)) {
       text += ", que entrou no histórico agora";

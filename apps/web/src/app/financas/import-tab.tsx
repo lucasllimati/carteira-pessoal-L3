@@ -186,7 +186,7 @@ export function ImportTab({
                 setChanging(false);
                 setSkipRecurring(true);
               }}
-              className="text-sm"
+              className={`${FIELD} max-w-full`}
             />
           </label>
           {batch.length === 0 && (

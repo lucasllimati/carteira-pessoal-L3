@@ -2,12 +2,13 @@
 
 O segmento da CVM é autodeclarado e não bate com o mercado (ADR 0012), então a sugestão
 de setor e segmento dos FIIs vem desta lista: setor = o tipo do fundo (Tijolo, Papel,
-Híbrido, Fundo de fundos, Desenvolvimento ou Fiagro) e segmento = onde ele investe. Só
-preenche o que está vazio; o que a pessoa escreveu fica. Fundo fora da lista continua a
+Híbrido, Fundo de fundos, Desenvolvimento, Fiagro ou Papel FI-Infra) e segmento = onde ele
+investe. Só preenche o que está vazio; o que a pessoa escreveu fica. Fundo fora da lista continua a
 preencher à mão. Revisar
 quando um fundo mudar de estratégia (fusão, troca de gestor ou de mandato).
 """
 
+import unicodedata
 from dataclasses import dataclass
 
 _CODE_LENGTH = 4
@@ -28,6 +29,7 @@ _CRI = FiiType("Papel", "Recebíveis (CRI)")
 _FOF = FiiType("Fundo de fundos", "Fundo de fundos")
 _HEDGE = FiiType("Híbrido", "Multiestratégia")
 _AGRO = FiiType("Fiagro", "Recebíveis do agro (CRA)")
+_INFRA = FiiType("Papel FI-Infra", "Debêntures de infraestrutura")
 
 KNOWN_FIIS: dict[str, FiiType] = {
     # Logística
@@ -52,6 +54,7 @@ KNOWN_FIIS: dict[str, FiiType] = {
     "HGBS": _MALLS,
     "HSML": _MALLS,
     "MALL": _MALLS,
+    "PMLL": _MALLS,  # o MALL11 desde julho de 2025
     "VISC": _MALLS,
     "XPML": _MALLS,
     "AJFI": _MALLS,
@@ -73,6 +76,7 @@ KNOWN_FIIS: dict[str, FiiType] = {
     "BROF": _OFFICES,
     "CNES": _OFFICES,
     "EDGA": _OFFICES,
+    "FATN": _OFFICES,
     "GTWR": _OFFICES,
     "HGPO": _OFFICES,
     "RBRK": _OFFICES,
@@ -147,6 +151,15 @@ KNOWN_FIIS: dict[str, FiiType] = {
     "NSLU": FiiType("Tijolo", "Hospitalar"),
     "RZTR": FiiType("Tijolo", "Terras agrícolas"),
     "TGAR": FiiType("Desenvolvimento", "Loteamentos e imóveis"),
+    # FI-Infra (debêntures incentivadas)
+    "BDIF": _INFRA,
+    "BODB": _INFRA,
+    "CDII": _INFRA,
+    "CPTI": _INFRA,
+    "IFRA": _INFRA,
+    "IFRI": _INFRA,
+    "JURO": _INFRA,
+    "KDIF": _INFRA,
     # Fiagros
     "BBGO": _AGRO,
     "CRAA": _AGRO,
@@ -167,3 +180,19 @@ KNOWN_FIIS: dict[str, FiiType] = {
 def fii_type(ticker: str) -> FiiType | None:
     """Tipo e segmento pelo código de 4 letras do FII (o sufixo da cota não importa)."""
     return KNOWN_FIIS.get(ticker.strip().upper()[:_CODE_LENGTH])
+
+
+def _folded(text: str) -> str:
+    plain = unicodedata.normalize("NFKD", text).casefold()
+    return "".join(char for char in plain if char.isalnum())
+
+
+_LABELS = {
+    _folded(label): label for item in KNOWN_FIIS.values() for label in (item.sector, item.segment)
+} | dict.fromkeys(("fiinfra", "papelinfra", "papelfiifra", "papelfiinfra"), _INFRA.sector)
+
+
+def standard_label(text: str | None) -> str | None:
+    """Setor ou segmento escrito de outro jeito ("logistica", "Papel FI-Ifra") com a grafia da
+    lista, para não virar dois grupos; fora da lista fica como a pessoa escreveu."""
+    return _LABELS.get(_folded(text), text) if text else text

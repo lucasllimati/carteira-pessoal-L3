@@ -16,6 +16,7 @@ import { count } from "@/lib/plural";
 import { TableDownload } from "../table-download";
 import { BTN_LINK } from "../ui";
 import { ChartHead, changeFrom, columnHelp } from "./chart-help";
+import { ChartLegend, useLegend } from "./chart-legend";
 import {
   CHART_FIGURE,
   ChartTip,
@@ -36,6 +37,8 @@ import {
  * mês), descrito pela série de `kind: "mark"`.
  * Com `signed` (pilha com ganho e perda), as partes positivas sobem e as negativas descem a
  * partir do eixo, e o traço marca a soma.
+ * Tocar num nome da legenda esconde a série do desenho e da dica (a escala se ajusta); a
+ * tabela continua com todos os números.
  * No alto contraste do sistema, as barras guardam a cor delas (sem isso, sumiam).
  * Os números chegam prontos para desenhar; os textos (já formatados, ou ocultos)
  * vêm de quem chama.
@@ -81,18 +84,18 @@ function labelBase(top: number, marker: number | null, span: number): number {
 }
 
 export function ColumnChart({
-  columns,
+  columns: given,
   series,
   ariaLabel,
   formatTick,
   diverging = false,
   stacked: piled = false,
   signed = false,
-  markers,
+  markers: allMarkers,
   heightClass = "h-56",
   barClass = "max-w-7",
   maxLabels = MAX_LABELS,
-  valueLabels,
+  valueLabels: allLabels,
   extraNames = [],
   columnName = "Mês",
   compare = false,
@@ -135,6 +138,16 @@ export function ColumnChart({
   const [active, setActive] = useState<number | null>(null);
   const [open, setOpen] = useState(false);
   const tableId = useId();
+  const keys = series.map((s, i) => `${i}-${s.name}`);
+  const legend = useLegend(keys);
+  const shows = keys.map((key) => legend.isOn(key));
+  const whole = shows.every(Boolean);
+  const columns = whole
+    ? given
+    : given.map((c) => ({ ...c, values: c.values.map((v, i) => (shows[i] === false ? 0 : v)) }));
+  const markers = series.some((s, i) => s.kind === "mark" && !shows[i]) ? undefined : allMarkers;
+  // O valor escrito em cima é o da coluna inteira.
+  const valueLabels = series.every((s, i) => s.kind === "mark" || shows[i]) ? allLabels : undefined;
   const markClass = series.find((s) => s.kind === "mark")?.colorClass ?? "bg-ink";
   if (columns.length === 0) return null;
   if (hidden) {
@@ -156,26 +169,26 @@ export function ColumnChart({
     : diverging
       ? Math.max(0, ...columns.map((c) => c.values[1] ?? 0))
       : 0;
-  if (up === 0 && down === 0) {
+  if (up === 0 && down === 0 && whole) {
     return <p className="text-muted py-6 text-center text-sm">Nada no período.</p>;
   }
   // Cada lado do eixo fica com pelo menos 20% da altura: valores pequenos continuam
   // visíveis e os rótulos do teto, do eixo e do piso não se sobrepõem (mesma escala).
   const raw = { top: up > 0 ? niceCeiling(up) : 0, bottom: down > 0 ? niceCeiling(down) : 0 };
-  const top = Math.max(raw.top, raw.bottom / 4);
+  const top = Math.max(raw.top, raw.bottom / 4) || 1;
   const bottom = down > 0 ? Math.max(raw.bottom, top / 4) : 0;
   const span = top + bottom;
   const axis = (top / span) * 100; // % da altura acima do eixo
   const step = Math.ceil(columns.length / maxLabels);
   const current = active === null ? null : columns[active];
-  const latest = columns.findLastIndex((c) => c.values.some((value) => value !== 0));
+  const latest = given.findLastIndex((c) => c.values.some((value) => value !== 0));
 
   const focusable = active ?? Math.max(latest, 0);
 
   const sizeOf = (column: ChartColumn) => (stacked ? sum(column.values) : (column.values[0] ?? 0));
   const today = todayIso();
-  const highest = columns.reduce((best, c) => (sizeOf(c) > sizeOf(best) ? c : best));
-  const drawn = columns.filter((c) => sizeOf(c) !== 0).length;
+  const highest = given.reduce((best, c) => (sizeOf(c) > sizeOf(best) ? c : best));
+  const drawn = given.filter((c) => sizeOf(c) !== 0).length;
   // Numa pilha, o total é a primeira linha a mais; sem ela, não há texto pronto para o total.
   const peakText = stacked && series.length > 1 ? highest.extras?.[0] : highest.texts[0];
   const help = columnHelp({
@@ -223,8 +236,13 @@ export function ColumnChart({
       line: s.kind === "mark",
       size: s.kind === "mark" ? (signed ? Infinity : 1) : Math.abs(column.values[i] ?? 0),
     }));
-    const { shown, rest } = stacked ? topParts(parts) : { shown: parts, rest: 0 };
-    const extras = extraNames.map((name, i) => ({ name, value: column.extras?.[i] ?? "—" }));
+    const visible = parts.filter((_, i) => shows[i]);
+    const { shown, rest } = stacked ? topParts(visible) : { shown: visible, rest: 0 };
+    const extras = extraNames.map((name, i) => ({
+      // Com uma parte escondida, a coluna fica menor que o total escrito.
+      name: stacked && !whole && i === 0 ? `${name} (com tudo)` : name,
+      value: column.extras?.[i] ?? "—",
+    }));
     const rows: TipRow[] = shown.map(({ name, value, colorClass, color, line }) => ({
       name,
       value,
@@ -271,9 +289,12 @@ export function ColumnChart({
   return (
     <figure aria-label={ariaLabel} className={CHART_FIGURE}>
       <ChartHead lines={help}>
-        <ul className="text-muted flex flex-wrap gap-x-4 gap-y-1 text-xs">
-          {series.map((s, i) => (
-            <li key={i} className="flex items-center gap-2">
+        <ChartLegend
+          legend={legend}
+          items={series.map((s, i) => ({
+            key: keys[i],
+            name: s.name,
+            mark: (
               <span
                 aria-hidden="true"
                 className={
@@ -283,10 +304,9 @@ export function ColumnChart({
                 }
                 style={s.color ? { background: s.color } : undefined}
               />
-              {s.name}
-            </li>
-          ))}
-        </ul>
+            ),
+          }))}
+        />
       </ChartHead>
       {/* Com valores escritos, sobra espaço no alto: o da coluna mais alta não cobre a legenda. */}
       <div className={`relative ${heightClass} ${valueLabels?.some(Boolean) ? "mt-4" : ""}`}>

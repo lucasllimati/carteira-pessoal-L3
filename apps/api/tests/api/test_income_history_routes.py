@@ -595,3 +595,30 @@ def test_the_payment_day_of_a_us_asset_comes_from_the_second_source(
         assert days()["ZZZZ"] == "2026-12-18"
     finally:
         overrides.pop(get_payment_date_provider, None)
+
+
+def test_apply_only_the_chosen_dates_keeps_the_rest(api: TestClient, fake: FakeHistory) -> None:
+    login_as(api, "ana@example.com")
+    buy(api, "HGLG11", "10")
+    november = {"months": 1, "start": "2026-11-01", "end": "2026-11-30", "add_missing": True}
+
+    assert apply(api, november)["created"] == 1
+    assert [day for _, day, *_ in events(api)] == ["2026-11-03"]
+    # O de dezembro entra pelo período dele e não sai quando se busca novembro de novo.
+    assert apply(api, {"months": 1, "add_missing": True})["created"] == 1
+    again = apply(api, november)
+    assert (again["created"], again["removed"]) == (0, 0)
+    assert [day for _, day, *_ in events(api)] == ["2026-11-03", "2026-12-01"]
+
+
+def test_the_weekend_between_the_end_and_the_ex_date(api: TestClient, fake: FakeHistory) -> None:
+    """Fim no sábado e data-ex na segunda: as duas têm a mesma data com, e nada é apagado."""
+    login_as(api, "ana@example.com")
+    buy(api, "HGLG11", "10")
+    fake.series["HGLG11"] = [(date(2026, 11, 9), Decimal("1.17"))]
+    assert apply(api, {"months": 2, "add_missing": True})["created"] == 1
+
+    body = {"months": 1, "start": "2026-11-01", "end": "2026-11-07", "add_missing": True}
+    result = apply(api, body)
+    assert (result["created"], result["removed"]) == (0, 0)
+    assert [day for _, day, *_ in events(api)] == ["2026-11-09"]

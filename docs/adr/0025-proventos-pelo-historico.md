@@ -60,3 +60,11 @@ Quem aumenta as compras espera ver os proventos crescerem juntos. Isso não acon
 - **Falha não piora.** Sem resposta, o dia já gravado fica; linha duvidosa não vale e o provento fica na data-ex.
 - **Descartadas:** Investidor 10 (os termos proíbem baixar ou reproduzir o conteúdo), Status Invest (bloqueia acesso automático), Nasdaq (não respondeu), Financial Modeling Prep (não confirmamos ETFs no plano gratuito). A Alpha Vantage é a reserva: documenta passados e já declarados, mas são 25 pedidos por dia, um ativo em cada.
 - **Limites.** Provento anunciado cuja data-ex ainda não passou não aparece. O formato foi conferido só na documentação: a primeira busca com a chave confirma na prática.
+
+## Acréscimo de 2027-01-01: períodos curtos e busca automática
+
+- **Por que.** O dono pediu para buscar só o último mês ou datas escolhidas, e uma forma de o app fazer isso sozinho.
+- **Datas escolhidas** (`start` e `end`). Na conferência, vale o dia do pagamento; no que falta, a data-ex, porque o Yahoo não traz o pagamento. Gravar num período não apaga nem muda os estimados de fora dele.
+- **Busca automática.** Desligada até a pessoa marcar "Buscar sozinho todo dia". É a exceção à confirmação a cada clique: uma vez por dia, com as cotações ligadas, os códigos saem como no botão e o que falta entra como estimado, desde o começo do mês passado ou do mês anterior ao da última busca. Com `MASSIVE_API_KEY`, os códigos dos EUA também vão à Massive.
+- **O que ela não faz:** corrigir total fixo nem completar data com. Isso muda lançamento real e continua linha a linha.
+- **Onde fica a escolha:** no navegador, por pessoa. Outro aparelho começa desligado.

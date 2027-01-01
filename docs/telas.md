@@ -2,7 +2,7 @@
 
 Tudo o que a Carteira faz, tela por tela e na ordem do menu. Este arquivo muda junto com o app: um teste (`apps/web/src/lib/screens-doc.test.ts`) falha se uma tela ou aba ficar de fora.
 
-**Última atualização:** 30/12/2026.
+**Última atualização:** 01/01/2027.
 
 ## Como o app é organizado
 
@@ -26,6 +26,7 @@ Tudo o que a Carteira faz, tela por tela e na ordem do menu. Este arquivo muda j
 - **Reais e dólares:** aparecem separados, com a chave de moeda onde há os dois.
 - **Selos no menu:** pendências, DARF, orçamento estourado e preço abaixo do teto.
 - **Tema claro ou escuro**, e tabelas que podem ser baixadas em planilha.
+- **Legenda dos gráficos:** toque num nome para esconder ou mostrar aquela série; a escala se ajusta.
 - O app organiza e calcula. Ele não recomenda compra nem venda e não opera na corretora.
 
 ---
@@ -38,11 +39,11 @@ O retrato dos investimentos hoje.
 - **Quatro números:** lucro na bolsa, proventos em 12 meses, rentabilidade (12 meses e total) e dividend yield, com o yield on cost.
 - **Frase-resumo:** como a bolsa foi no mês contra o CDI, os proventos e quantos ativos estão abaixo do preço teto.
 - **O que fazer agora:** pendências, compras para rebalancear e oportunidades, com filtro por tipo (ações, FIIs, stocks...).
-- **Próximos 7 dias:** contas, faturas, DARF, proventos, vencimentos e lembretes. As cobranças da mesma pessoa viram uma linha com a soma, e embaixo fica o total a receber e a pagar. Mostra também o que mudou desde a sua última visita.
+- **Próximos 7 dias:** contas, faturas, DARF, proventos, vencimentos e lembretes, cada um com o dia, o que é e o valor. As cobranças da mesma pessoa viram uma linha com a soma; toque nela para ver do que é cada uma. Embaixo fica o total a receber e a pagar. Mostra também o que mudou desde a sua última visita.
 - **Gráficos:** evolução do valor de mercado e do aplicado; proventos mês a mês.
-- **Onde está o dinheiro:** por classe ou por ativo, com o peso de hoje, a meta e quanto falta ou passa. **Ver na minha carteira** simula o peso dos ativos que você acompanha.
+- **Onde está o dinheiro:** por classe ou por ativo, com o peso de hoje. O traço na barra é a meta; em Tudo, o número diz de qual moeda ela é ("30% dos reais"), porque a barra é a carteira inteira. Passe o mouse ou toque na barra para ver quanto falta ou passa. **Ver na minha carteira** simula o peso dos ativos que você acompanha.
 - **Quanto a bolsa cresceu:** em 1, 3, 6, 12 e 24 meses e no total, separando dinheiro novo de valorização.
-- **Quanto a bolsa rendeu:** no mês, no ano e desde o início, com o CDI ao lado. Se faltar a cotação do dólar, mostra a parte em reais e avisa.
+- **Quanto a bolsa rendeu:** este mês, este ano e desde o início, cada um com o ganho em reais e em %, o CDI e os proventos. Se faltar a cotação do dólar, mostra a parte em reais e avisa.
 - **Hoje no mercado:** quais ativos mais mexeram no seu dinheiro.
 - **Reserva de emergência:** quantos meses de gasto ela cobre.
 - **Primeiros passos:** o que falta configurar, até terminar.
@@ -62,7 +63,7 @@ Tudo o que você tem na bolsa.
 - **Visão Balanceamento:** meta de cada ativo, quanto falta ou sobra, preço teto e troca de classe.
 - **Metas por classe:** a divisão desejada, o plano de aporte e a meta Brasil × exterior. Aceita classes criadas por você.
 - **Vendas**, **E se eu não tivesse vendido?** e **Direitos e recibos** ficam recolhidos numa linha cada; toque para abrir.
-- **Acompanhando:** os ativos que você segue sem ter, em cinza e fora das somas, com preço, 12 meses, proventos e yield. **Ver na minha carteira** simula quanto cada um pesaria, sem gravar.
+- **Acompanhados:** os ativos que você segue sem ter ficam na caixa da classe deles (ações, FIIs…), em cinza e fora das somas, com preço, desempenho e yield. Cada um traz também o setor, a faixa de preço de 12 meses, a rentabilidade do ano com os proventos, quanto pagou por cota e, com preço teto, a distância até ele e quanto renderia comprando nele. Quem tem a maior nota vem primeiro. **Editar** muda a nota (quanto quer comprar), preço teto, anotação e classe, leva ao setor e à gestora, ou para de acompanhar. **Acompanhar um ativo** e **Ver na minha carteira** (simula quanto cada um pesaria, sem gravar) ficam no alto da lista.
 - **Vendas:** cada venda, por ano e por ativo, com resultado e custos. "E se eu não tivesse vendido?" compara com hoje.
 - **Direitos e recibos de subscrição:** abertos e encerrados.
 
@@ -85,10 +86,20 @@ Quantas cotas fazem o rendimento de um mês comprar uma cota nova.
 - **Tenho um valor para aportar:** o que comprar para fechar mais metas.
 - **Mês a mês:** a evolução de cada ativo desde janeiro.
 
+## Posições: Comunicados (`/comunicados`)
+
+O que as empresas e os fundos que você tem ou acompanha publicaram, com o link do documento oficial.
+
+- **Próximas assembleias:** data, ativo e a convocação.
+- **Lista de conferência:** "Para ver", "Ver depois", "Já vi" e "Dispensados". Marque um por um ou a lista inteira; dá para desfazer. O que você marca fica guardado, mesmo se vender o ativo.
+- **Filtros** por ativo, período e tipo: fato relevante, resultado, relatório gerencial, assembleia, apresentação, aviso aos acionistas, oferta de cotas e outros.
+- Vem da CVM, que atualiza cerca de uma vez por semana; a tela diz até que dia ela publicou. Fundos de infraestrutura e ETFs entregam pouca coisa por lá.
+
 ## Posições: Cadastro dos ativos (`/cadastro`)
 
-- Setor, segmento, gestora, administrador e região de cada ativo, em ordem alfabética e com filtro por tipo. Para separar um grupo seu, crie uma classe em Posições, nos pesos-alvo; a categoria só aparece para quem já tinha escrito alguma.
-- Sugestão automática de setor pela B3 e de gestora dos FIIs pela CVM.
+- Setor, segmento, gestora, administrador e região de cada ativo, em ordem alfabética e com filtro por tipo. Para separar um grupo seu, crie uma classe em Posições, nos pesos-alvo; a categoria só aparece para quem já tinha escrito alguma. Os ativos que você só acompanha vêm na mesma lista, em cinza.
+- Sugestão automática de setor pela B3 e de gestora dos FIIs pela CVM, também para os fundos de infraestrutura (FI-Infra) mais conhecidos.
+- Gestora e administrador aparecem com o nome curto ("Kinea", "BTG Pactual"), igual na lista e nos gráficos; a razão social completa aparece ao passar o mouse e ao editar. Setor e segmento escritos de outro jeito ("logistica") passam para a grafia padrão.
 - Preenchimento de vários ativos de uma vez e filtro "Só o que falta cadastrar".
 - **Códigos que mudaram:** junta o histórico do código antigo com o do novo.
 
@@ -129,7 +140,12 @@ Tesouro, CDB, fundos, cripto, previdência e saldo em conta.
 
 ## Renda fixa: Comparador (`/renda-fixa/comparador`)
 
-Qual rende mais depois do imposto? Compara até seis opções, com o imposto, a taxa líquida e o CDB equivalente. Nada é salvo.
+Qual rende mais depois do imposto? Compara até seis opções, e a conta se refaz sozinha a cada mudança. Nada é salvo.
+
+- **E se os juros ou a inflação mudarem?** Soma ou tira até 2 pontos por ano e refaz tudo. A inflação aparece quando alguma opção rende IPCA.
+- **O resultado:** do maior líquido para o menor, com uma barra do que fica com você e do que vai de imposto, a taxa líquida, o CDB equivalente e a diferença contra a opção escolhida em **Comparar com**.
+- **E se você resgatar antes?** Um gráfico da diferença ou do valor recebido em cada data, e quem fica na frente em cada trecho.
+- **O mesmo dinheiro em outros prazos:** 6 meses, 1, 2, 3 e 5 anos lado a lado, com o maior de cada prazo em destaque.
 
 ## Renda fixa: Reserva de emergência (`/reserva`)
 
@@ -141,16 +157,18 @@ Qual rende mais depois do imposto? Compara até seis opções, com o imposto, a 
 
 - **Filtros da tela:** tipo, classe e ativo, numa linha no topo. Valem para tudo abaixo, também para o extrato.
 - **Indicadores:** este mês, este ano, 12 meses fechados (com média, dividend yield e yield on cost) e total.
-- **O que você recebeu:** o período à escolha, em colunas por mês ou por ano, dividido por classe, tipo ou setor. Por ativo, traz a média por mês e por cota; passar o mouse ou tocar num valor abre o que entrou na conta.
+- **O que você recebeu e o que esperar:** um quadro só. No alto, o mês em curso: o que já caiu, o confirmado (já tem data e valor) e a projeção, cada um num tom de verde, com o total esperado. Por ativo, diz de onde veio a projeção; **Já anunciou?** lança o valor anunciado no lugar dela.
+- **Abaixo, o que você recebeu:** o período à escolha, em colunas por mês ou por ano, dividido por classe, tipo ou setor. No gráfico, a coluna do mês em curso mostra também o confirmado e a projeção. Por ativo, traz a média por mês e por cota; passar o mouse ou tocar num valor abre o que entrou na conta.
 - **O que vem pela frente:** os próximos 12 meses, com a escolha entre **Tudo**, **Confirmado** (já tem data e valor) e **Projeção** (pelo que cada ativo costuma pagar). Abra um mês para ver quais ativos pagam, quanto, em que dia e de onde saiu cada projeção.
 - **A conta de cada ativo, por cota** e **Projetado e o que caiu** ficam dentro de "O que vem pela frente".
-- **Calendário:** o mês com os pagamentos e as datas com. Toque num dia para ver só ele. "Incluir os que acompanho" traz a data-ex dos ativos da lista de acompanhamento.
+- **Calendário:** o mês com os pagamentos e as datas com. Toque num dia para ver só ele. "Incluir os que acompanho" traz a data-ex dos ativos da lista de acompanhamento. Toque num nome da legenda para esconder ou mostrar aquele tipo.
 - **Histórico mês a mês:** por ano, ativo, classe ou tipo, com melhores meses e planilha.
 - **Evolução contra o ano passado**, em porcentagem e em reais.
 - **Últimos pagamentos:** 3, 6, 12 ou 24 de cada ativo, por cota ou pelo valor que caiu, com média, menor e maior.
 - **Ordem das tabelas:** toque no nome da coluna para ordenar; de novo, inverte. O extrato tem a escolha da ordem ao lado do título.
 - **Esperado e o que caiu na corretora:** o extrato da corretora ligada ao lado dos proventos, com o que faltou em destaque. "Lançar" grava o valor que caiu.
-- **Buscar proventos:** procura na B3 e no Yahoo o que falta e o que está diferente.
+- **Buscar proventos:** procura na B3 e no Yahoo o que falta e o que está diferente. O período pode ser o mês passado e este, só um deles, os últimos anos, desde a primeira compra ou as datas que você escolher.
+- **Buscar sozinho todo dia:** ligado em Buscar proventos, procura uma vez por dia, do começo do mês passado até hoje (ou desde a última busca, se faz mais tempo), e lança o que falta como estimado. Vale para este navegador e precisa das cotações ligadas.
 - **De quem os seus proventos dependem:** o maior pagador, os três maiores e a média por mês se o maior parar.
 - **Quais contas os proventos já pagam** e quanto falta investir para pagar mais uma.
 - **De qual ativo é este dinheiro?** Acha o provento pelo dia e valor do depósito.
@@ -165,7 +183,7 @@ Qual rende mais depois do imposto? Compara até seis opções, com o imposto, a 
 ## Análise: Desempenho (`/analise`)
 
 - Filtros de moeda e classe e busca por ativo.
-- **Evolução** do valor de mercado e do aplicado, com o ganho em reais e em porcentagem.
+- **Evolução** do valor de mercado e do aplicado, com o ganho em reais e em porcentagem. A escala se aproxima dos valores, e a faixa entre as duas linhas é o ganho ou a perda.
 - **Rentabilidade** contra CDI, Selic, IPCA, Ibovespa, IFIX, dólar, S&P 500 ou até 3 ativos à escolha. Por mês e por ano.
 - **De onde veio o resultado:** por classe, e os ativos que mais ajudaram ou atrapalharam.
 - **Mês a mês:** quanto a bolsa ganhou ou perdeu em cada um dos últimos 12 meses, o melhor e o pior, e quantos foram positivos. Embaixo, o **Resumo do mês** de cada ativo ou tipo: começo, o que entrou, proventos, fim e ganho.
@@ -178,7 +196,7 @@ Qual rende mais depois do imposto? Compara até seis opções, com o imposto, a 
 
 - Cotação contra o preço médio e o preço teto, uma linha por ativo; toque para abrir a faixa de preço. Filtros por tipo, ativo e situação (abaixo do que paguei, abaixo ou acima do teto). O período (30, 60, 90 e 120 dias, 6 e 12 meses) muda o gráfico, a variação e a faixa de preço de todos, também dos acompanhados.
 - **Comprar para rebalancear:** primeiro a sugestão (o mais longe da meta e quem vem depois); a lista inteira abre no toque.
-- **Lista de acompanhamento:** ativos para comprar depois, com preço teto, P/VP máximo e nota. Cadastra na mesma janela de Posições.
+- **Lista de acompanhamento:** ativos para comprar depois, com preço teto, P/VP máximo e anotação. Dê uma **nota de 1 a 5** para quanto quer comprar cada um, direto na linha: os de maior nota vêm primeiro. Também dá para ordenar pelo mais perto do teto ou pelo código. A nota é sua; o app não recomenda. Cadastra na mesma janela de Posições.
 
 ## Análise: Ações (`/analise/acoes`)
 
@@ -307,7 +325,7 @@ O mês fica escolhido no topo. As abas se dividem em **Dia a dia** e **Configura
   - Quando o dinheiro só mudou de conta, o app liga ao outro lado do extrato ou o cria, e nada conta como gasto nem renda.
 - **Salvar e lançar outro:** o próximo já vem com a mesma conta, data e tipo.
 - Cada lançamento aceita categoria, subcategoria, etiquetas, várias partes, quem deve, devoluções, comprovante e fatura.
-- **De onde saiu o dinheiro:** as opções vêm separadas em renda principal (salário e pró-labore), lucros da empresa, resgates, outras entradas e rendimentos. No automático, os rendimentos só pagam um gasto se faltar todo o resto: o app entende que você os reinveste.
+- **De onde saiu o dinheiro:** as opções vêm separadas em renda principal (salário e pró-labore), lucros da empresa, resgates, outras entradas e rendimentos. Com mais de 8 entradas, a lista abre só com as 3 maiores de cada tipo, sem os rendimentos; a que você já escolheu aparece sempre, e **Mostrar todas** traz o resto. No automático, os rendimentos só pagam um gasto se faltar todo o resto: o app entende que você os reinveste.
 - **Compra no cartão:** a janela mostra a **Dívida com o cartão**: em que fatura ela cai, quando vence e quanto falta pagar. A renda ou o resgate se escolhe na fatura inteira, em Cartões. Para uma compra só, use **Pagar só esta compra com outro dinheiro**.
 - **Data de referência** (opcional): quando aconteceu de verdade. Aparece na linha, na tabela, na busca e no CSV, e não muda o mês em que conta.
 - **Quem devia já pagou?** Em "Já me devolveram", toque em **Ligar** na entrada da pessoa: ela abate o que essa pessoa devia, que sai da lista. Pagou uns centavos a mais? São troco. Tirar a ligação devolve a dívida.
@@ -323,6 +341,8 @@ O mês fica escolhido no topo. As abas se dividem em **Dia a dia** e **Configura
 
 - **Os dois lados:** quando há dívida dos dois lados, quanto te devem, quanto você deve e o que sobra, também por pessoa.
 - Quem deve, quanto e quando cobrar, com mensagem pronta para copiar.
+- **Mudar datas:** marque várias cobranças (todas, as de uma pessoa ou uma a uma) e dê a elas um novo dia de cobrar.
+- **Se todos pagarem no dia de cobrar:** o saldo esperado depois de cada pagamento, já com as contas marcadas, ao lado de como ficaria se ninguém pagasse.
 - Acerto de várias dívidas com um Pix só e divisões de sempre.
 - O gasto ligado diz a conta ou, no cartão, também a fatura.
 - **Você deve:** igual ao que te devem: total, desde quando, próximo a pagar e o total por pessoa. Cada dívida diz como você vai pagar (Pix, dinheiro, cartão, transferência ou outro) e tem **Lembrar de novo**. **Pagar tudo** quita as de uma pessoa com um Pix só. "Já paguei" liga ao Pix, ou marca como pago de outro jeito. Se pagou só uma parte, o resto continua na lista. O gasto conta uma vez só, no pagamento, e guarda o dia da compra.
@@ -335,7 +355,7 @@ O mês fica escolhido no topo. As abas se dividem em **Dia a dia** e **Configura
 
 ### Cartões
 
-- **O que paga esta fatura:** a renda ou o resgate que paga a fatura inteira, escolhido uma vez. O que ele não cobrir segue a ordem das rendas; compra que chegar depois entra no automático.
+- **O que paga esta fatura:** a renda ou o resgate que paga a fatura inteira, escolhido uma vez, na mesma lista curta do gasto. O que ele não cobrir segue a ordem das rendas; compra que chegar depois entra no automático.
 - Fatura do mês, próximas 6 faturas, limite e "Pagar fatura".
 - Conferir a fatura com o total do banco.
 - **À vista ou parcelado?** e cashback, pontos e milhas.
@@ -417,6 +437,15 @@ A última leitura de cada fonte e o que fazer com a que parou.
 
 - Vencidos e próximos 60 dias: DARF, faturas, proventos, vencimentos e contas.
 - Datas do ano e arquivo para o calendário do celular.
+
+## Patrimônio: Inflação (`/inflacao`)
+
+Quanto os preços subiram de verdade, em três medidas.
+
+- **No país (IPCA):** 12 meses e último mês, com cada grupo: alimentação, habitação, transportes, saúde e os outros. Vem do IBGE, uma vez por dia.
+- **No seu bolso:** a mesma alta de cada grupo, com o peso dos **seus** gastos em Finanças no lugar do peso da família média. Funciona a partir de um mês com gastos.
+- **Sua cesta:** escolha de 10 a 20 produtos que você sempre compra e anote o preço uma vez por mês. Como os produtos não mudam, a diferença é só preço. Mostra quanto a cesta subiu, quanto custa por mês e a mudança de cada produto.
+- É diferente de "Sua inflação", em Finanças → Tendências, que mostra quanto o seu **gasto** mudou, mesmo por ter comprado mais.
 
 ## Resumos: Fechamento do mês (`/fechamento`)
 

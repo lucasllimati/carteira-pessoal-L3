@@ -393,6 +393,10 @@ details[open] > summary::before {
     z-index: 1;
     background: var(--surface);
   }
+  /* No cabeçalho cinza ela segue a linha: branca, parecia outra tabela. */
+  .overflow-x-auto > table > thead.bg-mist :is(th, td):first-child:not([colspan]) {
+    background: var(--mist);
+  }
 }
 /* Abas que rolam de lado: a borda direita esmaece no celular para mostrar que há mais. */
 @media (max-width: 39.99rem) {

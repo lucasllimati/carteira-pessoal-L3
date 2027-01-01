@@ -34,7 +34,7 @@ export function LoansTab({ hidden }: { hidden: boolean }) {
   const [adding, setAdding] = useState(false);
   if (loans.state.kind === "loading") {
     return (
-      <div role="status" className="bg-surface h-48 animate-pulse rounded-2xl">
+      <div role="status" className="bg-surface h-[85svh] animate-pulse rounded-2xl">
         <span className="sr-only">Carregando as dívidas…</span>
       </div>
     );

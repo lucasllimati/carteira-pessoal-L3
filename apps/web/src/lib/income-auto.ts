@@ -17,6 +17,11 @@ function list(codes: string[]): string {
   return codes.length <= 1 ? codes.join("") : `${codes.slice(0, -1).join(", ")} e ${codes.at(-1)}`;
 }
 
+/** Muitos códigos viram a conta deles: a lista inteira não cabe num aviso. */
+const MAX_CODES = 5;
+const missing = (codes: string[]) =>
+  codes.length <= MAX_CODES ? list(codes) : `${codes.length} ativos`;
+
 function count(n: number, one: string, many: string): string {
   return n === 1 ? `1 ${one}` : `${n} ${many}`;
 }
@@ -64,7 +69,7 @@ export function syncMessage(result: AutoSyncResult): string {
   }
   if (result.failed.length > 0) {
     parts.push(
-      `A B3 não respondeu para ${list(result.failed)} agora. Tente mais tarde ou importe o Excel de Movimentação.`,
+      `A B3 não respondeu para ${missing(result.failed)} agora. Tente mais tarde ou importe o Excel de Movimentação.`,
     );
   }
   return parts.join(" ");

@@ -34,6 +34,7 @@ from carteira.adapters.persistence.models import (
     WatchlistItemRow,
 )
 from carteira.adapters.persistence.repositories.base import _PortfolioScoped
+from carteira.domain.money import Currency
 from carteira.domain.ticker_alias import resolve
 
 _LEDGER_ROWS = (TradeRow, CorporateEventRow, IncomeEventRow)
@@ -366,11 +367,24 @@ class TickerAliasRepository:
         )
 
 
-class AssetProfileRepository:
-    """Cadastro dos ativos da pessoa (setor, segmento, gestora, região escolhida)."""
+class _WithWatched:
+    """Cadastro e classe também valem para o ativo acompanhado, que não tem lançamento."""
 
     def __init__(self, session: Session) -> None:
         self._session = session
+
+    def watched(self, user_id: uuid.UUID) -> dict[str, Currency]:
+        """Os ativos da lista de acompanhamento da pessoa, com a moeda de cada um."""
+        rows = self._session.execute(
+            select(WatchlistItemRow.ticker, WatchlistItemRow.currency).where(
+                WatchlistItemRow.user_id == user_id
+            )
+        )
+        return {row.ticker: Currency(row.currency) for row in rows}
+
+
+class AssetProfileRepository(_WithWatched):
+    """Cadastro dos ativos da pessoa (setor, segmento, gestora, região escolhida)."""
 
     def list_rows(self, user_id: uuid.UUID) -> dict[str, AssetProfileRow]:
         rows = self._session.scalars(
@@ -500,11 +514,8 @@ class AssetProfileRepository:
         return bool(removed or kept)
 
 
-class AssetRepository:
+class AssetRepository(_WithWatched):
     """Classe escolhida pela pessoa para cada ativo (sem linha = vale a sugestão)."""
-
-    def __init__(self, session: Session) -> None:
-        self._session = session
 
     def classes(self, user_id: uuid.UUID) -> dict[str, str]:
         rows = self._session.execute(
@@ -772,12 +783,14 @@ class WatchlistRepository:
         currency: str,
         ceiling_price: Decimal | None,
         max_price_to_book: Decimal | None,
+        priority: int | None,
         note: str | None,
     ) -> None:
         values = {
             "currency": currency,
             "ceiling_price": ceiling_price,
             "max_price_to_book": max_price_to_book,
+            "priority": priority,
             "note": note,
         }
         self._session.execute(

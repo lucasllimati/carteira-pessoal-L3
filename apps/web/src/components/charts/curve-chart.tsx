@@ -5,6 +5,7 @@ import { useMemo, useRef, useState } from "react";
 import { dayNumber, labelIndexes, nearestDay, pointAt } from "@/lib/analysis";
 
 import { ChartHead, curveHelp } from "./chart-help";
+import { ChartLegend, useLegend } from "./chart-legend";
 import { CHART_FIGURE, ChartTip, ChartTipStrip, type Tip } from "./chart-tip";
 
 /**
@@ -48,15 +49,25 @@ export function CurveChart({
 }) {
   const [active, setActive] = useState<number | null>(null);
   const area = useRef<HTMLDivElement>(null);
+  const hasMarket = points.some((p) => p.market);
+  const hasReal = points.some((p) => p.real);
+  const legend = useLegend([
+    "curve",
+    ...(hasMarket ? ["market"] : []),
+    ...(hasReal ? ["real"] : []),
+  ]);
+  const showCurve = legend.isOn("curve");
+  const showMarket = hasMarket && legend.isOn("market");
+  const showReal = hasReal && legend.isOn("real");
 
   const drawing = useMemo(() => {
     const days = points.map((p) => dayNumber(p.key));
     const span = days.length > 1 ? days[days.length - 1] - days[0] : 0;
     const x = (day: number) => (span === 0 ? 50 : ((day - days[0]) / span) * 100);
     const values = points.flatMap((p) => [
-      ...(p.curve === null ? [] : [p.curve]),
-      ...(p.real ? [p.real.value] : []),
-      ...(p.market ? [p.market.value] : []),
+      ...(p.curve === null || !showCurve ? [] : [p.curve]),
+      ...(p.real && showReal ? [p.real.value] : []),
+      ...(p.market && showMarket ? [p.market.value] : []),
     ]);
     const high = Math.max(...values, 0);
     const low = Math.min(...values, high);
@@ -83,7 +94,7 @@ export function CurveChart({
       now: x(dayNumber(today)),
       labels: labelIndexes(days, MAX_LABELS),
     };
-  }, [points, today]);
+  }, [points, today, showCurve, showMarket, showReal]);
 
   if (points.length === 0) return null;
 
@@ -95,7 +106,6 @@ export function CurveChart({
     0,
   );
   const current = active === null ? null : points[active];
-  const hasMarket = points.some((p) => p.market);
   const summary = (p: CurveChartPoint) =>
     `${p.title}: ${names.curve} ${p.curveText}` +
     (p.market ? `, ${names.market} ${p.market.text}` : "") +
@@ -104,11 +114,13 @@ export function CurveChart({
   const tipOf = (p: CurveChartPoint): Tip => ({
     title: p.title,
     rows: [
-      { name: names.curve, value: p.curveText, colorClass: "bg-series-1", line: true },
-      ...(p.market
+      ...(showCurve
+        ? [{ name: names.curve, value: p.curveText, colorClass: "bg-series-1", line: true }]
+        : []),
+      ...(p.market && showMarket
         ? [{ name: names.market, value: p.market.text, colorClass: "bg-series-2", line: true }]
         : []),
-      ...(p.real
+      ...(p.real && showReal
         ? [
             { name: names.real, value: p.real.text, colorClass: "bg-series-2" },
             { name: names.gap, value: p.real.gapText },
@@ -142,30 +154,42 @@ export function CurveChart({
   return (
     <figure aria-label={ariaLabel} className={CHART_FIGURE}>
       <ChartHead lines={curveHelp(names)}>
-        <ul className="text-muted flex flex-wrap gap-x-5 gap-y-1 text-xs" aria-hidden="true">
-          <li className="flex items-center gap-2">
-            <span className="bg-series-1 h-0.5 w-4 rounded-full" />
-            {names.curve}
-          </li>
-          {todayInside && (
-            <li className="flex items-center gap-2">
+        <div className="text-muted flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+          <ChartLegend
+            legend={legend}
+            items={[
+              {
+                key: "curve",
+                name: names.curve,
+                mark: <span className="bg-series-1 h-0.5 w-4 rounded-full" />,
+              },
+              ...(hasMarket
+                ? [
+                    {
+                      key: "market",
+                      name: names.market,
+                      mark: <span className="bg-series-2 h-0.5 w-4 rounded-full" />,
+                    },
+                  ]
+                : []),
+              ...(hasReal
+                ? [
+                    {
+                      key: "real",
+                      name: names.real,
+                      mark: <span className="bg-series-2 size-2.5 rounded-full" />,
+                    },
+                  ]
+                : []),
+            ]}
+          />
+          {todayInside && showCurve && (
+            <span aria-hidden="true" className="flex items-center gap-2">
               <span className="border-series-1 w-4 border-t-2 border-dashed" />
               Daqui para a frente
-            </li>
+            </span>
           )}
-          {hasMarket && (
-            <li className="flex items-center gap-2">
-              <span className="bg-series-2 h-0.5 w-4 rounded-full" />
-              {names.market}
-            </li>
-          )}
-          {points.some((p) => p.real) && (
-            <li className="flex items-center gap-2">
-              <span className="bg-series-2 size-2.5 rounded-full" />
-              {names.real}
-            </li>
-          )}
-        </ul>
+        </div>
       </ChartHead>
       <div className="relative h-52 lg:h-64">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0">
@@ -192,7 +216,7 @@ export function CurveChart({
             preserveAspectRatio="none"
             className="h-full w-full overflow-visible"
           >
-            {[drawing.past, drawing.future].map((d, index) => (
+            {(showCurve ? [drawing.past, drawing.future] : []).map((d, index) => (
               <path
                 key={index}
                 d={d}
@@ -204,7 +228,7 @@ export function CurveChart({
                 vectorEffect="non-scaling-stroke"
               />
             ))}
-            {hasMarket && (
+            {showMarket && (
               <path
                 d={drawing.market}
                 fill="none"
@@ -217,6 +241,7 @@ export function CurveChart({
           </svg>
           {points.map(
             (point, index) =>
+              showReal &&
               point.real && (
                 <span
                   key={point.key}
@@ -233,7 +258,7 @@ export function CurveChart({
                 className="border-muted/60 pointer-events-none absolute inset-y-0 border-l"
                 style={{ left: `${xs[active]}%` }}
               />
-              {current.curve !== null && (
+              {showCurve && current.curve !== null && (
                 <span
                   aria-hidden="true"
                   className="bg-series-1 ring-mist pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2"

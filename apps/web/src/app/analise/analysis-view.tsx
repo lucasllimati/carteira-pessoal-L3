@@ -13,7 +13,7 @@ import { useConcentrationLimits } from "@/components/use-concentration-limits";
 import { useResource } from "@/components/use-resource";
 import { useScopedResource } from "@/components/use-scoped-resource";
 import * as api from "@/lib/api";
-import type { Position } from "@/lib/api";
+import type { CurrencySummary, Position } from "@/lib/api";
 import { type ClassKey, classKey, classNameOf, heldClasses } from "@/lib/class-key";
 import { monthlyGainsIn } from "@/lib/both-currencies";
 import { portfolioInReais } from "@/lib/in-reais";
@@ -46,6 +46,7 @@ import { RiskCard } from "./risk-card";
 import { RiskReturnCard } from "./risk-return-card";
 import { SnapshotCard } from "./snapshot-card";
 import { usePriceRanges } from "./use-price-ranges";
+import { positionTotals } from "@/lib/positions";
 import { DEFAULT_PERIOD, type Period } from "@/lib/price-range";
 
 import { WatchlistCard } from "./watchlist-card";
@@ -190,7 +191,7 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-4">
         {/* Cede espaço ao filtro de moeda, que assim fica sempre à direita e em cima da nota dele. */}
         <div className="min-w-0 flex-1 basis-72">
           <h1 className="sr-only">Análise</h1>
@@ -257,9 +258,7 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
               currency={currency}
               hidden={hidden}
               quotes={quotes}
-              allIncome={
-                selected === null && !scope.searching ? summary?.income_received : undefined
-              }
+              whole={selected === null && !scope.searching ? summary : undefined}
             />
           )}
           <EvolutionCard
@@ -320,7 +319,7 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
           {scope.nothingFound ? (
             <NothingFound search={search} onClear={clearFilters} />
           ) : (
-            <div className="grid items-stretch gap-6 lg:grid-cols-2">
+            <div className="grid items-start gap-6 lg:grid-cols-2">
               <Stretch>
                 <OpportunitiesCard
                   positions={positions}
@@ -334,16 +333,14 @@ export function AnalysisView({ tab }: { tab: AnalysisTab }) {
                   onPeriod={(days) => setPeriod(`${days}`)}
                 />
               </Stretch>
-              <Stretch>
-                <RecommendationsCard
-                  positions={scope.inClass}
-                  classes={data.classes}
-                  hidden={hidden}
-                  quotes={quotes}
-                  limits={limits}
-                  only={scope.searching ? new Set(positions.map((p) => p.ticker)) : undefined}
-                />
-              </Stretch>
+              <RecommendationsCard
+                positions={scope.inClass}
+                classes={data.classes}
+                hidden={hidden}
+                quotes={quotes}
+                limits={limits}
+                only={scope.searching ? new Set(positions.map((p) => p.ticker)) : undefined}
+              />
             </div>
           )}
           <WatchlistCard
@@ -456,18 +453,17 @@ function Totals({
   currency,
   hidden,
   quotes,
-  allIncome,
+  whole,
 }: {
   positions: Position[];
   currency: CurrencyCode;
   hidden: boolean;
   quotes: boolean;
-  /** Sem filtro de classe: todos os proventos da moeda, inclusive de ativos vendidos. */
-  allIncome?: string;
+  /** Sem filtro: o resumo da moeda (os proventos incluem os de ativos vendidos). */
+  whole?: CurrencySummary;
 }) {
-  const invested = sumMoney(positions.map((p) => p.total_cost));
-  const current = sumMoney(positions.map((p) => p.market_value ?? p.total_cost));
-  const income = allIncome ?? sumMoney(positions.map((p) => p.income_received));
+  const { cost: invested, value: current } = positionTotals(positions, whole);
+  const income = whole?.income_received ?? sumMoney(positions.map((p) => p.income_received));
   const returns = positions.flatMap((p) => (p.total_return === null ? [] : [p.total_return]));
   const missing = positions.filter((p) => p.market_value === null).length;
   return (

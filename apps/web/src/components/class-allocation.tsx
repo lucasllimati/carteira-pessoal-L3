@@ -83,7 +83,7 @@ export function ClassAllocation({
         <p className="text-muted text-sm">
           {withTargets.length > 0
             ? together
-              ? "Em reais, sobre a carteira inteira. Cada meta é da moeda dela."
+              ? "Em reais, sobre a carteira inteira. O traço é a meta: passe o mouse ou toque para ver a diferença."
               : "O traço marca o seu peso-alvo."
             : "Defina o peso-alvo de cada classe para saber onde aportar."}
         </p>

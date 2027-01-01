@@ -91,7 +91,7 @@ export function ForecastTab({
 
   if (data.state.kind === "loading") {
     return (
-      <div role="status" className="bg-surface h-48 animate-pulse rounded-2xl">
+      <div role="status" className="bg-surface h-[85svh] animate-pulse rounded-2xl">
         <span className="sr-only">Carregando a previsão…</span>
       </div>
     );

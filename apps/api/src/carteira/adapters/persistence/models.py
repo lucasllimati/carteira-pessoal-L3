@@ -2592,6 +2592,7 @@ class WatchlistItemRow(_Timestamps, Base):
             "max_price_to_book IS NULL OR max_price_to_book > 0",
             name="max_price_to_book_positive",
         ),
+        CheckConstraint("priority IS NULL OR priority BETWEEN 1 AND 5", name="priority_range"),
     )
 
     user_id: Mapped[uuid.UUID] = mapped_column(
@@ -2602,8 +2603,51 @@ class WatchlistItemRow(_Timestamps, Base):
     ceiling_price: Mapped[Decimal | None] = mapped_column(Numeric(20, 8))
     # P/VP máximo: abaixo dele, a pessoa é avisada.
     max_price_to_book: Mapped[Decimal | None] = mapped_column(Numeric(6, 2))
+    # Quanto a pessoa quer comprar: 5 é o que mais quer. Só ordena a lista.
+    priority: Mapped[int | None] = mapped_column(SmallInteger)
     # Texto livre (P2): o servidor recusa número de conta, agência e CPF.
     note: Mapped[str | None] = mapped_column(String(120))
+
+
+class NoticeMarkRow(_Timestamps, Base):
+    """O que a pessoa fez com um comunicado (ADR 0060). Guarda o título e o link, para o
+    histórico continuar depois que ele sai do arquivo da CVM. Comunicado sem linha é novo."""
+
+    __tablename__ = "notice_marks"
+    __table_args__ = (
+        CheckConstraint("status IN ('seen', 'later', 'skipped')", name="status_valid"),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    # Número do documento na origem (público).
+    key: Mapped[str] = mapped_column(String(90), primary_key=True)
+    code: Mapped[str] = mapped_column(String(4))
+    status: Mapped[str] = mapped_column(String(8))
+    kind: Mapped[str] = mapped_column(String(16))
+    title: Mapped[str] = mapped_column(String(200))
+    url: Mapped[str] = mapped_column(String(400))
+    day: Mapped[date] = mapped_column(Date)
+    event_day: Mapped[date | None] = mapped_column(Date)
+
+
+class BasketPriceRow(_Timestamps, Base):
+    """Preço de um produto da cesta fixa da pessoa num dia, e quanto ela compra por mês."""
+
+    __tablename__ = "basket_prices"
+    __table_args__ = (
+        UniqueConstraint("user_id", "item", "on_date"),
+        CheckConstraint("price > 0", name="price_positive"),
+        CheckConstraint("quantity > 0", name="quantity_positive"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    item: Mapped[str] = mapped_column(String(60))
+    on_date: Mapped[date] = mapped_column(Date)
+    price: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    quantity: Mapped[Decimal] = mapped_column(Numeric(8, 3))
 
 
 class ConcentrationLimitRow(_Timestamps, Base):

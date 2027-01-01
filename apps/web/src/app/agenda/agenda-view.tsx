@@ -191,7 +191,7 @@ function Group({ group, hidden }: { group: AgendaGroup; hidden: boolean }) {
               )}
               {t.incoming !== "0.00" && t.outgoing !== "0.00" && ", "}
               {t.outgoing !== "0.00" && (
-                <span>sai −{formatMoney(t.outgoing, t.currency, hidden)}</span>
+                <span>sai -{formatMoney(t.outgoing, t.currency, hidden)}</span>
               )}
             </span>
           ))}
@@ -225,7 +225,7 @@ function Items({ items, hidden }: { items: AgendaItem[]; hidden: boolean }) {
           {item.amount !== null && (
             <span className={`font-semibold tabular-nums ${isIncoming(item) ? "text-gain" : ""}`}>
               <span className="sr-only">{isIncoming(item) ? "a receber " : "a pagar "}</span>
-              {isIncoming(item) ? "+" : "−"}
+              {isIncoming(item) ? "+" : "-"}
               {formatMoney(item.amount, item.currency, hidden)}
             </span>
           )}

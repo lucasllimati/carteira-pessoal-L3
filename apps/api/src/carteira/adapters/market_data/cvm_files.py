@@ -42,7 +42,8 @@ INDEX_SECONDS = 86_400.0
 FAILURE_SECONDS = 3_600.0
 FIRST_WAIT_SECONDS = 30.0  # sem índice nenhum, quem chega espera o download em andamento
 _MAX_INT_DIGITS = 9
-_FII_ISIN = re.compile(r"BR([A-Z]{4})CTF[A-Z0-9]{2}[0-9]")
+# O informe do FATN11 traz o ISIN sem os três últimos caracteres.
+_FII_ISIN = re.compile(r"BR([A-Z]{4})CTF(?:[A-Z0-9]{2}[0-9])?")
 # Pontuação fora; letras ficam (CNPJ alfanumérico, IN RFB 2.229/2024).
 _NOT_CNPJ = re.compile(r"[^0-9A-Z]")
 
@@ -136,6 +137,18 @@ class CvmFiles:
                 lines = text if keep is None else chain(islice(text, 1), filter(keep, text))
                 yield from islice(csv.DictReader(lines, delimiter=";"), MAX_ROWS)
 
+    def plain_rows(
+        self, path: str, *, keep: Callable[[str], bool], limit: int
+    ) -> Iterator[dict[str, str]]:
+        """Linhas de um CSV publicado sem ZIP, com as mesmas travas; não fica guardado."""
+        try:
+            body = io.BytesIO(self._download(path, limit))
+            text = io.TextIOWrapper(body, encoding="latin-1", newline="")
+            lines = chain(islice(text, 1), filter(keep, text))
+            yield from islice(csv.DictReader(lines, delimiter=";"), MAX_ROWS)
+        except csv.Error:
+            raise CvmError("arquivo") from None
+
     def fii_codes(self, year: int) -> dict[str, str]:
         """Código do FII → CNPJ no informe do ano; vazio sem o arquivo."""
         path = monthly_path(year)
@@ -160,7 +173,7 @@ class CvmFiles:
             return {}
         return most
 
-    def _download(self, path: str) -> bytes:
+    def _download(self, path: str, limit: int = MAX_ZIP_BYTES) -> bytes:
         remaining = self._deadline - self._clock()
         if remaining <= 0:
             raise CvmError("prazo")
@@ -174,11 +187,11 @@ class CvmFiles:
             if response.status_code != httpx.codes.OK:
                 raise CvmError("http")
             declared = response.headers.get("content-length", "")
-            if declared.isdigit() and int(declared) > MAX_ZIP_BYTES:
+            if declared.isdigit() and int(declared) > limit:
                 raise CvmError("tamanho")
             for chunk in response.iter_bytes():
                 body += chunk
-                if len(body) > MAX_ZIP_BYTES:
+                if len(body) > limit:
                     raise CvmError("tamanho")
                 if self._clock() > self._deadline:
                     raise CvmError("prazo")

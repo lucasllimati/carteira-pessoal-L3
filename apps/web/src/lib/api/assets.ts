@@ -9,6 +9,8 @@ export type AssetProfile = {
   ticker: string;
   asset_class: AssetClass;
   currency: CurrencyCode;
+  /** Só acompanhado: não está na carteira. */
+  watched?: boolean;
   sector: string | null;
   segment: string | null;
   manager: string | null;

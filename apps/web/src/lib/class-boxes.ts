@@ -5,16 +5,33 @@
  * por pessoa (a chave leva um resumo do e-mail, nunca o e-mail).
  */
 import { compareDecimal, passesAssetLimit } from "./analysis";
-import type { AssetPriceTrend, ClassSlice, CustomClass, Holding, Position } from "./api";
+import type {
+  AssetPriceTrend,
+  ClassSlice,
+  CustomClass,
+  Holding,
+  Position,
+  SideAsset,
+  WatchItem,
+} from "./api";
 import { type ClassKey, classColor, classKey, classNameOf, classOptions } from "./class-key";
 import type { Limits } from "./concentration";
 import { percentOf, subtractMoney, sumMoney } from "./decimal";
 import { type CurrencyCode, isNegative } from "./format";
 import { matchesSearch } from "./positions";
 import { ownerTag } from "./start-screen";
+import { compareWatched } from "./watch-priority";
 import { positionValue } from "./weights";
 
 export type BoxRow = { position: Position; trend: AssetPriceTrend | null; buy: BuyHint };
+
+/** Um ativo que a pessoa segue sem ter; `side`: o último ano dele, com os dias da série. */
+export type WatchedAsset = {
+  item: WatchItem;
+  side: (SideAsset & { dates: string[] }) | null;
+  /** Setor e segmento do cadastro, quando há. */
+  profile?: { sector: string | null; segment: string | null } | null;
+};
 
 export type ClassBox = {
   /** Moeda e classe: em "Tudo", a mesma classe pode ter uma caixa em cada moeda. */
@@ -25,6 +42,8 @@ export type ClassBox = {
   name: string;
   color: string;
   rows: BoxRow[];
+  /** Os acompanhados da classe: aparecem no fim, em cinza, e não entram em nenhum total. */
+  watched: WatchedAsset[];
   /** Investimentos acompanhados pelo valor (renda fixa, fundos, conta), sem a reserva. */
   holdings: Holding[];
   /** Quanto a caixa vale hoje e quanto foi aplicado. */
@@ -235,6 +254,68 @@ export function brokersText(p: Position): string | null {
   return p.brokers && p.brokers.length > 0 ? p.brokers.join(", ") : null;
 }
 
+/** O preço do acompanhado nos últimos `days` dias, como o dos ativos da carteira. */
+export function watchedTrend(
+  side: WatchedAsset["side"],
+  days: number,
+): { points: { close: string }[]; change: string | null } | null {
+  const known = (side?.price_values ?? []).flatMap((close, i) =>
+    close === null || !side?.dates[i] ? [] : [{ close, date: side.dates[i] }],
+  );
+  const last = known.at(-1);
+  if (!last) return null;
+  const since = new Date(Date.parse(`${last.date}T00:00:00Z`) - days * 86_400_000);
+  const points = known.filter((point) => point.date >= since.toISOString().slice(0, 10));
+  if (points.length < 2) return null;
+  const first = Number(points[0].close);
+  return {
+    points,
+    change: first > 0 ? ((Number(last.close) / first - 1) * 100).toFixed(2) : null,
+  };
+}
+
+/** Menor e maior fechamento do último ano, em dinheiro, e onde o último está (0 a 100). */
+export function watchedRange(
+  side: WatchedAsset["side"],
+): { low: string; high: string; position: number } | null {
+  const last = Number(side?.last_close ?? 0);
+  // Base 100: o último ponto é o último fechamento.
+  const values = (side?.price_values ?? []).flatMap((v) => (v === null ? [] : [Number(v)]));
+  const end = values.at(-1);
+  if (last <= 0 || !end || values.length < 2) return null;
+  const [low, high] = [Math.min(...values), Math.max(...values)];
+  if (high === low) return null;
+  return {
+    low: ((low / end) * last).toFixed(2),
+    high: ((high / end) * last).toFixed(2),
+    position: ((end - low) / (high - low)) * 100,
+  };
+}
+
+/** Quanto os proventos de 12 meses renderiam comprando no preço teto, em %. */
+export function yieldAtCeiling({ item, side }: WatchedAsset): string | null {
+  const [paid, ceiling] = [Number(side?.paid_12m ?? 0), Number(item.ceiling_price ?? 0)];
+  return paid > 0 && ceiling > 0 ? ((paid / ceiling) * 100).toFixed(2) : null;
+}
+
+/** Os acompanhados que passam pelos filtros da tela (o código ou a anotação), a maior nota antes. */
+export const filterWatched = (
+  watched: readonly WatchedAsset[],
+  {
+    currencies,
+    assetClass,
+    search,
+  }: { currencies: readonly CurrencyCode[]; assetClass: ClassKey | null; search: string },
+): WatchedAsset[] =>
+  watched
+    .filter(
+      ({ item }) =>
+        currencies.includes(item.currency) &&
+        (assetClass === null || classKey(item) === assetClass) &&
+        matchesSearch(search, item.ticker, item.note),
+    )
+    .sort((a, b) => compareWatched(a.item, b.item));
+
 /** Ordena por uma coluna; quem não tem o dado fica no fim, nos dois sentidos. */
 export function sortRows(rows: BoxRow[], sort: BoxSort, days: number): BoxRow[] {
   const text = TEXT_COLUMNS.has(sort.key);
@@ -295,6 +376,7 @@ export function boxPath(
 
 export function classBoxes({
   positions,
+  watched = [],
   holdings,
   currency,
   netWorth,
@@ -307,6 +389,7 @@ export function classBoxes({
 }: {
   /** Já filtradas pela moeda, classe e busca. */
   positions: Position[];
+  watched?: readonly WatchedAsset[];
   holdings: Holding[];
   currency: CurrencyCode;
   netWorth: string | null;
@@ -334,7 +417,10 @@ export function classBoxes({
     const held = others
       .filter((h) => classKey(h) === value)
       .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
-    if (mine.length === 0 && held.length === 0) return [];
+    const followed = watched.filter(
+      ({ item }) => item.currency === currency && classKey(item) === value,
+    );
+    if (mine.length === 0 && held.length === 0 && followed.length === 0) return [];
     const slice = classes.find((c) => c.currency === currency && classKey(c) === value);
     const total = sumMoney([...mine.map(positionValue), ...held.map((h) => h.current_value)]);
     return [
@@ -349,6 +435,7 @@ export function classBoxes({
           trend: trends.get(position.ticker) ?? null,
           buy: buyHint(position, classes, limits),
         })),
+        watched: followed,
         holdings: held,
         value: total,
         cost: sumMoney([...mine.map((p) => p.total_cost), ...held.map(investedIn)]),

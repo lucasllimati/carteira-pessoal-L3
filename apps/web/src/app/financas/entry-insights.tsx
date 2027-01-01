@@ -304,7 +304,7 @@ export function InsightCharts({
                 )}
                 {down && (
                   <>
-                    O que mais caiu: <strong className="font-semibold">{down.label}</strong>, −
+                    O que mais caiu: <strong className="font-semibold">{down.label}</strong>, -
                     {show(abs(down.diff))}.
                   </>
                 )}
@@ -411,7 +411,7 @@ function Row({
         ? "igual a antes"
         : hidden
           ? `antes ${show(row.before)}`
-          : `${row.diff.startsWith("-") ? "−" : "+"}${show(abs(row.diff))} · antes ${show(row.before)}`;
+          : `${row.diff.startsWith("-") ? "-" : "+"}${show(abs(row.diff))} · antes ${show(row.before)}`;
   return (
     <li className="flex flex-col gap-1 py-2">
       <div className="flex items-start justify-between gap-3">

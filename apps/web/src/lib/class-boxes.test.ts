@@ -16,6 +16,9 @@ import {
   orderBoxes,
   saveBoxes,
   sortRows,
+  filterWatched,
+  type WatchedAsset,
+  watchedTrend,
   yieldOver,
 } from "./class-boxes";
 
@@ -398,5 +401,59 @@ describe("yieldOver", () => {
     expect(yieldOver(paid, null)).toBeNull();
     expect(yieldOver(paid, "0.00")).toBeNull();
     expect(yieldOver(position("A"), "20.00")).toBeNull();
+  });
+});
+
+describe("acompanhados", () => {
+  const side = {
+    price_values: ["100", null, "90", "108"],
+    dates: ["2026-06-01", "2026-11-30", "2026-12-01", "2026-12-20"],
+  } as NonNullable<WatchedAsset["side"]>;
+
+  it("o desempenho é o do período pedido", () => {
+    expect(watchedTrend(side, 30)?.change).toBe("20.00");
+    expect(watchedTrend(side, 365)?.change).toBe("8.00");
+    expect(watchedTrend(side, 365)?.points).toHaveLength(3);
+    expect(watchedTrend(side, 5)).toBeNull();
+    expect(watchedTrend(null, 30)).toBeNull();
+  });
+
+  it("a maior nota vem primeiro", () => {
+    const watch = (ticker: string, priority: number | null) =>
+      ({ item: { ticker, currency: "BRL", priority, ceiling_gap_pct: null } }) as WatchedAsset;
+    const shown = filterWatched([watch("AAAA3", null), watch("BBBB3", 2), watch("CCCC3", 5)], {
+      currencies: ["BRL"],
+      assetClass: null,
+      search: "",
+    });
+    expect(shown.map(({ item }) => item.ticker)).toEqual(["CCCC3", "BBBB3", "AAAA3"]);
+  });
+
+  it("seguem a moeda, a classe e a busca, pelo código ou pela nota", () => {
+    const watch = (ticker: string, currency: "BRL" | "USD", note: string | null) =>
+      ({
+        item: {
+          ticker,
+          currency,
+          note,
+          asset_class: "acoes",
+          priority: null,
+          ceiling_gap_pct: null,
+        },
+        side: null,
+      }) as unknown as WatchedAsset;
+    const all = [
+      watch("WEGE3", "BRL", "motores"),
+      watch("ABEV3", "BRL", null),
+      watch("KO", "USD", null),
+    ];
+    const codes = (over: Partial<Parameters<typeof filterWatched>[1]>) =>
+      filterWatched(all, { currencies: ["BRL"], assetClass: null, search: "", ...over }).map(
+        ({ item }) => item.ticker,
+      );
+    expect(codes({})).toEqual(["ABEV3", "WEGE3"]);
+    expect(codes({ search: "Motor" })).toEqual(["WEGE3"]);
+    expect(codes({ assetClass: "fiis" })).toEqual([]);
+    expect(codes({ currencies: ["USD"] })).toEqual(["KO"]);
   });
 });

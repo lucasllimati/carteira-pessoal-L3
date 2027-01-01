@@ -2,8 +2,8 @@
  * "Ver na minha carteira": quanto cada acompanhado pesaria se a pessoa pusesse um valor nele. Só
  * uma conta na tela, em centavos: nada é gravado e nada sai daqui.
  */
-import type { AssetClass, ClassSlice, Position, WatchItem } from "./api";
-import { classKey, classNameOf } from "./class-key";
+import type { ClassSlice, Position, WatchItem } from "./api";
+import { type Classed, classKey, classNameOf } from "./class-key";
 import { percentOf, sumMoney, toCents } from "./decimal";
 import { positionValue } from "./weights";
 
@@ -17,7 +17,7 @@ export type WhatIfRow = {
   touched: boolean;
 };
 
-export type Addition = { ticker: string; asset_class: AssetClass; amount: string };
+export type Addition = Classed & { ticker: string; amount: string };
 
 const share = (part: string, whole: string) => percentOf(part, whole, 2) ?? "0.00";
 const heavier = (a: WhatIfRow, b: WhatIfRow) =>
@@ -44,9 +44,11 @@ export function whatIf(
     touched: more.length > 0,
   });
   const amountsOf = (key: string) =>
-    added.filter((item) => item.asset_class === key).map((item) => item.amount);
+    added.filter((item) => classKey(item) === key).map((item) => item.amount);
   const own = new Set(classes.map((slice) => classKey(slice)));
-  const fresh = [...new Set(added.map((item) => item.asset_class))].filter((k) => !own.has(k));
+  const fresh = [...new Map(added.map((item) => [classKey(item), item]))].filter(
+    ([key]) => !own.has(key),
+  );
   return {
     total,
     classes: [
@@ -55,9 +57,7 @@ export function whatIf(
         .map((slice) =>
           row(classKey(slice), classNameOf(slice), slice.current_value, amountsOf(classKey(slice))),
         ),
-      ...fresh.map((kind) =>
-        row(kind, classNameOf({ asset_class: kind }), "0.00", amountsOf(kind)),
-      ),
+      ...fresh.map(([key, item]) => row(key, classNameOf(item), "0.00", amountsOf(key))),
     ].sort(heavier),
     assets: [
       ...positions.map((p) => row(p.ticker, p.ticker, positionValue(p), [])),

@@ -1,7 +1,8 @@
 """Classes de ativo, metas por classe e o plano de aporte.
 
 - A classe de cada ativo é a escolhida pela pessoa (tabela `assets`) ou, sem escolha,
-  a sugestão do domínio. Uma escolha que não combina com a moeda do ativo é ignorada.
+  a sugestão do domínio. Uma escolha que não combina com a moeda do ativo é ignorada. O
+  ativo só acompanhado também tem classe: é ela que diz em que caixa de Posições ele aparece.
 - Metas valem por moeda (reais e dólares são patrimônios separados, sem câmbio).
 - Uma classe criada pela pessoa (ADR 0035) conta separada da classe-base nos pesos, nas
   metas e no plano: `ClassKey` é a classe fixa ou a criada.
@@ -396,6 +397,13 @@ def _quantity(amount: Money, price: Money | None) -> Decimal | None:
         return (amount.amount / price.amount).to_integral_value(rounding=ROUND_DOWN)
 
 
+def _currency(
+    ledger_repo: LedgerRepository, asset_repo: AssetRepository, user_id: uuid.UUID, code: str
+) -> Currency | None:
+    """A moeda do ativo no histórico ou, sem nada nele, na lista de acompanhamento."""
+    return ledger_repo.currency_of(user_id, code) or asset_repo.watched(user_id).get(code)
+
+
 def set_asset_class(
     ledger_repo: LedgerRepository,
     asset_repo: AssetRepository,
@@ -408,7 +416,7 @@ def set_asset_class(
 ) -> None:
     code = normalize_ticker(ticker)
     ledger_repo.lock_user(user_id)  # sem corrida com uma troca de código (ADR 0013)
-    currency = ledger_repo.currency_of(user_id, code)
+    currency = _currency(ledger_repo, asset_repo, user_id, code)
     if currency is None:
         raise AssetNotFoundError("Ativo não encontrado na sua carteira.")
     require_class_for_currency(asset_class, currency)
@@ -428,7 +436,7 @@ def reset_asset_class(
 ) -> None:
     code = normalize_ticker(ticker)
     ledger_repo.lock_user(user_id)
-    if ledger_repo.currency_of(user_id, code) is None:
+    if _currency(ledger_repo, asset_repo, user_id, code) is None:
         raise AssetNotFoundError("Ativo não encontrado na sua carteira.")
     asset_repo.clear_class(user_id, code)
     audit.record(user_id, "asset.class_reset", f"{code}: classe sugerida")

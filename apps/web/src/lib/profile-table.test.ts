@@ -128,4 +128,21 @@ describe("o que falta por classe", () => {
       "administrador",
     ]);
   });
+
+  it("o acompanhado entra com o mesmo cadastro, sem valor e sem mudar a % dos outros", () => {
+    const followed = [
+      ...profiles,
+      profile("KNRI11", { asset_class: "fiis", watched: true, sector: "Tijolo" }),
+      // Já comprado: a linha é a da posição.
+      profile("ITSA4", { watched: true }),
+    ];
+    const rows = profileRows({ positions, profiles: followed, currency: "BRL" });
+    expect(rows.map((r) => [r.ticker, r.watched, r.percent])).toEqual([
+      ["HGLG11", false, 60],
+      ["ITSA4", false, 30],
+      ["AAPL34", false, 10],
+      ["KNRI11", true, 0],
+    ]);
+    expect(rows[3].missing).toEqual(["segmento", "gestora", "administrador"]);
+  });
 });

@@ -188,8 +188,8 @@ function DetailView({
             <div className="bg-mist rounded-2xl p-4">
               <dt className="text-muted text-sm">Aportes e resgates</dt>
               <dd className="mt-1 text-sm tabular-nums">
-                + {money(holding.deposits)}
-                <br />− {money(holding.withdrawals)}
+                +{money(holding.deposits)}
+                <br />-{money(holding.withdrawals)}
               </dd>
             </div>
           </dl>

@@ -27,7 +27,7 @@ from carteira.api.routes.finance import (
     transaction_out,
 )
 from carteira.application.finance import closing as cases
-from carteira.application.finance.cash import cash
+from carteira.application.finance.cash import HORIZON, MAX_HORIZON, cash
 from carteira.domain.calendar import YearMonth
 from carteira.domain.finance.balance_check import CauseKind
 from carteira.domain.finance.cash import DueKind
@@ -167,9 +167,11 @@ def closing(fin: Fin, today: Today, month: Month) -> ClosingOut:
 
 
 @router.get("/ahead")
-def ahead(fin: Fin, today: Today) -> CashAheadOut | None:
+def ahead(
+    fin: Fin, today: Today, days: Annotated[int, Query(ge=1, le=MAX_HORIZON)] = HORIZON
+) -> CashAheadOut | None:
     with finance_errors():
-        found = cash(fin, today)
+        found = cash(fin, today, days)
     if found is None:
         return None
     return CashAheadOut(

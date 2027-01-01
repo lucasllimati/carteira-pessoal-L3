@@ -5,7 +5,8 @@ from decimal import Decimal
 
 import pytest
 
-from carteira.application.fixed_income_compare import Option, Outcome, compare
+from carteira.application.fixed_income import Premises
+from carteira.application.fixed_income_compare import Option, Outcome, compare, nets_on, shifted
 from carteira.domain.fixed_income import Assumptions, Indexer, IndexKind
 from carteira.domain.tax.fixed_income import TaxRegime
 
@@ -165,3 +166,36 @@ def test_the_letter_against_the_cdb_around_thirty_days(until: int, limit: str) -
 
     assert cdb.estimate.iof == (cdb.estimate.yield_ * Decimal(limit)).quantize(Decimal("0.01"))
     assert abs(cdb.estimate.net - letter.estimate.net) <= Decimal("0.02")
+
+
+def test_each_day_of_the_curve_is_the_net_of_a_redemption_on_it() -> None:
+    options = [option(IndexKind.CDI, "100"), option(IndexKind.CDI, "90", TaxRegime.FLAT)]
+    days = [date(2027, 5, 16), date(2028, 11, 16)]
+
+    rows = nets_on(AMOUNT, BEFORE, days, options, PREMISES)
+
+    assert rows == [[one(BEFORE, day, chosen).estimate.net for chosen in options] for day in days]
+    # Caso rf-002: as duas primeiras linhas da tabela.
+    assert rows[1] == [Decimal("12690.83"), Decimal("12808.61")]
+
+
+def test_the_curve_is_empty_only_where_the_premise_is_missing() -> None:
+    options = [option(IndexKind.PREFIXED, "12"), option(IndexKind.IPCA, "6")]
+
+    [[fixed, inflation]] = nets_on(
+        AMOUNT, BEFORE, [date(2027, 11, 16)], options, Assumptions(Decimal("14.90"), None)
+    )
+
+    assert fixed is not None
+    assert inflation is None
+
+
+def test_a_scenario_moves_the_rates_and_never_goes_below_zero() -> None:
+    found = Premises(Decimal("14.90"), 20, Decimal("4.50"), None, {}, Decimal("15.00"))
+
+    moved = shifted(found, Decimal("-2"), Decimal("-5"))
+
+    assert moved.assumptions == Assumptions(Decimal("12.90"), Decimal(0), Decimal("13.00"))
+    assert shifted(found, Decimal(0), Decimal(0)) == found
+    missing = Premises(None, 0, None, None, {})
+    assert shifted(missing, Decimal(1), Decimal(1)) == missing

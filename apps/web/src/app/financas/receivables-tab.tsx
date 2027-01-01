@@ -29,6 +29,7 @@ import { placeOf } from "@/lib/card-invoice";
 import { entryOf } from "@/lib/entry-name";
 import { balanceOf } from "@/lib/payables";
 import { leftOf } from "@/lib/reconcile";
+import { horizon } from "@/lib/receivables-forecast";
 import { chargeMessage, dueText, inputOf, reasonOf, remindText } from "@/lib/receivables";
 
 import { EntryEditor } from "./entry-editor";
@@ -37,6 +38,8 @@ import { CardDebts } from "./card-debt";
 import { DebtsBalance } from "./debts-balance";
 import { PayableList } from "./payables-card";
 import { PayingCard } from "./paying-card";
+import { ReceivablesForecastCard } from "./receivables-forecast-card";
+import { RemindMany } from "./remind-many";
 import { ReceivableForm } from "./receivable-form";
 import { LaterSelect } from "./reminders-tab";
 import type { Run } from "./run";
@@ -48,7 +51,16 @@ const ANY_AMOUNT = "9999999999999.99";
 
 const loadBoth = async () => {
   const receivables = await whenFree(api.getReceivables);
-  return { receivables, payables: await whenFree(api.getPayables) };
+  const payables = await whenFree(api.getPayables);
+  const days = horizon(receivables.open, todayIso());
+  // A previsão é um extra: se ela falhar, a lista continua.
+  const ahead = receivables.open.some((item) => item.remind_on)
+    ? await whenFree(() => api.getCashAhead(days)).catch((error: unknown) => {
+        if (error instanceof api.UnauthorizedError) throw error;
+        return null;
+      })
+    : null;
+  return { receivables, payables, ahead };
 };
 
 /** Os dois lados: quem te deve e a quem você deve, quanto e quando lembrar. O app só lembra: não fala com ninguém. */
@@ -66,13 +78,13 @@ export function ReceivablesTab({
   const { state, reload } = useResource(loadBoth);
   if (state.kind === "loading") {
     return (
-      <div role="status" className="bg-surface h-64 animate-pulse rounded-2xl">
+      <div role="status" className="bg-surface h-[85svh] animate-pulse rounded-2xl">
         <span className="sr-only">Carregando o que falta receber…</span>
       </div>
     );
   }
   if (state.kind === "error") return <LoadError message={state.message} onRetry={reload} />;
-  const { receivables, payables } = state.data;
+  const { receivables, payables, ahead } = state.data;
   const changed = async () => {
     await Promise.all([reload(), onChanged()]);
   };
@@ -88,6 +100,14 @@ export function ReceivablesTab({
         hidden={hidden}
         onChanged={changed}
       />
+      {ahead && (
+        <ReceivablesForecastCard
+          items={receivables.open}
+          ahead={ahead}
+          today={todayIso()}
+          hidden={hidden}
+        />
+      )}
       <PayableList data={payables} accounts={accounts} hidden={hidden} onChanged={changed} />
       <CardDebts accounts={accounts} hidden={hidden} />
       <SplitRules accounts={accounts} onSplit={changed} />
@@ -138,6 +158,8 @@ export function ReceivableList({
   } | null>(null);
   /** O acerto: `pick` escolhe a entrada; depois, o dinheiro escolhido. */
   const [settling, setSettling] = useState<"pick" | SettleSource | null>(null);
+  /** Marcados para mudar de dia juntos; `null` fora desse modo. */
+  const [chosen, setChosen] = useState<ReadonlySet<string> | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
@@ -197,6 +219,21 @@ export function ReceivableList({
   const later = (item: api.Receivable, day: string) =>
     run(() => api.updateReceivable(item.id ?? "", inputOf(item, { remind_on: day })));
 
+  const dated = data.open.filter((item) => item.id !== null);
+  const remindMany = async (day: string) => {
+    const ids = dated.map((item) => item.id ?? "").filter((key) => chosen?.has(key));
+    if (!(await run(() => api.remindAll(ids, day)))) return;
+    setChosen(null);
+    setNotice(
+      `${count(ids.length, "cobrança mudou", "cobranças mudaram")} para ${formatDate(day)}.`,
+    );
+  };
+  const toggle = (key: string) => {
+    const next = new Set(chosen);
+    if (!next.delete(key)) next.add(key);
+    setChosen(next);
+  };
+
   const link = async (entry: api.FinanceTransaction | null) => {
     if (!linking) return;
     const { item, side } = linking;
@@ -236,6 +273,18 @@ export function ReceivableList({
                   Acertar com um Pix
                 </button>
               )}
+              {dated.length > 1 && chosen === null && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditing(null);
+                    setChosen(new Set());
+                  }}
+                  className={BTN_SECONDARY}
+                >
+                  Mudar datas
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setEditing("new")}
@@ -268,6 +317,17 @@ export function ReceivableList({
             Em Lançamentos, abra o gasto e use “Dividir com pessoas”.
           </p>
         )}
+        {chosen && (
+          <RemindMany
+            items={dated}
+            chosen={chosen}
+            busy={busy}
+            hidden={hidden}
+            onChoose={(ids) => setChosen(new Set(ids))}
+            onSave={(day) => void remindMany(day)}
+            onCancel={() => setChosen(null)}
+          />
+        )}
         {data.open.length > 0 && (
           <ul className="divide-line divide-y">
             {data.open.map((item) => {
@@ -278,7 +338,23 @@ export function ReceivableList({
               return (
                 <li key={keyOf(item)} className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0">
                   <div className="flex items-start justify-between gap-4">
-                    <div className="min-w-0">
+                    {chosen && (
+                      <label className="-my-2 -ml-2 flex size-11 shrink-0 items-center justify-center">
+                        <input
+                          type="checkbox"
+                          disabled={item.id === null}
+                          checked={chosen.has(item.id ?? "")}
+                          onChange={() => toggle(item.id ?? "")}
+                          className="accent-brand size-5"
+                        />
+                        <span className="sr-only">
+                          Marcar {label}
+                          {reason && reason !== label && `, ${reason}`}
+                          {item.id === null && " (sem lembrete)"}
+                        </span>
+                      </label>
+                    )}
+                    <div className="min-w-0 flex-1">
                       <h3 className="font-semibold break-words">
                         {item.who ?? "Falta dizer quem"}
                       </h3>
@@ -344,7 +420,7 @@ export function ReceivableList({
                       onSave={(body) => void save(item, body, null)}
                       onCancel={() => setEditing(null)}
                     />
-                  ) : (
+                  ) : chosen ? null : (
                     <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"

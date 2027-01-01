@@ -23,6 +23,7 @@ from carteira.adapters.market_data.bcb import (
     BcbSelicProvider,
 )
 from carteira.adapters.market_data.cvm_quotas import CvmQuotaProvider
+from carteira.adapters.market_data.ibge import IbgePriceProvider
 from carteira.adapters.market_data.tesouro_transparente import TesouroTransparenteProvider
 from carteira.adapters.persistence.db import (
     PRICE_WRITER_MAX_OVERFLOW,
@@ -35,6 +36,7 @@ from carteira.adapters.persistence.db import (
     runtime_database_url,
     transaction,
 )
+from carteira.adapters.persistence.notices import NoticeMarkRepository
 from carteira.adapters.persistence.passkeys import PasskeyRepository
 from carteira.adapters.persistence.portfolios import PortfolioRepository
 from carteira.adapters.persistence.repositories import (
@@ -75,6 +77,7 @@ from carteira.application.shares import Repositories as ShareCases
 from carteira.core.config import Settings, get_settings
 from carteira.core.devices import describe
 from carteira.domain.benchmark import RateProvider, SelicProvider
+from carteira.domain.finance.price_inflation import GroupPriceProvider
 from carteira.domain.fixed_income import TreasuryPriceProvider
 from carteira.domain.market import UsdBuyRateProvider, UsdRateProvider
 from carteira.domain.portfolio.fund_quota import FundQuotaProvider
@@ -510,6 +513,10 @@ def price_history(
     return PriceHistoryRepository(db, writer=writer)
 
 
+def notice_marks(db: DbSession) -> NoticeMarkRepository:
+    return NoticeMarkRepository(db)
+
+
 def watchlist(db: DbSession) -> WatchlistRepository:
     return WatchlistRepository(db)
 
@@ -551,6 +558,18 @@ def get_inflation_provider(request: Request) -> BcbIpcaProvider | None:
     """IPCA do Banco Central; `None` com BENCHMARKS_ENABLED=false."""
     settings: Settings = request.app.state.settings
     return _bcb_ipca() if settings.benchmarks_enabled else None
+
+
+@lru_cache(maxsize=1)
+def _ibge_prices() -> IbgePriceProvider:
+    """Um por processo: a resposta do dia vale para todos (ADR 0061)."""
+    return IbgePriceProvider()
+
+
+def get_price_group_provider(request: Request) -> GroupPriceProvider | None:
+    """IPCA por grupo do IBGE; `None` com BENCHMARKS_ENABLED=false."""
+    settings: Settings = request.app.state.settings
+    return _ibge_prices() if settings.benchmarks_enabled else None
 
 
 @lru_cache(maxsize=1)
