@@ -205,7 +205,7 @@ export function WatchForm({
             />
           </label>
         )}
-        <label className={`${LABEL} col-span-2 sm:w-auto! sm:flex-1`}>
+        <label className={`${LABEL} col-span-2 sm:w-full!`}>
           Nota
           <input
             value={note}

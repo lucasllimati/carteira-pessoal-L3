@@ -127,7 +127,7 @@ export function Gains({
               <th scope="col" className={th}>
                 Em %
               </th>
-              <th scope="col" className={th}>
+              <th scope="col" className={`${th} hidden @md:table-cell`}>
                 CDI
               </th>
               <th scope="col" className={`${th} hidden @md:table-cell`}>
@@ -227,15 +227,20 @@ function Line({
           gainLabel="ganho"
           lossLabel="perda"
         />
-        {/* Em cartão estreito os proventos descem para cá, em vez de rolar de lado. */}
+        {/* Em cartão estreito os proventos (e o CDI) descem de coluna, em vez de rolar de lado. */}
         {income && (
           <span className="text-muted block text-xs @md:hidden">{income} em proventos</span>
         )}
       </td>
       <td className={`${td} font-semibold`}>
         {line.pct === null ? "—" : formatPercent(line.pct, hidden)}
+        {line.cdi !== null && (
+          <span className="text-muted block text-xs font-normal @md:hidden">
+            CDI {formatPercent(line.cdi, hidden)}
+          </span>
+        )}
       </td>
-      <td className={`${td} text-muted`}>
+      <td className={`${td} text-muted hidden @md:table-cell`}>
         {line.cdi === null ? "—" : formatPercent(line.cdi, hidden)}
       </td>
       <td className={`${td} text-muted hidden @md:table-cell`}>{income ?? "—"}</td>

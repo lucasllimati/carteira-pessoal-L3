@@ -122,7 +122,7 @@ export function WatchedRow({ columns, ...props }: Props & { columns: readonly Co
         ) : (
           <td
             key={key}
-            className={`px-3 py-3 whitespace-nowrap tabular-nums ${key === "broker" ? "pr-4" : "text-right"}`}
+            className={`px-3 py-3 whitespace-nowrap tabular-nums last:pr-4 ${key === "broker" ? "" : "text-right"}`}
           >
             {cell(key)}
           </td>
@@ -158,8 +158,10 @@ export function WatchedCard({ showMarket, ...props }: Props & { showMarket: bool
     <li className="text-muted">
       <details>
         <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-sm tabular-nums">
-          <span className="font-medium">{item.ticker}</span>
-          <span className="min-w-0 truncate text-xs">acompanhando</span>
+          <span className="py-1 font-medium">
+            {item.ticker}
+            <span className="block text-xs font-normal">acompanhando</span>
+          </span>
           {showMarket && (
             <>
               <span className="ml-auto">

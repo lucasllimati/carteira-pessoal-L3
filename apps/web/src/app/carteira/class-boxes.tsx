@@ -390,7 +390,7 @@ function BoxHeader({
               name
             )}
           </h3>
-          <p className="text-muted truncate text-xs">
+          <p className={`text-muted text-xs ${followed ? "" : "truncate"}`}>
             {assets > 0 && count(assets, "ativo")}
             {assets > 0 &&
               box.currency === "USD" &&

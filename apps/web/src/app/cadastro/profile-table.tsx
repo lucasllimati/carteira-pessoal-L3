@@ -275,7 +275,7 @@ export function ProfileTable({
                           {row.ticker}
                           <span className="text-muted block text-xs font-normal">
                             {row.className}
-                            {row.watched && " · acompanhando"}
+                            {row.watched && <span className="block">acompanhando</span>}
                           </span>
                         </span>
                       </label>
