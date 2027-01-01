@@ -2592,6 +2592,7 @@ class WatchlistItemRow(_Timestamps, Base):
             "max_price_to_book IS NULL OR max_price_to_book > 0",
             name="max_price_to_book_positive",
         ),
+        CheckConstraint("priority IS NULL OR priority BETWEEN 1 AND 5", name="priority_range"),
     )
 
     user_id: Mapped[uuid.UUID] = mapped_column(
@@ -2602,6 +2603,8 @@ class WatchlistItemRow(_Timestamps, Base):
     ceiling_price: Mapped[Decimal | None] = mapped_column(Numeric(20, 8))
     # P/VP máximo: abaixo dele, a pessoa é avisada.
     max_price_to_book: Mapped[Decimal | None] = mapped_column(Numeric(6, 2))
+    # Quanto a pessoa quer comprar: 5 é o que mais quer. Só ordena a lista.
+    priority: Mapped[int | None] = mapped_column(SmallInteger)
     # Texto livre (P2): o servidor recusa número de conta, agência e CPF.
     note: Mapped[str | None] = mapped_column(String(120))
 

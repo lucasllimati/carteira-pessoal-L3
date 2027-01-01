@@ -20,6 +20,7 @@ import { percentOf, subtractMoney, sumMoney } from "./decimal";
 import { type CurrencyCode, isNegative } from "./format";
 import { matchesSearch } from "./positions";
 import { ownerTag } from "./start-screen";
+import { compareWatched } from "./watch-priority";
 import { positionValue } from "./weights";
 
 export type BoxRow = { position: Position; trend: AssetPriceTrend | null; buy: BuyHint };
@@ -297,7 +298,7 @@ export function yieldAtCeiling({ item, side }: WatchedAsset): string | null {
   return paid > 0 && ceiling > 0 ? ((paid / ceiling) * 100).toFixed(2) : null;
 }
 
-/** Os acompanhados que passam pelos filtros da tela (o código ou a nota). */
+/** Os acompanhados que passam pelos filtros da tela (o código ou a anotação), a maior nota antes. */
 export const filterWatched = (
   watched: readonly WatchedAsset[],
   {
@@ -313,7 +314,7 @@ export const filterWatched = (
         (assetClass === null || classKey(item) === assetClass) &&
         matchesSearch(search, item.ticker, item.note),
     )
-    .sort((a, b) => a.item.ticker.localeCompare(b.item.ticker));
+    .sort((a, b) => compareWatched(a.item, b.item));
 
 /** Ordena por uma coluna; quem não tem o dado fica no fim, nos dois sentidos. */
 export function sortRows(rows: BoxRow[], sort: BoxSort, days: number): BoxRow[] {

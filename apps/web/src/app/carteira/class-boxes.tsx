@@ -363,7 +363,8 @@ function BoxHeader({
   // Em "Tudo" o peso é sobre a carteira inteira; a meta continua sendo a da moeda dela.
   const weight = whole === null ? box.weight : percentOf(inView(box.value), whole, 2);
   const assets = box.rows.length + box.holdings.length;
-  const followed = box.watched.length > 0 && count(box.watched.length, "acompanhado");
+  const followed =
+    box.watched.length > 0 && count(box.watched.length, "acompanhado").replace(" ", "\u00a0");
   return (
     <header className="hover:bg-mist/40 relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-5 gap-y-3 rounded-2xl p-4 xl:grid-cols-[minmax(12rem,1fr)_auto_6rem_1.25rem]">
       <div className="flex min-w-0 items-center gap-3">

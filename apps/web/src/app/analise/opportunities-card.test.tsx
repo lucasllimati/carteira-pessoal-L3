@@ -98,6 +98,7 @@ const watch: WatchItem = {
   asset_class: "acoes",
   ceiling_price: "45.00",
   max_price_to_book: null,
+  priority: null,
   note: null,
   market_price: "40.00",
   quote_as_of: null,

@@ -587,7 +587,7 @@ function Categories({
           <select
             value={adding.kind}
             onChange={(e) => setAdding({ ...adding, kind: e.target.value as "expense" | "income" })}
-            className="border-line bg-bg rounded-xl border px-2 py-1.5 text-sm"
+            className="border-line bg-bg h-11 rounded-xl border px-2 py-1.5 text-sm sm:h-9"
           >
             <option value="expense">Gasto</option>
             <option value="income">Receita</option>
@@ -599,7 +599,7 @@ function Categories({
             value={adding.name}
             maxLength={40}
             onChange={(e) => setAdding({ ...adding, name: e.target.value })}
-            className="border-line bg-bg rounded-xl border px-2 py-1.5 text-sm"
+            className="border-line bg-bg h-11 rounded-xl border px-2 py-1.5 text-sm sm:h-9"
           />
         </label>
         <button type="submit" className={ROW_LINK}>

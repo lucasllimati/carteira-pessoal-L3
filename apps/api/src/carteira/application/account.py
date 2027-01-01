@@ -153,7 +153,8 @@ EXPORT_FORMAT: Final = "carteira-export"
 # v89: + o lembrete e as pessoas ligadas (`finance.transactions[].reminder` e `related`)
 #      e como pagar o que se deve (`finance.payables[].method`).
 # v90: + a forma de pagamento dita pela pessoa (`finance.transactions[].paid_with`).
-EXPORT_VERSION: Final = 90
+# v91: + a nota de cada ativo acompanhado (`watchlist[].priority`).
+EXPORT_VERSION: Final = 91
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
@@ -690,6 +691,7 @@ def _holdings_export(data: AccountData, user_id: uuid.UUID) -> dict[str, JsonVal
                 "max_price_to_book": _plain(row.max_price_to_book)
                 if row.max_price_to_book is not None
                 else None,
+                "priority": row.priority,
                 "note": row.note,
             }
             for row in data.watchlist.list_rows(user_id)

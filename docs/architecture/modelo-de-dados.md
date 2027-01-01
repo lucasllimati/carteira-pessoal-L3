@@ -1188,6 +1188,7 @@ Ativos que a pessoa quer acompanhar (comprar no futuro, ver se compensam), negoc
 | currency | VARCHAR(3) | não | P3 | `BRL` ou `USD` (check) |
 | ceiling_price | NUMERIC(20,8) | sim | P2 | Preço teto opcional; > 0 (check) e < 10^12 (aplicação) |
 | max_price_to_book | NUMERIC(6,2) | sim | P2 | P/VP máximo para o aviso; > 0 (check) e < 1000 (aplicação); desde a 0082 |
+| priority | SMALLINT | sim | P2 | Nota de quanto a pessoa quer comprar; 1 a 5 (check), 5 = o que mais quer; desde a 0116 |
 | note | VARCHAR(120) | sim | P2 | Nota livre; o servidor recusa agência, conta, CPF e números no formato `12345-6` |
 | created_at / updated_at | TIMESTAMPTZ | não | P3 | Auditoria |
 

@@ -192,7 +192,9 @@ function OpportunityRow({
             <span className="flex flex-wrap items-baseline gap-x-2">
               <span className="font-semibold">{row.ticker}</span>
               {row.source === "acompanhamento" && (
-                <span className="text-muted text-xs">acompanhando</span>
+                <span className="text-muted text-xs">
+                  acompanhando{row.priority !== null && ` · nota ${row.priority}`}
+                </span>
               )}
             </span>
             <Tags tags={row.tags} />

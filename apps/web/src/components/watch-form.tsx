@@ -9,6 +9,7 @@ import { DECIMAL_HINT, parseDecimalInput } from "@/lib/forms";
 
 import { Modal } from "./modal";
 import { PriceInput } from "./number-input";
+import { PrioritySelect } from "./priority-select";
 import { FIELD, LABEL, PRIMARY } from "./trade-form";
 import { BTN_LINK, BTN_SECONDARY } from "./ui";
 
@@ -46,7 +47,7 @@ export function WatchModal({
   );
 }
 
-/** Tira da lista em dois toques: a nota e o preço teto somem junto. */
+/** Tira da lista em dois toques: o preço teto, a nota e a anotação somem junto. */
 function StopWatching({ ticker, onDone }: { ticker: string; onDone: () => Promise<void> }) {
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -66,7 +67,7 @@ function StopWatching({ ticker, onDone }: { ticker: string; onDone: () => Promis
     <div className="border-line flex flex-wrap items-center gap-3 border-t pt-4 text-sm">
       {asking ? (
         <>
-          <span>O preço teto e a nota de {ticker} somem junto.</span>
+          <span>O preço teto, a nota e a anotação de {ticker} somem junto.</span>
           <button
             type="button"
             disabled={busy}
@@ -111,6 +112,7 @@ export function WatchForm({
   const [ticker, setTicker] = useState(editing?.ticker ?? "");
   const [ceiling, setCeiling] = useState((editing?.ceiling_price ?? "").replace(".", ","));
   const [book, setBook] = useState((editing?.max_price_to_book ?? "").replace(".", ","));
+  const [priority, setPriority] = useState(editing?.priority ?? null);
   const [note, setNote] = useState(editing?.note ?? "");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -142,11 +144,13 @@ export function WatchForm({
         currency,
         ceiling_price: price,
         max_price_to_book: currency === "BRL" ? maxBook : null,
+        priority,
         note: note.trim() || null,
       });
       setTicker("");
       setCeiling("");
       setBook("");
+      setPriority(null);
       setNote("");
       await onSaved();
     } catch (err) {
@@ -205,8 +209,12 @@ export function WatchForm({
             />
           </label>
         )}
+        <label className={`${LABEL} col-span-2 sm:w-56!`}>
+          Quanto quer comprar (nota)
+          <PrioritySelect value={priority} onChange={setPriority} className={FIELD} />
+        </label>
         <label className={`${LABEL} col-span-2 sm:w-full!`}>
-          Nota
+          Anotação
           <input
             value={note}
             onChange={(event) => setNote(event.target.value)}
@@ -224,7 +232,7 @@ export function WatchForm({
           </button>
         )}
       </div>
-      <p className="text-muted text-xs">Não coloque número de conta, agência ou CPF na nota.</p>
+      <p className="text-muted text-xs">Não coloque número de conta, agência ou CPF na anotação.</p>
       {error && (
         <p role="alert" className="text-loss text-sm">
           {error}

@@ -302,6 +302,8 @@
 | `fund-report.test.ts` | Testes de `fund-report.ts`. |
 | `watch-multiples.ts` | Lista Acompanhar: P/L e P/VP de cada ativo (`multiplesText`) e quem está no P/VP máximo definido (`belowBook`), pelos dados da CVM. |
 | `watch-multiples.test.ts` | Testes de `watch-multiples.ts`. |
+| `watch-priority.ts` | Nota de 1 a 5 dos acompanhados: os nomes das notas e `compareWatched` (por nota, por distância do teto ou por código). |
+| `watch-priority.test.ts` | Testes de `watch-priority.ts`. |
 | `price-range.test.ts` | Testes de `price-range.ts`: períodos, frase, motivos, variação exata (mais de 2 casas, simetria, valores enormes, base inválida) e a trilha (folga, PM e teto fora da faixa, tudo igual). |
 | `cost-labels.test.ts` | Guarda de vocabulário (D6): nenhuma tela usa os nomes antigos do custo ("Custo na bolsa", "Custo da carteira", "Aplicado em ativos", "Investido" solto) e as sete telas de custo dizem "Valor aplicado". |
 | `analysis.test.ts` | Testes Vitest de `lib/analysis.ts`: ordem exata com decimais, ordem por folga do teto (e não pelo preço médio), `overLimit`, recomendação sem os que passaram do limite por ativo e `heldBackByLimit`, custo quando falta cotação, só negativos em prejuízo e quedas, oportunidades com acompanhamento, recomendação sem os acima do teto e corte do período. |
