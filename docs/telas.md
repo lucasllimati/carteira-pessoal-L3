@@ -132,7 +132,7 @@ Tesouro, CDB, fundos, cripto, previdência e saldo em conta.
 
 Qual rende mais depois do imposto? Compara até seis opções, e a conta se refaz sozinha a cada mudança. Nada é salvo.
 
-- **E se os juros ou a inflação mudarem?** Soma ou tira até 2 pontos por ano e refaz tudo.
+- **E se os juros ou a inflação mudarem?** Soma ou tira até 2 pontos por ano e refaz tudo. A inflação aparece quando alguma opção rende IPCA.
 - **O resultado:** do maior líquido para o menor, com uma barra do que fica com você e do que vai de imposto, a taxa líquida, o CDB equivalente e a diferença contra a opção escolhida em **Comparar com**.
 - **E se você resgatar antes?** Um gráfico da diferença ou do valor recebido em cada data, e quem fica na frente em cada trecho.
 - **O mesmo dinheiro em outros prazos:** 6 meses, 1, 2, 3 e 5 anos lado a lado, com o maior de cada prazo em destaque.

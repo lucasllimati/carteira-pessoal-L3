@@ -192,7 +192,7 @@ export function WatchedRow({ columns, ...props }: Props & { columns: readonly Co
           <th
             key={key}
             scope="row"
-            className="bg-mist sticky left-0 z-10 py-3 pr-3 pl-4 text-left font-medium"
+            className="bg-mist! sticky left-0 z-10 py-3 pr-3 pl-4 text-left font-medium"
           >
             <span className="flex items-center justify-between gap-3">
               <AssetLink ticker={item.ticker} />

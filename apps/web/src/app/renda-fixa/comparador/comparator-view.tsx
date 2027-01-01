@@ -55,6 +55,9 @@ export function ComparatorView() {
   const [busy, setBusy] = useState(false);
   const [rates, setRates] = useState<Shift>("0");
   const [inflation, setInflation] = useState<Shift>("0");
+  // Sem opção ligada ao IPCA, a inflação não muda nenhuma conta.
+  const usesIpca = rows.some((row) => row.kind === "ipca");
+  const shift = usesIpca ? inflation : "0";
   // Mudou um campo com um pedido no ar: a resposta antiga não vale mais.
   const latest = useRef(0);
   const expire = useRef(retry);
@@ -81,12 +84,12 @@ export function ComparatorView() {
         ...input,
         days: curveDays(today, until),
         rates_shift: rates,
-        ipca_shift: inflation,
+        ipca_shift: shift,
       };
       try {
         const comparison = await api.compareFixedIncome(request);
         if (mine !== latest.current) return;
-        setAnswer({ rows, input, comparison });
+        setAnswer({ rows, input, comparison, scenario: rates !== "0" || shift !== "0" });
         setError(null);
       } catch (err) {
         if (mine !== latest.current) return;
@@ -100,7 +103,7 @@ export function ComparatorView() {
       }
     }, PAUSE_MS);
     return () => clearTimeout(timer);
-  }, [hidden, amount, until, rows, rates, inflation, today]);
+  }, [hidden, amount, until, rows, rates, shift, today]);
 
   if (hidden) {
     return (
@@ -216,7 +219,9 @@ export function ComparatorView() {
         </div>
         <div className="flex flex-wrap gap-5">
           <Scenario name="Juros (CDI e Selic)" value={rates} onChange={setRates} />
-          <Scenario name="Inflação (IPCA)" value={inflation} onChange={setInflation} />
+          {usesIpca && (
+            <Scenario name="Inflação (IPCA)" value={inflation} onChange={setInflation} />
+          )}
         </div>
       </section>
       {/* Só o estado é anunciado: o resultado inteiro lido a cada tecla seria demais. */}

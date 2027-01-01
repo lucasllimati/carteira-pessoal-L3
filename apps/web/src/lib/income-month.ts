@@ -10,7 +10,7 @@ import { basisText, certainOf, NOTHING, projectedPart } from "./income-projectio
 export const MONTH_SERIES = {
   received: { name: "Recebido", colorClass: "bg-series-1" },
   sure: {
-    name: "Confirmado, a receber",
+    name: "Confirmado",
     colorClass: "bg-[color-mix(in_oklab,var(--series-1)_60%,var(--surface))]",
   },
   guess: {

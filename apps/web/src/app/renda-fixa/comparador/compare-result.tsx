@@ -39,6 +39,8 @@ export type Answer = {
   rows: CompareRow[];
   input: CompareInput;
   comparison: api.FixedIncomeComparison;
+  /** Com juros ou inflação diferentes dos de hoje. */
+  scenario?: boolean;
 };
 
 /** Uma cor por opção, na ordem em que foram postas: não muda com a colocação. */
@@ -58,7 +60,7 @@ const Dot = ({ color }: { color: string }) => (
 );
 
 /** Do maior líquido para o menor, o caminho até o resgate e o mesmo dinheiro em outros prazos. */
-export function CompareResult({ rows, input, comparison }: Answer) {
+export function CompareResult({ rows, input, comparison, scenario = false }: Answer) {
   const [chosen, setChosen] = useState<number | null>(null);
   const [metric, setMetric] = useState<"gap" | "net">("gap");
   const { premises, curve, today } = comparison;
@@ -252,7 +254,7 @@ export function CompareResult({ rows, input, comparison }: Answer) {
             role="region"
             aria-label="Valor líquido por prazo"
             tabIndex={0}
-            className="focus-visible:outline-brand overflow-x-auto focus-visible:outline-2"
+            className="focus-visible:outline-brand relative overflow-x-auto focus-visible:outline-2"
           >
             <table className="w-full text-sm tabular-nums">
               <thead>
@@ -305,8 +307,10 @@ export function CompareResult({ rows, input, comparison }: Answer) {
         <div className={`${NOTICE} flex flex-col gap-2`}>
           {assumed.length > 0 && (
             <p>
-              Supõe {new Intl.ListFormat("pt-BR").format(assumed as string[])} até o resgate, como
-              nos últimos dados do Banco Central. Se mudarem, o resultado muda.
+              Supõe {new Intl.ListFormat("pt-BR").format(assumed as string[])} até o resgate,{" "}
+              {scenario
+                ? "no cenário que você escolheu. É uma suposição, não uma previsão."
+                : "como nos últimos dados do Banco Central. Se mudarem, o resultado muda."}
             </p>
           )}
           <p>
