@@ -1,6 +1,6 @@
 /** O que cada entrada do mês pagou, por escrito, e a ordem das rendas (ADR 0052). */
-import type { FinanceTransaction, Funding, FundingFlow } from "./api";
-import { sumMoney } from "./decimal";
+import type { FinanceTransaction, Funding, FundingFlow, SourceGroup } from "./api";
+import { sumMoney, toCents } from "./decimal";
 import { entryOf } from "./entry-name";
 
 export type Paid = { key: string; name: string; amount: string; chosen: boolean };
@@ -68,6 +68,32 @@ export function sourceUses(funding: Pick<Funding, "flows" | "transactions">): So
       left: sum(flows, "left"),
     }))
     .sort((a, b) => place(a) - place(b));
+}
+
+/** Até aqui, a lista de "foi pago com" cabe inteira. */
+const SHORT_LIST = 8;
+const PER_GROUP = 3;
+
+/** Só as maiores de cada tipo, sem os rendimentos (em geral, reinvestidos). O que está em `keep`
+ * (a escolha atual e o que já paga) aparece sempre; a ordem não muda. */
+export function mainSources(
+  options: FinanceTransaction[],
+  groups: SourceGroup[],
+  keep: ReadonlySet<string | null>,
+): SourceGroup[] {
+  if (options.length <= SHORT_LIST) return groups;
+  const cents = new Map(options.map((item) => [item.id, toCents(item.amount)]));
+  const bigger = (a: string, b: string) => {
+    const [x, y] = [cents.get(a) ?? BigInt(0), cents.get(b) ?? BigInt(0)];
+    return y > x ? 1 : y < x ? -1 : 0;
+  };
+  return groups
+    .map(({ kind, ids }) => {
+      const room = kind === "yield" && groups.length > 1 ? 0 : PER_GROUP;
+      const top = new Set([...ids].sort(bigger).slice(0, room));
+      return { kind, ids: ids.filter((id) => top.has(id) || keep.has(id)) };
+    })
+    .filter(({ ids }) => ids.length > 0);
 }
 
 /** Troca de lugar com o vizinho, entre as que aparecem; as outras ficam onde estão. */

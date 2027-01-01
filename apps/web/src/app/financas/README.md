@@ -129,8 +129,8 @@ Por pessoa (não pela carteira de investimentos em uso). Contas e categorias sã
 | `card-debt.tsx` | A compra no cartão como dívida: a fatura dela, na janela do lançamento, e as faturas a pagar em A receber e a pagar. |
 | `card-debt.test.tsx` | O que falta das faturas, a paga de fora e a fatura com escolhas diferentes. |
 | `invoice-source.tsx` | Em Cartões: a renda ou o resgate que paga a fatura inteira. |
-| `source-options.tsx` | As opções de "foi pago com": renda principal, lucros, resgates, outras e rendimentos. |
-| `source-options.test.tsx` | Os grupos, na ordem que a API manda. |
+| `source-options.tsx` | `SourceSelect`: o campo "foi pago com" do gasto e da fatura, por tipo (renda principal, lucros, resgates, outras e rendimentos); a lista comprida abre só com as principais e um botão mostra todas. |
+| `source-options.test.tsx` | Os grupos, na ordem que a API manda, e a lista comprida que abre curta sem perder a escolha atual. |
 | `entry-reminder.tsx` | Na janela do lançamento: o lembrete (motivo e dia) e as pessoas ligadas. |
 | `reminders-tab.tsx` | Lançamentos, Lembretes (`?aba=lembretes`): para agora, mais adiante e sem dia; resolvido, lembrar de novo e abrir. |
 | `reminders-tab.test.tsx` | Testes de marcação da lista de lembretes. |
