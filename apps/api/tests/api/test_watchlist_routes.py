@@ -72,6 +72,7 @@ def test_assets_never_bought_can_be_followed_with_a_ceiling_and_a_note(
             "currency": "USD",
             "ceiling_price": None,
             "max_price_to_book": None,
+            "priority": None,
             "note": None,
             "market_price": None,
             "quote_as_of": None,
@@ -85,6 +86,7 @@ def test_assets_never_bought_can_be_followed_with_a_ceiling_and_a_note(
             "currency": "BRL",
             "ceiling_price": "45",
             "max_price_to_book": None,
+            "priority": None,
             "note": "Comprar em breve",
             "market_price": None,
             "quote_as_of": None,
@@ -128,6 +130,9 @@ def test_saving_again_updates_and_removing_deletes(api: TestClient, quotes: Fake
     [
         {"ceiling_price": "0"},
         {"max_price_to_book": "0"},
+        {"priority": 0},
+        {"priority": 6},
+        {"priority": 2.5},
         {"max_price_to_book": "1000"},
         {"max_price_to_book": "0.955"},
         {"ceiling_price": "1000000000000"},
@@ -176,17 +181,25 @@ def test_export_has_the_list_and_deleting_the_account_removes_it(
     api: TestClient, quotes: FakeQuotes
 ) -> None:
     sign_up(api)
-    save(api, "WEGE3", ceiling_price="45.5", max_price_to_book="1.50", note="Comprar em breve")
+    save(
+        api,
+        "WEGE3",
+        ceiling_price="45.5",
+        max_price_to_book="1.50",
+        priority=4,
+        note="Comprar em breve",
+    )
 
     exported = api.post("/account/export", json={"password": PASSWORD}, headers=WEB).json()
 
-    assert exported["version"] == 90
+    assert exported["version"] == 91
     assert exported["watchlist"] == [
         {
             "ticker": "WEGE3",
             "currency": "BRL",
             "ceiling_price": "45.5",
             "max_price_to_book": "1.5",
+            "priority": 4,
             "note": "Comprar em breve",
         }
     ]
@@ -243,6 +256,19 @@ def test_the_highest_price_to_book_is_kept_and_can_be_cleared(
 
     assert save(api, "HGLG11") == 200
     assert [i["max_price_to_book"] for i in items(api)] == [None]
+
+
+def test_the_wish_to_buy_goes_from_1_to_5_and_can_be_cleared(
+    api: TestClient, quotes: FakeQuotes
+) -> None:
+    sign_up(api)
+
+    assert save(api, "WEGE3", priority=5) == 200
+    assert save(api, "ITSA4", priority=1) == 200
+    assert [(i["ticker"], i["priority"]) for i in items(api)] == [("ITSA4", 1), ("WEGE3", 5)]
+
+    assert save(api, "WEGE3") == 200
+    assert [i["priority"] for i in items(api)] == [1, None]
 
 
 def test_the_class_chosen_for_a_watched_asset_is_the_one_shown(api: TestClient) -> None:

@@ -3,8 +3,8 @@
 - `GET /watchlist[?quotes=true]`: os itens da pessoa; com `quotes=true` (header
   anti-CSRF), cotação, variação do dia e distância até o preço teto. Só os códigos
   vão ao provedor. A classe é a que a pessoa escolheu ou, sem escolha, a sugerida pelo código.
-- `PUT /watchlist/{ticker}`: cria ou atualiza (moeda, preço teto, P/VP máximo, nota). 422 para
-  dado inválido ou lista cheia.
+- `PUT /watchlist/{ticker}`: cria ou atualiza (moeda, preço teto, P/VP máximo, nota de 1 a 5,
+  anotação). 422 para dado inválido ou lista cheia.
 - `DELETE /watchlist/{ticker}`: 404 se o ativo não está na lista desta pessoa.
 """
 
@@ -52,6 +52,7 @@ class WatchIn(BaseModel):
         default=None, gt=0, lt=Decimal(10) ** 12, max_digits=20, decimal_places=8
     )
     max_price_to_book: Decimal | None = Field(default=None, gt=0, lt=1000, decimal_places=2)
+    priority: int | None = Field(default=None, ge=1, le=5)
     note: str | None = Field(default=None, max_length=200)
 
 
@@ -63,6 +64,8 @@ class WatchOut(BaseModel):
     custom_class: CustomClassRef | None = None
     ceiling_price: str | None
     max_price_to_book: str | None
+    # Quanto a pessoa quer comprar, de 1 a 5 (5 = o que mais quer).
+    priority: int | None
     note: str | None
     market_price: str | None = None
     # De quando é a cotação: parada, a distância até o teto pode não valer mais.
@@ -87,6 +90,7 @@ def _out(item: cases.WatchItem, classes: PersonClasses) -> WatchOut:
         custom_class=custom_ref(key),
         ceiling_price=None if item.ceiling is None else plain(item.ceiling.amount),
         max_price_to_book=None if item.max_price_to_book is None else plain(item.max_price_to_book),
+        priority=item.priority,
         note=item.note,
         market_price=None if quote is None else money_out(quote.price),
         quote_as_of=None if quote is None else quote.as_of,
@@ -136,6 +140,7 @@ def save_item(  # noqa: PLR0917 - parâmetros injetados pelo FastAPI
         currency=Currency(body.currency),
         ceiling_price=body.ceiling_price,
         max_price_to_book=body.max_price_to_book,
+        priority=body.priority,
         note=body.note,
     )
     try:

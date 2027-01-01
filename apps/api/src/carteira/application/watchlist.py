@@ -3,6 +3,7 @@
 - Não precisa ter negociado o ativo; o código segue a mesma validação do ledger.
 - Preço teto e P/VP máximo opcionais (o teto, na moeda informada); nota curta
   (texto livre, P2) sem número de conta, agência ou CPF.
+- Nota de 1 a 5 opcional: quanto a pessoa quer comprar. É dela, o app não sugere nem calcula.
 - Até `MAX_ITEMS` por pessoa. Mudanças vão para a auditoria só com o código do ativo.
 - Cotações (opt-in) só levam o código do ativo ao provedor, como nas posições.
 """
@@ -26,6 +27,7 @@ from carteira.domain.portfolio.metrics import ceiling_gap_pct
 
 MAX_ITEMS = 100
 MAX_NOTE = 120
+PRIORITIES = range(1, 6)  # 5 = o que mais quer comprar
 _PRICE_STEP = Decimal("0.00000001")
 _BOOK_STEP = Decimal("0.01")
 _MAX_BOOK = Decimal(1000)  # P/VP acima disso não é um limite, é erro de digitação
@@ -43,6 +45,7 @@ class WatchItem:
     ceiling: Money | None
     note: str | None
     max_price_to_book: Decimal | None = None
+    priority: int | None = None
     quote: Quote | None = None
 
     @property
@@ -59,6 +62,7 @@ class WatchChange:
     ceiling_price: Decimal | None
     note: str | None
     max_price_to_book: Decimal | None = None
+    priority: int | None = None
 
 
 def list_items(
@@ -76,6 +80,7 @@ def list_items(
                 ceiling=None if row.ceiling_price is None else Money(row.ceiling_price, currency),
                 note=row.note,
                 max_price_to_book=row.max_price_to_book,
+                priority=row.priority,
                 quote=quote if quote is not None and quote.price.currency is currency else None,
             )
         )
@@ -100,9 +105,11 @@ def save_item(
         not book.is_finite() or not 0 < book < _MAX_BOOK or book != book.quantize(_BOOK_STEP)
     ):
         raise InvalidTransactionError("Informe um P/VP positivo, com até 2 casas decimais.")
-    note = clean_text(change.note or "", "Nota", MAX_NOTE) or None
+    if change.priority is not None and change.priority not in PRIORITIES:
+        raise InvalidTransactionError("A nota vai de 1 a 5.")
+    note = clean_text(change.note or "", "Anotação", MAX_NOTE) or None
     if note is not None and looks_like_account(note):
-        raise InvalidTransactionError("Não coloque número de conta, agência ou CPF na nota.")
+        raise InvalidTransactionError("Não coloque número de conta, agência ou CPF na anotação.")
     ledger_repo.lock_user(user_id)  # o limite não estoura com dois envios ao mesmo tempo
     if not repo.exists(user_id, code) and repo.count(user_id) >= MAX_ITEMS:
         raise InvalidTransactionError(f"A lista aceita até {MAX_ITEMS} ativos.")
@@ -112,6 +119,7 @@ def save_item(
         currency=change.currency.value,
         ceiling_price=price,
         max_price_to_book=book,
+        priority=change.priority,
         note=note,
     )
     audit.record(user_id, "watchlist.saved", code)
@@ -121,6 +129,7 @@ def save_item(
         ceiling=None if price is None else Money(price, change.currency),
         note=note,
         max_price_to_book=book,
+        priority=change.priority,
     )
 
 

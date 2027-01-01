@@ -111,6 +111,17 @@ describe("sortPositions", () => {
 });
 
 describe("positionTotals", () => {
+  it("with the whole list, follows the portfolio summary so the screens agree to the cent", () => {
+    const rows = [position("VOO", { total_cost: "100.01", market_value: "130.01" })];
+    const whole = { total_cost: "100.00", current_value: "130.00", unrealized_profit: "30.00" };
+    expect(positionTotals(rows, whole)).toMatchObject({
+      cost: "100.00",
+      value: "130.00",
+      result: "30.00",
+    });
+    expect(positionTotals(rows).cost).toBe("100.01");
+  });
+
   it("sums what was invested, the current value and the result of the quoted ones", () => {
     const totals = positionTotals([
       position("ITSA4", {

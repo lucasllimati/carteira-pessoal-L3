@@ -41,7 +41,7 @@ O retrato dos investimentos hoje.
 - **O que fazer agora:** pendências, compras para rebalancear e oportunidades, com filtro por tipo (ações, FIIs, stocks...).
 - **Próximos 7 dias:** contas, faturas, DARF, proventos, vencimentos e lembretes, cada um com o dia, o que é e o valor. As cobranças da mesma pessoa viram uma linha com a soma; toque nela para ver do que é cada uma. Embaixo fica o total a receber e a pagar. Mostra também o que mudou desde a sua última visita.
 - **Gráficos:** evolução do valor de mercado e do aplicado; proventos mês a mês.
-- **Onde está o dinheiro:** por classe ou por ativo, com o peso de hoje. O traço na barra é a meta. Passe o mouse ou toque na barra para ver quanto falta ou passa. **Ver na minha carteira** simula o peso dos ativos que você acompanha.
+- **Onde está o dinheiro:** por classe ou por ativo, com o peso de hoje. O traço na barra é a meta; em Tudo, o número diz de qual moeda ela é ("30% dos reais"), porque a barra é a carteira inteira. Passe o mouse ou toque na barra para ver quanto falta ou passa. **Ver na minha carteira** simula o peso dos ativos que você acompanha.
 - **Quanto a bolsa cresceu:** em 1, 3, 6, 12 e 24 meses e no total, separando dinheiro novo de valorização.
 - **Quanto a bolsa rendeu:** este mês, este ano e desde o início, cada um com o ganho em reais e em %, o CDI e os proventos. Se faltar a cotação do dólar, mostra a parte em reais e avisa.
 - **Hoje no mercado:** quais ativos mais mexeram no seu dinheiro.
@@ -63,7 +63,7 @@ Tudo o que você tem na bolsa.
 - **Visão Balanceamento:** meta de cada ativo, quanto falta ou sobra, preço teto e troca de classe.
 - **Metas por classe:** a divisão desejada, o plano de aporte e a meta Brasil × exterior. Aceita classes criadas por você.
 - **Vendas**, **E se eu não tivesse vendido?** e **Direitos e recibos** ficam recolhidos numa linha cada; toque para abrir.
-- **Acompanhados:** os ativos que você segue sem ter ficam na caixa da classe deles (ações, FIIs…), em cinza e fora das somas, com preço, desempenho e yield. Cada um traz também o setor, a faixa de preço de 12 meses, a rentabilidade do ano com os proventos, quanto pagou por cota e, com preço teto, a distância até ele e quanto renderia comprando nele. **Editar** muda preço teto, nota e classe, leva ao setor e à gestora, ou para de acompanhar. **Acompanhar um ativo** e **Ver na minha carteira** (simula quanto cada um pesaria, sem gravar) ficam no alto da lista.
+- **Acompanhados:** os ativos que você segue sem ter ficam na caixa da classe deles (ações, FIIs…), em cinza e fora das somas, com preço, desempenho e yield. Cada um traz também o setor, a faixa de preço de 12 meses, a rentabilidade do ano com os proventos, quanto pagou por cota e, com preço teto, a distância até ele e quanto renderia comprando nele. Quem tem a maior nota vem primeiro. **Editar** muda a nota (quanto quer comprar), preço teto, anotação e classe, leva ao setor e à gestora, ou para de acompanhar. **Acompanhar um ativo** e **Ver na minha carteira** (simula quanto cada um pesaria, sem gravar) ficam no alto da lista.
 - **Vendas:** cada venda, por ano e por ativo, com resultado e custos. "E se eu não tivesse vendido?" compara com hoje.
 - **Direitos e recibos de subscrição:** abertos e encerrados.
 
@@ -186,7 +186,7 @@ Qual rende mais depois do imposto? Compara até seis opções, e a conta se refa
 
 - Cotação contra o preço médio e o preço teto, uma linha por ativo; toque para abrir a faixa de preço. Filtros por tipo, ativo e situação (abaixo do que paguei, abaixo ou acima do teto). O período (30, 60, 90 e 120 dias, 6 e 12 meses) muda o gráfico, a variação e a faixa de preço de todos, também dos acompanhados.
 - **Comprar para rebalancear:** primeiro a sugestão (o mais longe da meta e quem vem depois); a lista inteira abre no toque.
-- **Lista de acompanhamento:** ativos para comprar depois, com preço teto, P/VP máximo e nota. Cadastra na mesma janela de Posições.
+- **Lista de acompanhamento:** ativos para comprar depois, com preço teto, P/VP máximo e anotação. Dê uma **nota de 1 a 5** para quanto quer comprar cada um, direto na linha: os de maior nota vêm primeiro. Também dá para ordenar pelo mais perto do teto ou pelo código. A nota é sua; o app não recomenda. Cadastra na mesma janela de Posições.
 
 ## Análise: Ações (`/analise/acoes`)
 

@@ -124,9 +124,26 @@ const compactFormatters: Record<CurrencyCode, Intl.NumberFormat> = {
   }),
 };
 
+const moneyFormatters = (digits: number): Record<CurrencyCode, Intl.NumberFormat> => {
+  const of = (currency: CurrencyCode) =>
+    new Intl.NumberFormat("pt-BR", {
+      style: "currency",
+      currency,
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+    });
+  return { BRL: of("BRL"), USD: of("USD") };
+};
+const wholeFormatters = moneyFormatters(0);
+const centFormatters = moneyFormatters(2);
+
 /** Valor curto para eixos de gráfico ("R$ 12,5 mil"). Só exibição. */
 export function formatCompactMoney(amount: number, currency: CurrencyCode, hidden = false): string {
   if (hidden) return HIDDEN;
+  // Abaixo de mil, "R$ 853,2" parece centavo cortado: inteiro a partir de 100, e centavos abaixo.
+  const size = Math.abs(amount);
+  if (size < 1000 && !Number.isInteger(amount))
+    return (size >= 100 ? wholeFormatters : centFormatters)[currency].format(amount);
   return compactFormatters[currency].format(amount);
 }
 

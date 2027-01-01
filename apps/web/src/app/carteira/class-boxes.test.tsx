@@ -164,6 +164,7 @@ describe("ClassBoxes", () => {
         asset_class,
         ceiling_price: null,
         max_price_to_book: null,
+        priority: null,
         note: null,
         market_price: "40.00",
         quote_as_of: null,

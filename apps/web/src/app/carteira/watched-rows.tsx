@@ -170,6 +170,10 @@ const placeText = ({ profile }: WatchedAsset) =>
 const ceilingText = ({ ceiling_gap_pct: gap }: WatchItem) =>
   gap === null ? null : isNegative(gap) ? "acima do seu teto" : "abaixo do seu teto";
 
+/** "acompanhando · nota 5": o que diz embaixo do código. */
+const watchedText = ({ priority }: WatchItem) =>
+  priority === null ? "acompanhando" : `acompanhando · nota ${priority}`;
+
 const Edit = ({ item, onEdit }: { item: WatchItem; onEdit: Props["onEdit"] }) => (
   <button
     type="button"
@@ -192,7 +196,8 @@ export function WatchedRow({ columns, ...props }: Props & { columns: readonly Co
           <th
             key={key}
             scope="row"
-            className="bg-mist! sticky left-0 z-10 py-3 pr-3 pl-4 text-left font-medium"
+            // Parada na rolagem: o mesmo cinza da linha, mas opaco.
+            className="sticky left-0 z-10 bg-[color-mix(in_srgb,var(--mist)_40%,var(--surface))]! py-3 pr-3 pl-4 text-left font-medium group-hover:bg-[color-mix(in_srgb,var(--mist)_60%,var(--surface))]!"
           >
             <span className="flex items-center justify-between gap-3">
               <AssetLink ticker={item.ticker} />
@@ -202,7 +207,8 @@ export function WatchedRow({ columns, ...props }: Props & { columns: readonly Co
               title={item.note ?? undefined}
               className="block max-w-44 truncate text-xs font-normal"
             >
-              acompanhando{item.note && ` · ${item.note}`}
+              {watchedText(item)}
+              {item.note && ` · ${item.note}`}
             </span>
             {place && (
               <span title={place} className="block max-w-44 truncate text-xs font-normal">
@@ -283,7 +289,7 @@ export function WatchedCard({ showMarket, ...props }: Props & { showMarket: bool
         <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-sm tabular-nums">
           <span className="py-1 font-medium">
             {item.ticker}
-            <span className="block text-xs font-normal">acompanhando</span>
+            <span className="block text-xs font-normal">{watchedText(item)}</span>
           </span>
           {showMarket && (
             <>

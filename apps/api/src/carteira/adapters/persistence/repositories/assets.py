@@ -783,12 +783,14 @@ class WatchlistRepository:
         currency: str,
         ceiling_price: Decimal | None,
         max_price_to_book: Decimal | None,
+        priority: int | None,
         note: str | None,
     ) -> None:
         values = {
             "currency": currency,
             "ceiling_price": ceiling_price,
             "max_price_to_book": max_price_to_book,
+            "priority": priority,
             "note": note,
         }
         self._session.execute(

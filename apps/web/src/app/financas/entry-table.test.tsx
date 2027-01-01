@@ -64,7 +64,7 @@ describe("tabela de lançamentos", () => {
     expect(at.every((place) => place > 0)).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
     expect(html).toContain('aria-sort="descending"');
-    expect(html).toMatch(/−R\$\s100,00/);
+    expect(html).toMatch(/-R\$\s100,00/);
     expect(html).not.toContain("O app acha que é");
   });
 

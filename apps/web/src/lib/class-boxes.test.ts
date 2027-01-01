@@ -418,9 +418,30 @@ describe("acompanhados", () => {
     expect(watchedTrend(null, 30)).toBeNull();
   });
 
+  it("a maior nota vem primeiro", () => {
+    const watch = (ticker: string, priority: number | null) =>
+      ({ item: { ticker, currency: "BRL", priority, ceiling_gap_pct: null } }) as WatchedAsset;
+    const shown = filterWatched([watch("AAAA3", null), watch("BBBB3", 2), watch("CCCC3", 5)], {
+      currencies: ["BRL"],
+      assetClass: null,
+      search: "",
+    });
+    expect(shown.map(({ item }) => item.ticker)).toEqual(["CCCC3", "BBBB3", "AAAA3"]);
+  });
+
   it("seguem a moeda, a classe e a busca, pelo código ou pela nota", () => {
     const watch = (ticker: string, currency: "BRL" | "USD", note: string | null) =>
-      ({ item: { ticker, currency, note, asset_class: "acoes" }, side: null }) as WatchedAsset;
+      ({
+        item: {
+          ticker,
+          currency,
+          note,
+          asset_class: "acoes",
+          priority: null,
+          ceiling_gap_pct: null,
+        },
+        side: null,
+      }) as unknown as WatchedAsset;
     const all = [
       watch("WEGE3", "BRL", "motores"),
       watch("ABEV3", "BRL", null),

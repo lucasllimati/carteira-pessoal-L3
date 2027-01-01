@@ -65,7 +65,7 @@ describe("netWorthStory", () => {
   it("queda, mês parado e fonte que entrou agora", () => {
     const fall = [points[2], point("2027-01", "300.00", "10.00", "310.00")];
     expect(clean(netWorthStory(fall, false))).toBe(
-      "Pelo custo, seu patrimônio em reais diminuiu R$ 50,00 este mês; a maior mudança foi em contas (−R$ 50,00).",
+      "Pelo custo, seu patrimônio em reais diminuiu R$ 50,00 este mês; a maior mudança foi em contas (-R$ 50,00).",
     );
     expect(netWorthStory([points[0], { ...points[0], month: "2026-11" }], false)).toBe(
       "Pelo custo, seu patrimônio em reais não mudou este mês.",

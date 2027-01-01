@@ -226,7 +226,7 @@ describe("RuleSuggestions", () => {
       />,
     );
 
-    expect(html).toContain("Criar regra: UBER TRIP");
+    expect(html).toContain("Criar regra: Uber trip");
     expect(html).not.toContain("aria-describedby");
     expect(html).not.toContain("Criar recorrente");
   });

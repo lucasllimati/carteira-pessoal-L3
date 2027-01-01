@@ -421,6 +421,8 @@ export type WatchItem = {
   ceiling_price: string | null;
   /** P/VP máximo: abaixo dele, a pessoa é avisada. */
   max_price_to_book: string | null;
+  /** Quanto a pessoa quer comprar, de 1 a 5 (5 = o que mais quer). */
+  priority: number | null;
   note: string | null;
   market_price: string | null;
   /** De quando é a cotação. */
@@ -508,6 +510,7 @@ export const saveWatchItem = (
     currency: CurrencyCode;
     ceiling_price: string | null;
     max_price_to_book: string | null;
+    priority: number | null;
     note: string | null;
   },
 ) =>

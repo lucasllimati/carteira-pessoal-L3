@@ -1,7 +1,7 @@
 /** Quanto custa por ano o que se repete: assinaturas primeiro. */
 import type { Recurring, RecurringSuggestion } from "./api";
 import { fromCents, sumMoney, toCents } from "./decimal";
-import type { FinanceCategory } from "./finance";
+import { type FinanceCategory, suggestionName } from "./finance";
 
 export type YearlyCost = {
   key: string;
@@ -54,7 +54,9 @@ export function yearlyCosts(
           (r.end === null || r.end.slice(0, 7) >= month),
       )
       .map((r) => row(r, { key: r.id, name: r.description, found: false })),
-    ...found.map((s) => row(s, { key: `found-${s.pattern}`, name: s.pattern, found: true })),
+    ...found.map((s) =>
+      row(s, { key: `found-${s.pattern}`, name: suggestionName(s.pattern), found: true }),
+    ),
   ].sort((a, b) =>
     a.subscription === b.subscription
       ? toCents(a.yearly) < toCents(b.yearly)

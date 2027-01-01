@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  formatCompactMoney,
   formatCompactQuantity,
   formatClose,
   formatDate,
@@ -13,6 +14,18 @@ import {
 } from "./format";
 
 const plain = (text: string) => text.replace(/\s/g, " ");
+
+describe("formatCompactMoney", () => {
+  it("abaixo de mil não corta centavos pela metade", () => {
+    const short = (value: number) => plain(formatCompactMoney(value, "BRL"));
+    expect(short(853.23)).toBe("R$ 853");
+    expect(short(99.9)).toBe("R$ 99,90");
+    expect(short(750)).toBe("R$ 750");
+    expect(short(0)).toBe("R$ 0");
+    expect(short(999.9)).toBe("R$ 1.000");
+    expect(short(-12500)).toBe("-R$ 12,5 mil");
+  });
+});
 
 describe("formatMoney", () => {
   it("formata BRL no padrão pt-BR", () => {

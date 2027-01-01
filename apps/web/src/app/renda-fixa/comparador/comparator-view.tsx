@@ -35,8 +35,8 @@ import { type Answer, CompareResult } from "./compare-result";
 /** Espera a pessoa parar de digitar. */
 const PAUSE_MS = 400;
 const SHIFTS = [
-  { value: "-2", label: "−2" },
-  { value: "-1", label: "−1" },
+  { value: "-2", label: "-2" },
+  { value: "-1", label: "-1" },
   { value: "0", label: "Como hoje" },
   { value: "1", label: "+1" },
   { value: "2", label: "+2" },

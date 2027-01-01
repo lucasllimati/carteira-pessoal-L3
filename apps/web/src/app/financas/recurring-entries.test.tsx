@@ -128,7 +128,7 @@ describe("OccurrenceRow", () => {
   it("com os valores ocultos não mostra o valor", () => {
     const html = row(occurrence(), { hidden: true });
     expect(html).not.toContain("1.500");
-    expect(html).not.toContain("−");
+    expect(html).not.toMatch(/-\s*R\$/);
   });
 });
 

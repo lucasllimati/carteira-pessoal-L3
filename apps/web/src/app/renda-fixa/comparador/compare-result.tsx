@@ -49,7 +49,7 @@ const money = (value: string) => formatMoney(value, "BRL");
 const signed = (value: string) =>
   value === "0.00"
     ? "igual"
-    : `${value.startsWith("-") ? "−" : "+"}${money(value.replace("-", ""))}`;
+    : `${value.startsWith("-") ? "-" : "+"}${money(value.replace("-", ""))}`;
 
 const Dot = ({ color }: { color: string }) => (
   <span

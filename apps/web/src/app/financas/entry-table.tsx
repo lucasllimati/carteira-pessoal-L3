@@ -430,7 +430,7 @@ function Cell({
   if (isMoney(id))
     return (
       <span className={id === "total" ? "font-semibold" : ""}>
-        {!hidden && value.startsWith("-") && "−"}
+        {!hidden && value.startsWith("-") && "-"}
         {!hidden && id === "total" && !value.startsWith("-") && "+"}
         {formatMoney(value.replace("-", ""), item.currency, hidden)}
         {id === "total" && (
