@@ -12,6 +12,7 @@
  */
 
 import type { AssetClass, AssetProfile, Holding, Position } from "./api";
+import { shortCompany } from "./company-name";
 import { type ClassKey, classKey, classNameOf } from "./class-key";
 import { fromCents, sumMoney } from "./decimal";
 import type { CurrencyCode } from "./format";
@@ -148,10 +149,10 @@ export function positionLabel(
       return profile?.segment ?? "Sem segmento";
     case "gestora":
       if (!fieldApplies(position.asset_class, "manager")) return NOT_APPLICABLE;
-      return profile?.manager ?? "Sem gestora";
+      return profile?.manager ? shortCompany(profile.manager) : "Sem gestora";
     case "administrador":
       if (!fieldApplies(position.asset_class, "administrator")) return NOT_APPLICABLE;
-      return profile?.administrator ?? "Sem administrador";
+      return profile?.administrator ? shortCompany(profile.administrator) : "Sem administrador";
     case "regiao":
       return REGION_LABEL[
         profile?.region ?? defaultRegion(position.asset_class, position.currency)

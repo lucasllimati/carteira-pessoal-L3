@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 
 import type { IncomeMonth } from "@/lib/income-month";
 
-import { MonthCard } from "./month-card";
+import { MonthPanel } from "./month-card";
 
 const month: IncomeMonth = {
   received: "5.00",
@@ -33,7 +33,7 @@ const month: IncomeMonth = {
 };
 const show = (found: IncomeMonth, hidden = false) =>
   renderToStaticMarkup(
-    <MonthCard
+    <MonthPanel
       month={found}
       today="2027-01-10"
       money={(value) => (hidden ? "••" : value)}

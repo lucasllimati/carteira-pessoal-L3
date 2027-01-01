@@ -42,7 +42,8 @@ INDEX_SECONDS = 86_400.0
 FAILURE_SECONDS = 3_600.0
 FIRST_WAIT_SECONDS = 30.0  # sem índice nenhum, quem chega espera o download em andamento
 _MAX_INT_DIGITS = 9
-_FII_ISIN = re.compile(r"BR([A-Z]{4})CTF[A-Z0-9]{2}[0-9]")
+# O informe do FATN11 traz o ISIN sem os três últimos caracteres.
+_FII_ISIN = re.compile(r"BR([A-Z]{4})CTF(?:[A-Z0-9]{2}[0-9])?")
 # Pontuação fora; letras ficam (CNPJ alfanumérico, IN RFB 2.229/2024).
 _NOT_CNPJ = re.compile(r"[^0-9A-Z]")
 

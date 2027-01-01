@@ -66,8 +66,8 @@ export function columnHelp({
 }
 
 export const valueHelp = (names: { market: string; invested: string }): string[] => [
-  `A área é ${lower(names.market)}; a linha é ${lower(names.invested)}.`,
-  "Área acima da linha é ganho; abaixo dela, perda.",
+  `Uma linha é ${lower(names.market)}; a outra é ${lower(names.invested)}.`,
+  "A faixa entre elas é a diferença: a primeira acima é ganho; abaixo, perda.",
   PICK,
   POINT,
 ];

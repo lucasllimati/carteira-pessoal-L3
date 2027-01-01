@@ -8,6 +8,7 @@ import {
   regionAmounts,
   saysSomething,
   type DistributionInput,
+  positionLabel,
 } from "./distribution";
 
 const base: DistributionInput = {
@@ -217,6 +218,17 @@ describe("filtro por classe e lista completa", () => {
       "AAAA10",
       "AAAA11",
     ]);
+  });
+
+  it("a mesma casa com razões sociais diferentes é um grupo só", () => {
+    const label = (manager: string) =>
+      positionLabel({ ...base.positions[1], asset_class: "fiis" }, "gestora", {
+        sector: null,
+        segment: null,
+        manager,
+      });
+    expect(label("BTG Pactual Gestora de Recursos Ltda")).toBe("BTG Pactual");
+    expect(label("BTG Pactual Serviços Financeiros S/A DTVM")).toBe("BTG Pactual");
   });
 
   it("gestora e administrador só valem para fundos: ação e BDR são Não se aplica", () => {

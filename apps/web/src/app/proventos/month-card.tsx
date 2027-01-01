@@ -1,13 +1,16 @@
 import { IncomeMonthSum } from "@/components/income-month-sum";
-import { CARD, CARD_TITLE, ROW_LINK, SUBTITLE } from "@/components/ui";
+import { ROW_LINK } from "@/components/ui";
 import { formatDate, formatMonthLong } from "@/lib/format";
 import type { IncomeMonth, MonthAsset } from "@/lib/income-month";
 import { count } from "@/lib/plural";
 
 const NOTHING = "0.00";
 
-/** O mês em curso: o que caiu, o que já tem data e valor e a projeção do que falta, por ativo. */
-export function MonthCard({
+/**
+ * O mês em curso, dentro de "O que você recebeu e o que esperar": o que caiu, o que já tem data
+ * e valor e a projeção do que falta, por ativo.
+ */
+export function MonthPanel({
   month,
   today,
   money,
@@ -33,12 +36,15 @@ export function MonthCard({
       .filter(Boolean)
       .join(" · ");
   return (
-    <section aria-labelledby="proventos-do-mes" className={CARD}>
+    <section
+      aria-labelledby="proventos-do-mes"
+      className="bg-mist/50 flex flex-col gap-3 rounded-xl p-4"
+    >
       <div>
-        <h2 id="proventos-do-mes" className={CARD_TITLE}>
+        <h3 id="proventos-do-mes" className="font-semibold">
           O que esperar em {formatMonthLong(today.slice(0, 7))}
-        </h2>
-        <p className={SUBTITLE}>
+        </h3>
+        <p className="text-muted text-xs">
           Confirmado já tem data e valor. Projeção é o que cada ativo costuma pagar neste mês, e dá
           lugar ao valor real quando ele é anunciado.
         </p>

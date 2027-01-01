@@ -123,6 +123,21 @@ def test_manager_and_administrator_by_the_fii_code() -> None:
     assert all("cookie" not in r.headers for r in seen)
 
 
+def test_a_code_without_its_last_digits_still_counts() -> None:
+    """O informe do FATN11 traz "BRFATNCTF"; lixo no lugar do código continua de fora."""
+    geral = zipped(
+        "inf_mensal_fii_geral_2026.csv",
+        [
+            GERAL_HEADER,
+            geral_row("11.111.111/0001-11", "BRABCDCTF"),
+            geral_row("22.222.222/0001-22", "BRWXYZCTF0"),
+        ],
+    )
+    cvm, _ = provider({**ok(), "inf_mensal_fii_2026.zip": httpx.Response(200, content=geral)})
+
+    assert set(cvm.funds(["ABCD", "WXYZ"]).found) == {"ABCD"}
+
+
 def test_etfs_and_fiagros_come_by_the_cnpj_of_the_fixed_list() -> None:
     fundos = zipped(
         "registro_fundo.csv",
