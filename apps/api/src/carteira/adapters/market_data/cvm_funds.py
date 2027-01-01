@@ -4,7 +4,7 @@
   baixados **inteiros**, então nada da carteira sai do computador (nem os códigos).
   - `FII/DOC/INF_MENSAL/DADOS/inf_mensal_fii_<ano>.zip` → `inf_mensal_fii_geral_<ano>.csv`:
     ISIN da cota → CNPJ do fundo (o informe mais recente de cada ISIN). Sem o arquivo do
-    ano (janeiro), usa o do ano anterior. ETFs e Fiagros não estão nele: o CNPJ deles vem
+    ano (janeiro), usa o do ano anterior. ETFs, Fiagros e FI-Infra não estão nele: o CNPJ vem
     da lista fixa `known_assets.FUND_CNPJS`.
   - `FI/CAD/DADOS/registro_fundo_classe.zip` → `registro_fundo.csv`: CNPJ → gestor,
     administrador e denominação social (o registro "Em Funcionamento Normal" vence os
@@ -40,6 +40,13 @@ _CODE = re.compile(r"[A-Z0-9]{4}")
 _UPPER_WORDS = frozenset(
     {
         "XP",
+        "AF",
+        "RB",
+        "RBR",
+        "SPX",
+        "TG",
+        "TRX",
+        "VBI",
         "BTG",
         "BNP",
         "BB",

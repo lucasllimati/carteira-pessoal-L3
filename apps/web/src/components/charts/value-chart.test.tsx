@@ -53,4 +53,19 @@ describe("ValueChart", () => {
     expect(html).toContain("stroke-series-2");
     expect(html).not.toMatch(/[Vv]alor de mercado|mercado 100|series-1|Diferença/);
   });
+
+  it("longe do zero a escala se aproxima e avisa; perto dele, começa no zero", () => {
+    const html = (market: number) =>
+      renderToStaticMarkup(
+        <ValueChart
+          points={[points[0], { ...points[1], market }]}
+          ariaLabel="Evolução"
+          formatTick={(value) => `tick ${value}`}
+        />,
+      );
+    expect(html(130)).toContain("A escala não começa no zero");
+    expect(html(130)).not.toContain("tick 0<");
+    expect(html(500)).toContain("tick 0<");
+    expect(html(500)).not.toContain("A escala não começa no zero");
+  });
 });

@@ -203,6 +203,10 @@
 | `rewards.ts` | Cashback, pontos e milhas: saldo na unidade, validade em palavras e o resultado do ano. |
 | `rewards.test.ts` | Testes Vitest das unidades, da validade e do ano. |
 | `profile-csv.test.ts` | Testes Vitest da planilha: exportar, ler de volta, colunas ausentes, erros por linha, sem a coluna do código. |
+| `company-name.ts` | `shortCompany`: nome curto da gestora e do administrador só na tela (casas conhecidas com nome fixo; nas outras sai "Gestão de Recursos Ltda"); nome dado pela pessoa e casa em liquidação ficam inteiros. |
+| `company-name.test.ts` | Testes Vitest do nome curto. |
+| `money-scale.ts` | `moneyScale`: eixo de dinheiro em passos redondos, começando perto do menor valor quando a série está longe do zero. |
+| `money-scale.test.ts` | Testes Vitest da escala. |
 | `profile-table.ts` | Tabela do cadastro: `profileRows` (posições da moeda e da classe filtrada com valor, % sobre o filtro, setor, segmento, gestora, administrador, região e o que falta: setor e segmento em todo ativo, gestora e administrador só em fundos; busca, "só o que falta" e ordem por valor, código ou o que mais falta). `missingFields` exportada (o editor e a busca automática usam a mesma regra); `administered` na linha. Os acompanhados (`watched`) entram com o mesmo cadastro, sem valor e sem mudar a % dos outros. |
 | `profile-table.test.ts` | Testes Vitest da tabela: ordem e %, gestora só em fundo, filtros, ordens, ativo sem cadastro, % sobre a classe filtrada. O que falta por classe (ETF do exterior sem administrador; ação, BDR, stock e cripto só setor e segmento). O acompanhado sem valor; o já comprado conta como posição. |
 | `screen-tables.ts` | As colunas que cada tela leva para a planilha (T2): posições, proventos, compras e vendas, renda fixa, FIIs, rentabilidade, imposto, fechamento do mês e relatório anual. |

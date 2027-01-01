@@ -35,6 +35,7 @@ from carteira.domain.ledger import LedgerEntry, normalize_ticker
 from carteira.domain.money import Currency
 from carteira.domain.portfolio.classes import AssetClass
 from carteira.domain.portfolio.cnpj import clean_cnpj
+from carteira.domain.portfolio.fii_types import standard_label
 from carteira.domain.portfolio.known_assets import FUND_CNPJS, known_asset
 from carteira.domain.portfolio.position import build_portfolio
 from carteira.domain.portfolio.profile import (
@@ -149,8 +150,8 @@ def _view(
         ticker=ticker,
         asset_class=asset_class,
         currency=currency,
-        sector=row.sector if row else None,
-        segment=row.segment if row else None,
+        sector=standard_label(row.sector) if row else None,
+        segment=standard_label(row.segment) if row else None,
         manager=row.manager if row else None,
         administrator=row.administrator if row else None,
         region=chosen or default_region(asset_class, currency),
@@ -241,8 +242,8 @@ def save_fee(  # noqa: PLR0917 - repositórios + pessoa + ativo + taxa, como sav
 def _cleaned(item: ProfileInput) -> dict[str, str | None]:
     code = normalize_ticker(item.ticker)
     texts = {
-        "Setor": clean_label(item.sector, MAX_SECTOR),
-        "Segmento": clean_label(item.segment, MAX_SEGMENT),
+        "Setor": standard_label(clean_label(item.sector, MAX_SECTOR)),
+        "Segmento": standard_label(clean_label(item.segment, MAX_SEGMENT)),
         "Categoria": clean_label(item.category, MAX_CATEGORY),
         "Gestora": clean_label(item.manager, MAX_MANAGER),
         "Administrador": clean_label(item.administrator, MAX_ADMINISTRATOR),

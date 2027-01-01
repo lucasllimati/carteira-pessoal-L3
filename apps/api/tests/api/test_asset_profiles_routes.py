@@ -940,3 +940,11 @@ def test_the_watched_assets_of_one_person_are_not_in_the_profile_of_another(
     assert api.get("/assets/KNRI11/profile", headers=WEB).status_code == 404
     chosen = api.put("/assets/KNRI11", json={"asset_class": "acoes"}, headers=WEB)
     assert chosen.status_code == 404
+
+
+def test_another_spelling_of_the_sector_is_saved_as_the_standard_one(api: TestClient) -> None:
+    body = {"sector": "Papel FI-Ifra", "segment": "logistica"}
+    api.put("/assets/HGLG11/profile", json=body, headers=WEB)
+    saved = profiles(api)["HGLG11"]
+
+    assert (saved["sector"], saved["segment"]) == ("Papel FI-Infra", "Logística")

@@ -133,9 +133,20 @@ _FIAGRO_CNPJS = {
     "VCRA": "42502827000143",
 }
 # Código de 4 letras → CNPJ dos fundos que o informe mensal dos FIIs não traz.
+# FI-Infra não entram no informe mensal dos FIIs, e o PMLL11 segue nele com o ISIN antigo
+# (MALL). Conferidos em 01/01/2027 no cadastro da CVM e nos documentos das ofertas.
+_OTHER_CNPJS = {
+    "CDII": "48973783000116",
+    "IFRA": "34633510000118",
+    "IFRI": "53556099000179",
+    "JURO": "42730834000100",
+    "KDIF": "26324298000189",
+    "PMLL": "26499833000132",
+}
 FUND_CNPJS: dict[str, str] = {
     **{ticker[:_CODE_LENGTH]: cnpj for ticker, (cnpj, _, _) in _BR_ETFS.items()},
     **_FIAGRO_CNPJS,
+    **_OTHER_CNPJS,
 }
 
 _VANGUARD, _BLACKROCK, _STATE_STREET = "Vanguard", "BlackRock", "State Street"

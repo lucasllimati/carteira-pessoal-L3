@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 
 import { ShowMore } from "@/components/show-more";
 import { ROW_ACTION } from "@/components/ui";
+import { shortCompany } from "@/lib/company-name";
 import type { AssetClass, AssetProfile, Position } from "@/lib/api";
 import type { CurrencyCode } from "@/lib/format";
 import { formatMoney } from "@/lib/format";
@@ -19,10 +20,13 @@ function Cell({
   value,
   missing,
   applies = true,
+  company = false,
 }: {
   value: string | null;
   missing: boolean;
   applies?: boolean;
+  /** Gestora ou administrador: nome curto, com a razão social ao passar o mouse. */
+  company?: boolean;
 }) {
   if (!applies) return <span className="text-muted">Não se aplica</span>;
   if (missing) {
@@ -32,7 +36,8 @@ function Cell({
       </span>
     );
   }
-  return <span>{value}</span>;
+  const text = value && company ? shortCompany(value) : value;
+  return <span title={text === value ? undefined : (value ?? undefined)}>{text}</span>;
 }
 
 const percentText = (row: TableRow) =>
@@ -300,6 +305,7 @@ export function ProfileTable({
                         value={row.manager}
                         missing={row.missing.includes("gestora")}
                         applies={row.fundFields}
+                        company
                       />
                     </td>
                     <td className="max-w-[12rem] py-2 pr-3">
@@ -307,6 +313,7 @@ export function ProfileTable({
                         value={row.administrator}
                         missing={row.missing.includes("administrador")}
                         applies={row.administered}
+                        company
                       />
                     </td>
                     <td className="py-2 pr-3">
@@ -363,13 +370,18 @@ function ProfileCard({
   if (row.fundFields) {
     fields.push([
       "Gestora",
-      <Cell key="m" value={row.manager} missing={row.missing.includes("gestora")} />,
+      <Cell key="m" company value={row.manager} missing={row.missing.includes("gestora")} />,
     ]);
   }
   if (row.administered) {
     fields.push([
       "Administrador",
-      <Cell key="a" value={row.administrator} missing={row.missing.includes("administrador")} />,
+      <Cell
+        key="a"
+        company
+        value={row.administrator}
+        missing={row.missing.includes("administrador")}
+      />,
     ]);
   }
   if (row.category) fields.push(["Categoria", row.category]);

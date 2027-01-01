@@ -4,14 +4,16 @@ import { useMemo, useRef, useState } from "react";
 
 import { dayNumber, labelIndexes, nearestDay, pointAt } from "@/lib/analysis";
 import { formatPercent } from "@/lib/format";
+import { moneyScale } from "@/lib/money-scale";
 
 import { ChartHead, investedHelp, valueHelp } from "./chart-help";
 import { ChartLegend, useLegend } from "./chart-legend";
 import { CHART_FIGURE, ChartTip, ChartTipStrip, type Tip } from "./chart-tip";
 
 /**
- * Evolução de duas séries no mesmo eixo de dinheiro: valor de mercado (área com linha,
- * `--series-1`) e valor aplicado (linha, `--series-2`). Feito para séries longas (um
+ * Evolução de duas séries no mesmo eixo de dinheiro: valor de mercado (`--series-1`) e valor
+ * aplicado (`--series-2`), com a faixa entre as duas pintada de leve (a diferença). O eixo
+ * começa perto do menor valor (`moneyScale`) e, aí, uma nota avisa. Cresce com o cartão. Feito para séries longas (um
  * ponto por pregão, semanal na parte antiga): o eixo x é de **datas**, então anos com
  * pontos diários e semanais ocupam a mesma largura. Um único alvo interativo com papel
  * de slider: o ponteiro escolhe o dia mais próximo; ↑/→ avançam um ponto, ↓/← voltam,
@@ -38,7 +40,6 @@ export type ValueChartPoint = {
 
 // Cabem sem encostar em 360 px (rótulos como "set/26").
 const MAX_LABELS = 4;
-const TOP_PADDING = 0.08;
 const PAGE_DAYS = 30;
 const TABLE_DAILY_LIMIT = 60; // acima disso, a tabela resume um ponto por mês
 
@@ -48,7 +49,7 @@ export function ValueChart({
   formatTick,
   extraName,
   quantityName,
-  heightClass = "h-56",
+  heightClass = "min-h-64 flex-1",
   names = { market: "Valor de mercado", invested: "Valor aplicado" },
   step = "dias",
   investedOnly = false,
@@ -78,20 +79,25 @@ export function ValueChart({
   const drawing = useMemo(() => {
     const days = points.map((p) => dayNumber(p.key));
     const span = days.length > 1 ? days[days.length - 1] - days[0] : 0;
-    const max = Math.max(
-      ...points.flatMap((p) => [
+    const scale = moneyScale(
+      points.flatMap((p) => [
         ...(showMarket ? [p.market] : []),
         ...(showInvested ? [p.invested] : []),
       ]),
-      1,
     );
-    const ceiling = max * (1 + TOP_PADDING);
     const xs = days.map((day) => (span === 0 ? 50 : ((day - days[0]) / span) * 100));
-    const y = (value: number) => 100 - (Math.max(value, 0) / ceiling) * 100;
+    const y = (value: number) => 100 - ((value - scale.low) / (scale.high - scale.low)) * 100;
     const path = (pick: (p: ValueChartPoint) => number) =>
       points.map((p, i) => `${i === 0 ? "M" : "L"}${xs[i]},${y(pick(p))}`).join(" ");
     const market = path((p) => p.market);
     const last = points.length - 1;
+    // Com as duas linhas, a faixa entre elas; só o mercado, a área até o zero, se ele aparece.
+    const back = points
+      .map((p, i) => `L${xs[i]},${y(p.invested)}`)
+      .reverse()
+      .join(" ");
+    const base = scale.fromZero ? `L${xs[last]},100 L${xs[0]},100` : "";
+    const edge = showInvested ? back : base;
     const rows =
       points.length > TABLE_DAILY_LIMIT
         ? points.filter((p, i) => i === last || points[i + 1].key.slice(0, 7) !== p.key.slice(0, 7))
@@ -100,10 +106,10 @@ export function ValueChart({
       days,
       xs,
       y,
-      max,
+      scale,
       market,
       invested: path((p) => p.invested),
-      fill: points.length ? `${market} L${xs[last]},100 L${xs[0]},100 Z` : "",
+      fill: points.length && edge ? `${market} ${edge} Z` : "",
       labels: labelIndexes(days, MAX_LABELS),
       rows,
     };
@@ -112,7 +118,7 @@ export function ValueChart({
   if (points.length === 0) return null;
 
   const last = points.length - 1;
-  const { days, xs, y, max } = drawing;
+  const { days, xs, y, scale } = drawing;
   const withGain = !investedOnly && points.some((p) => p.gainText);
   const current = active === null ? null : points[active];
   const summary = (p: ValueChartPoint) =>
@@ -162,7 +168,7 @@ export function ValueChart({
   };
 
   return (
-    <figure aria-label={ariaLabel} className={CHART_FIGURE}>
+    <figure aria-label={ariaLabel} className={`${CHART_FIGURE} flex-1`}>
       <ChartHead lines={investedOnly ? investedHelp(names.invested) : valueHelp(names)}>
         <ChartLegend
           legend={legend}
@@ -186,17 +192,13 @@ export function ValueChart({
       </ChartHead>
       <div className={`relative ${heightClass}`}>
         <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-          {[0, 0.5, 1].map((fraction) => (
-            <div
-              key={fraction}
-              className="absolute inset-x-0"
-              style={{ top: `${y(max * (1 - fraction))}%` }}
-            >
+          {scale.ticks.map((tick) => (
+            <div key={tick} className="absolute inset-x-0" style={{ top: `${y(tick)}%` }}>
               <div
-                className={`mr-[4.5rem] border-t ${fraction === 1 ? "border-muted/50" : "border-line border-dashed"}`}
+                className={`mr-[4.5rem] border-t ${tick === scale.low ? "border-muted/50" : "border-line border-dashed"}`}
               />
               <span className="text-muted absolute right-0 w-[4.25rem] -translate-y-1/2 text-right text-xs tabular-nums">
-                {formatTick(max * (1 - fraction))}
+                {formatTick(tick)}
               </span>
             </div>
           ))}
@@ -210,7 +212,7 @@ export function ValueChart({
           >
             {showMarket && (
               <>
-                <path d={drawing.fill} className="fill-series-1" opacity={0.12} />
+                <path d={drawing.fill} className="fill-series-1" opacity={0.15} />
                 <path
                   d={drawing.market}
                   fill="none"
@@ -300,6 +302,9 @@ export function ValueChart({
           </span>
         ))}
       </div>
+      {!scale.fromZero && (
+        <p className="text-muted text-xs">A escala não começa no zero, para a variação aparecer.</p>
+      )}
       <ChartTipStrip tip={tipOf(current ?? points[last])} />
       {/* Tabela ignora width: 1px; o div sr-only a recorta (sem rolagem lateral em 360 px). */}
       <div className="sr-only">

@@ -239,21 +239,21 @@ export function EvolutionView({
                 : "o que você pagou pelo que tem",
             },
             {
-              label: "Dinheiro novo no período",
+              label: "Dinheiro novo",
               value: formatMoney(change.contributed, currency, hidden),
               note: `compras − vendas, desde ${formatDate(change.since)}`,
             },
             ...(quotes
               ? [
                   {
-                    label: "Ganho de capital no período",
+                    label: "Ganho de capital",
                     value: <SignedMoney amount={change.gain} currency={currency} hidden={hidden} />,
-                    note: "quanto o ganho no papel mudou",
+                    note: "quanto mudou no período",
                   },
                 ]
               : []),
             {
-              label: "Proventos no período",
+              label: "Proventos",
               value: formatMoney(change.income, currency, hidden),
               note: `desde ${formatDate(change.since)}`,
             },

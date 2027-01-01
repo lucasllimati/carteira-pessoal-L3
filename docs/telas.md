@@ -89,7 +89,8 @@ Quantas cotas fazem o rendimento de um mês comprar uma cota nova.
 ## Posições: Cadastro dos ativos (`/cadastro`)
 
 - Setor, segmento, gestora, administrador e região de cada ativo, em ordem alfabética e com filtro por tipo. Para separar um grupo seu, crie uma classe em Posições, nos pesos-alvo; a categoria só aparece para quem já tinha escrito alguma. Os ativos que você só acompanha vêm na mesma lista, em cinza.
-- Sugestão automática de setor pela B3 e de gestora dos FIIs pela CVM.
+- Sugestão automática de setor pela B3 e de gestora dos FIIs pela CVM, também para os fundos de infraestrutura (FI-Infra) mais conhecidos.
+- Gestora e administrador aparecem com o nome curto ("Kinea", "BTG Pactual"), igual na lista e nos gráficos; a razão social completa aparece ao passar o mouse e ao editar. Setor e segmento escritos de outro jeito ("logistica") passam para a grafia padrão.
 - Preenchimento de vários ativos de uma vez e filtro "Só o que falta cadastrar".
 - **Códigos que mudaram:** junta o histórico do código antigo com o do novo.
 
@@ -173,7 +174,7 @@ Qual rende mais depois do imposto? Compara até seis opções, e a conta se refa
 ## Análise: Desempenho (`/analise`)
 
 - Filtros de moeda e classe e busca por ativo.
-- **Evolução** do valor de mercado e do aplicado, com o ganho em reais e em porcentagem.
+- **Evolução** do valor de mercado e do aplicado, com o ganho em reais e em porcentagem. A escala se aproxima dos valores, e a faixa entre as duas linhas é o ganho ou a perda.
 - **Rentabilidade** contra CDI, Selic, IPCA, Ibovespa, IFIX, dólar, S&P 500 ou até 3 ativos à escolha. Por mês e por ano.
 - **De onde veio o resultado:** por classe, e os ativos que mais ajudaram ou atrapalharam.
 - **Mês a mês:** quanto a bolsa ganhou ou perdeu em cada um dos últimos 12 meses, o melhor e o pior, e quantos foram positivos. Embaixo, o **Resumo do mês** de cada ativo ou tipo: começo, o que entrou, proventos, fim e ganho.
