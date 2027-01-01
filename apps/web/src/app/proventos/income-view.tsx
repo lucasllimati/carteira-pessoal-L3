@@ -175,8 +175,8 @@ export function IncomeView() {
             onChanged={recalculated}
             onEdit={setEditing}
             onSearch={() => setChecking((n) => n + 1)}
-            onAnnounced={(ticker, currency) => {
-              setPreset({ mode: "per_share", ticker, currency });
+            onAnnounced={(ticker, currency, kind) => {
+              setPreset({ mode: "per_share", ticker, currency, ...(kind && { kind }) });
               setCreating(true);
             }}
           />
@@ -342,7 +342,8 @@ function IncomeDashboard({
   onChanged: () => Promise<void>;
   onEdit: (event: IncomeEventItem) => void;
   onSearch: () => void;
-  onAnnounced: (ticker: string, currency: CurrencyCode) => void;
+  /** `kind`: o do último pagamento do ativo. */
+  onAnnounced: (ticker: string, currency: CurrencyCode, kind?: api.IncomeKind) => void;
 }) {
   const { data: portfolio, quotes, activePortfolio } = usePortfolio();
   const currencies = useMemo(
@@ -522,6 +523,12 @@ function IncomeDashboard({
               onAnnounced(
                 ticker,
                 data.tickers.find((t) => t.ticker === ticker)?.currency ?? currency,
+                mine
+                  .filter((e) => names.mainOf(e.ticker) === ticker)
+                  .reduce<IncomeEventItem | undefined>(
+                    (last, e) => (last && last.pay_date >= e.pay_date ? last : e),
+                    undefined,
+                  )?.kind,
               )
             }
           />
