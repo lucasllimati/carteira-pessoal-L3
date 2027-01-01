@@ -2632,6 +2632,24 @@ class NoticeMarkRow(_Timestamps, Base):
     event_day: Mapped[date | None] = mapped_column(Date)
 
 
+class BasketPriceRow(_Timestamps, Base):
+    """Preço de um produto da cesta fixa da pessoa num dia, e quanto ela compra por mês."""
+
+    __tablename__ = "basket_prices"
+    __table_args__ = (
+        UniqueConstraint("user_id", "item", "on_date"),
+        CheckConstraint("price > 0", name="price_positive"),
+        CheckConstraint("quantity > 0", name="quantity_positive"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    item: Mapped[str] = mapped_column(String(60))
+    on_date: Mapped[date] = mapped_column(Date)
+    price: Mapped[Decimal] = mapped_column(Numeric(10, 2))
+    quantity: Mapped[Decimal] = mapped_column(Numeric(8, 3))
+
+
 class ConcentrationLimitRow(_Timestamps, Base):
     """Limite de concentração da pessoa (% da carteira), por ativo e por classe.
 

@@ -438,6 +438,15 @@ A última leitura de cada fonte e o que fazer com a que parou.
 - Vencidos e próximos 60 dias: DARF, faturas, proventos, vencimentos e contas.
 - Datas do ano e arquivo para o calendário do celular.
 
+## Patrimônio: Inflação (`/inflacao`)
+
+Quanto os preços subiram de verdade, em três medidas.
+
+- **No país (IPCA):** 12 meses e último mês, com cada grupo: alimentação, habitação, transportes, saúde e os outros. Vem do IBGE, uma vez por dia.
+- **No seu bolso:** a mesma alta de cada grupo, com o peso dos **seus** gastos em Finanças no lugar do peso da família média. Funciona a partir de um mês com gastos.
+- **Sua cesta:** escolha de 10 a 20 produtos que você sempre compra e anote o preço uma vez por mês. Como os produtos não mudam, a diferença é só preço. Mostra quanto a cesta subiu, quanto custa por mês e a mudança de cada produto.
+- É diferente de "Sua inflação", em Finanças → Tendências, que mostra quanto o seu **gasto** mudou, mesmo por ter comprado mais.
+
 ## Resumos: Fechamento do mês (`/fechamento`)
 
 - Investimentos, proventos, dinheiro do dia a dia, maiores gastos e imposto do mês.

@@ -121,3 +121,4 @@ Ao criar uma migração, adicione a linha aqui e atualize `docs/architecture/mod
 | `20270121_0115_objective_follows.py` | `0115` | `objectives.follows`, `ticker` e `category_id`: a meta que segue um ativo, a renda fixa ou o gasto de uma categoria. Voltar deixa essas metas como de valor guardado. |
 | `20270122_0116_watch_priority.py` | `0116` | `watchlist_items.priority`: a nota de 1 a 5 de quanto a pessoa quer comprar. Voltar apaga só isso. |
 | `20270123_0117_notice_marks.py` | `0117` | `notice_marks`: comunicados vistos, para depois e dispensados, com título e link. Voltar apaga a tabela. |
+| `20270124_0118_basket_prices.py` | `0118` | `basket_prices`: preços da cesta fixa da pessoa. Voltar apaga a tabela. |

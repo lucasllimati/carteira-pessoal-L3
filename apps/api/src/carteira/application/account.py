@@ -6,6 +6,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Final, cast
 
+from carteira.adapters.persistence.basket import BasketRepository
 from carteira.adapters.persistence.fgts import FgtsRepository
 from carteira.adapters.persistence.models import BrokerageNoteFeeRow
 from carteira.adapters.persistence.notices import NoticeMarkRepository
@@ -156,7 +157,8 @@ EXPORT_FORMAT: Final = "carteira-export"
 # v90: + a forma de pagamento dita pela pessoa (`finance.transactions[].paid_with`).
 # v91: + a nota de cada ativo acompanhado (`watchlist[].priority`).
 # v92: + comunicados vistos, para depois e dispensados (`notice_marks`).
-EXPORT_VERSION: Final = 92
+# v93: + preços da cesta fixa (`basket_prices`).
+EXPORT_VERSION: Final = 93
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
@@ -197,6 +199,7 @@ class AccountData:
     asset_settings: AssetSettingsRepository
     watchlist: WatchlistRepository
     notices: NoticeMarkRepository
+    basket: BasketRepository
     tax: TaxRepository
     concentration: ConcentrationRepository
     rebalance: RebalanceRepository
@@ -732,6 +735,15 @@ def _holdings_export(data: AccountData, user_id: uuid.UUID) -> dict[str, JsonVal
         "dollar_below": None
         if user is None or user.dollar_below is None
         else str(user.dollar_below),
+        "basket_prices": [
+            {
+                "item": row.item,
+                "on_date": row.on_date.isoformat(),
+                "price": _plain(row.price),
+                "quantity": _plain(row.quantity),
+            }
+            for row in data.basket.list_for(user_id)
+        ],
         "fgts": [
             {
                 "employer": row.employer,

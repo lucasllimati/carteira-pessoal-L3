@@ -47,6 +47,8 @@ export const ACTION_LABEL: Record<string, string> = {
   "asset.reason_decided": "Espera de uma decisão encerrada",
   "asset.reason_reviewed": "Decisão revista",
   "asset.reason_deleted": "Decisão excluída do diário",
+  "basket.saved": "Preço da cesta anotado",
+  "basket.deleted": "Preço da cesta excluído",
   "fgts.saved": "Saldo do FGTS informado",
   "fgts.deleted": "Saldo do FGTS excluído",
   "finance.tag_limit_saved": "Teto de etiqueta salvo",
