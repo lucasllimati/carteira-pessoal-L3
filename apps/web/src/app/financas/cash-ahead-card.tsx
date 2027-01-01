@@ -16,6 +16,8 @@ import {
 
 import type { TabName } from "./finance-view";
 
+const loadAhead = () => api.getCashAhead();
+
 /** O dinheiro da conta nos próximos dias, só com o que já tem dia marcado. */
 export function CashAheadCard({
   hidden,
@@ -24,7 +26,7 @@ export function CashAheadCard({
   hidden: boolean;
   onOpen: (tab: TabName) => void;
 }) {
-  const { state, reload } = useResource(api.getCashAhead);
+  const { state, reload } = useResource(loadAhead);
   if (state.kind === "loading")
     return (
       <div role="status" className="bg-surface h-40 animate-pulse rounded-2xl">

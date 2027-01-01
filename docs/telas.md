@@ -151,7 +151,8 @@ Qual rende mais depois do imposto? Compara até seis opções, com o imposto, a 
 - **Últimos pagamentos:** 3, 6, 12 ou 24 de cada ativo, por cota ou pelo valor que caiu, com média, menor e maior.
 - **Ordem das tabelas:** toque no nome da coluna para ordenar; de novo, inverte. O extrato tem a escolha da ordem ao lado do título.
 - **Esperado e o que caiu na corretora:** o extrato da corretora ligada ao lado dos proventos, com o que faltou em destaque. "Lançar" grava o valor que caiu.
-- **Buscar proventos:** procura na B3 e no Yahoo o que falta e o que está diferente.
+- **Buscar proventos:** procura na B3 e no Yahoo o que falta e o que está diferente. O período pode ser o mês passado e este, só um deles, os últimos anos, desde a primeira compra ou as datas que você escolher.
+- **Buscar sozinho todo dia:** ligado em Buscar proventos, procura uma vez por dia, do começo do mês passado até hoje (ou desde a última busca, se faz mais tempo), e lança o que falta como estimado. Vale para este navegador e precisa das cotações ligadas.
 - **De quem os seus proventos dependem:** o maior pagador, os três maiores e a média por mês se o maior parar.
 - **Quais contas os proventos já pagam** e quanto falta investir para pagar mais uma.
 - **De qual ativo é este dinheiro?** Acha o provento pelo dia e valor do depósito.
@@ -324,6 +325,8 @@ O mês fica escolhido no topo. As abas se dividem em **Dia a dia** e **Configura
 
 - **Os dois lados:** quando há dívida dos dois lados, quanto te devem, quanto você deve e o que sobra, também por pessoa.
 - Quem deve, quanto e quando cobrar, com mensagem pronta para copiar.
+- **Mudar datas:** marque várias cobranças (todas, as de uma pessoa ou uma a uma) e dê a elas um novo dia de cobrar.
+- **Se todos pagarem no dia de cobrar:** o saldo esperado depois de cada pagamento, já com as contas marcadas, ao lado de como ficaria se ninguém pagasse.
 - Acerto de várias dívidas com um Pix só e divisões de sempre.
 - O gasto ligado diz a conta ou, no cartão, também a fatura.
 - **Você deve:** igual ao que te devem: total, desde quando, próximo a pagar e o total por pessoa. Cada dívida diz como você vai pagar (Pix, dinheiro, cartão, transferência ou outro) e tem **Lembrar de novo**. **Pagar tudo** quita as de uma pessoa com um Pix só. "Já paguei" liga ao Pix, ou marca como pago de outro jeito. Se pagou só uma parte, o resto continua na lista. O gasto conta uma vez só, no pagamento, e guarda o dia da compra.

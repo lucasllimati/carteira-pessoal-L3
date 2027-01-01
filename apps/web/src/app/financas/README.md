@@ -93,7 +93,10 @@ Por pessoa (não pela carteira de investimentos em uso). Contas e categorias sã
 | `savings-card.tsx` | Caixinhas: o que o app achou no extrato, a confirmação e o texto escrito pela pessoa. |
 | `box-uses-card.tsx` | "O que você pagou com a caixinha": sugestões, aceitar todas, escolher outras compras e desfazer. |
 | `moved-money-card.tsx` | "Guardado e investido" no Resumo: o mês, as categorias, 12 meses e o aviso de categoria de investimento que ainda conta como gasto. |
-| `receivables-tab.tsx` | Aba A receber (`?aba=receber`): quem deve, quanto, quando cobrar, já recebi, lembrar de novo e a mensagem para copiar. |
+| `receivables-tab.tsx` | Aba A receber (`?aba=receber`): quem deve, quanto, quando cobrar, já recebi, lembrar de novo e a mensagem para copiar. "Mudar datas" muda o dia de cobrar de vários; embaixo, o saldo esperado se todos pagarem nesses dias. |
+| `receivables-forecast-card.tsx` | `ReceivablesForecastCard`: "Se todos pagarem no dia de cobrar", com o saldo depois de cada pagamento e a comparação com ninguém pagando. |
+| `remind-many.tsx` | `RemindMany`: quem está marcado, a soma e o novo dia de cobrar. |
+| `remind-many.test.tsx` | A contagem, a soma com valores ocultos e as marcações de todos e por pessoa. |
 | `split-rules.tsx` | Divisões de sempre: criar, editar, apagar e usar nos gastos que já estão lançados, com a contagem antes. |
 | `settle-panel.tsx` | Acerto com a pessoa: marcar o que um Pix (ou crédito) paga, parcela ou compra toda, a soma e o que é a sobra; lança na hora o que a pessoa devia. |
 | `settle-panel.test.tsx` | A pessoa do crédito, a lista e o vazio. |

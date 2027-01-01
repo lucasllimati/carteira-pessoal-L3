@@ -4,7 +4,12 @@ import { describe, expect, it, vi } from "vitest";
 import { IncomeSearchPanel } from "./income-search";
 
 vi.mock("@/components/portfolio-provider", () => ({
-  usePortfolio: () => ({ hidden: false, retry: async () => undefined }),
+  usePortfolio: () => ({
+    hidden: false,
+    quotes: true,
+    retry: async () => undefined,
+    session: { kind: "signed-in", account: { email: "ana@example.com" } },
+  }),
 }));
 
 describe("IncomeSearchPanel", () => {
@@ -21,6 +26,17 @@ describe("IncomeSearchPanel", () => {
   it("avisa o que sai da máquina e o que só grava com confirmação", () => {
     expect(html).toContain("Envia só os códigos dos ativos");
     expect(html).toContain("só entra depois da sua confirmação");
+  });
+
+  it("começa pelos meses recentes, com datas livres e a busca automática desligada", () => {
+    expect(html).toContain('<option value="recent" selected="">Mês passado e este</option>');
+    expect(html).toContain("Escolher as datas");
+    expect(html).toContain("Buscar sozinho todo dia");
+    expect(html).not.toContain('checked=""');
+    const first = renderToStaticMarkup(
+      <IncomeSearchPanel firstTime onDone={async () => undefined} />,
+    );
+    expect(first).toContain('<option value="240" selected="">');
   });
 
   it("antes da busca, não mostra ações nem diferenças", () => {

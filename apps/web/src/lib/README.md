@@ -63,6 +63,8 @@
 | `trade-periods.ts` | Períodos de Compras e vendas: `flowsIn` e `flowColumns` (aportes por mês ou, acima de dois anos, por ano) e `inTradePeriod`/`tradeYears` (filtro do extrato). |
 | `trade-periods.test.ts` | Cortes de período, soma por ano, filtro do extrato e anos. |
 | `receivables.ts` | A receber: quando cobrar em palavras, "lembrar de novo", total por moeda e por pessoa e a mensagem pronta. |
+| `receivables-forecast.ts` | O saldo esperado se cada pessoa pagar no dia de cobrar: dia a dia, com e sem esse dinheiro, e o que ficou de fora. |
+| `receivables-forecast.test.ts` | Soma por dia, atrasados, o de todo mês, o que fica de fora e até quando olhar. |
 | `receivables.test.ts` | Dias do lembrete, mês curto, totais, mensagem e a Agenda (o arquivo não diz quem deve). |
 | `payables.ts` | A pagar: formas de pagamento, adiar, o saldo dos dois lados e as dívidas que um pagamento cobre. |
 | `payables.test.ts` | Saldo sem somar dólar, pagamento de várias e adiar. |
@@ -151,10 +153,12 @@
 | `income-snowball.ts` | `incomeSnowball`: quanto do dinheiro novo de cada ano os proventos do mesmo ano cobriram (até 100%, sem levar a sobra), a partir de `yearByYear`. |
 | `income-snowball.test.ts` | Divisão por ano, teto de 100%, ano com mais vendas do que compras e carteira sem proventos. |
 | `income-auto.ts` | `AutoSyncResult` e `syncMessage` (resumo da busca de proventos na B3: criados, atualizados, removidos, já existentes, sem posição na data com, data com por vir e códigos que falharam). Conta os proventos do extrato que ganharam a data com (`dated`). |
+| `income-auto-history.ts` | "Buscar sozinho": uma vez por dia, do mês passado (ou do anterior à última busca) até hoje. A escolha e a última busca ficam no navegador, por pessoa. |
+| `income-auto-history.test.ts` | Quantos meses voltar, uma vez por dia e nova tentativa depois de falha. |
 | `daily-income.ts` | A busca de proventos da B3 que roda sozinha uma vez por dia (ADR 0049); falha ou resposta incompleta não conta. |
 | `daily-income.test.ts` | Uma por dia e pessoa, nova tentativa depois de falha e quando avisar. |
 | `income-auto.test.ts` | Testes Vitest do resumo (plural, nada novo, mudanças, o que ficou de fora, falhas). |
-| `income-check.ts` | `CHECK_STATUS_LABEL` e `checkSummary` (resumo da conferência com o Yahoo, sem valores: diferenças, ativos conferidos, os que falharam e os de fora). `CHECK_PERIODS`, `missingItems` e `fixableItems` (o que o app pode acertar) e `historyMessage` (o que foi gravado). `paidOnExDate`: o estimado que ficou na data-ex por falta do dia do pagamento. |
+| `income-check.ts` | `CHECK_STATUS_LABEL` e `checkSummary` (resumo da conferência com o Yahoo, sem valores: diferenças, ativos conferidos, os que falharam e os de fora). `CHECK_PERIODS`, `missingItems` e `fixableItems` (o que o app pode acertar) e `historyMessage` (o que foi gravado). `paidOnExDate`: o estimado que ficou na data-ex por falta do dia do pagamento. `periodOf`: o período escolhido na busca, como a API entende. |
 | `income-check.test.ts` | Testes Vitest do resumo (sem diferença, plural com falha, carteira vazia). |
 | `close-price.ts` | Sugestão do preço de fechamento: `closeLookupReady` (código plausível para a moeda, como `ITSA4` em real ou `VOO` em dólar; data de 2000 até hoje), `lookupKey` (ativo, data e moeda), `autofillPrice` (só preenche o campo vazio ou com a sugestão anterior; o preço digitado fica) e `clearAutofill` (tira só o que a sugestão pôs). |
 | `close-price.test.ts` | Testes Vitest de quando buscar e de quando preencher o preço. |

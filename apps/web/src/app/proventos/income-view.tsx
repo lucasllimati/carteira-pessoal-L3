@@ -202,7 +202,11 @@ export function IncomeView() {
           startOpen={checking > 0 || income.state.data.events.length === 0}
           focus={checking > 0}
         >
-          <IncomeSearchPanel key={activePortfolioId ?? "principal"} onDone={recalculated} />
+          <IncomeSearchPanel
+            key={activePortfolioId ?? "principal"}
+            firstTime={income.state.data.events.length === 0}
+            onDone={recalculated}
+          />
         </IncomeTools>
       )}
       {income.state.kind === "ready" && income.state.data.events.length > 0 && (

@@ -396,3 +396,34 @@ def test_links_never_cross_people(api: TestClient) -> None:
     assert on_expense(api, create(api), dinner).status_code == 404
     refused = api.post(URL, json={**LOAN, "origin_id": dinner}, headers=WEB)
     assert refused.status_code == 404
+
+
+def remind(api: TestClient, ids: list[str], day: str = "2027-01-20") -> int:
+    body = {"receivable_ids": ids, "remind_on": day}
+    return api.put(f"{URL}/remind", json=body, headers=WEB).status_code
+
+
+def test_many_change_the_day_at_once_or_none_does(api: TestClient) -> None:
+    sign_up(api)
+    first, second = create(api), create(api, who="Caio")
+    gone = create(api, who="Duda")
+    assert api.put(f"{URL}/{gone}/received", headers=WEB).status_code == 204
+
+    assert remind(api, [first, gone]) == 409
+    assert {i["remind_on"] for i in listed(api)["open"]} == {"2026-12-05"}
+    assert remind(api, [first, second, first]) == 204
+    assert {(i["who"], i["remind_on"], i["amount"]) for i in listed(api)["open"]} == {
+        ("Bia", "2027-01-20", "50.00"),
+        ("Caio", "2027-01-20", "50.00"),
+    }
+    assert remind(api, []) == 422
+    assert remind(api, [first], "1999-01-01") == 422
+
+
+def test_another_person_cannot_change_the_day(api: TestClient) -> None:
+    sign_up(api)
+    theirs = create(api)
+    sign_up(api, "bia@example.com")
+    mine = create(api, who="Caio")
+    assert remind(api, [mine, theirs]) == 404
+    assert [i["remind_on"] for i in listed(api)["open"]] == ["2026-12-05"]

@@ -9,6 +9,7 @@ import {
   historyMessage,
   missingItems,
   paidOnExDate,
+  periodOf,
 } from "./income-check";
 
 function result(extra: Partial<IncomeCheck> = {}): IncomeCheck {
@@ -136,5 +137,29 @@ describe("paidOnExDate", () => {
   it("não confunde com o dia do pagamento de verdade", () => {
     expect(paidOnExDate({ ex_date: "2026-11-30", pay_date: "2026-12-04" })).toBe(false);
     expect(paidOnExDate({ ex_date: null, pay_date: "2026-12-04" })).toBe(false);
+  });
+});
+
+describe("periodOf", () => {
+  const none = { start: "", end: "" };
+  it("o mês passado inteiro, também na virada do ano", () => {
+    expect(periodOf("last", "2027-01-01", none)).toEqual({
+      months: 1,
+      start: "2026-12-01",
+      end: "2026-12-31",
+    });
+    expect(periodOf("last", "2027-03-31", none)).toMatchObject({ end: "2027-02-28" });
+  });
+  it("datas livres só completas e em ordem", () => {
+    const today = "2027-01-10";
+    expect(periodOf("recent", today, none)).toEqual({ months: 2 });
+    expect(periodOf("240", today, none)).toEqual({ months: 240 });
+    expect(periodOf("dates", today, { start: "", end: today })).toBeNull();
+    expect(periodOf("dates", today, { start: "2027-01-09", end: "2027-01-02" })).toBeNull();
+    expect(periodOf("dates", today, { start: "2027-01-02", end: "2027-01-09" })).toEqual({
+      months: 1,
+      start: "2027-01-02",
+      end: "2027-01-09",
+    });
   });
 });
