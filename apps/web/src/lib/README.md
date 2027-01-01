@@ -78,7 +78,7 @@
 | `card-invoice.test.ts` | Testes de `card-invoice.ts`. |
 | `by-income.ts` | Conciliar por renda: as entradas com os gastos em grupos (`incomeCards`), as parecidas juntas (`incomeGroups`) e a lista para escolher (`choicesFor`). |
 | `by-income.test.ts` | Testes de `by-income.ts`. |
-| `funding.ts` | De onde saiu o dinheiro por escrito: o que cada entrada pagou (`sourceUses`) e a troca na ordem (`moveInOrder`). |
+| `funding.ts` | De onde saiu o dinheiro por escrito: o que cada entrada pagou (`sourceUses`), a troca na ordem (`moveInOrder`) e a lista curta de quem pode ter pago (`mainSources`). |
 | `funding.test.ts` | Testes de `funding.ts`. |
 | `closing.ts` | Aba Saldo: situação da conferência, saldo negativo digitado, somas do mês, dia mais apertado, causas em palavras e o que falta para fechar. |
 | `closing.test.ts` | Testes de `closing.ts`. |

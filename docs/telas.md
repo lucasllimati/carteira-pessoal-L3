@@ -309,7 +309,7 @@ O mês fica escolhido no topo. As abas se dividem em **Dia a dia** e **Configura
   - Quando o dinheiro só mudou de conta, o app liga ao outro lado do extrato ou o cria, e nada conta como gasto nem renda.
 - **Salvar e lançar outro:** o próximo já vem com a mesma conta, data e tipo.
 - Cada lançamento aceita categoria, subcategoria, etiquetas, várias partes, quem deve, devoluções, comprovante e fatura.
-- **De onde saiu o dinheiro:** as opções vêm separadas em renda principal (salário e pró-labore), lucros da empresa, resgates, outras entradas e rendimentos. No automático, os rendimentos só pagam um gasto se faltar todo o resto: o app entende que você os reinveste.
+- **De onde saiu o dinheiro:** as opções vêm separadas em renda principal (salário e pró-labore), lucros da empresa, resgates, outras entradas e rendimentos. Com mais de 8 entradas, a lista abre só com as 3 maiores de cada tipo, sem os rendimentos; a que você já escolheu aparece sempre, e **Mostrar todas** traz o resto. No automático, os rendimentos só pagam um gasto se faltar todo o resto: o app entende que você os reinveste.
 - **Compra no cartão:** a janela mostra a **Dívida com o cartão**: em que fatura ela cai, quando vence e quanto falta pagar. A renda ou o resgate se escolhe na fatura inteira, em Cartões. Para uma compra só, use **Pagar só esta compra com outro dinheiro**.
 - **Data de referência** (opcional): quando aconteceu de verdade. Aparece na linha, na tabela, na busca e no CSV, e não muda o mês em que conta.
 - **Quem devia já pagou?** Em "Já me devolveram", toque em **Ligar** na entrada da pessoa: ela abate o que essa pessoa devia, que sai da lista. Pagou uns centavos a mais? São troco. Tirar a ligação devolve a dívida.
@@ -339,7 +339,7 @@ O mês fica escolhido no topo. As abas se dividem em **Dia a dia** e **Configura
 
 ### Cartões
 
-- **O que paga esta fatura:** a renda ou o resgate que paga a fatura inteira, escolhido uma vez. O que ele não cobrir segue a ordem das rendas; compra que chegar depois entra no automático.
+- **O que paga esta fatura:** a renda ou o resgate que paga a fatura inteira, escolhido uma vez, na mesma lista curta do gasto. O que ele não cobrir segue a ordem das rendas; compra que chegar depois entra no automático.
 - Fatura do mês, próximas 6 faturas, limite e "Pagar fatura".
 - Conferir a fatura com o total do banco.
 - **À vista ou parcelado?** e cashback, pontos e milhas.

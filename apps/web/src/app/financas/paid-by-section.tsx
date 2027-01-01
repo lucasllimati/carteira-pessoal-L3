@@ -3,7 +3,6 @@
 import { useCallback, useState } from "react";
 
 import { LoadError } from "@/components/load-error";
-import { FIELD, LABEL } from "@/components/ui";
 import { useResource } from "@/components/use-resource";
 import * as api from "@/lib/api";
 import { formatMonthLong } from "@/lib/format";
@@ -11,7 +10,7 @@ import { todayIso } from "@/lib/forms";
 import { sourceName } from "@/lib/funding";
 import { whenFree } from "@/lib/when-free";
 
-import { SourceOptions } from "./source-options";
+import { SourceSelect } from "./source-options";
 
 /** A entrada ou o resgate que pagou este gasto: o automático ou o que a pessoa escolher. Grava na
  * hora. */
@@ -67,18 +66,16 @@ export function PaidBySection({ id, money }: { id: string; money: (value: string
           ))}
         </ul>
       )}
-      <label className={LABEL}>
-        Foi pago com
-        <select
-          value={chosen_id ?? ""}
-          disabled={busy}
-          onChange={(e) => void choose(e.target.value)}
-          className={FIELD}
-        >
-          <option value="">Automático</option>
-          <SourceOptions options={options} groups={groups} money={money} />
-        </select>
-      </label>
+      <SourceSelect
+        label="Foi pago com"
+        value={chosen_id ?? ""}
+        busy={busy}
+        options={options}
+        groups={groups}
+        using={flows.map((flow) => flow.source_id)}
+        money={money}
+        onChoose={choose}
+      />
       <p className="text-muted text-sm">
         No automático, primeiro saem os resgates do mês e depois as rendas, na sua ordem; os
         rendimentos, por último. Não precisa confirmar: escolha só quando foi diferente. Saldo e
