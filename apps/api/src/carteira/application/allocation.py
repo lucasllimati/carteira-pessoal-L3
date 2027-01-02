@@ -19,6 +19,8 @@
   valor atual estimado sobre a carteira inteira da moeda (bolsa, renda fixa e outros, sem a
   reserva), como `weight_pct` de `GET /portfolio`. Não
   limita quanto um ativo abaixo do limite pode receber (o aporte pode levá-lo além).
+- A nota da pessoa (1 a 5, lista de acompanhamento) ordena os ativos da classe: a maior vem
+  antes e, no empate, o maior valor. O valor de cada um não muda.
 - Quantidade sugerida = valor ÷ cotação, para baixo, só em reais (no exterior a
   corretora costuma aceitar fração, então fica só o valor). O que sobra abaixo de uma
   cota não é redistribuído: fica como sobra do aporte.
@@ -26,7 +28,7 @@
 
 import uuid
 from collections.abc import Collection, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import ROUND_DOWN, Decimal, localcontext
 
 from carteira.adapters.persistence.repositories import (
@@ -120,6 +122,7 @@ class TickerPlanItem:
     target_pct: Decimal
     price: Money | None
     quantity: Decimal | None
+    priority: int | None = None  # a nota de 1 a 5 da lista de acompanhamento
 
 
 @dataclass(frozen=True, slots=True)
@@ -148,6 +151,8 @@ class TickerSplit:
     quotes_requested: bool = False
     # Limite por ativo (% da carteira da moeda); `None` = a pessoa não escolheu.
     asset_limit: Decimal | None = None
+    # A nota de 1 a 5 de cada ativo: só muda a ordem da lista, nunca o valor.
+    priorities: Mapping[str, int] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)
@@ -355,7 +360,10 @@ def _split_class(  # noqa: PLR0917 - a classe, a carteira e quem já passou do l
     over_limit = tuple(sorted(set(targets) & set(heavy)))
     eligible = set(targets) - set(above) - set(unpriced) - set(over_limit)
     amounts = split_by_weights(current, targets, amount, eligible=eligible)
-    ordered = sorted(amounts.items(), key=lambda pair: (-pair[1].amount, pair[0]))
+    grades = split.priorities
+    ordered = sorted(
+        amounts.items(), key=lambda pair: (-grades.get(pair[0], 0), -pair[1].amount, pair[0])
+    )
     return _ClassSplit(
         tickers=tuple(
             TickerPlanItem(
@@ -365,6 +373,7 @@ def _split_class(  # noqa: PLR0917 - a classe, a carteira e quem já passou do l
                 target_pct=targets[ticker],
                 price=prices.get(ticker),
                 quantity=_quantity(value, prices.get(ticker)),
+                priority=grades.get(ticker),
             )
             for ticker, value in ordered
         ),

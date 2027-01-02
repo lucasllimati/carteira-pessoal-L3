@@ -56,7 +56,7 @@ O retrato dos investimentos hoje.
 
 Tudo o que você tem na bolsa.
 
-- **Coisas para conferir:** preço estranho, custo faltando, provento que não bate ou código que mudou, com o botão para corrigir.
+- **Coisas para conferir:** preço estranho, custo faltando, provento que não bate ou código que mudou, com o botão para corrigir. Fica numa linha só; toque para abrir a lista.
 - **Visão Por classe:** uma caixa por classe, reais e dólares na mesma lista, com valor, variação, rentabilidade, proventos, peso, meta e a linha do preço em 12 meses. Clique em qualquer ponto da caixa para abrir ou recolher; arraste pelos seis pontinhos (ou use as setas do teclado neles) para mudar a ordem.
 - **Tabela de ativos:** quantidade, preço médio, preço atual, variação, rentabilidade com proventos, dividend yield, yield on cost, valor, peso, meta, "Comprar?" com o motivo e corretora. Toda coluna ordena.
 - **Preço atual:** toque para ver a variação de hoje, 7, 30, 60, 90 dias e 12 meses.
@@ -161,7 +161,7 @@ Qual rende mais depois do imposto? Compara até seis opções, e a conta se refa
 ## Proventos (`/proventos`)
 
 - **Filtros da tela:** tipo, classe e ativo, numa linha no topo. Valem para tudo abaixo, também para o extrato.
-- **Indicadores:** este mês, este ano, 12 meses fechados (com média, dividend yield e yield on cost) e total.
+- **Indicadores:** este mês, este ano, 12 meses fechados (com média, dividend yield e yield on cost) e total. No começo do mês ou do ano, enquanto nada caiu, aparecem o mês ou o ano passado no lugar do zero.
 - **O que você recebeu e o que esperar:** um quadro só. No alto, o mês em curso: o que já caiu, o confirmado (já tem data e valor) e a projeção, cada um num tom de verde, com o total esperado. Por ativo, diz de onde veio a projeção; **Já anunciou?** lança o valor anunciado no lugar dela.
 - **Abaixo, o que você recebeu:** o período à escolha, em colunas por mês ou por ano, dividido por classe, tipo ou setor. No gráfico, a coluna do mês em curso mostra também o confirmado e a projeção. Por ativo, traz a média por mês e por cota; passar o mouse ou tocar num valor abre o que entrou na conta.
 - **O que vem pela frente:** os próximos 12 meses, com a escolha entre **Tudo**, **Confirmado** (já tem data e valor) e **Projeção** (pelo que cada ativo costuma pagar). Abra um mês para ver quais ativos pagam, quanto, em que dia e de onde saiu cada projeção.
@@ -201,7 +201,7 @@ Qual rende mais depois do imposto? Compara até seis opções, e a conta se refa
 
 - Cotação contra o preço médio e o preço teto, uma linha por ativo; toque para abrir a faixa de preço. Filtros por tipo, ativo e situação (abaixo do que paguei, abaixo ou acima do teto). O período (30, 60, 90 e 120 dias, 6 e 12 meses) muda o gráfico, a variação e a faixa de preço de todos, também dos acompanhados.
 - **Comprar para rebalancear:** primeiro a sugestão (o mais longe da meta e quem vem depois); a lista inteira abre no toque.
-- **Lista de acompanhamento:** ativos para comprar depois, com preço teto, P/VP máximo e anotação. Dê uma **nota de 1 a 5** para quanto quer comprar cada um, direto na linha: os de maior nota vêm primeiro. Também dá para ordenar pelo mais perto do teto ou pelo código. A nota é sua; o app não recomenda. Cadastra na mesma janela de Posições.
+- **Lista de acompanhamento:** ativos para comprar depois, com preço teto, P/VP máximo e anotação. Dê uma **nota de 1 a 5** para quanto quer comprar cada um, direto na linha: os de maior nota vêm primeiro. Também dá para ordenar pelo mais perto do teto ou pelo código. A nota é sua; o app não recomenda. Cadastra na mesma janela de Posições. Em **Quanto vou aportar**, dentro de cada classe, quem tem a maior nota vem antes; o valor de cada um não muda.
 
 ## Análise: Ações (`/analise/acoes`)
 
@@ -276,7 +276,7 @@ No Android, recebe um arquivo pelo "Compartilhar" e pergunta para onde mandar.
 
 - **Mensal (DARF):** vendas do mês contra o limite de isenção, valor, código e vencimento, prejuízo a compensar e registro do pagamento.
   - **O ano mês a mês:** os 12 meses numa grade, com base e imposto de cada tipo (ações, FII e day trade), situação, pagamento e quanto as vendas ocuparam do limite de isenção. Tocar no mês leva ao detalhe.
-- **Declaração (IRPF):** abre com o resumo por ficha do programa da Receita: onde clicar, subtotal, copiar e a marca de "preenchida" (fica só neste navegador). Depois, ficha por ativo na ordem do programa, rendimentos por código com botão de copiar, o que falta para declarar e o pacote para o contador.
+- **Declaração (IRPF):** abre com o resumo por ficha do programa da Receita: onde clicar, subtotal, copiar e a marca de "preenchida" (fica só neste navegador). Depois, ficha por ativo na ordem do programa, rendimentos por código com botão de copiar, o que falta para declarar e o pacote para o contador. As fichas dos ativos vêm fechadas: clique no ativo para abrir a dele, ou use a busca por código ou nome.
 - **Exterior (anual):** vendas, proventos e bens do exterior, com a PTAX.
 - **Prejuízo que pode ser usado:** o efeito de cada posição no negativo.
 
@@ -294,7 +294,7 @@ O mês fica escolhido no topo. As abas se dividem em **Dia a dia** e **Configura
 
 ### Resumo
 
-- Em contas, faturas de cartão e o que sobrou no mês, com uma frase que resume.
+- Em contas, faturas de cartão e o que sobrou no mês, com uma frase que resume. Enquanto o mês não tem lançamento, mostra o que sobrou no mês passado.
 - **Avisos para conferir:** todos num lugar só, com a quantidade. Cobrança repetida ou mais cara, gasto fora do padrão, fatura contando duas vezes, transferência entre suas contas, extrato faltando, quanto te devem e tarifas do ano. Toque para abrir.
 - **Um gráfico por vez**, no seletor:
   - **Caminho:** de cada renda até o que ela pagou. Toque num nome e ele se abre: renda, categoria, subcategoria e lançamentos. O rastro em cima volta, e "Ver lançamentos" leva à lista já filtrada. A lista por escrito e a ordem das rendas ficam embaixo.

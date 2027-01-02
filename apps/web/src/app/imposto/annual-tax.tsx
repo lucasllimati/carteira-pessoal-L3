@@ -337,25 +337,32 @@ function IncomeGroup({
       {group.items.length === 0 ? (
         <p className="text-muted">Nada no ano.</p>
       ) : (
-        <ul className="flex flex-col gap-1">
-          {group.items.map((item) => (
-            <li key={item.ticker} className="flex items-center justify-between gap-2">
-              <span>{item.ticker}</span>
-              <span className="flex items-center gap-2 tabular-nums">
-                {money(item.amount, hidden)}
-                <CopyButton
-                  text={typed(item.amount)}
-                  label={`Copiar valor de ${item.ticker}`}
-                  hidden={hidden}
-                />
-              </span>
-            </li>
-          ))}
-          <li className="border-line flex justify-between border-t pt-1 font-semibold">
+        <>
+          <p className="flex justify-between font-semibold">
             <span>Total</span>
             <span className="tabular-nums">{money(group.total, hidden)}</span>
-          </li>
-        </ul>
+          </p>
+          <details open={group.items.length <= 3}>
+            <summary className="text-brand focus-visible:outline-brand cursor-pointer rounded py-1 font-semibold focus-visible:outline-2">
+              Por ativo ({group.items.length})
+            </summary>
+            <ul className="flex flex-col gap-1">
+              {group.items.map((item) => (
+                <li key={item.ticker} className="flex items-center justify-between gap-2">
+                  <span>{item.ticker}</span>
+                  <span className="flex items-center gap-2 tabular-nums">
+                    {money(item.amount, hidden)}
+                    <CopyButton
+                      text={typed(item.amount)}
+                      label={`Copiar valor de ${item.ticker}`}
+                      hidden={hidden}
+                    />
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </details>
+        </>
       )}
       {note && <p className="text-muted text-xs">{note}</p>}
     </div>

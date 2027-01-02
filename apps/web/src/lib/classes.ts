@@ -22,18 +22,22 @@ export const CLASS_LABEL: Record<AssetClass, string> = {
   outros: "Outros",
 };
 
+/** O tom da classe do exterior, a partir da cor da parente daqui. */
+const abroad = (base: string) => `color-mix(in oklab, ${base} 55%, var(--surface))`;
+
 /**
  * Cor de cada classe nos gráficos (skill dataviz: a cor segue a classe, nunca a posição).
- * Sete cores da paleta categórica validada, sem repetir dentro de uma moeda; o que passa
- * disso vai para o cinza de "outros". A mesma classe tem a mesma cor nas duas moedas.
+ * Sete cores da paleta categórica validada; o que passa disso vai para o cinza de "outros". A
+ * classe do exterior usa um tom mais claro (escuro, no tema escuro) da parente daqui: Stocks e
+ * Ações aparecem juntas nos gráficos em reais e precisam se distinguir.
  */
 export const CLASS_COLOR: Record<AssetClass, string> = {
   acoes: "var(--cat-1)",
-  stocks: "var(--cat-1)",
+  stocks: abroad("var(--cat-1)"),
   fiis: "var(--cat-2)",
-  reits: "var(--cat-2)",
+  reits: abroad("var(--cat-2)"),
   etfs: "var(--cat-3)",
-  etfs_exterior: "var(--cat-3)",
+  etfs_exterior: abroad("var(--cat-3)"),
   bdrs: "var(--cat-4)",
   renda_fixa: "var(--cat-5)",
   tesouro: "var(--cat-6)",

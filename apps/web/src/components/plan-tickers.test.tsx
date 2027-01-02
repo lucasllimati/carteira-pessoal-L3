@@ -66,3 +66,12 @@ describe("PlanTickers: limite por ativo", () => {
     expect(html).not.toContain("limite por ativo");
   });
 });
+
+describe("PlanTickers: a nota da pessoa", () => {
+  it("aparece ao lado de quem tem uma", () => {
+    const [ticker] = item().tickers;
+
+    expect(render(item({ tickers: [{ ...ticker, priority: 5 }] }))).toContain("nota 5");
+    expect(render(item())).not.toContain("nota ");
+  });
+});

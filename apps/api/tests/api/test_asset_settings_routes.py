@@ -271,6 +271,28 @@ def test_plan_splits_the_class_amount_among_its_tickers(
     assert items["fiis"]["tickers"] == []
 
 
+def test_plan_puts_the_best_graded_first_without_changing_the_amounts(
+    api: TestClient, quotes: FakeQuotes
+) -> None:
+    login_with_portfolio(api)
+    api.put(
+        "/allocation/targets",
+        json={"currency": "BRL", "targets": {"acoes": "50", "fiis": "50"}},
+        headers=WEB,
+    )
+    set_acoes_targets(api, {"ITSA4": "60", "BBAS3": "40"})
+    graded = api.put("/watchlist/ITSA4", json={"currency": "BRL", "priority": 5}, headers=WEB)
+    assert graded.status_code < 300
+
+    plan = api.post("/allocation/plan", json={"currency": "BRL", "amount": "1000"}, headers=WEB)
+
+    items = {item["asset_class"]: item for item in plan.json()["items"]}
+    assert [(t["ticker"], t["amount"], t["priority"]) for t in items["acoes"]["tickers"]] == [
+        ("ITSA4", "50.00", 5),
+        ("BBAS3", "200.00", None),
+    ]
+
+
 def test_plan_leaves_out_tickers_above_the_ceiling_and_suggests_whole_shares(
     api: TestClient, quotes: FakeQuotes
 ) -> None:

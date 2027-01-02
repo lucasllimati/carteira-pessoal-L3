@@ -31,6 +31,7 @@ from carteira.application.finance.accounts import (
     category_or_raise,
     clean_name,
 )
+from carteira.application.finance.context import DESCRIPTION as TRANSACTION_DESCRIPTION
 from carteira.application.finance.context import (
     Finance,
     FinanceConflictError,
@@ -45,6 +46,8 @@ from carteira.domain.finance.recurring import (
     RecurringRule,
     Suggestion,
     match_arrived,
+    name_words,
+    occurrence_date,
     suggest_amount,
 )
 from carteira.domain.money import Currency
@@ -164,7 +167,17 @@ def _month_state(
     esperam e os que "já vieram" (modelo → lançamento)."""
     marks = {m.recurring_id: m for m in fin.repo.recurring_months(fin.user_id, month.first_day())}
     posted = {m.transaction_id for m in marks.values() if m.transaction_id is not None}
-    waiting = [Pending(row.id, row.account_id, row.amount) for row in rows if row.id not in marks]
+    waiting = [
+        Pending(
+            row.id,
+            row.account_id,
+            row.amount,
+            occurrence_date(month, row.day_of_month),
+            name_words(fin.open(DESCRIPTION, row.description)),
+        )
+        for row in rows
+        if row.id not in marks
+    ]
     return marks, waiting, _arrivals(fin, month, waiting, posted)
 
 
@@ -269,8 +282,8 @@ def _arrivals(
     if not waiting:
         return {}
     candidates = [
-        Arrived(tx_id, account_id, amount)
-        for tx_id, account_id, amount in fin.repo.month_amounts(
+        Arrived(tx_id, account_id, amount, on, name_words(fin.open(TRANSACTION_DESCRIPTION, text)))
+        for tx_id, account_id, amount, on, text in fin.repo.month_amounts(
             fin.user_id,
             start=month.first_day(),
             end=month.last_day(),

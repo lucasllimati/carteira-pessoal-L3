@@ -7,8 +7,8 @@ import { StatRow } from "@/components/charts/stat-row";
 import { SignedMoney } from "@/components/finance";
 import type * as api from "@/lib/api";
 import { cashflowStats } from "@/lib/chart-stats";
-import { subtractMoney } from "@/lib/decimal";
-import { currentMonth, moneyPositions, monthResult, nextDueDate } from "@/lib/finance";
+import { subtractMoney, toCents } from "@/lib/decimal";
+import { currentMonth, moneyPositions, monthResult, nextDueDate, shiftMonth } from "@/lib/finance";
 import { todayIso } from "@/lib/forms";
 import { closedMonths, formatRate, savingsRate } from "@/lib/insights";
 import {
@@ -45,7 +45,7 @@ export function MonthNumbers({
     <div className="flex flex-col gap-3">
       {compact && <CardDueDates accounts={summary.accounts} hidden={hidden} />}
       {shown.map((position) => {
-        const result = monthResult(summary.trend, summary.month, position.currency);
+        const { month, result } = shownResult(summary, position.currency);
         return (
           <dl
             key={position.currency}
@@ -83,11 +83,17 @@ export function MonthNumbers({
             {result && (
               <Tile
                 compact={compact}
-                label={summary.month === currentMonth() ? "Sobrou até hoje" : "Sobrou no mês"}
+                label={
+                  month !== summary.month
+                    ? `Sobrou em ${formatMonthLong(month)}`
+                    : month === currentMonth()
+                      ? "Sobrou até hoje"
+                      : "Sobrou no mês"
+                }
                 hint={
                   compact
                     ? undefined
-                    : savedText(result, position.currency, hidden, summary.month === currentMonth())
+                    : `${savedText(result, position.currency, hidden, month === currentMonth())}${month === summary.month ? "" : " · este mês ainda não tem lançamento"}`
                 }
               >
                 <SignedMoney
@@ -255,6 +261,21 @@ export function FlowChart({
  * taxa; gastou mais do que entrou, "gastou Z% a mais do que entrou". Com o mês em curso
  * também não há taxa: ela só vale com o mês fechado.
  */
+/**
+ * O resultado do mês; no mês em curso ainda sem receita nem gasto (os primeiros dias), o do mês
+ * passado, o último fechado: "Sobrou R$ 0,00" não diz nada.
+ */
+function shownResult(summary: api.FinanceSummary, currency: CurrencyCode) {
+  const empty = (flow: ReturnType<typeof monthResult>) =>
+    !flow || [flow.income, flow.expense].every((value) => toCents(value) === BigInt(0));
+  const result = monthResult(summary.trend, summary.month, currency);
+  const before = shiftMonth(summary.month, -1);
+  const last = monthResult(summary.trend, before, currency);
+  return summary.month === currentMonth() && empty(result) && !empty(last)
+    ? { month: before, result: last }
+    : { month: summary.month, result };
+}
+
 function savedText(
   result: { income: string; expense: string; net: string },
   currency: CurrencyCode,

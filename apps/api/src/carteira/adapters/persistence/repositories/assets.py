@@ -750,6 +750,15 @@ class WatchlistRepository:
     def __init__(self, session: Session) -> None:
         self._session = session
 
+    def priorities(self, user_id: uuid.UUID) -> dict[str, int]:
+        """A nota de 1 a 5 de cada ativo que tem uma."""
+        rows = self._session.execute(
+            select(WatchlistItemRow.ticker, WatchlistItemRow.priority).where(
+                WatchlistItemRow.user_id == user_id, WatchlistItemRow.priority.is_not(None)
+            )
+        )
+        return {row.ticker: row.priority for row in rows if row.priority is not None}
+
     def list_rows(self, user_id: uuid.UUID) -> Sequence[WatchlistItemRow]:
         return self._session.scalars(
             select(WatchlistItemRow)

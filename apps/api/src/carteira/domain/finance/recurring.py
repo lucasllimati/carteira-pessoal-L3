@@ -4,11 +4,13 @@
   mais curto vale o último dia), com fim opcional (o último mês em que ainda acontece).
   Mensal (aluguel, salário), a cada 2 meses (gás), anual (N = 12) e assim por diante.
   Reaproveita a conta de meses da previsão de gastos (`forecast.occurrences`).
-- **Já veio no extrato:** um lançamento do mês, na mesma conta e no mesmo sentido, com
-  valor até 10% diferente do esperado, mostra que a ocorrência já está nos lançamentos
-  (o extrato do banco chegou antes). Cada lançamento realiza uma só ocorrência; quando
-  há mais de um candidato, vence o valor mais perto. A tolerância é menor que a da
-  previsão (30%) porque aqui a conta já é a mesma e o erro esconderia um lançamento.
+- **Já veio no extrato:** um lançamento do mês, na mesma conta e no mesmo sentido, mostra que a
+  ocorrência já está nos lançamentos (o extrato do banco chegou antes). Vale em três casos:
+  o mesmo nome e valor até 10% diferente, em qualquer dia do mês; o mesmo nome, a até 7 dias
+  do previsto e valor até 50% diferente (a conta de luz que subiu); ou, sem o nome, a até 7
+  dias e valor até 10% diferente. Só o valor não basta: uma compra parecida no fim do mês
+  passaria por aluguel. Cada lançamento realiza uma só ocorrência; quem tem o nome vem antes e,
+  depois, o valor mais perto.
 - **Já lançado pelo recorrente:** o caminho de volta. Uma linha nova do extrato, na mesma
   conta e no mesmo sentido, até 10% diferente e a até 7 dias de um lançamento que um
   recorrente criou, é esse lançamento: importá-la o deixaria em dobro (`match_posted`).
@@ -19,6 +21,7 @@
 
 import calendar
 import heapq
+import re
 import uuid
 from bisect import bisect_left, bisect_right
 from collections.abc import Sequence
@@ -29,13 +32,17 @@ from typing import NamedTuple
 
 from carteira.domain.calendar import YearMonth
 from carteira.domain.finance.forecast import Recurrence, occurrences
+from carteira.domain.finance.guess import GENERIC_WORDS
 from carteira.domain.finance.nearest import nearest
+from carteira.domain.finance.text import normalize
 
 MAX_DAY = 31
 ARRIVED_TOLERANCE = Decimal("0.10")
+NAMED_TOLERANCE = Decimal("0.50")  # com o mesmo nome e perto do dia, o valor pode variar mais
 MATCH_DAYS = 7  # a distância entre o dia previsto e o dia em que o banco lançou
 SUGGEST_LAST = 3  # quantos lançamentos do modelo entram na média sugerida
 _CENTS = Decimal("0.01")
+_NAME = re.compile(r"[A-Z0-9]*[A-Z][A-Z0-9]{2,}")  # três letras ou mais, não só número
 
 
 @dataclass(frozen=True, slots=True)
@@ -91,6 +98,8 @@ class Pending:
     key: uuid.UUID
     account_id: uuid.UUID
     amount: Decimal  # com sinal: saída negativa, entrada positiva
+    on: date
+    words: frozenset[str] = frozenset()  # `name_words` da descrição
 
 
 @dataclass(frozen=True, slots=True)
@@ -98,42 +107,63 @@ class Arrived:
     key: uuid.UUID
     account_id: uuid.UUID
     amount: Decimal  # com sinal
+    on: date
+    words: frozenset[str] = frozenset()
+
+
+def name_words(description: str) -> frozenset[str]:
+    """As palavras que dizem de quem é a conta ("PIX ENVIADO - ENERGISA" → ENERGISA)."""
+    return frozenset(_NAME.findall(normalize(description))) - GENERIC_WORDS
 
 
 def match_arrived(
     pending: Sequence[Pending], arrived: Sequence[Arrived]
 ) -> dict[uuid.UUID, uuid.UUID]:
-    """Ocorrência → lançamento que já a realizou. Os pares mais próximos primeiro; cada
-    lançamento e cada ocorrência entram em um par só.
+    """Ocorrência → lançamento que já a realizou. Os pares com o mesmo nome primeiro e, em cada
+    grupo, os de valor mais perto; cada lançamento e cada ocorrência entram em um par só.
 
-    Não monta todos os pares (modelos vezes lançamentos do mês): cada ocorrência só precisa dos
-    `len(pending)` lançamentos mais perto dela, porque os outros modelos tomam no máximo
-    um lançamento cada. O resultado é o mesmo, e o custo fica em ordenar os lançamentos."""
-    groups: dict[tuple[uuid.UUID, bool], list[tuple[Decimal, int]]] = {}
-    for j, row in enumerate(arrived):
-        groups.setdefault((row.account_id, row.amount > 0), []).append((row.amount, j))
-    sorted_groups = {
-        key: ([amount for amount, _ in rows], [j for _, j in rows])
-        for key, rows in ((key, sorted(rows)) for key, rows in groups.items())
-    }
+    Não monta todos os pares (modelos vezes lançamentos do mês): de cada palavra e de cada dia
+    saem só os `len(pending)` lançamentos mais perto do valor, porque os outros modelos tomam no
+    máximo um lançamento cada."""
     k = len(pending)
-    pairs: list[tuple[Decimal, int, int]] = []
+    # Conta, sentido, palavra do nome (`None` = qualquer) e dia (`None` = o mês inteiro).
+    groups: dict[tuple[uuid.UUID, bool, str | None, int | None], list[tuple[Decimal, int]]] = {}
+    for j, row in enumerate(arrived):
+        day, side = row.on.toordinal(), row.amount > 0
+        keys: list[tuple[str | None, int | None]] = [(None, day)]
+        keys += [(word, on) for word in row.words for on in (None, day)]
+        for word, on in keys:
+            groups.setdefault((row.account_id, side, word, on), []).append((row.amount, j))
+    for rows in groups.values():
+        rows.sort()
+    pairs: set[tuple[bool, Decimal, int, int]] = set()
     for i, item in enumerate(pending):
-        group = sorted_groups.get((item.account_id, item.amount > 0))
-        if group is None:
-            continue
-        amounts, indexes = group
-        reach = abs(item.amount) * ARRIVED_TOLERANCE
-        pairs.extend((dist, i, j) for dist, j in nearest(amounts, indexes, item.amount, reach, k))
-    pairs.sort()
+        day, side, size = item.on.toordinal(), item.amount > 0, abs(item.amount)
+        near = range(day - MATCH_DAYS, day + MATCH_DAYS + 1)
+        wanted: list[tuple[str | None, int | None, Decimal]] = [
+            *((word, None, ARRIVED_TOLERANCE) for word in item.words),
+            *((word, on, NAMED_TOLERANCE) for word in item.words for on in near),
+            *((None, on, ARRIVED_TOLERANCE) for on in near),
+        ]
+        for word, on, tolerance in wanted:
+            found = groups.get((item.account_id, side, word, on))
+            if found is not None:
+                close = _closest(found, item.amount, size * tolerance, k)
+                pairs.update((word is None, dist, i, j) for dist, j in close)
     matched: dict[uuid.UUID, uuid.UUID] = {}
     used: set[int] = set()
-    for _, i, j in pairs:
+    for _, _, i, j in sorted(pairs):
         if pending[i].key in matched or j in used:
             continue
         matched[pending[i].key] = arrived[j].key
         used.add(j)
     return matched
+
+
+def _closest(
+    rows: list[tuple[Decimal, int]], target: Decimal, reach: Decimal, k: int
+) -> list[tuple[Decimal, int]]:
+    return nearest([amount for amount, _ in rows], [j for _, j in rows], target, reach, k)
 
 
 @dataclass(frozen=True, slots=True)

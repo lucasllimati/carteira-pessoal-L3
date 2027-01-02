@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useState } from "react";
 
 import { assetHref } from "@/components/asset-link";
+import { ChevronRightIcon } from "@/components/icons";
 import { LoadError } from "@/components/load-error";
 import { Modal } from "@/components/modal";
 import { usePortfolio } from "@/components/portfolio-provider";
@@ -24,8 +25,8 @@ const LINK =
 const SHOWN = 5;
 
 /**
- * Central de inconsistências (topo de Posições e de Compras e vendas), compacta: uma linha
- * por ativo com o resumo dos avisos ("12 proventos não batem, custo a informar") que leva à
+ * Central de inconsistências (topo de Posições e de Compras e vendas), recolhida numa linha
+ * só, que se abre: uma linha por ativo com o resumo dos avisos ("12 proventos não batem, custo a informar") que leva à
  * tela do ativo, onde cada aviso é explicado e a linha do histórico vem destacada. Mostra
  * os 5 ativos mais graves e "ver mais" para o resto. A troca de código se resolve aqui
  * mesmo ("Juntar histórico", ADR 0013). Sem nada a corrigir, some. O preço fora da curva
@@ -67,68 +68,76 @@ export function IssuesCard({ onFixed }: { onFixed?: () => Promise<void> } = {}) 
   const shown = all ? groups : groups.slice(0, SHOWN);
 
   return (
-    <section
-      aria-labelledby="inconsistencias"
-      className="bg-warn-bg text-warn-ink flex flex-col gap-3 rounded-2xl p-4 sm:p-5"
-    >
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <h2 id="inconsistencias" className="font-display text-lg font-semibold">
-          {groups.length === 1 ? "1 ativo para conferir" : `${groups.length} ativos para conferir`}
-        </h2>
-        <p className="text-sm">
-          {items.length === 1 ? "1 aviso" : `${items.length} avisos`}; abra o ativo para ver e
-          corrigir.
-          {!issues.state.data.prices_checked && " Ligue as cotações para conferir os preços."}
-          {confirmed > 0 && (
-            <>
-              {" "}
-              {confirmed === 1
-                ? "1 confirmado por você"
-                : `${confirmed} confirmados por você`}:{" "}
-              <button type="button" onClick={undo} className={LINK}>
-                mostrar de novo
-              </button>
-              .
-            </>
-          )}
-        </p>
-      </div>
-      <ul className="bg-surface text-ink divide-line flex flex-col divide-y rounded-xl">
-        {shown.map((group) => {
-          const change = group.items.find((issue) => issue.kind === "ticker_change");
-          return (
-            <li
-              key={group.ticker}
-              className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2"
-            >
-              <Link
-                href={`${assetHref(group.ticker)}#conferir`}
-                className="focus-visible:outline-brand group flex min-h-11 min-w-0 flex-1 basis-56 flex-col justify-center rounded-sm focus-visible:outline-2"
-              >
-                <span className="font-semibold group-hover:underline">{group.ticker}</span>
-                <span className="text-muted text-sm">
-                  {group.kinds.map((k) => kindSummary(k.kind, k.count)).join(", ")}
-                </span>
-              </Link>
-              {change && (
-                <button type="button" onClick={() => setOpen(change)} className={LINK}>
-                  Juntar histórico
+    <section aria-labelledby="inconsistencias" className="bg-warn-bg text-warn-ink rounded-2xl">
+      <details className="group">
+        <summary className="focus-visible:outline-brand flex min-h-14 cursor-pointer list-none items-center gap-3 rounded-2xl px-4 py-3 before:hidden! focus-visible:outline-2 sm:px-5">
+          <span className="min-w-0 flex-1 sm:flex sm:items-baseline sm:gap-3">
+            <h2 id="inconsistencias" className="font-display text-lg font-semibold">
+              {groups.length === 1
+                ? "1 ativo para conferir"
+                : `${groups.length} ativos para conferir`}
+            </h2>
+            <span className="block text-sm">
+              {items.length === 1 ? "1 aviso" : `${items.length} avisos`}
+            </span>
+          </span>
+          <ChevronRightIcon className="size-5 shrink-0 transition-transform group-open:rotate-90 motion-reduce:transition-none" />
+        </summary>
+        <div className="flex flex-col gap-3 px-4 pb-4 sm:px-5 sm:pb-5">
+          <p className="text-sm">
+            Abra o ativo para ver e corrigir.
+            {!issues.state.data.prices_checked && " Ligue as cotações para conferir os preços."}
+            {confirmed > 0 && (
+              <>
+                {" "}
+                {confirmed === 1
+                  ? "1 confirmado por você"
+                  : `${confirmed} confirmados por você`}:{" "}
+                <button type="button" onClick={undo} className={LINK}>
+                  mostrar de novo
                 </button>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-      {groups.length > SHOWN && (
-        <button
-          type="button"
-          aria-expanded={all}
-          onClick={() => setAll((value) => !value)}
-          className={`${LINK} self-start`}
-        >
-          {all ? "Mostrar menos" : `Ver mais ${groups.length - SHOWN} ativos`}
-        </button>
-      )}
+                .
+              </>
+            )}
+          </p>
+          <ul className="bg-surface text-ink divide-line flex flex-col divide-y rounded-xl">
+            {shown.map((group) => {
+              const change = group.items.find((issue) => issue.kind === "ticker_change");
+              return (
+                <li
+                  key={group.ticker}
+                  className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2"
+                >
+                  <Link
+                    href={`${assetHref(group.ticker)}#conferir`}
+                    className="focus-visible:outline-brand group flex min-h-11 min-w-0 flex-1 basis-56 flex-col justify-center rounded-sm focus-visible:outline-2"
+                  >
+                    <span className="font-semibold group-hover:underline">{group.ticker}</span>
+                    <span className="text-muted text-sm">
+                      {group.kinds.map((k) => kindSummary(k.kind, k.count)).join(", ")}
+                    </span>
+                  </Link>
+                  {change && (
+                    <button type="button" onClick={() => setOpen(change)} className={LINK}>
+                      Juntar histórico
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          {groups.length > SHOWN && (
+            <button
+              type="button"
+              aria-expanded={all}
+              onClick={() => setAll((value) => !value)}
+              className={`${LINK} self-start`}
+            >
+              {all ? "Mostrar menos" : `Ver mais ${groups.length - SHOWN} ativos`}
+            </button>
+          )}
+        </div>
+      </details>
       <Modal
         open={open !== null}
         onClose={() => setOpen(null)}

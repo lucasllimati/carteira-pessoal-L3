@@ -2,15 +2,20 @@
 
 import { TermHint } from "@/components/term-hint";
 import Link from "next/link";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 import { CopyButton } from "@/components/copy-button";
+import { ChevronRightIcon } from "@/components/icons";
+import { FIELD, LABEL } from "@/components/trade-form";
 import { CARD } from "@/components/ui";
 import type { Irpf, IrpfAsset } from "@/lib/api";
 import { CLASS_LABEL } from "@/lib/classes";
 import { formatCnpj } from "@/lib/cnpj";
 import { sumMoney } from "@/lib/decimal";
 import { formatMoney, formatQuantity } from "@/lib/format";
+import { matchesSearch } from "@/lib/positions";
+
+import { CheckTag } from "./cost-gap-notice";
 
 const money = (value: string, hidden: boolean) => formatMoney(value, "BRL", hidden);
 /** Valor como o programa da Receita pede ("1234,56", sem separador de milhar). */
@@ -20,6 +25,14 @@ const SHEET_LABEL: Record<string, string> = {
   exclusivos: "Rendimentos Sujeitos à Tributação Exclusiva/Definitiva",
 };
 const anchor = (ticker: string) => `ficha-${ticker}`;
+/** A partir de quantos ativos a busca aparece. */
+const SEARCH_FROM = 5;
+/** Abre a ficha recolhida (o link da tabela e o da tela do ativo) e a devolve. */
+function openSheet(id: string): HTMLElement | null {
+  const sheet = document.getElementById(id);
+  sheet?.querySelector("details")?.setAttribute("open", "");
+  return sheet;
+}
 const yearIncome = (asset: IrpfAsset) => sumMoney(asset.income.map((item) => item.amount));
 
 /**
@@ -31,8 +44,10 @@ export function AssetsCard({ data, hidden }: { data: Irpf; hidden: boolean }) {
   // O link da tela do ativo (#ficha-ITSA4) chega antes do relatório: rola quando ele aparece.
   useEffect(() => {
     const id = window.location.hash.slice(1);
-    if (id.startsWith("ficha-")) document.getElementById(id)?.scrollIntoView({ block: "start" });
+    if (id.startsWith("ficha-")) openSheet(id)?.scrollIntoView({ block: "start" });
   }, [data]);
+  const [search, setSearch] = useState("");
+  const shown = data.assets.filter((a) => matchesSearch(search, a.ticker, a.legal_name));
   return (
     <section aria-labelledby="bens" className={CARD}>
       <div className="flex flex-col gap-1">
@@ -40,8 +55,8 @@ export function AssetsCard({ data, hidden }: { data: Irpf; hidden: boolean }) {
           Bens e Direitos <TermHint term="Bens e Direitos" />
         </h2>
         <p className="text-muted text-sm">
-          Uma ficha por ativo, com os campos que o programa pede. A tabela mostra a posição dos dois
-          anos lado a lado; clique no ativo para ir à ficha dele.
+          A tabela mostra a posição dos dois anos lado a lado. Clique no ativo para abrir a ficha
+          dele, com os campos que o programa pede.
         </p>
       </div>
       {data.assets.length === 0 ? (
@@ -50,12 +65,32 @@ export function AssetsCard({ data, hidden }: { data: Irpf; hidden: boolean }) {
         </p>
       ) : (
         <>
-          <Comparison data={data} hidden={hidden} />
-          <ul className="flex flex-col gap-3">
-            {data.assets.map((asset) => (
-              <Sheet key={asset.ticker} asset={asset} year={data.year} hidden={hidden} />
-            ))}
-          </ul>
+          {data.assets.length > SEARCH_FROM && (
+            <label className={`${LABEL} w-full sm:w-64`}>
+              Buscar ativo
+              <input
+                type="search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Código ou nome"
+                className={FIELD}
+              />
+            </label>
+          )}
+          {shown.length === 0 ? (
+            <p role="status" className="text-muted text-sm">
+              Nenhum dos {data.assets.length} ativos tem esse código ou nome.
+            </p>
+          ) : (
+            <>
+              <Comparison assets={shown} year={data.year} hidden={hidden} />
+              <ul className="flex flex-col gap-3">
+                {shown.map((asset) => (
+                  <Sheet key={asset.ticker} asset={asset} year={data.year} hidden={hidden} />
+                ))}
+              </ul>
+            </>
+          )}
         </>
       )}
       <p className="text-muted text-xs">
@@ -67,7 +102,15 @@ export function AssetsCard({ data, hidden }: { data: Irpf; hidden: boolean }) {
   );
 }
 
-function Comparison({ data, hidden }: { data: Irpf; hidden: boolean }) {
+function Comparison({
+  assets,
+  year,
+  hidden,
+}: {
+  assets: IrpfAsset[];
+  year: number;
+  hidden: boolean;
+}) {
   return (
     <div
       role="region"
@@ -77,8 +120,7 @@ function Comparison({ data, hidden }: { data: Irpf; hidden: boolean }) {
     >
       <table className="w-full min-w-[44rem] text-left text-sm">
         <caption className="sr-only">
-          Cada ativo em 31/12/{data.year - 1} e 31/12/{data.year}, pelo custo, e os proventos de{" "}
-          {data.year}
+          Cada ativo em 31/12/{year - 1} e 31/12/{year}, pelo custo, e os proventos de {year}
         </caption>
         <thead className="text-muted text-xs">
           <tr>
@@ -92,22 +134,23 @@ function Comparison({ data, hidden }: { data: Irpf; hidden: boolean }) {
               CNPJ
             </th>
             <th scope="col" className="py-1 pr-3 text-right font-medium">
-              31/12/{data.year - 1}
+              31/12/{year - 1}
             </th>
             <th scope="col" className="py-1 pr-3 text-right font-medium">
-              31/12/{data.year}
+              31/12/{year}
             </th>
             <th scope="col" className="py-1 text-right font-medium">
-              Proventos de {data.year}
+              Proventos de {year}
             </th>
           </tr>
         </thead>
         <tbody>
-          {data.assets.map((asset) => (
+          {assets.map((asset) => (
             <tr key={asset.ticker} className="border-line border-t">
               <th scope="row" className="py-1.5 pr-3 font-semibold">
                 <a
                   href={`#${anchor(asset.ticker)}`}
+                  onClick={() => openSheet(anchor(asset.ticker))}
                   className="text-brand underline-offset-4 hover:underline"
                 >
                   {asset.ticker}
@@ -133,87 +176,93 @@ function Comparison({ data, hidden }: { data: Irpf; hidden: boolean }) {
 function Sheet({ asset, year, hidden }: { asset: IrpfAsset; year: number; hidden: boolean }) {
   const name = asset.legal_name;
   return (
-    <li
-      id={anchor(asset.ticker)}
-      className="border-line flex scroll-mt-24 flex-col gap-4 rounded-xl border p-4"
-    >
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <p className="font-semibold">
-          {asset.ticker}{" "}
-          <span className="text-muted text-sm font-normal">{CLASS_LABEL[asset.asset_class]}</span>
-        </p>
-        {name && <p className="text-muted text-sm">{name}</p>}
-      </div>
-      <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
-        <Field label="Grupo e código">
-          {asset.code ? (
-            <>
-              <span className="font-semibold">
-                Grupo {asset.code.split(".")[0]}, código {asset.code.split(".")[1]}
-              </span>{" "}
-              <span className="text-muted">{asset.code_label}</span>
-            </>
-          ) : (
-            <span className="text-muted">Confira no programa</span>
-          )}
-        </Field>
-        <Field label="Localização">Brasil</Field>
-        <Field label="CNPJ">
-          {asset.cnpj ? (
-            <span className="flex items-center gap-2 tabular-nums">
-              {formatCnpj(asset.cnpj)}
-              <CopyButton text={asset.cnpj} label={`Copiar CNPJ de ${asset.ticker}`} />
-            </span>
-          ) : (
-            <MissingRegistry what="o CNPJ" />
-          )}
-        </Field>
-        <Field label="Negociado em bolsa">
-          <span className="flex items-center gap-2">
-            Sim, código {asset.ticker}
-            <CopyButton text={asset.ticker} label={`Copiar código de negociação ${asset.ticker}`} />
+    <li id={anchor(asset.ticker)} className="border-line scroll-mt-24 rounded-xl border">
+      <details className="group">
+        <summary className="focus-visible:outline-brand flex min-h-12 cursor-pointer list-none items-center gap-3 rounded-xl px-4 py-3 before:hidden! focus-visible:outline-2">
+          <span className="min-w-0 flex-1">
+            <span className="font-semibold">{asset.ticker}</span>{" "}
+            <span className="text-muted text-sm">{CLASS_LABEL[asset.asset_class]}</span>
+            {name && <span className="text-muted block text-sm">{name}</span>}
           </span>
-        </Field>
-        <Situation
-          label={`Situação em 31/12/${year - 1}`}
-          value={asset.cost_before}
-          quantity={asset.quantity_before}
-          hidden={hidden}
-        />
-        <Situation
-          label={`Situação em 31/12/${year}`}
-          value={asset.cost}
-          quantity={asset.quantity}
-          hidden={hidden}
-        />
-        {asset.administrator && <Field label="Administrador">{asset.administrator}</Field>}
-      </dl>
-      <div className="flex flex-col gap-1">
-        <p className="text-muted text-sm">Discriminação</p>
-        <div className="bg-mist/60 flex items-start justify-between gap-3 rounded-xl p-3 text-sm">
-          <p>{hidden ? "Descrição oculta." : asset.description}</p>
-          <CopyButton
-            text={asset.description}
-            label={`Copiar discriminação de ${asset.ticker}`}
-            hidden={hidden}
-          />
+          {(asset.estimated || asset.cost_pending) && <CheckTag />}
+          <ChevronRightIcon className="text-muted size-5 shrink-0 transition-transform group-open:rotate-90 motion-reduce:transition-none" />
+        </summary>
+        <div className="flex flex-col gap-4 px-4 pb-4">
+          <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
+            <Field label="Grupo e código">
+              {asset.code ? (
+                <>
+                  <span className="font-semibold">
+                    Grupo {asset.code.split(".")[0]}, código {asset.code.split(".")[1]}
+                  </span>{" "}
+                  <span className="text-muted">{asset.code_label}</span>
+                </>
+              ) : (
+                <span className="text-muted">Confira no programa</span>
+              )}
+            </Field>
+            <Field label="Localização">Brasil</Field>
+            <Field label="CNPJ">
+              {asset.cnpj ? (
+                <span className="flex items-center gap-2 tabular-nums">
+                  {formatCnpj(asset.cnpj)}
+                  <CopyButton text={asset.cnpj} label={`Copiar CNPJ de ${asset.ticker}`} />
+                </span>
+              ) : (
+                <MissingRegistry what="o CNPJ" />
+              )}
+            </Field>
+            <Field label="Negociado em bolsa">
+              <span className="flex items-center gap-2">
+                Sim, código {asset.ticker}
+                <CopyButton
+                  text={asset.ticker}
+                  label={`Copiar código de negociação ${asset.ticker}`}
+                />
+              </span>
+            </Field>
+            <Situation
+              label={`Situação em 31/12/${year - 1}`}
+              value={asset.cost_before}
+              quantity={asset.quantity_before}
+              hidden={hidden}
+            />
+            <Situation
+              label={`Situação em 31/12/${year}`}
+              value={asset.cost}
+              quantity={asset.quantity}
+              hidden={hidden}
+            />
+            {asset.administrator && <Field label="Administrador">{asset.administrator}</Field>}
+          </dl>
+          <div className="flex flex-col gap-1">
+            <p className="text-muted text-sm">Discriminação</p>
+            <div className="bg-mist/60 flex items-start justify-between gap-3 rounded-xl p-3 text-sm">
+              <p>{hidden ? "Descrição oculta." : asset.description}</p>
+              <CopyButton
+                text={asset.description}
+                label={`Copiar discriminação de ${asset.ticker}`}
+                hidden={hidden}
+              />
+            </div>
+          </div>
+          {asset.note && <p className="text-muted text-sm">{asset.note}</p>}
+          {asset.estimated && (
+            <p className="bg-warn-bg text-warn-ink rounded-xl p-3 text-sm">
+              Há negócio deste ativo com a data de liquidação do extrato logo depois de 31/12: ele
+              pode ser de um pregão do ano. Importe o Excel de Negociação para confirmar a posição.
+            </p>
+          )}
+          {asset.cost_pending && (
+            <p className="bg-warn-bg text-warn-ink rounded-xl p-3 text-sm">
+              Falta uma compra ou o custo de uma bonificação deste ativo: a quantidade e o custo
+              podem estar menores do que os reais.
+            </p>
+          )}
+          <AssetIncome asset={asset} year={year} hidden={hidden} />
+          <History asset={asset} hidden={hidden} />
         </div>
-      </div>
-      {asset.note && <p className="text-muted text-sm">{asset.note}</p>}
-      {asset.estimated && (
-        <p className="bg-warn-bg text-warn-ink rounded-xl p-3 text-sm">
-          Há negócio deste ativo com a data de liquidação do extrato logo depois de 31/12: ele pode
-          ser de um pregão do ano. Importe o Excel de Negociação para confirmar a posição.
-        </p>
-      )}
-      {asset.cost_pending && (
-        <p className="bg-warn-bg text-warn-ink rounded-xl p-3 text-sm">
-          Falta uma compra ou o custo de uma bonificação deste ativo: a quantidade e o custo podem
-          estar menores do que os reais.
-        </p>
-      )}
-      <AssetIncome asset={asset} year={year} hidden={hidden} />
-      <History asset={asset} hidden={hidden} />
+      </details>
     </li>
   );
 }

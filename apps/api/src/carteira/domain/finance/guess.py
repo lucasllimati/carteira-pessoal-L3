@@ -26,7 +26,7 @@ _PREFIX = re.compile(
 
 MIN_ALWAYS = 2
 # "PIX ENVIADO" sem o nome serve para qualquer um: não prova costume nenhum.
-_GENERIC = frozenset(
+GENERIC_WORDS = frozenset(
     re.findall(
         r"\w+",
         "A AO BANCARIA BOLETO CARTAO COM COMPRA CONTA CREDITO DA DE DEBITO DO DOC EFETUADA EFETUADO"
@@ -114,7 +114,7 @@ class History[T]:
     def always(self, text: str, amount: Decimal) -> T | None:
         """A única usada até hoje, pelo menos duas vezes, num texto que diz de quem é."""
         counts = self._counts.get((text, _side(amount)))
-        if not counts or len(counts) > 1 or set(re.findall(r"[A-Z0-9]+", text)) <= _GENERIC:
+        if not counts or len(counts) > 1 or set(re.findall(r"[A-Z0-9]+", text)) <= GENERIC_WORDS:
             return None
         [(category, times)] = counts.items()
         return category if times >= MIN_ALWAYS else None

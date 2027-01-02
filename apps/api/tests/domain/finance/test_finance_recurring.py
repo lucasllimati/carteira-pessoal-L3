@@ -20,6 +20,7 @@ from carteira.domain.finance.recurring import (
     Suggestion,
     match_arrived,
     match_posted,
+    name_words,
     occurrence_date,
     suggest_amount,
 )
@@ -105,12 +106,47 @@ def test_an_invalid_rule_is_refused(day: int, every: int, end: str | None) -> No
 # --- O que já veio no extrato -----------------------------------------------------------
 
 
-def pending(amount: str, account: uuid.UUID = BANK) -> Pending:
-    return Pending(uuid.uuid4(), account, Decimal(amount))
+DUE = date(2026, 6, 10)
 
 
-def arrived(amount: str, account: uuid.UUID = BANK) -> Arrived:
-    return Arrived(uuid.uuid4(), account, Decimal(amount))
+def pending(amount: str, account: uuid.UUID = BANK, name: str = "") -> Pending:
+    return Pending(uuid.uuid4(), account, Decimal(amount), DUE, name_words(name))
+
+
+def arrived(amount: str, account: uuid.UUID = BANK, name: str = "", day: int = 10) -> Arrived:
+    on = date(2026, 6, day)
+    return Arrived(uuid.uuid4(), account, Decimal(amount), on, name_words(name))
+
+
+def test_the_name_leaves_out_what_the_bank_writes_around_it() -> None:
+    assert name_words("Pix enviado - Energisa S/A 06/2026") == {"ENERGISA"}
+    assert name_words("PAGAMENTO DE BOLETO EFETUADO") == frozenset()
+
+
+def test_only_the_amount_is_not_enough_far_from_the_day() -> None:
+    rent = pending("-2000.00", name="Aluguel")
+
+    assert match_arrived([rent], [arrived("-2000.00", name="Loja de móveis", day=18)]) == {}
+    near = arrived("-2000.00", name="Pix enviado - Imobiliária", day=17)
+    assert match_arrived([rent], [near]) == {rent.key: near.key}
+
+
+def test_the_same_name_counts_any_day_and_near_the_day_the_amount_may_change() -> None:
+    light = pending("-200.00", name="Luz Energisa")
+
+    late = arrived("-205.00", name="ENERGISA", day=28)
+    assert match_arrived([light], [late]) == {light.key: late.key}
+    higher = arrived("-290.00", name="ENERGISA", day=12)
+    assert match_arrived([light], [higher]) == {light.key: higher.key}
+    assert match_arrived([light], [arrived("-290.00", name="ENERGISA", day=28)]) == {}
+    assert match_arrived([light], [arrived("-301.00", name="ENERGISA", day=12)]) == {}
+
+
+def test_the_name_wins_over_a_closer_amount() -> None:
+    light = pending("-200.00", name="Energisa")
+    store, bill = arrived("-200.00", name="Mercado"), arrived("-215.00", name="Energisa")
+
+    assert match_arrived([light], [store, bill]) == {light.key: bill.key}
 
 
 def test_a_close_amount_in_the_same_account_and_direction_arrived() -> None:
@@ -201,11 +237,12 @@ def test_the_fast_matching_gives_the_same_pairs_as_trying_them_all(
     expected: list[tuple[int, uuid.UUID]], rows: list[tuple[int, uuid.UUID]]
 ) -> None:
     waiting = [
-        Pending(uuid.UUID(int=i + 1), account, Decimal(v))
+        Pending(uuid.UUID(int=i + 1), account, Decimal(v), DUE)
         for i, (v, account) in enumerate(expected)
     ]
     seen = [
-        Arrived(uuid.UUID(int=1000 + j), account, Decimal(v)) for j, (v, account) in enumerate(rows)
+        Arrived(uuid.UUID(int=1000 + j), account, Decimal(v), DUE)
+        for j, (v, account) in enumerate(rows)
     ]
 
     assert match_arrived(waiting, seen) == _reference(waiting, seen)
@@ -223,8 +260,10 @@ def test_the_fast_matching_in_a_narrow_range_full_of_ties_is_the_all_pairs_pairi
 ) -> None:
     """Uma conta e valores quase iguais: muitos empates e vários modelos disputando as mesmas
     linhas, onde um atalho erraria o desempate pela posição."""
-    waiting = [Pending(uuid.UUID(int=1 + i), BANK, Decimal(-v)) for i, v in enumerate(expected)]
-    seen = [Arrived(uuid.UUID(int=1000 + j), BANK, Decimal(-v)) for j, v in enumerate(rows)]
+    waiting = [
+        Pending(uuid.UUID(int=1 + i), BANK, Decimal(-v), DUE) for i, v in enumerate(expected)
+    ]
+    seen = [Arrived(uuid.UUID(int=1000 + j), BANK, Decimal(-v), DUE) for j, v in enumerate(rows)]
 
     assert match_arrived(waiting, seen) == _reference(waiting, seen)
 

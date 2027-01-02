@@ -424,6 +424,12 @@ function IncomeDashboard({
   const yoc = summary && stock && !filtered ? portfolioYieldOnCost(held, stock.total_cost) : null;
   const yocNote =
     yoc !== null ? `YoC: ${formatPercent(yoc, hidden).replace("+", "")} do custo` : null;
+  // Nos primeiros dias, "R$ 0,00" não diz nada: vale o último mês fechado.
+  const monthStarting =
+    !filtered &&
+    summary !== undefined &&
+    received.thisMonth === "0.00" &&
+    summary.previous_month !== "0.00";
   const story = summary && !filtered ? incomeStory(summary, hidden) : null;
 
   return (
@@ -442,26 +448,47 @@ function IncomeDashboard({
       )}
       {summary && (
         <dl className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-          <Kpi
-            label="Este mês"
-            value={money(received.thisMonth)}
-            note={
-              filtered
-                ? "Só o que passa no filtro"
-                : [
-                    estimatedNote(summary.estimated_this_month, money),
-                    month.total !== month.received && `Esperado até o fim: ${money(month.total)}`,
-                    `Mês passado: ${money(summary.previous_month)}`,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")
-            }
-          />
-          <Kpi
-            label="Este ano"
-            value={money(received.thisYear)}
-            note={`Ano passado inteiro: ${money(received.lastYear)}`}
-          />
+          {monthStarting ? (
+            <Kpi
+              label="Mês passado"
+              value={money(summary.previous_month)}
+              note={[
+                "Este mês ainda não caiu nada",
+                month.total !== month.received && `Esperado até o fim: ${money(month.total)}`,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            />
+          ) : (
+            <Kpi
+              label="Este mês"
+              value={money(received.thisMonth)}
+              note={
+                filtered
+                  ? "Só o que passa no filtro"
+                  : [
+                      estimatedNote(summary.estimated_this_month, money),
+                      month.total !== month.received && `Esperado até o fim: ${money(month.total)}`,
+                      `Mês passado: ${money(summary.previous_month)}`,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")
+              }
+            />
+          )}
+          {received.thisYear === "0.00" && received.lastYear !== "0.00" ? (
+            <Kpi
+              label="Ano passado"
+              value={money(received.lastYear)}
+              note={`${today.slice(0, 4)} ainda não tem provento recebido`}
+            />
+          ) : (
+            <Kpi
+              label="Este ano"
+              value={money(received.thisYear)}
+              note={`Ano passado inteiro: ${money(received.lastYear)}`}
+            />
+          )}
           <Kpi
             label="12 meses fechados"
             value={money(filtered ? received.closedYear : summary.last_12_months)}
