@@ -1,6 +1,7 @@
 """Por que comprei: motivo, lembrete de seis meses, exportação e isolamento."""
 
-from datetime import UTC, date, datetime, timedelta
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import pytest
 from fastapi.testclient import TestClient
@@ -10,7 +11,7 @@ pytestmark = pytest.mark.integration
 WEB = {"x-carteira-client": "web"}
 PASSWORD = "cavalo bateria grampo correto"
 URL = "/purchase-reasons"
-TODAY = datetime.now(UTC).date()
+TODAY = datetime.now(ZoneInfo("America/Sao_Paulo")).date()
 
 
 def sign_up(api: TestClient, email: str = "ana@example.com") -> None:
