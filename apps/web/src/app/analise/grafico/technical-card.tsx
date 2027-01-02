@@ -11,7 +11,13 @@ import { Segmented } from "@/components/segmented";
 import { CARD, CARD_TITLE, SUBTITLE } from "@/components/ui";
 import type { Resource } from "@/components/use-resource";
 import type { PriceAlert, PriceChart, TechnicalDays } from "@/lib/api";
-import { formatClose, formatDate, formatMonth, toChartNumber } from "@/lib/format";
+import {
+  formatClose,
+  formatCompactMoney,
+  formatDate,
+  formatMonth,
+  toChartNumber,
+} from "@/lib/format";
 import { pctText } from "@/lib/price-inflation";
 import {
   averageLines,
@@ -179,7 +185,9 @@ function Technicals({
         heightClass="h-80"
         baseline={closes[0]}
         rangeFloor={closes[0] * 0.02}
-        formatTick={money}
+        formatTick={(value) =>
+          Math.abs(value) >= 1000 ? formatCompactMoney(value, currency) : money(value)
+        }
         help={[
           "A linha grossa é o preço de fechamento. A linha reta do fundo é o preço no começo do período.",
           "Cada média é o preço médio dos últimos 20, 50 ou 200 pregões: mostra a direção sem o sobe e desce de cada dia.",

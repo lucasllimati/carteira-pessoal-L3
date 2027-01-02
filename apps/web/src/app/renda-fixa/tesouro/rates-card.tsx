@@ -11,7 +11,13 @@ import { formatDate, formatMoney, formatMonth, toChartNumber } from "@/lib/forma
 import { RATE_GROUPS, rateMove, ratesIn, rateText, type RateGroup } from "@/lib/treasury-rates";
 
 /** A taxa de cada título, por tipo, e o caminho da taxa do escolhido. */
-export function RatesCard({ data }: { data: TreasuryRates }) {
+export function RatesCard({
+  data,
+  onRetry,
+}: {
+  data: TreasuryRates;
+  onRetry?: () => Promise<void>;
+}) {
   const [group, setGroup] = useState<RateGroup>("ipca");
   const [chosen, setChosen] = useState<string | null>(null);
   const items = ratesIn(data.items, group);
@@ -25,9 +31,14 @@ export function RatesCard({ data }: { data: TreasuryRates }) {
         <p className={SUBTITLE}>
           {data.on_date
             ? `Tesouro Direto, manhã de ${formatDate(data.on_date)}.`
-            : "O Tesouro não respondeu agora. Tente de novo mais tarde."}
+            : "O Tesouro ainda não respondeu. A primeira leitura do dia pode levar alguns segundos."}
         </p>
       </div>
+      {!data.on_date && onRetry && (
+        <button type="button" onClick={() => void onRetry()} className={`${BTN_LINK} self-start`}>
+          Tentar de novo
+        </button>
+      )}
       {data.on_date && (
         <>
           <Segmented

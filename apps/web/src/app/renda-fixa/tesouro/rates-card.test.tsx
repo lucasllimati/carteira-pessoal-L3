@@ -38,5 +38,5 @@ it("mostra a taxa, a mudança em pontos, o preço e o gráfico", () => {
 });
 
 it("sem resposta do Tesouro, diz isso", () => {
-  expect(text({ on_date: null, reference: null, items: [] })).toContain("não respondeu agora");
+  expect(text({ on_date: null, reference: null, items: [] })).toContain("ainda não respondeu");
 });

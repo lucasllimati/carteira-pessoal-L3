@@ -75,7 +75,7 @@ export function MoodPanel({
               titles={days.map((d) => formatDate(d.date))}
               baseline={50}
               formatTick={String}
-              help={["A linha é o índice de cada dia. O risco do meio, 50, é o ponto neutro."]}
+              help={["A linha é o índice de cada dia. A linha do meio, 50, é o ponto neutro."]}
               ariaLabel="Índice de medo e ganância em cripto, dia a dia"
             />
           )}
