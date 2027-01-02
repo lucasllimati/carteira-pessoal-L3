@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { squarify } from "./treemap";
+import { dayTint, squarify } from "./treemap";
 
 describe("squarify", () => {
   const items = [
@@ -58,5 +58,19 @@ describe("squarify layout", () => {
         expect(overlapW <= 1e-9 || overlapH <= 1e-9).toBe(true);
       }
     }
+  });
+});
+
+describe("dayTint", () => {
+  it("escreve o sinal e reforça a cor até 3%", () => {
+    expect(dayTint("1.5")).toMatchObject({ color: expect.stringContaining("--gain) 31%") });
+    expect(dayTint("-3").color).toContain("--loss) 50%");
+    expect(dayTint("-40").color).toBe(dayTint("-3").color);
+    expect(dayTint("-3").text).toMatch(/^[-−]3/);
+  });
+
+  it("fica neutro parado ou sem cotação", () => {
+    expect(dayTint("0").color).toBe("var(--mist)");
+    expect(dayTint(null)).toEqual({ text: "sem cotação", color: "var(--mist)" });
   });
 });

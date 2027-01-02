@@ -8,7 +8,18 @@ export type Followed = {
   price: string | null;
   dayChange: string | null;
   owned: boolean;
+  crypto?: boolean;
 };
+
+/** O dólar em reais: está sempre na tela, sem fazer parte da carteira. */
+export const DOLLAR: Followed = {
+  ticker: "BRL=X",
+  currency: "BRL",
+  price: null,
+  dayChange: null,
+  owned: false,
+};
+export const tickerLabel = (ticker: string) => (ticker === DOLLAR.ticker ? "Dólar" : ticker);
 
 /** Os ativos da carteira e, depois, os só acompanhados; cada grupo por código. */
 export function followedAssets(positions: Position[], watch: WatchItem[]): Followed[] {
@@ -20,6 +31,7 @@ export function followedAssets(positions: Position[], watch: WatchItem[]): Follo
     price: item.market_price,
     dayChange: item.day_change_pct,
     owned: isOwned,
+    crypto: item.asset_class === "cripto",
   });
   const sort = (list: Followed[]) => list.sort((a, b) => a.ticker.localeCompare(b.ticker));
   return [
@@ -126,5 +138,5 @@ export function likelyDirection(price: number, now: number): AlertDirection {
 }
 
 export function alertText(alert: PriceAlert): string {
-  return `${alert.direction === "up" ? "Subir" : "Cair"} até ${formatClose(alert.price, alert.currency)}`;
+  return `${alert.direction === "up" ? "subir" : "cair"} até ${formatClose(alert.price, alert.currency)}`;
 }

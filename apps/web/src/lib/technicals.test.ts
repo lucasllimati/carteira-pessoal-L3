@@ -102,6 +102,6 @@ describe("gráfico com indicadores", () => {
       "2026-12-04",
       "2026-12-09",
     ]);
-    expect(alertText(alert("27.00")).replace(/\u00a0/g, " ")).toBe("Cair até R$ 27,00");
+    expect(alertText(alert("27.00")).replace(/\u00a0/g, " ")).toBe("cair até R$ 27,00");
   });
 });

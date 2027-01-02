@@ -17,9 +17,11 @@ import {
   averageLines,
   averageReadings,
   bandLines,
+  DOLLAR,
   type Followed,
   periodStats,
   strengthText,
+  tickerLabel,
   tradeDots,
   visibleAlerts,
 } from "@/lib/technicals";
@@ -63,7 +65,11 @@ export function TechnicalCard({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 id="preco" className={CARD_TITLE}>
-            <AssetLink ticker={asset.ticker} />
+            {asset.ticker === DOLLAR.ticker ? (
+              "Dólar em reais"
+            ) : (
+              <AssetLink ticker={asset.ticker} />
+            )}
           </h2>
           <p className={SUBTITLE}>Preço de fechamento de cada pregão, até ontem.</p>
         </div>
@@ -78,7 +84,8 @@ export function TechnicalCard({
       {state.kind === "error" && <LoadError message={state.message} onRetry={reload} />}
       {chart && chart.points.length < 2 && (
         <p className="text-muted text-sm">
-          O Yahoo não tem preços de {asset.ticker} neste período, ou não respondeu agora.
+          O Yahoo não tem preços de {tickerLabel(asset.ticker)} neste período, ou não respondeu
+          agora.
         </p>
       )}
       {chart && chart.points.length >= 2 && (

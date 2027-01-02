@@ -4,6 +4,7 @@
 - Chegou = algum fechamento guardado desde o dia em que o alerta foi criado, ou a cotação de
   agora, tocou o preço. Os fechamentos contam porque o preço pode tocar e voltar num dia em que
   a pessoa não abriu o app.
+- O dólar (`DOLLAR`) também pode ter alerta, sem estar na carteira.
 - Só com o opt-in de cotações; só os códigos vão ao provedor. Não compra nem vende nada.
 """
 
@@ -25,6 +26,7 @@ from carteira.domain.market import Quote
 from carteira.domain.money import Currency
 
 MAX_ALERTS = 100
+DOLLAR = "BRL=X"  # o código do dólar em reais no provedor
 _ZONE = ZoneInfo("America/Sao_Paulo")
 
 
@@ -101,7 +103,7 @@ class Alerts:
 def add_alert(
     ctx: Alerts, ticker: str, currency: Currency, direction: Direction, price: Decimal
 ) -> None:
-    code = normalize_ticker(ticker)
+    code = DOLLAR if (ticker, currency) == (DOLLAR, Currency.BRL) else normalize_ticker(ticker)
     ctx.ledger.lock_user(ctx.user_id)  # o limite não estoura com dois envios ao mesmo tempo
     rows = ctx.repo.list_for(ctx.user_id)
     wanted = (code, currency.value, direction.value, price)

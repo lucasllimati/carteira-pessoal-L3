@@ -32,6 +32,11 @@ export const getPriceChart = (ticker: string, currency: CurrencyCode, days: Tech
     `/portfolio/price-chart?ticker=${encodeURIComponent(ticker)}&currency=${currency}&days=${days}&quotes=true`,
   );
 
+export type Mood = "extreme_fear" | "fear" | "neutral" | "greed" | "extreme_greed";
+/** Medo e ganância em cripto, de 0 a 100, um por dia (ADR 0064). */
+export type MoodDay = { date: string; value: number; mood: Mood };
+export const getCryptoMood = () => request<MoodDay[]>("/market/crypto-mood?quotes=true");
+
 export type AlertDirection = "up" | "down";
 export type PriceAlert = {
   id: string;

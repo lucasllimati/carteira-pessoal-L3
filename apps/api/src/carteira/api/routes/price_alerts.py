@@ -2,7 +2,8 @@
 
 - `GET /portfolio/price-chart?ticker=&currency=&days=&quotes=true`: fechamentos, médias, bandas
   e IFR de um ativo aberto na carteira em uso, acompanhado ou com alerta, e as negociações da
-  pessoa no período. Outro código = 404: o cache de preços não revela o que outros consultaram.
+  pessoa no período. O dólar (`BRL=X`) está sempre disponível. Outro código = 404: o cache de
+  preços não revela o que outros consultaram.
 - `GET /portfolio/price-alerts?quotes=true`: os alertas e quais chegaram. Sem `quotes`, a lista
   vem sem preço e sem dizer quem chegou; nada sai.
 - `POST` e `DELETE /portfolio/price-alerts`: alerta de outra pessoa = 404.
@@ -136,6 +137,8 @@ def price_chart(
     known |= {row.ticker for row in watch.list_rows(user_id) if row.currency == currency}
     alerts = PriceAlertRepository(db).list_for(user_id)
     known |= {row.ticker for row in alerts if row.currency == currency}
+    if money is Currency.BRL:
+        known.add(cases.DOLLAR)  # igual para todo mundo: não diz nada de ninguém
     if code not in known:
         raise HTTPException(
             status.HTTP_404_NOT_FOUND, "Este ativo não está na sua carteira nem na sua lista."

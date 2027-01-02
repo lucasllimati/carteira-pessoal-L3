@@ -252,7 +252,9 @@ class YahooQuoteProvider:
         self._dollar_lock = Lock()
 
     def get_quotes(self, tickers: Mapping[str, Currency]) -> dict[str, Quote]:
-        wanted = [(t, c) for t, c in sorted(tickers.items()) if _VALID_TICKER.fullmatch(t)]
+        wanted = [
+            (t, c) for t, c in sorted(tickers.items()) if _VALID_TICKER.fullmatch(t) or t == DOLLAR
+        ]
         return self._collect(self._get_one, wanted, self._executor)
 
     def get_symbols(self, symbols: Mapping[str, Currency]) -> dict[str, Quote]:

@@ -51,7 +51,7 @@ from carteira.application.finance.payables import to_pay
 from carteira.application.finance.receivables import reminders
 from carteira.application.finance.recurring import month_occurrences, with_missing
 from carteira.application.finance.warranties import list_warranties
-from carteira.application.price_alerts import reached
+from carteira.application.price_alerts import DOLLAR, reached
 from carteira.application.tax import tax_report
 from carteira.core.crypto import DecryptionError, Keys
 from carteira.domain.calendar import YearMonth
@@ -509,7 +509,11 @@ def alert_notices(
 ) -> list[Notice]:
     """Alertas que o preço de agora alcança: uma vez cada. O texto não leva o valor."""
     return [
-        Notice(f"alert:{row.id}", f"{row.ticker} chegou ao preço do seu alerta", "/analise/grafico")
+        Notice(
+            f"alert:{row.id}",
+            f"{'Dólar' if row.ticker == DOLLAR else row.ticker} chegou ao preço do seu alerta",
+            "/analise/grafico",
+        )
         for row in rows
         if (quote := quotes.get(row.ticker)) is not None
         and quote.price.currency.value == row.currency

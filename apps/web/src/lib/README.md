@@ -91,7 +91,7 @@
 | `month-average.test.ts` | Testes de `month-average.ts`. |
 | `reference-mix.ts` | Carteira de referência: mistura de índices com os pesos da pessoa (`blend`, base 100, sem rebalancear) e a leitura dos pesos guardados no navegador. |
 | `reference-mix.test.ts` | Testes Vitest da mistura, do dia sem dado, dos pesos recusados e do texto. |
-| `treemap.ts` | `squarify`: mapa de blocos "squarified" (Bruls, Huizing e van Wijk): área proporcional ao valor, retângulos o mais quadrados possível, só para desenhar. |
+| `treemap.ts` | `squarify`: mapa de blocos "squarified" (Bruls, Huizing e van Wijk): área proporcional ao valor, retângulos o mais quadrados possível, só para desenhar. `dayTint`: texto e cor de cada ativo no mapa do dia. |
 | `treemap.test.ts` | Testes Vitest do mapa de blocos: área proporcional dentro da caixa, retângulos perto de quadrados, item sem valor, item único e cobertura da caixa sem sobreposição. |
 | `pace.ts` | Ritmo real: `goalArrival(série, meta, mês atual)` (pelo crescimento médio do patrimônio nos 12 meses **fechados**, sem o mês em curso, o mês em que a meta chega; o que falta sai da mesma série, com a bolsa pelo custo, e volta em `missing`; já batida pela série = mês atual; `null` sem crescimento ou além de 50 anos). `arrivalText`: a frase da meta a partir desse resultado. Centavos em `BigInt`. Um mês só: "no último mês fechado". `incomeArrival` escreve a mesma frase para a renda passiva. |
 | `pace.test.ts` | Testes Vitest do ritmo real: média de 12 meses, histórico curto, sem entrada líquida, mês em que a meta chega, sem crescimento e além de 50 anos; bordas (mês sem registro no meio, dia 31, 29/02, 600 × 601 meses, série negativa, virada de ano). |
@@ -169,6 +169,7 @@
 | `theme.test.ts` | Testes Vitest dos temas: ordem, lembrar e ignorar valor desconhecido, armazenamento bloqueado e `localStorage` que lança, tema em memória com aviso, troca vinda de outra aba e o script do `<head>` (antes da pintura e acompanhando outra aba). |
 | `active-portfolio.test.ts` | Testes Vitest da carteira ativa: lembra e esquece o id, armazenamento bloqueado e valor que não é UUID, header em todo pedido, volta para a principal repetindo só a leitura (gravação vira erro). |
 | `technicals.ts` | Tela Gráfico: lista de ativos, linhas, pontos das negociações e a leitura dos indicadores. |
+| `mood.ts` | Medo e ganância em cripto: nomes das faixas e as comparações do quadro. |
 | `treasury-rates.test.ts` | Testes de `treasury-rates.ts`. |
 | `treasury-rates.ts` | Taxas do Tesouro: grupos, texto da taxa, mudança em pontos e a soma do prêmio do preço teto. |
 | `technicals.test.ts` | Testes de `technicals.ts`. |

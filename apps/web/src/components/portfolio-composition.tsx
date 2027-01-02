@@ -1,8 +1,11 @@
 "use client";
 
+import { useState } from "react";
+
 import { TreemapChart, type TreemapGroup } from "@/components/charts/treemap-chart";
 import { ClassMonths } from "@/components/class-months";
 import { SignedMoney } from "@/components/finance";
+import { Segmented } from "@/components/segmented";
 import type { AssetClass, CurrencySummary, CustomClass, MonthlyGains, Position } from "@/lib/api";
 import { classColor, classKey, classNameOf, classOptions } from "@/lib/class-key";
 import { CLASS_LABEL } from "@/lib/classes";
@@ -14,7 +17,12 @@ import {
   type CurrencyCode,
 } from "@/lib/format";
 import { gainSteps, waterfallBars } from "@/lib/insights";
+import { dayTint } from "@/lib/treemap";
 
+const VIEWS = [
+  { value: "class", label: "Por classe" },
+  { value: "day", label: "Variação de hoje" },
+] as const;
 const CLASS_ORDER = Object.keys(CLASS_LABEL) as AssetClass[];
 
 /**
@@ -41,6 +49,9 @@ export function PortfolioComposition({
   /** O ganho mês a mês; sem ele (cotações desligadas ou ainda carregando), só a cascata. */
   months?: MonthlyGains["months"];
 }) {
+  const [view, setView] = useState<"class" | "day">("class");
+  const hasDay = positions.some((p) => p.day_change_pct !== null);
+  const byDay = hasDay && view === "day";
   const open = positions.filter((p) => toChartNumber(p.market_value ?? p.total_cost) > 0);
   // As classes das duas moedas: em "Tudo", ações e stocks aparecem lado a lado.
   const options = new Map(
@@ -62,6 +73,7 @@ export function PortfolioComposition({
           value: toChartNumber(p.market_value ?? p.total_cost),
           valueText: formatMoney(p.market_value ?? p.total_cost, currency, hidden),
           shareText: formatShare(p.weight_pct, hidden),
+          ...(byDay ? { day: dayTint(p.day_change_pct) } : {}),
         })),
     }));
 
@@ -71,14 +83,19 @@ export function PortfolioComposition({
       className="bg-surface grid gap-8 rounded-2xl p-5 sm:p-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]"
     >
       <div className="flex flex-col gap-3">
-        <div>
-          <h2 id="composicao" className="font-display text-lg font-semibold">
-            Onde a carteira está concentrada
-          </h2>
-          <p className="text-muted text-sm">
-            Cada bloco é um ativo, do tamanho do que ele vale hoje (o custo, sem cotação), agrupado
-            pela classe. O % é sobre a carteira inteira, que soma também a renda fixa.
-          </p>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 flex-1 basis-64">
+            <h2 id="composicao" className="font-display text-lg font-semibold">
+              Onde a carteira está concentrada
+            </h2>
+            <p className="text-muted text-sm">
+              Cada bloco é um ativo, do tamanho do que ele vale hoje (o custo, sem cotação),
+              agrupado pela classe. O % é sobre a carteira inteira, que soma também a renda fixa.
+            </p>
+          </div>
+          {hasDay && !hidden && (
+            <Segmented label="Cor dos blocos" options={VIEWS} value={view} onChange={setView} />
+          )}
         </div>
         {groups.length === 0 ? (
           <p className="text-muted text-sm">Nenhuma posição aberta nesta moeda.</p>

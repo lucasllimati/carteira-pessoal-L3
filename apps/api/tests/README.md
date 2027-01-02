@@ -64,6 +64,7 @@
 | `adapters/market_data/test_cvm_bonuses.py` | Bonificações da CVM: preço e comunicado pelo código, última versão, link de outro site e leilão de frações descartados, falha não deixa resposta pela metade. |
 | `adapters/market_data/test_cvm_notices.py` | Comunicados da CVM: tipos que entram e ficam de fora, dia da assembleia, só links oficiais em https, arquivo do ano anterior em janeiro e fonte fora do ar. |
 | `adapters/market_data/test_ibge.py` | IPCA por grupo: resposta completa, incompleta ou estranha, uma consulta por dia e falha que não apaga a boa. |
+| `adapters/market_data/test_crypto_mood.py` | Medo e ganância: ordem dos dias, resposta estranha, um pedido por hora e as faixas. |
 | `adapters/market_data/test_cvm_quotas.py` | Cota diária dos fundos: última cota do mês, mês anterior, subclasses, arquivo quebrado ou grande demais. |
 | `api/test_trash_routes.py` | Lixeira: cada tipo volta como estava, o que não cabe mais fica, isolamento, 30 dias e exportação. |
 | `api/test_fgts_routes.py` | Saldos do FGTS: total pelo último de cada empregador e isolamento. |
@@ -165,6 +166,7 @@
 | `api/test_price_ranges_routes.py` | `GET /portfolio/price-ranges` (banco real, provedor falso): as quatro janelas, lista em dólar à parte, sem `quotes` nada sai e nem o cache é lido, só códigos e nunca hoje, login e cabeçalho do app, isolamento (lista e carteira de outra pessoa = 404), teto, moeda inválida, 429/503 na trava própria e 422 sem detalhe interno. E `GET /portfolio/price-trends`: variações e pontos, sem `quotes` nada sai, login, cabeçalho, período conhecido e isolamento. |
 | `api/test_price_alerts_routes.py` | Gráfico (indicadores, negociações, só ativos da pessoa) e alertas: quais chegaram, repetição, exportação, isolamento, login e cabeçalho. |
 | `api/test_treasury_rates_routes.py` | Taxas do Tesouro: só o que tem preço de compra, antes e agora, sem cotações não baixa, login e cabeçalho. |
+| `api/test_crypto_mood_routes.py` | Medo e ganância: só com cotações, login, cabeçalho e fonte desligada. |
 | `api/test_snapshot_routes.py` | A carteira numa data passada e hoje: quantidade e valor, custo sem preço, dólar à parte, sem cotações nada sai, só data passada, limite de ativos, uma por pessoa e isolamento entre pessoas e carteiras. |
 | `api/test_watchlist_routes.py` | Ativos nunca negociados com teto e nota, cotação e distância até o teto só com opt-in, atualizar e remover, validação de preço, nota, moeda e código, nota com CPF, cartão ou conta recusada e nota comum aceita, limite da lista, auditoria sem valores, exportação v5, **isolamento**, login e anti-CSRF. |
 | `api/test_notices_routes.py` | Uma linha por comunicado, marca que fica depois que ele sai da fonte, só os dos ativos da pessoa, isolamento, login e cabeçalho. |

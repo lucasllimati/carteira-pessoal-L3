@@ -8,7 +8,7 @@ import { BTN_PRIMARY, CARD, CARD_TITLE, FIELD, LABEL, ROW_QUIET, SUBTITLE } from
 import * as api from "@/lib/api";
 import { formatClose, formatDate, toChartNumber } from "@/lib/format";
 import { DECIMAL_HINT, parseDecimalInput } from "@/lib/forms";
-import { alertText, type Followed, likelyDirection } from "@/lib/technicals";
+import { alertText, type Followed, likelyDirection, tickerLabel } from "@/lib/technicals";
 
 /** Cria o alerta do ativo escolhido e lista os de todos, com os que chegaram primeiro. */
 export function AlertsCard({
@@ -65,7 +65,7 @@ export function AlertsCard({
     }
   }
   const remove = async (alert: api.PriceAlert) => {
-    const sure = await ask(`${alert.ticker}: ${alertText(alert)}.`, {
+    const sure = await ask(`${tickerLabel(alert.ticker)}, ${alertText(alert)}.`, {
       title: "Excluir este alerta?",
       confirmLabel: "Excluir",
     });
@@ -86,11 +86,11 @@ export function AlertsCard({
       <form
         onSubmit={(event) => void submit(event)}
         noValidate
-        aria-label={`Novo alerta de ${asset.ticker}`}
+        aria-label={`Novo alerta de ${tickerLabel(asset.ticker)}`}
         className="flex flex-wrap items-end gap-3"
       >
         <label className={`${LABEL} w-full sm:w-48`}>
-          Avisar quando {asset.ticker}
+          Avisar quando {tickerLabel(asset.ticker)}
           <select
             value={direction}
             onChange={(event) => setChosen(event.target.value as api.AlertDirection)}
@@ -125,7 +125,8 @@ export function AlertsCard({
               className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2"
             >
               <span>
-                <span className="font-semibold">{alert.ticker}</span> {alertText(alert)}
+                <span className="font-semibold">{tickerLabel(alert.ticker)}</span>{" "}
+                {alertText(alert)}
                 {alert.price_now !== null && (
                   <span className="text-muted">
                     {" "}
@@ -143,7 +144,7 @@ export function AlertsCard({
                   type="button"
                   disabled={busy}
                   onClick={() => void remove(alert)}
-                  aria-label={`Excluir o alerta de ${alert.ticker}: ${alertText(alert)}`}
+                  aria-label={`Excluir o alerta de ${tickerLabel(alert.ticker)}: ${alertText(alert)}`}
                   className={ROW_QUIET}
                 >
                   Excluir

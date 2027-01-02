@@ -1,10 +1,11 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
-import type { PriceAlert, PriceChart } from "@/lib/api";
+import type { MoodDay, PriceAlert, PriceChart } from "@/lib/api";
 import type { Followed } from "@/lib/technicals";
 
 import { AlertsCard } from "./alerts-card";
+import { MoodPanel } from "./mood-card";
 import { TechnicalCard } from "./technical-card";
 
 vi.mock("@/components/confirm-dialog", () => ({ useConfirm: () => async () => true }));
@@ -83,6 +84,29 @@ describe("gráfico e alertas", () => {
     const shown = text(
       <AlertsCard asset={ASSET} alerts={[ALERT]} reload={async () => undefined} />,
     );
-    expect(shown).toMatch(/Cair até R\$ 29,00 · agora R\$ 28,50 Chegou em 09\/12\/2026/);
+    expect(shown).toMatch(/cair até R\$ 29,00 · agora R\$ 28,50 Chegou em 09\/12\/2026/);
+  });
+});
+
+describe("medo e ganância em cripto", () => {
+  const panel = (data: MoodDay[]) =>
+    text(<MoodPanel state={{ kind: "ready", data }} reload={async () => undefined} />);
+
+  it("diz o índice de hoje, o de antes e a fonte", () => {
+    const days: MoodDay[] = Array.from({ length: 31 }, (_, i) => ({
+      date: `2026-12-${String(i + 1).padStart(2, "0")}`,
+      value: i === 30 ? 19 : 60,
+      mood: i === 30 ? "extreme_fear" : "greed",
+    }));
+    const page = panel(days);
+    expect(page).toMatch(/19 Medo extremo em 31\/12\/2026/);
+    expect(page).toMatch(/Há 7 dias 60 Ganância/);
+    expect(page).toContain("Há 30 dias");
+    expect(page).not.toContain("Há um ano");
+    expect(page).toContain("alternative.me");
+  });
+
+  it("avisa quando a fonte não respondeu", () => {
+    expect(panel([])).toContain("A fonte não respondeu agora.");
   });
 });

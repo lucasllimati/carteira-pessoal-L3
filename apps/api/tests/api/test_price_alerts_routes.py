@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from tests.api.test_price_ranges_routes import TODAY, FakeHistory, login_with_portfolio, watch
+from test_price_ranges_routes import TODAY, FakeHistory, login_with_portfolio, watch
 
 from carteira.api.deps import today
 from carteira.api.routes.portfolio import get_history_provider, get_quote_provider
@@ -124,3 +124,16 @@ def test_login_and_the_web_header_are_required(api: TestClient, path: str) -> No
     assert api.get(path, headers=WEB).status_code == 401
     login_with_portfolio(api)
     assert api.get(path).status_code == 403
+
+
+def test_the_dollar_is_for_everyone_and_can_have_an_alert(
+    api: TestClient, history: FakeHistory
+) -> None:
+    login_with_portfolio(api)
+    url = f"{CHART}?ticker=BRL%3DX&quotes=true"
+
+    assert api.get(url, headers=WEB).json()["points"]
+    assert api.get(f"{url}&currency=USD", headers=WEB).status_code == 404
+    assert add(api, ticker="BRL=X", price="6.00") == 204
+    assert add(api, ticker="EURBRL=X") == 422
+    assert [a["ticker"] for a in alerts(api)] == ["BRL=X"]

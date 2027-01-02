@@ -193,6 +193,7 @@ Qual rende mais depois do imposto? Compara até seis opções, e a conta se refa
 - **De onde veio o resultado:** por classe, e os ativos que mais ajudaram ou atrapalharam.
 - **Mês a mês:** quanto a bolsa ganhou ou perdeu em cada um dos últimos 12 meses, o melhor e o pior, e quantos foram positivos. Embaixo, o **Resumo do mês** de cada ativo ou tipo: começo, o que entrou, proventos, fim e ganho.
 - **Como a carteira mudou:** hoje contra uma data.
+- **Onde a carteira está concentrada:** um mapa com um bloco por ativo, do tamanho do que vale. Escolha **Variação de hoje** para ver em verde quem subiu e em vermelho quem caiu.
 - **De onde veio o ganho** e, abaixo, **Quanto cada tipo somou por mês**.
 - **Quanto custa a carteira por ano**, rankings e ganho do dólar.
 - **Resumo para o assessor:** um arquivo com ou sem valores.
@@ -213,8 +214,9 @@ Os seus fundos lado a lado: P/VP de hoje e médio, rendimento, vacância, cotist
 
 ## Análise: Gráfico (`/analise/grafico`)
 
-- **Ativos:** os da carteira e os que você acompanha, com o preço e a variação do dia. Toque num para ver o gráfico; "Acompanhar" põe um novo.
+- **Ativos:** os da carteira e os que você acompanha, com o preço e a variação do dia. Toque num para ver o gráfico; "Acompanhar" põe um novo. O **Dólar** está sempre no fim da lista.
 - **Gráfico do preço** em 1, 3 e 6 meses, 12 meses ou 3 anos, com as médias de 20, 50 e 200 pregões e os dias em que você comprou e vendeu. As bandas de Bollinger aparecem se você marcar. Toque num nome da legenda para esconder a linha.
+- **Medo e ganância em cripto:** aparece no gráfico de uma cripto sua, de 0 a 100, com o de 7 e 30 dias e um ano atrás. Mostra o humor do mercado, não o que fazer.
 - **Força do movimento (IFR):** de 0 a 100, se o preço subiu ou caiu rápido nos últimos pregões.
 - **Alertas de preço:** avisar quando um ativo **subir** ou **cair** até um valor. O que chegou aparece na Visão geral e, com os avisos de preço ligados em Conta, no celular, uma vez por dia.
 - O app não compra nem vende: para negociar, use a corretora.
