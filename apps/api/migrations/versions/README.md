@@ -122,3 +122,4 @@ Ao criar uma migração, adicione a linha aqui e atualize `docs/architecture/mod
 | `20270122_0116_watch_priority.py` | `0116` | `watchlist_items.priority`: a nota de 1 a 5 de quanto a pessoa quer comprar. Voltar apaga só isso. |
 | `20270123_0117_notice_marks.py` | `0117` | `notice_marks`: comunicados vistos, para depois e dispensados, com título e link. Voltar apaga a tabela. |
 | `20270124_0118_basket_prices.py` | `0118` | `basket_prices`: preços da cesta fixa da pessoa. Voltar apaga a tabela. |
+| `20270125_0119_price_alerts.py` | `0119` | `price_alerts`: alertas de preço da pessoa. Voltar apaga a tabela. |

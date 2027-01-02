@@ -183,6 +183,14 @@ function AssetPage({ code }: { code: string }) {
           )}
           {position && (
             <Link
+              href={`/analise/grafico?ativo=${encodeURIComponent(code)}`}
+              className={BTN_SECONDARY}
+            >
+              Gráfico
+            </Link>
+          )}
+          {position && (
+            <Link
               href={`/analise/comparar?a=${encodeURIComponent(code)}`}
               className={BTN_SECONDARY}
             >

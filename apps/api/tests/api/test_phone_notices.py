@@ -297,6 +297,25 @@ def test_prices_only_leave_for_who_asked(
     assert check(session_factory, push, tomorrow + timedelta(days=1), market) == 0
 
 
+def test_a_price_alert_rings_once_and_only_for_who_asked(
+    api: TestClient, push: FakePush, session_factory: sessionmaker[Session]
+) -> None:
+    sign_up(api)
+    for direction, price in (("down", "30"), ("down", "20")):
+        body = {"ticker": "PETR4", "currency": "BRL", "direction": direction, "price": price}
+        assert api.post("/portfolio/price-alerts", json=body, headers=WEB).status_code == 204
+    turn_on(api)
+    market = FakeMarket()
+    assert check(session_factory, push, market=market) == 0
+    assert market.asked == []
+
+    turn_on(api, prices=True)
+    tomorrow = MORNING + timedelta(days=1)
+    assert check(session_factory, push, tomorrow, market) == 1
+    assert titles(session_factory, tomorrow) == ["PETR4 chegou ao preço do seu alerta"]
+    assert check(session_factory, push, tomorrow + timedelta(days=1), market) == 0
+
+
 def test_an_old_quote_says_nothing(
     api: TestClient, push: FakePush, session_factory: sessionmaker[Session]
 ) -> None:

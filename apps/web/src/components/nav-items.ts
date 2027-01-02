@@ -192,6 +192,7 @@ export const SECTIONS: readonly (readonly Tab[])[] = [
     { href: "/analise/oportunidades", label: "Oportunidades" },
     { href: "/analise/acoes", label: "Ações" },
     { href: "/analise/fiis", label: "FIIs" },
+    { href: "/analise/grafico", label: "Gráfico" },
     { href: "/analise/comparar", label: "Comparar" },
     { href: "/analise/risco", label: "Risco" },
     { href: "/analise/simulador", label: "Simulador" },
@@ -199,6 +200,7 @@ export const SECTIONS: readonly (readonly Tab[])[] = [
   [
     { href: "/renda-fixa", label: "Renda fixa e outros" },
     { href: "/renda-fixa/comparador", label: "Comparador" },
+    { href: "/renda-fixa/tesouro", label: "Tesouro" },
     { href: "/reserva", label: "Reserva de emergência" },
   ],
   [
@@ -237,9 +239,11 @@ export const ADVANCED: ReadonlySet<string> = new Set([
   "/cadastro",
   "/analise/acoes",
   "/analise/fiis",
+  "/analise/grafico",
   "/analise/comparar",
   "/analise/simulador",
   "/renda-fixa/comparador",
+  "/renda-fixa/tesouro",
   "/aluguel",
   "/resumo",
   "/revisao",

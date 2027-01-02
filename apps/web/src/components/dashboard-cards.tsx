@@ -249,6 +249,11 @@ const ALERT: Record<
     href: "/analise/oportunidades",
     action: "Ver",
   },
+  price_alert: {
+    text: (n) => `${count(n, "alerta")} de preço: o valor que você marcou chegou.`,
+    href: "/analise/grafico#alertas",
+    action: "Ver",
+  },
   watch_below_ceiling: {
     text: (n) => `${count(n, "ativo")} da lista de acompanhamento abaixo do preço teto.`,
     href: "/analise/oportunidades",

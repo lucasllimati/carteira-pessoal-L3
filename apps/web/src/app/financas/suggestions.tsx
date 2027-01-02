@@ -176,6 +176,9 @@ export function recurringSuggestionActions(
   return actions;
 }
 
+/** Quantos textos aparecem antes de "Ver os N textos". */
+const TEXTS_SHOWN = 5;
+
 export function RuleSuggestions({
   items,
   categories,
@@ -187,7 +190,9 @@ export function RuleSuggestions({
   hidden: boolean;
   onAccepted: (recategorized: number) => Promise<void>;
 }) {
+  const [all, setAll] = useState(false);
   if (items.length === 0 || categories.length === 0) return null;
+  const shown = all || items.length <= TEXTS_SHOWN + 1 ? items : items.slice(0, TEXTS_SHOWN);
   return (
     <section aria-labelledby="textos-repetidos" className="flex flex-col gap-3">
       <div>
@@ -200,7 +205,7 @@ export function RuleSuggestions({
         </p>
       </div>
       <ul className="bg-surface divide-line divide-y rounded-2xl">
-        {items.map((item) => (
+        {shown.map((item) => (
           <SuggestionRow
             key={item.pattern}
             title={suggestionName(item.pattern)}
@@ -228,6 +233,15 @@ export function RuleSuggestions({
           />
         ))}
       </ul>
+      {shown.length < items.length && (
+        <button
+          type="button"
+          onClick={() => setAll(true)}
+          className={`${BTN_SECONDARY} self-start`}
+        >
+          Ver os {items.length} textos
+        </button>
+      )}
     </section>
   );
 }

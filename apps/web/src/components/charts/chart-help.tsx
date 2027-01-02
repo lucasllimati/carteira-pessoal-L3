@@ -95,6 +95,11 @@ export const TREEMAP_HELP = [
   "A cor é a classe. Os blocos pequenos demais para o nome estão na tabela embaixo.",
 ];
 
+export const DAY_MAP_HELP = [
+  "Cada bloco é um ativo: quanto maior o bloco, maior o peso na carteira.",
+  "Verde subiu hoje e vermelho caiu; a cor fica mais forte até 3%. Cinza: parado ou sem cotação.",
+];
+
 export const DONUT_HELP = [
   "Cada fatia é uma parte do total, na mesma cor da lista ao lado.",
   "Toque ou passe o mouse numa fatia ou na lista para ver a parte no centro.",

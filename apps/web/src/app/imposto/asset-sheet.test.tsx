@@ -91,4 +91,12 @@ describe("ficha do IRPF por ativo", () => {
   it("sem ativo, diz o porquê", () => {
     expect(html([])).toContain("Nenhuma ação, FII, ETF ou BDR em carteira");
   });
+
+  it("recolhe cada ficha e oferece a busca só quando há muitos ativos", () => {
+    const many = Array.from({ length: 6 }, (_, i) => ({ ...ITSA, ticker: `ABC${i}3` }));
+
+    expect(html([ITSA])).not.toContain("Buscar ativo");
+    expect(html([ITSA])).toMatch(/<details class="group"><summary/);
+    expect(html(many)).toContain("Buscar ativo");
+  });
 });

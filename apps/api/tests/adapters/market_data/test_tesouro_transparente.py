@@ -93,6 +93,25 @@ def test_history_keeps_the_last_published_day_of_each_month() -> None:
     assert len(seen) == 1
 
 
+def test_the_purchase_rate_is_kept_only_while_there_is_a_price_to_buy() -> None:
+    rows = [
+        "Tesouro IPCA+;15/05/2035;30/10/2026;7,40;7,52;2400,00;2380,00;2380,00",
+        "Tesouro IPCA+;15/05/2035;30/11/2026;7,21;7,33;2420,00;2400,00;2400,00",
+        "Tesouro Prefixado;01/01/2029;30/11/2026;14,0;14,1;0,00;699,50;699,50",
+    ]
+    built, _ = provider(ok("\n".join([tt.HEADER, *rows]).encode()))
+    ipca = (TreasuryBond.IPCA, date(2035, 5, 15))
+    prefixed = (TreasuryBond.PREFIXED, date(2029, 1, 1))
+    prices = built.prices()
+
+    assert prices[ipca].purchase_rate == Decimal("7.21")
+    assert prices[ipca].purchase_price == Decimal("2420.00")
+    assert prices[prefixed].purchase_rate is None
+    assert prices[prefixed].purchase_price is None
+    assert [rate for _, rate in built.rate_history(ipca)] == [Decimal("7.40"), Decimal("7.21")]
+    assert built.rate_history(prefixed) == []
+
+
 def test_provider_downloads_the_public_file_without_any_personal_data() -> None:
     built, seen = provider(ok(GOLDEN))
     prices = built.prices()

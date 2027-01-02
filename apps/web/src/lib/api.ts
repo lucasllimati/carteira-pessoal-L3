@@ -31,6 +31,8 @@ export * from "./api/payables";
 export * from "./api/planning";
 export * from "./api/portfolio";
 export * from "./api/prices";
+export * from "./api/technicals";
+export * from "./api/treasury";
 export * from "./api/funding";
 export * from "./api/links";
 export * from "./api/notices";

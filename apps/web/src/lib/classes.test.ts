@@ -64,9 +64,10 @@ describe("CLASS_COLOR", () => {
       expect(new Set(colors).size).toBe(colors.length);
     }
   });
-  it("keeps the same color for a class in both currencies", () => {
-    expect(CLASS_COLOR.renda_fixa).toBe(CLASS_COLOR.renda_fixa);
-    expect(CLASS_COLOR.acoes).not.toBe(CLASS_COLOR.fiis);
+  it("tells a class from its relative abroad, since both share the charts in reais", () => {
+    const colors = Object.values(CLASS_COLOR).filter((c) => c !== "var(--cat-other)");
+    expect(new Set(colors).size).toBe(colors.length);
+    expect(CLASS_COLOR.stocks).toContain("var(--cat-1)");
   });
 });
 

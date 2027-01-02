@@ -398,7 +398,8 @@ function PlanForm({ currency, hidden }: { currency: CurrencyCode; hidden: boolea
       <p className="text-muted text-sm">
         O aporte vai para as classes que estão abaixo da meta, na proporção do que falta para cada
         uma. Com peso-alvo por ativo, o valor da classe é dividido entre os ativos do mesmo jeito,
-        sem os que estão acima do preço teto. Ninguém precisa vender nada.
+        sem os que estão acima do preço teto. Em cada classe, vem antes quem tem a sua maior nota na
+        lista de acompanhamento; a nota não muda o valor. Ninguém precisa vender nada.
       </p>
       <div className="flex flex-wrap items-end gap-3">
         <label className={`${LABEL} min-w-40 flex-1`}>
@@ -481,6 +482,11 @@ export function PlanTickers({
             <li key={ticker.ticker} className="flex items-baseline justify-between gap-3">
               <span>
                 <span className="font-medium">{ticker.ticker}</span>
+                {ticker.priority != null && (
+                  <span className="border-line ml-2 rounded-full border px-2 py-0.5 text-xs">
+                    nota {ticker.priority}
+                  </span>
+                )}
                 {ticker.quantity !== null && ticker.price !== null && (
                   <span className="text-muted ml-2 text-xs tabular-nums">
                     {ticker.quantity === "0"

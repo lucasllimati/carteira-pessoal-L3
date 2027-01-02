@@ -822,12 +822,12 @@ class FinanceRepository:
         start: date,
         end: date,
         account_ids: Collection[uuid.UUID],
-    ) -> list[tuple[uuid.UUID, uuid.UUID, Decimal]]:
-        """(id, conta, valor) dos lançamentos fora de transferência no intervalo e nessas
-        contas, sem ler as colunas cifradas nem montar a linha inteira."""
+    ) -> list[tuple[uuid.UUID, uuid.UUID, Decimal, date, bytes]]:
+        """(id, conta, valor, dia, descrição cifrada) dos lançamentos fora de transferência no
+        intervalo e nessas contas, sem montar a linha inteira."""
         row = FinanceTransactionRow
         found = self._session.execute(
-            select(row.id, row.account_id, row.amount).where(
+            select(row.id, row.account_id, row.amount, row.posted_on, row.description).where(
                 row.user_id == user_id,
                 row.posted_on >= start,
                 row.posted_on <= end,
@@ -835,7 +835,7 @@ class FinanceRepository:
                 row.account_id.in_(list(account_ids)),
             )
         ).all()
-        return [(r.id, r.account_id, r.amount) for r in found]
+        return [(r.id, r.account_id, r.amount, r.posted_on, r.description) for r in found]
 
     def posted_amounts(
         self,

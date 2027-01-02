@@ -144,7 +144,7 @@ def _window(window: WindowRange, change: Decimal | None) -> WindowOut:
 
 
 @contextmanager
-def _guarded(gate: ReportGate, user_id: UUID, what: str) -> Iterator[None]:
+def guarded(gate: ReportGate, user_id: UUID, what: str) -> Iterator[None]:
     """Uma conta por pessoa de cada vez e os erros do cálculo em respostas da API."""
     try:
         with gate.slot(user_id):
@@ -186,7 +186,7 @@ def price_ranges(
     sources = cases.RangeSources(
         ledger=repo, watchlist=watch, prices=prices, history=history_provider
     )
-    with _guarded(gate, user_id, "A faixa de preço"):
+    with guarded(gate, user_id, "A faixa de preço"):
         found = cases.load_price_ranges(sources, user_id, currency=money, today=today)
     return PriceRangesOut(
         currency=money,
@@ -247,7 +247,7 @@ def price_trends(
     money = Currency(currency)
     found: dict[str, PriceTrend] = {}
     if quotes:
-        with _guarded(gate, user_id, "A busca dos gráficos de preço"):
+        with guarded(gate, user_id, "A busca dos gráficos de preço"):
             found = load_price_trends(
                 repo,
                 prices,

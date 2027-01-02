@@ -23,6 +23,7 @@ from carteira.adapters.persistence.notices import NoticeMarkRepository
 from carteira.adapters.persistence.passkeys import PasskeyRepository
 from carteira.adapters.persistence.phones import PhoneRepository
 from carteira.adapters.persistence.portfolios import PortfolioRepository
+from carteira.adapters.persistence.price_alerts import PriceAlertRepository
 from carteira.adapters.persistence.reasons import PurchaseReasonRepository
 from carteira.adapters.persistence.repositories import (
     AllocationRepository,
@@ -153,6 +154,7 @@ def _account_data(user_repo: Users, session_repo: Sessions, db: DbSession) -> ac
         phones=PhoneRepository(db),
         reasons=PurchaseReasonRepository(db),
         basket=BasketRepository(db),
+        price_alerts=PriceAlertRepository(db),
         fgts=FgtsRepository(db),
         two_factor=TwoFactorRepository(db),
         portfolios=PortfolioRepository(db),

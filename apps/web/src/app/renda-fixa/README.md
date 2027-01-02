@@ -17,6 +17,7 @@
 | `maturity-card.tsx` | "Quando o dinheiro volta": colunas por ano de vencimento, empilhadas por indexador, e o saldo por prazo (`lib/maturity-ladder.ts`). |
 | `matured-card.tsx` | "Venceu": o dinheiro que caiu no extrato ao lado do investimento vencido, para encerrar com um clique (e tirar a entrada da renda); depois, para onde ele pode ir (`lib/matured.ts`). |
 | `comparador/page.tsx`, `comparador/comparator-view.tsx` | "Qual rende mais depois do imposto?" (`/renda-fixa/comparador`): valor, data e até seis opções; o resultado vem do maior líquido para o menor, com o imposto, a taxa líquida e o CDB equivalente (caso rf-002). Nada é salvo; escondido com os valores ocultos. |
+| `tesouro/page.tsx`, `tesouro/treasury-view.tsx`, `tesouro/rates-card.tsx` | Aba Tesouro (`/renda-fixa/tesouro`, ADR 0063): a taxa de cada título por tipo, quanto mudou e o gráfico de três anos. Teste em `tesouro/rates-card.test.tsx`. |
 
 ## O que a tela mostra
 

@@ -22,6 +22,7 @@ from carteira.adapters.market_data.bcb import (
     BcbPtaxProvider,
     BcbSelicProvider,
 )
+from carteira.adapters.market_data.crypto_mood import AlternativeMeProvider
 from carteira.adapters.market_data.cvm_quotas import CvmQuotaProvider
 from carteira.adapters.market_data.ibge import IbgePriceProvider
 from carteira.adapters.market_data.tesouro_transparente import TesouroTransparenteProvider
@@ -80,6 +81,7 @@ from carteira.domain.benchmark import RateProvider, SelicProvider
 from carteira.domain.finance.price_inflation import GroupPriceProvider
 from carteira.domain.fixed_income import TreasuryPriceProvider
 from carteira.domain.market import UsdBuyRateProvider, UsdRateProvider
+from carteira.domain.market_mood import CryptoMoodProvider
 from carteira.domain.portfolio.fund_quota import FundQuotaProvider
 
 logger = logging.getLogger(__name__)
@@ -570,6 +572,18 @@ def get_price_group_provider(request: Request) -> GroupPriceProvider | None:
     """IPCA por grupo do IBGE; `None` com BENCHMARKS_ENABLED=false."""
     settings: Settings = request.app.state.settings
     return _ibge_prices() if settings.benchmarks_enabled else None
+
+
+@lru_cache(maxsize=1)
+def _crypto_mood() -> AlternativeMeProvider:
+    """Um por processo: a resposta vale para todos (ADR 0064)."""
+    return AlternativeMeProvider()
+
+
+def get_crypto_mood_provider(request: Request) -> CryptoMoodProvider | None:
+    """Medo e ganância em cripto; `None` com BENCHMARKS_ENABLED=false."""
+    settings: Settings = request.app.state.settings
+    return _crypto_mood() if settings.benchmarks_enabled else None
 
 
 @lru_cache(maxsize=1)

@@ -53,6 +53,7 @@ export function WeekView() {
   const [chosen, setChosen] = useState<ClassKey | null>(null);
   const loadWatch = useCallback(() => api.getWatchlist(quotes), [quotes]);
   const watch = useResource(loadWatch);
+  const priceAlerts = useResource(useCallback(() => api.getPriceAlerts(quotes), [quotes]));
   const belowBook = useBelowBook(watch.state.kind === "ready" ? watch.state.data.items : NO_WATCH);
   const loadIssues = useCallback(() => whenFree(() => api.getPortfolioIssues(quotes)), [quotes]);
   const issues = useResource(loadIssues);
@@ -97,6 +98,7 @@ export function WeekView() {
     classes: data.classes,
     watch: watchItems,
     belowBook,
+    priceAlerts: priceAlerts.state.kind === "ready" ? priceAlerts.state.data : [],
     tickerTargets: data.ticker_targets,
     limits,
     reminder: reminder.kind === "ready" ? reminder.data : null,

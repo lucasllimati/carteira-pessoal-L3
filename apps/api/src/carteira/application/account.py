@@ -13,6 +13,7 @@ from carteira.adapters.persistence.notices import NoticeMarkRepository
 from carteira.adapters.persistence.passkeys import PasskeyRepository
 from carteira.adapters.persistence.phones import PhoneRepository
 from carteira.adapters.persistence.portfolios import PortfolioRepository
+from carteira.adapters.persistence.price_alerts import PriceAlertRepository
 from carteira.adapters.persistence.reasons import PurchaseReasonRepository
 from carteira.adapters.persistence.repositories import (
     AllocationRepository,
@@ -158,7 +159,8 @@ EXPORT_FORMAT: Final = "carteira-export"
 # v91: + a nota de cada ativo acompanhado (`watchlist[].priority`).
 # v92: + comunicados vistos, para depois e dispensados (`notice_marks`).
 # v93: + preços da cesta fixa (`basket_prices`).
-EXPORT_VERSION: Final = 93
+# v94: + alertas de preço (`price_alerts`).
+EXPORT_VERSION: Final = 94
 # Palavra digitada para confirmar a exclusão (evita apagar por clique acidental).
 DELETE_CONFIRMATION: Final = "APAGAR"
 
@@ -200,6 +202,7 @@ class AccountData:
     watchlist: WatchlistRepository
     notices: NoticeMarkRepository
     basket: BasketRepository
+    price_alerts: PriceAlertRepository
     tax: TaxRepository
     concentration: ConcentrationRepository
     rebalance: RebalanceRepository
@@ -735,6 +738,15 @@ def _holdings_export(data: AccountData, user_id: uuid.UUID) -> dict[str, JsonVal
         "dollar_below": None
         if user is None or user.dollar_below is None
         else str(user.dollar_below),
+        "price_alerts": [
+            {
+                "ticker": row.ticker,
+                "currency": row.currency,
+                "direction": row.direction,
+                "price": _plain(row.price),
+            }
+            for row in data.price_alerts.list_for(user_id)
+        ],
         "basket_prices": [
             {
                 "item": row.item,

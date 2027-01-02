@@ -9,6 +9,7 @@ import type {
   ClassSlice,
   Portfolio,
   Position,
+  PriceAlert,
   RebalanceReminder,
   TickerTarget,
   WatchItem,
@@ -26,6 +27,7 @@ export type AlertKind =
   | "ticker_targets_sum"
   | "cost_pending"
   | "above_ceiling"
+  | "price_alert"
   | "watch_below_ceiling"
   | "watch_below_book"
   | "concentration"
@@ -42,6 +44,7 @@ const ORDER: readonly AlertKind[] = [
   "concentration",
   "off_target",
   "rebalance_due",
+  "price_alert",
   "cost_pending",
   "above_ceiling",
   "watch_below_ceiling",
@@ -90,6 +93,7 @@ export function portfolioAlerts({
   reminder = null,
   today = todayIso(),
   belowBook = 0,
+  priceAlerts = [],
   currency,
 }: {
   positions: Position[];
@@ -102,6 +106,8 @@ export function portfolioAlerts({
   today?: string;
   /** Acompanhados no P/VP máximo ou abaixo (só há balanço de ativos em reais). */
   belowBook?: number;
+  /** Alertas de preço; contam os que chegaram. */
+  priceAlerts?: PriceAlert[];
   currency: CurrencyCode;
 }): Alert[] {
   const positions = all.filter((p) => p.currency === currency);
@@ -125,6 +131,8 @@ export function portfolioAlerts({
   const far = offTarget(classes, currency, reminder?.distance_points ?? null).length;
   if (far > 0) alerts.push({ kind: "off_target", count: far });
   if (reviewDue(reminder, today)) alerts.push({ kind: "rebalance_due", count: 1 });
+  const arrived = priceAlerts.filter((a) => a.currency === currency && a.reached_on).length;
+  if (arrived > 0) alerts.push({ kind: "price_alert", count: arrived });
   const pending = positions.filter((p) => p.cost_pending).length;
   if (pending > 0) alerts.push({ kind: "cost_pending", count: pending });
   const above = positions.filter(

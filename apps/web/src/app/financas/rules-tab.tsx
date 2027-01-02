@@ -60,14 +60,17 @@ export function RulesTab({
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="text-muted text-sm">
-        <p>
+      <details className="text-muted text-sm">
+        <summary className="focus-visible:outline-brand cursor-pointer rounded font-semibold focus-visible:outline-2">
+          Como uma regra funciona
+        </summary>
+        <p className="mt-2">
           Uma regra põe na categoria todo lançamento cuja descrição contém o texto. Quando duas
           casam, vale a mais específica: a de uma conta antes da que vale para todas, o texto mais
           longo antes do mais curto e, no empate, a mais nova. A regra também pode pôr nome,
           subcategoria e etiquetas. O que você escolheu ou escreveu à mão num lançamento nunca muda.
         </p>
-      </div>
+      </details>
 
       {!hidden && (
         <section aria-labelledby="nova-regra" className="flex flex-col gap-3">
@@ -182,6 +185,9 @@ export function RulesTab({
   );
 }
 
+/** Quantas regras aparecem antes de "Ver as N regras". */
+const RULES_SHOWN = 10;
+
 function RuleList({
   rules,
   total,
@@ -209,74 +215,90 @@ function RuleList({
   hidden: boolean;
   onSaved: (text: string) => Promise<void>;
 }) {
+  const [all, setAll] = useState(false);
+  // Filtrando, mostra tudo o que casa; a regra em edição nunca some.
+  const few = all || rules.length < total || rules.length <= RULES_SHOWN + 1;
+  const shown = few ? rules : rules.filter((r, i) => i < RULES_SHOWN || r.id === editing);
   if (rules.length === 0) {
     return <p className="text-muted text-sm">Nenhuma das {total} regras tem esse texto.</p>;
   }
   return (
-    <ul className="bg-surface divide-line divide-y rounded-2xl">
-      {rules.map((rule) => {
-        const account = rule.account_id ? accountOf.get(rule.account_id) : undefined;
-        const range = ruleRangeText(
-          rule.min_amount,
-          rule.max_amount,
-          account?.currency ?? "BRL",
-          hidden,
-        );
-        return (
-          <li key={rule.id} className="flex flex-col gap-2 px-4 py-3 text-sm">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="min-w-0 break-words">
-                contém <span className="font-semibold">{rule.pattern}</span> →{" "}
-                {names.get(rule.category_id) ?? "categoria apagada"}
-              </span>
-              {hidden ? (
-                <span className="text-muted text-xs">Mostre os valores para editar</span>
-              ) : (
-                <button
-                  type="button"
-                  className={ROW_QUIET}
-                  aria-expanded={editing === rule.id}
-                  aria-label={`Ajustar a regra ${rule.pattern}`}
-                  onClick={() => setEditing(editing === rule.id ? null : rule.id)}
-                >
-                  Ajustar
-                </button>
+    <>
+      <ul className="bg-surface divide-line divide-y rounded-2xl">
+        {shown.map((rule) => {
+          const account = rule.account_id ? accountOf.get(rule.account_id) : undefined;
+          const range = ruleRangeText(
+            rule.min_amount,
+            rule.max_amount,
+            account?.currency ?? "BRL",
+            hidden,
+          );
+          return (
+            <li key={rule.id} className="flex flex-col gap-2 px-4 py-3 text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="min-w-0 break-words">
+                  contém <span className="font-semibold">{rule.pattern}</span> →{" "}
+                  {names.get(rule.category_id) ?? "categoria apagada"}
+                </span>
+                {hidden ? (
+                  <span className="text-muted text-xs">Mostre os valores para editar</span>
+                ) : (
+                  <button
+                    type="button"
+                    className={ROW_QUIET}
+                    aria-expanded={editing === rule.id}
+                    aria-label={`Ajustar a regra ${rule.pattern}`}
+                    onClick={() => setEditing(editing === rule.id ? null : rule.id)}
+                  >
+                    Ajustar
+                  </button>
+                )}
+              </div>
+              {rule.title || rule.subcategory_id || rule.tags.length > 0 || rule.reconciled ? (
+                <p className="text-muted break-words">
+                  {[
+                    rule.title && `nome “${rule.title}”`,
+                    subcategories.find((s) => s.id === rule.subcategory_id)?.name,
+                    ...rule.tags.map((tag) => `#${tag}`),
+                    rule.reconciled && "marca como conferido",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
+              ) : null}
+              {(account || range) && (
+                <p className="text-muted">
+                  {account ? `só em ${account.name}` : "em todas as contas"}
+                  {range ? ` · ${range}` : ""}
+                </p>
               )}
-            </div>
-            {rule.title || rule.subcategory_id || rule.tags.length > 0 || rule.reconciled ? (
-              <p className="text-muted break-words">
-                {[
-                  rule.title && `nome “${rule.title}”`,
-                  subcategories.find((s) => s.id === rule.subcategory_id)?.name,
-                  ...rule.tags.map((tag) => `#${tag}`),
-                  rule.reconciled && "marca como conferido",
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </p>
-            ) : null}
-            {(account || range) && (
-              <p className="text-muted">
-                {account ? `só em ${account.name}` : "em todas as contas"}
-                {range ? ` · ${range}` : ""}
-              </p>
-            )}
-            {editing === rule.id && !hidden && (
-              <RuleForm
-                current={rule}
-                accounts={accounts}
-                categories={categories}
-                subcategories={subcategories}
-                onSubcategories={onSubcategories}
-                hidden={hidden}
-                onCancel={() => setEditing(null)}
-                onSaved={onSaved}
-              />
-            )}
-          </li>
-        );
-      })}
-    </ul>
+              {editing === rule.id && !hidden && (
+                <RuleForm
+                  current={rule}
+                  accounts={accounts}
+                  categories={categories}
+                  subcategories={subcategories}
+                  onSubcategories={onSubcategories}
+                  hidden={hidden}
+                  onCancel={() => setEditing(null)}
+                  onSaved={onSaved}
+                />
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {(all || !few) && (
+        <button
+          type="button"
+          aria-expanded={all}
+          onClick={() => setAll((value) => !value)}
+          className={`${BTN_SECONDARY} self-start`}
+        >
+          {all ? "Mostrar menos" : `Ver as ${rules.length} regras`}
+        </button>
+      )}
+    </>
   );
 }
 

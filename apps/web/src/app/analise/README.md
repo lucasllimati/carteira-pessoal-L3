@@ -6,6 +6,7 @@ Tela para decidir o próximo aporte. Os números vêm de `GET /portfolio`, `GET 
 | --- | --- |
 | `page.tsx` | Rota `/analise` (aba Desempenho). |
 | `acoes/` | Aba Ações (`/analise/acoes`): as ações lado a lado ([README](acoes/README.md)). |
+| `grafico/` | Gráfico com médias, bandas, IFR e alertas de preço ([README](grafico/README.md)). |
 | `comparar/` | Aba Comparar (`/analise/comparar`): dois ativos lado a lado ([README](comparar/README.md)). |
 | `fiis/` | Aba FIIs (`/analise/fiis`): os fundos imobiliários lado a lado ([README](fiis/README.md)). |
 | `oportunidades/page.tsx`, `risco/page.tsx`, `simulador/page.tsx` | Rotas das outras abas (`/analise/oportunidades`, `/analise/risco`, `/analise/simulador`); cada uma só monta `AnalysisView` com a sua aba. As abas aparecem no topo por `SECTIONS` (`components/nav-items.ts`). |

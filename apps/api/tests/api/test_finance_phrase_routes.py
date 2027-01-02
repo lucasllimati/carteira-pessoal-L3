@@ -1,7 +1,8 @@
 """O lançamento novo escrito numa frase, com o que a pessoa já tem."""
 
-from datetime import date, timedelta
+from datetime import datetime, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import pytest
 from fastapi.testclient import TestClient
@@ -33,7 +34,7 @@ def add_account(api: TestClient, name: str, kind: str = "checking", bank: str = 
 
 def test_the_last_one_teaches_and_nothing_is_saved(api: TestClient) -> None:
     account = sign_up(api)
-    today = date.today()  # noqa: DTZ011 - o mesmo relógio da rota
+    today = datetime.now(ZoneInfo("America/Sao_Paulo")).date()
     old = (today - timedelta(days=20)).isoformat()
     spend(api, account, "-79.90", "Internet fibra 11", "Lazer", day=old)
 
@@ -80,7 +81,7 @@ def test_the_category_by_name_or_known_word(api: TestClient) -> None:
 
 def test_it_warns_about_a_similar_one(api: TestClient) -> None:
     account = sign_up(api)
-    today = date.today()  # noqa: DTZ011
+    today = datetime.now(ZoneInfo("America/Sao_Paulo")).date()
     near = spend(
         api, account, "-45.00", "PAG*LOJA", "Lazer", day=(today - timedelta(days=2)).isoformat()
     )

@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 
 import { squarify } from "@/lib/treemap";
 
-import { ChartHead, TREEMAP_HELP } from "./chart-help";
+import { ChartHead, DAY_MAP_HELP, TREEMAP_HELP } from "./chart-help";
 import { CHART_FIGURE, ChartTip, ChartTipStrip, type Tip } from "./chart-tip";
 
 /**
@@ -20,7 +20,15 @@ export type TreemapGroup = {
   key: string;
   label: string;
   color: string;
-  items: { key: string; label: string; value: number; valueText: string; shareText: string }[];
+  items: {
+    key: string;
+    label: string;
+    value: number;
+    valueText: string;
+    shareText: string;
+    /** A variação do dia: pinta o bloco no lugar da cor do grupo e vem embaixo do nome. */
+    day?: { text: string; color: string };
+  }[];
 };
 
 const HEIGHT = 55; // altura do desenho para largura 100
@@ -56,26 +64,30 @@ export function TreemapChart({ groups, ariaLabel }: { groups: TreemapGroup[]; ar
 
   if (tiles.length === 0) return null;
   const current = tiles.find((t) => t.id === active);
+  const byDay = tiles.some((t) => t.item.day);
   const largest = tiles.reduce((a, b) => (b.item.value > a.item.value ? b : a));
   const tipOf = ({ item, group }: (typeof tiles)[number]): Tip => ({
     title: group.label,
     rows: [
       { name: item.label, value: item.valueText, color: group.color },
       { name: "Da carteira", value: item.shareText },
+      ...(item.day ? [{ name: "Hoje", value: item.day.text }] : []),
     ],
   });
 
   return (
     <figure aria-label={ariaLabel} className={CHART_FIGURE}>
-      <ChartHead lines={TREEMAP_HELP}>
-        <ul className="text-muted flex flex-wrap gap-x-4 gap-y-1 text-xs" aria-hidden="true">
-          {groups.map((g) => (
-            <li key={g.key} className="flex items-center gap-2">
-              <span className="size-2.5 rounded-sm" style={{ background: g.color }} />
-              {g.label}
-            </li>
-          ))}
-        </ul>
+      <ChartHead lines={byDay ? DAY_MAP_HELP : TREEMAP_HELP}>
+        {!byDay && (
+          <ul className="text-muted flex flex-wrap gap-x-4 gap-y-1 text-xs" aria-hidden="true">
+            {groups.map((g) => (
+              <li key={g.key} className="flex items-center gap-2">
+                <span className="size-2.5 rounded-sm" style={{ background: g.color }} />
+                {g.label}
+              </li>
+            ))}
+          </ul>
+        )}
       </ChartHead>
       <div
         aria-hidden="true"
@@ -96,13 +108,17 @@ export function TreemapChart({ groups, ariaLabel }: { groups: TreemapGroup[]; ar
                 top: `calc(${pct(t.top)} + 1px)`,
                 width: `max(0px, calc(${pct(t.width)} - 2px))`,
                 height: `max(0px, calc(${pct(t.height)} - 2px))`,
-                background: `color-mix(in oklab, ${t.group.color} ${active === t.id ? 45 : 30}%, var(--surface))`,
+                background:
+                  t.item.day?.color ??
+                  `color-mix(in oklab, ${t.group.color} ${active === t.id ? 45 : 30}%, var(--surface))`,
               }}
             >
               {big && (
                 <>
                   <span className="text-ink block truncate font-semibold">{t.item.label}</span>
-                  <span className="text-ink block truncate tabular-nums">{t.item.shareText}</span>
+                  <span className="text-ink block truncate tabular-nums">
+                    {t.item.day?.text ?? t.item.shareText}
+                  </span>
                 </>
               )}
             </div>
@@ -138,6 +154,11 @@ export function TreemapChart({ groups, ariaLabel }: { groups: TreemapGroup[]; ar
               <th scope="col" className="py-1.5 text-right font-medium">
                 % da carteira
               </th>
+              {byDay && (
+                <th scope="col" className="py-1.5 text-right font-medium">
+                  Hoje
+                </th>
+              )}
             </tr>
           </thead>
           <tbody className="divide-line divide-y">
@@ -150,6 +171,9 @@ export function TreemapChart({ groups, ariaLabel }: { groups: TreemapGroup[]; ar
                   <td className="text-muted py-1.5">{g.label}</td>
                   <td className="py-1.5 text-right tabular-nums">{i.valueText}</td>
                   <td className="py-1.5 text-right tabular-nums">{i.shareText}</td>
+                  {byDay && (
+                    <td className="py-1.5 text-right tabular-nums">{i.day?.text ?? "—"}</td>
+                  )}
                 </tr>
               )),
             )}

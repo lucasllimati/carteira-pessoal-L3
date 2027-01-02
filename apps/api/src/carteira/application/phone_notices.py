@@ -26,9 +26,10 @@ from sqlalchemy.orm import Session, sessionmaker
 from carteira.adapters.connectors.pluggy.client import BankSource
 from carteira.adapters.persistence.db import transaction
 from carteira.adapters.persistence.finance import FinanceRepository
-from carteira.adapters.persistence.models import PurchaseReasonRow
+from carteira.adapters.persistence.models import PriceAlertRow, PurchaseReasonRow
 from carteira.adapters.persistence.phones import PhoneRepository
 from carteira.adapters.persistence.portfolios import PortfolioRepository
+from carteira.adapters.persistence.price_alerts import PriceAlertRepository
 from carteira.adapters.persistence.reasons import PurchaseReasonRepository
 from carteira.adapters.persistence.repositories import (
     AssetRepository,
@@ -50,6 +51,7 @@ from carteira.application.finance.payables import to_pay
 from carteira.application.finance.receivables import reminders
 from carteira.application.finance.recurring import month_occurrences, with_missing
 from carteira.application.finance.warranties import list_warranties
+from carteira.application.price_alerts import DOLLAR, reached
 from carteira.application.tax import tax_report
 from carteira.core.crypto import DecryptionError, Keys
 from carteira.domain.calendar import YearMonth
@@ -502,6 +504,24 @@ def price_notices(
     return found
 
 
+def alert_notices(
+    rows: Sequence[PriceAlertRow], quotes: Mapping[str, Quote], now: datetime
+) -> list[Notice]:
+    """Alertas que o preço de agora alcança: uma vez cada. O texto não leva o valor."""
+    return [
+        Notice(
+            f"alert:{row.id}",
+            f"{'Dólar' if row.ticker == DOLLAR else row.ticker} chegou ao preço do seu alerta",
+            "/analise/grafico",
+        )
+        for row in rows
+        if (quote := quotes.get(row.ticker)) is not None
+        and quote.price.currency.value == row.currency
+        and quote.as_of >= now - _STALE_QUOTE
+        and reached(row.direction, row.price, quote.price.amount)
+    ]
+
+
 def deliver(
     factory: sessionmaker[Session],
     sender: Sender,
@@ -569,6 +589,7 @@ def _check(  # noqa: PLR0917 - os mesmos da rodada, mais a pessoa
         notices = [*due_notices(session, keys, user_id, now.date(), banks), *general]
         wanted = any(row.prices for row in PhoneRepository(session).list_for(user_id))
         items = watchlist.list_items(WatchlistRepository(session), user_id) if wanted else []
+        alerts = list(PriceAlertRepository(session).list_for(user_id)) if wanted else []
         user = UserRepository(session).get(user_id)
         below = None if user is None else user.dollar_below
         portfolios = [row.id for row in PortfolioRepository(session).list_rows(user_id)]
@@ -577,8 +598,12 @@ def _check(  # noqa: PLR0917 - os mesmos da rodada, mais a pessoa
         if found := dollar_notice(below, rates, now.date()):
             notices.append(found)
     limited = [i for i in items if i.ceiling is not None or i.max_price_to_book is not None]
-    if limited:  # fora da transação: a rede não segura uma conexão do banco
-        quotes = prices.quotes.get_quotes({i.ticker: i.currency for i in limited})
+    if limited or alerts:  # fora da transação: a rede não segura uma conexão do banco
+        quotes = prices.quotes.get_quotes(
+            {a.ticker: Currency(a.currency) for a in alerts}
+            | {i.ticker: i.currency for i in limited}
+        )
+        notices += alert_notices(alerts, quotes, now)
         notices += price_notices(limited, quotes, prices, now)
     if wanted and prices.events is not None:
         try:

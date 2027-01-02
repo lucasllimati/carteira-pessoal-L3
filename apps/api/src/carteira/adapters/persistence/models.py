@@ -2609,6 +2609,26 @@ class WatchlistItemRow(_Timestamps, Base):
     note: Mapped[str | None] = mapped_column(String(120))
 
 
+class PriceAlertRow(_Timestamps, Base):
+    """Avisar quando o preço de um ativo subir (`up`) ou cair (`down`) até um valor (ADR 0062)."""
+
+    __tablename__ = "price_alerts"
+    __table_args__ = (
+        CheckConstraint(f"currency IN {_CURRENCIES}", name="currency_valid"),
+        CheckConstraint("direction IN ('up', 'down')", name="direction_valid"),
+        CheckConstraint("price > 0", name="price_positive"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    ticker: Mapped[str] = mapped_column(String(12))
+    currency: Mapped[str] = mapped_column(String(3))
+    direction: Mapped[str] = mapped_column(String(4))
+    price: Mapped[Decimal] = mapped_column(Numeric(20, 8))
+
+
 class NoticeMarkRow(_Timestamps, Base):
     """O que a pessoa fez com um comunicado (ADR 0060). Guarda o título e o link, para o
     histórico continuar depois que ele sai do arquivo da CVM. Comunicado sem linha é novo."""

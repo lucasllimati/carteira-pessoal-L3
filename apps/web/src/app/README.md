@@ -21,14 +21,14 @@
 | `familia` | `/familia` | Compartilhar uma carteira, só para ver, e ver as compartilhadas com você (ADR 0018) ([README](familia/README.md)). |
 | `agenda` | `/agenda` | Vencimentos (DARF, faturas, renda fixa, aluguel) e proventos dos próximos 60 dias e o arquivo de calendário ([README](agenda/README.md)). |
 | `carteiras` | `/carteiras` | Gerenciar carteiras (ADR 0009): criar, renomear, usar, tornar principal (o imposto vai junto) e apagar; a principal não pode ser apagada. |
-| `analise` | `/analise`, `/analise/oportunidades`, `/analise/acoes`, `/analise/fiis`, `/analise/comparar`, `/analise/risco`, `/analise/simulador` | Análise para decidir o próximo aporte, em abas: Desempenho, Oportunidades, FIIs, Risco e Simulador ([README](analise/README.md)). |
+| `analise` | `/analise`, `/analise/oportunidades`, `/analise/acoes`, `/analise/fiis`, `/analise/grafico`, `/analise/comparar`, `/analise/risco`, `/analise/simulador` | Análise para decidir o próximo aporte, em abas: Desempenho, Oportunidades, FIIs, Risco e Simulador ([README](analise/README.md)). |
 | `ativo` | `/ativo?codigo=` | Tudo de um ativo: posição e desempenho, inconsistências, evolução, cadastro e histórico com correção ([README](ativo/README.md)). |
 | `cadastro` | `/cadastro` | Cadastro dos ativos (setor, segmento, gestora, administrador, região e códigos que mudaram), aba de Posições ([README](cadastro/README.md)). |
 | `conferir-posicao` | `/conferir-posicao` | A quantidade de cada ativo contra a posição copiada da B3, sem enviar nada ([README](conferir-posicao/README.md)). |
 | `importar` | `/importar` | Envio do arquivo e opt-in de cotações ([README](importar/README.md)). |
 | `receber` | `/receber` | O arquivo que veio do "Compartilhar" do Android: escolher o destino ([README](receber/README.md)). |
 | `proventos` | `/proventos` | Indicadores, proventos por mês, ranking com yield on cost, histórico mês a mês (com evolução e últimos pagamentos) e extrato, com registro manual ([README](proventos/README.md)). |
-| `renda-fixa` | `/renda-fixa`, `/renda-fixa/comparador` | Renda fixa, Tesouro, fundos, cripto e saldo em conta, acompanhados pelo valor: por classe, com detalhe, aportes, resgates, saldo e encerramento ([README](renda-fixa/README.md)). |
+| `renda-fixa` | `/renda-fixa`, `/renda-fixa/comparador`, `/renda-fixa/tesouro` | Renda fixa, Tesouro, fundos, cripto e saldo em conta, acompanhados pelo valor: por classe, com detalhe, aportes, resgates, saldo e encerramento ([README](renda-fixa/README.md)). |
 | `reserva` | `/reserva` | Reserva de emergência fora do patrimônio: valor, meta em meses de custo, rendimento por mês e onde está ([README](reserva/README.md)). |
 | `lancamentos` | `/lancamentos` | Compras e vendas por mês e extrato com busca, filtros, novo, editar e excluir manuais ([README](lancamentos/README.md)). |
 | `decisoes` | `/decisoes` | Diário de decisões: por que comprou, vendeu ou manteve, espera antes de agir e revisão ([README](decisoes/README.md)). |

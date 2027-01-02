@@ -3,6 +3,8 @@
  * ganha um retângulo de área proporcional ao valor, o mais quadrado possível. Puro e só
  * para desenhar (`number`); os valores em texto vêm de quem chama.
  */
+import { formatPercent, toChartNumber } from "./format";
+
 export type TreemapItem = { key: string; value: number };
 export type Box = { x: number; y: number; w: number; h: number };
 export type TreemapRect = Box & { key: string };
@@ -72,4 +74,20 @@ export function squarify(items: TreemapItem[], box: Box): TreemapRect[] {
   }
   if (row.length > 0) layout(row);
   return rects;
+}
+
+/** Até quantos % a cor fica mais forte. */
+const FULL_DAY = 3;
+
+/** O texto e a cor de um ativo no mapa do dia: o sinal vem escrito, a cor só reforça. */
+export function dayTint(change: string | null): { text: string; color: string } {
+  const value = change === null ? 0 : toChartNumber(change);
+  const strength = Math.round(12 + 38 * Math.min(Math.abs(value) / FULL_DAY, 1));
+  return {
+    text: change === null ? "sem cotação" : formatPercent(change),
+    color:
+      value === 0
+        ? "var(--mist)"
+        : `color-mix(in oklab, var(--${value > 0 ? "gain" : "loss"}) ${strength}%, var(--surface))`,
+  };
 }

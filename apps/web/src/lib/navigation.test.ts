@@ -91,12 +91,13 @@ describe("sectionTabs", () => {
 });
 
 describe("abas do menu de verdade", () => {
-  it("a Análise tem sete abas, iguais em todas elas", () => {
+  it("a Análise tem oito abas, iguais em todas elas", () => {
     const tabs = [
       "/analise",
       "/analise/oportunidades",
       "/analise/acoes",
       "/analise/fiis",
+      "/analise/grafico",
       "/analise/comparar",
       "/analise/risco",
       "/analise/simulador",

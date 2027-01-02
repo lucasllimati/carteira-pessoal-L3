@@ -37,6 +37,7 @@ from carteira.adapters.persistence.repositories import (
     LedgerRepository,
     RebalanceReminder,
     RebalanceRepository,
+    WatchlistRepository,
 )
 from carteira.api.custom_class_out import CustomClassRef, custom_ref
 from carteira.api.deps import (
@@ -54,6 +55,7 @@ from carteira.api.deps import (
     portfolios,
     rebalance,
     require_web_client,
+    watchlist,
 )
 from carteira.api.formatting import money_out, pct_out, plain
 from carteira.api.routes.holdings import ClassName
@@ -81,6 +83,7 @@ Portfolios = Annotated[PortfolioRepository, Depends(portfolios)]
 Audit = Annotated[AuditRepository, Depends(audit)]
 Holdings = Annotated[HoldingRepository, Depends(holdings)]
 Settings = Annotated[AssetSettingsRepository, Depends(asset_settings)]
+Watchlist = Annotated[WatchlistRepository, Depends(watchlist)]
 MAX_TICKER_TARGETS = 60
 _CLASS_NOT_FOUND = "Classe não encontrada."
 
@@ -138,6 +141,8 @@ class PlanTickerOut(BaseModel):
     price: str | None = None
     # Cotas inteiras que cabem no valor (só em reais e com cotação).
     quantity: str | None = None
+    # A nota de 1 a 5 que a pessoa deu na lista de acompanhamento (`None` = sem nota).
+    priority: int | None = None
 
 
 class PlanItemOut(BaseModel):
@@ -437,6 +442,7 @@ def plan(
     holding_repo: Holdings,
     settings_repo: Settings,
     limits_repo: Concentration,
+    watch_repo: Watchlist,
     provider: Annotated[QuoteProvider, Depends(get_quote_provider)],
 ) -> PlanOut:
     currency = Currency(body.currency)
@@ -475,6 +481,7 @@ def plan(
                 quotes=quotes,
                 quotes_requested=body.quotes,
                 asset_limit=asset_limit,
+                priorities=watch_repo.priorities(user_id),
             ),
         )
     except (DomainError, ArithmeticError) as exc:
@@ -514,4 +521,5 @@ def _plan_ticker_out(item: cases.TickerPlanItem) -> PlanTickerOut:
         target_pct=pct_out(item.target_pct) or "0.00",
         price=None if item.price is None else money_out(item.price),
         quantity=None if item.quantity is None else plain(item.quantity),
+        priority=item.priority,
     )

@@ -252,6 +252,8 @@ export type PlanTicker = {
   price: string | null;
   /** Cotas inteiras que cabem no valor (só em reais e com cotação). */
   quantity: string | null;
+  /** A nota de 1 a 5 da lista de acompanhamento; ordena, sem mudar o valor. */
+  priority?: number | null;
 };
 
 export type PlanItem = {
